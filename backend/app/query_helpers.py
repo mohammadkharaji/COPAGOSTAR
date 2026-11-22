@@ -63,5 +63,9 @@ BREAKDOWN_BY = {**DIMS, "month": "year_month", "day": "jdate_key", "product": "p
 SALES_ONLY = "NOT is_promo AND NOT is_return"
 
 # Cartons per product, from Product[تعداد در کارتن] in product.tsv. qty is in base units, so cartons = qty / per-carton.
-CARTON_JOIN = "LEFT JOIN dim_product pc ON pc.unique_product_code = fact_sales.unique_product_code"
-CARTON_EXPR = "COALESCE(SUM(qty / NULLIF(TRY_CAST(pc.cartons_per_unit AS DOUBLE), 0)) FILTER (WHERE {cond}), 0)"
+# Join on product_code: fact_sales.unique_product_code is empty in the published extracts, while product_code is populated
+# on both sides. dim_product repeats a product_code (11174 rows, 6418 codes), so the factor is grouped to one row per code
+# first; joining it directly would fan out the fact rows and inflate every sum.
+CARTON_JOIN = ("LEFT JOIN (SELECT product_code, MAX(TRY_CAST(cartons_per_unit AS DOUBLE)) AS cpu FROM dim_product"
+               " WHERE product_code IS NOT NULL GROUP BY 1) pc ON pc.product_code = fact_sales.product_code")
+CARTON_EXPR = "COALESCE(SUM(qty / NULLIF(pc.cpu, 0)) FILTER (WHERE {cond}), 0)"

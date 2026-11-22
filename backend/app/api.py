@@ -570,7 +570,7 @@ def quantity(request: Request, core: str = DEFAULT_CORE, start: str | None = Non
         rows = con.execute(
             f"""SELECT product_name, SUM(qty) FILTER (WHERE NOT is_promo) AS net_qty,
                        SUM(rial_vat) FILTER (WHERE NOT is_promo) AS net_rial, COUNT(DISTINCT invoice_code) AS invoices,
-                       MAX(TRY_CAST(pc.cartons_per_unit AS DOUBLE)) AS per_carton
+                       MAX(pc.cpu) AS per_carton
                 FROM fact_sales {CARTON_JOIN}
                 WHERE core=? AND product_name IS NOT NULL{rng}{dim}
                 GROUP BY 1 HAVING net_qty > 0 ORDER BY net_qty DESC LIMIT {limit}""",
