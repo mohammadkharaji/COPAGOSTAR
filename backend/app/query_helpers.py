@@ -61,3 +61,7 @@ def _range(start: str | None, end: str | None) -> tuple[str, list]:
 
 BREAKDOWN_BY = {**DIMS, "month": "year_month", "day": "jdate_key", "product": "product_name", "customer": "customer_name"}
 SALES_ONLY = "NOT is_promo AND NOT is_return"
+
+# Cartons per product, from Product[تعداد در کارتن] in product.tsv. qty is in base units, so cartons = qty / per-carton.
+CARTON_JOIN = "LEFT JOIN dim_product pc ON pc.unique_product_code = fact_sales.unique_product_code"
+CARTON_EXPR = "COALESCE(SUM(qty / NULLIF(TRY_CAST(pc.cartons_per_unit AS DOUBLE), 0)) FILTER (WHERE {cond}), 0)"

@@ -29,6 +29,7 @@ import {
   Layers,
   Undo2,
   Percent,
+  UserCheck,
 } from 'lucide-react'
 import { useApi } from '../api'
 import { useAppearance } from '../AppearanceContext'
@@ -62,6 +63,77 @@ const PALETTE = [
   '#6366F1', // indigo
   '#64748B', // slate
 ]
+
+/**
+ * Per-branch offices (دفتر): account_class splits a branch like تهران into غرب/شرق/جنوب/حومه offices.
+ * Rendered only for a selected branch that has more than one office.
+ */
+function BranchOffices({ branch, p }) {
+  const { isDark } = useAppearance()
+  const r = useApi('/branch-offices', p)
+  const rows = r.data?.find((b) => b.branch === branch)?.offices ?? []
+  if (rows.length < 2) return null
+  const total = rows.reduce((s, x) => s + (x.sum_rial_vat || 0), 0) || 1
+  return (
+    <div className={`rounded-2xl sm:rounded-3xl p-4 sm:p-6 border transition-colors ${
+      isDark
+        ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
+        : 'bg-white border-slate-200/90 text-slate-900 shadow-sm'
+    }`}>
+      <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
+        <div className="flex items-center gap-2">
+          <Building2 size={16} className={isDark ? 'text-amber-400' : 'text-amber-600'} />
+          <h3 className={`text-sm font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>آمار دفاتر {branch}</h3>
+        </div>
+        <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
+          isDark ? 'bg-amber-500/10 border-amber-500/20 text-amber-400' : 'bg-amber-50 border-amber-200 text-amber-800'
+        }`}>{fa(rows.length)} دفتر</span>
+      </div>
+      <div className="w-full overflow-x-auto exec-hover-scrollbar">
+        <table className="w-full text-right text-xs min-w-[560px]">
+          <thead>
+            <tr className={`border-b ${isDark ? 'border-white/[0.08] text-slate-400' : 'border-slate-200 text-slate-500'}`}>
+              <th className="py-2.5 px-3 font-bold">دفتر</th>
+              <th className="py-2.5 px-3 font-bold">فروش ناخالص (ریال)</th>
+              <th className="py-2.5 px-3 font-bold">ریال خالص (ریال)</th>
+              <th className="py-2.5 px-3 font-bold">سهم از شعبه</th>
+              <th className="py-2.5 px-3 font-bold">تعداد فاکتور</th>
+              <th className="py-2.5 px-3 font-bold">مشتری فعال</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-white/[0.04]">
+            {rows.map((o, i) => {
+              const share = (o.sum_rial_vat || 0) / total
+              const color = PALETTE[i % PALETTE.length]
+              return (
+                <tr key={o.office}>
+                  <td className="py-2.5 px-3 font-semibold">
+                    <span className="flex items-center gap-2">
+                      <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: color }} />
+                      {o.office}
+                    </span>
+                  </td>
+                  <td className="py-2.5 px-3 tabular-nums">{rial(o.sum_rial_vat)}</td>
+                  <td className={`py-2.5 px-3 tabular-nums font-bold ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>{rial(o.net_rial)}</td>
+                  <td className="py-2.5 px-3 tabular-nums">
+                    <span className="flex items-center gap-1.5">
+                      <span className={`flex-1 max-w-[70px] h-1.5 rounded-full overflow-hidden ${isDark ? 'bg-white/[0.06]' : 'bg-slate-200'}`}>
+                        <span className="block h-full rounded-full" style={{ width: `${Math.min(100, share * 100)}%`, backgroundColor: color }} />
+                      </span>
+                      {pct(share, 1)}
+                    </span>
+                  </td>
+                  <td className="py-2.5 px-3 tabular-nums">{fa(o.invoice_count)}</td>
+                  <td className="py-2.5 px-3 tabular-nums">{fa(o.active_customers)}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  )
+}
 
 /**
  * Custom Glassmorphic Dark/Light Territory Tooltip
@@ -336,6 +408,8 @@ export default function BranchRegionPage({ p, openProfile, openVisitor }) {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {sel?.by === 'branch' && <BranchOffices key={sel.key} branch={sel.key} p={p} />}
 
       <Status state={r}>{(rawRows) => {
         const rows = rawRows.filter((x) => x.sum_rial_vat > 0)

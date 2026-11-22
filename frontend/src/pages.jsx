@@ -94,8 +94,15 @@ function ProductBarTip({ active, payload, totalTopQty }) {
       </div>
       <div className="space-y-1.5 text-xs">
         <div className="flex items-center justify-between text-slate-300 gap-2">
-          <span className="text-[11px]">تعداد خالص:</span>
-          <span className="font-bold text-emerald-400 tabular-nums whitespace-nowrap">{fa(d.net_qty)} <span className="text-[10px] text-slate-400 font-normal">عدد</span></span>
+          <span className="text-[11px]">تعداد خالص (کارتن):</span>
+          <span className="font-bold text-emerald-400 tabular-nums whitespace-nowrap">
+            {d.net_cartons != null ? fa(d.net_cartons) : '—'}
+            <span className="text-[10px] text-slate-400 font-normal"> کارتن</span>
+          </span>
+        </div>
+        <div className="flex items-center justify-between text-slate-400 text-[11px] gap-2">
+          <span>تعداد خالص (واحد):</span>
+          <span className="font-medium text-slate-200 tabular-nums whitespace-nowrap">{fa(d.net_qty)} <span className="text-[10px] font-normal">عدد</span></span>
         </div>
         <div className="flex items-center justify-between text-slate-300 text-[11px] gap-2">
           <span>سهم از ۲۰ برتر:</span>

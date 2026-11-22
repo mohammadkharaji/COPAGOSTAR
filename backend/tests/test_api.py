@@ -32,16 +32,18 @@ def make_row(src, inv, cust, rv, qty, disc="0", d2="0", settle="0", vcode="", vn
 
 PRODUCT_COLS = ["Product[UniqueProductCode]", "Product[ProductCode]", "Product[گروه کالای اصلی]",
                 "Product[ProductGroup]", "Product[ProductCategory]", "Product[TargetCategory]", "Product[Brand]",
-                "Product[ProductType]"]
+                "Product[ProductType]", "Product[تعداد در کارتن]"]
 
 
 def product_tsv(*products):
-    """products: (unique code, main group, sub group[, target category]) tuples -> product.tsv text in the extract format."""
+    """products: (unique code, main group, sub group[, target category[, cartons per unit]]) tuples -> product.tsv
+    text in the extract format."""
     rows = []
     for p in products:
-        code, main, sub, *target = p
-        target = target[0] if target else ""
-        rows.append("\x1f".join([code, code, main, "", sub, target, "", ""]) + "\x1e")
+        code, main, sub, *rest = p
+        target = rest[0] if len(rest) > 0 else ""
+        per_carton = rest[1] if len(rest) > 1 else ""
+        rows.append("\x1f".join([code, code, main, "", sub, target, "", "", per_carton]) + "\x1e")
     return "\x1f".join(PRODUCT_COLS) + "\x1e" + "".join(rows)
 
 

@@ -228,7 +228,7 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
                     <td className={`py-2.5 px-3 ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>{log.sync_started_at ? new Date(log.sync_started_at).toLocaleString('fa-IR') : '—'}</td>
                     <td className="py-2.5 px-3">
                       <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
-                        log.status === 'success'
+                        String(log.status).toLowerCase() === 'success'
                           ? isDark ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/25' : 'bg-emerald-50 text-emerald-700'
                           : isDark ? 'bg-rose-500/15 text-rose-400 border border-rose-500/25' : 'bg-rose-50 text-rose-700'
                       }`}>
@@ -286,11 +286,11 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
         >
           <div className="space-y-2.5 mt-2">
             <div className={`p-3.5 rounded-xl border text-xs leading-relaxed flex items-start gap-2.5 ${
-              isDark ? 'bg-amber-500/10 border-amber-500/20 text-amber-300' : 'bg-amber-50 border-amber-200 text-amber-800'
+              isDark ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-300' : 'bg-emerald-50 border-emerald-200 text-emerald-800'
             }`}>
               <span className="font-bold shrink-0">📦</span>
               <div>
-                <b>واحد کارتن:</b> ضریب تبدیل کارتن در داده‌های استخراج‌شده فعلی موجود نیست و در حال حاضر فقط «واحد اصلی» کالا گزارش می‌شود.
+                <b>واحد کارتن:</b> فعال شد — ضریب «تعداد در کارتن» از فایل کالا خوانده می‌شود و حجم کارتنی در تحلیل تعداد کالا و روند ماهانه نمایش داده می‌شود. برای کالاهایی که ضریب ندارند، فقط «واحد اصلی» گزارش می‌شود.
               </div>
             </div>
             <div className={`p-3.5 rounded-xl border text-xs leading-relaxed flex items-start gap-2.5 ${
@@ -298,7 +298,7 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
             }`}>
               <span className="font-bold shrink-0">📊</span>
               <div>
-                <b>شاخص‌های پیشرفته ریزش و ارزش دوره عمر (CLV):</b> فرمول دقیق و دورهٔ بازگشت مشتری بر اساس مدل سفارش‌های آتی تعریف خواهد شد.
+                <b>شاخص‌های ریزش و ارزش دوره عمر (CLV):</b> فعال شد — نرخ ریزش، ماتریس کوهورت و ماندگاری و ارزش خرید مشتری در صفحهٔ «متریک مشتری» محاسبه و نمایش داده می‌شود.
               </div>
             </div>
           </div>

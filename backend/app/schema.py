@@ -23,7 +23,8 @@ PRODUCT_FILE = "product.tsv"
 PRODUCT_MAP = {"Product[UniqueProductCode]": "unique_product_code", "Product[ProductCode]": "product_code",
                "Product[گروه کالای اصلی]": "main_group", "Product[ProductCategory]": "sub_group",
                "Product[TargetCategory]": "target_category", "Product[Brand]": "brand",
-               "Product[ProductType]": "product_type"}
+               "Product[ProductType]": "product_type", "Product[تعداد در کارتن]": "cartons_per_unit"}
+PRODUCT_OPTIONAL = frozenset({"Product[تعداد در کارتن]"})   # may be absent from older product.tsv extracts
 # Sub group = brand + product type (ProductCategory is only the fallback), see ingest.ingest_product.
 PRODUCT_DIMS = ("main_group", "sub_group")
 PRODUCT_DIM_COLS = tuple(v for v in PRODUCT_MAP.values() if v != "unique_product_code")  # columns of dim_product

@@ -211,8 +211,8 @@ export function Table({ columns, rows, onRow, highlight, rowClassName, name = '�
         </button>
       </div>
 
-      <div className="table-wrap w-full overflow-x-auto no-scrollbar rounded-2xl">
-        <table className="w-full text-right border-collapse tabular-nums">
+      <div className="table-wrap w-full overflow-x-auto exec-hover-scrollbar rounded-2xl" tabIndex={0} role="region" aria-label={`جدول ${name}`}>
+        <table className="w-full text-right border-collapse tabular-nums min-w-[900px]">
           <thead>
             <tr>
               {columns.map((c, i) => (

@@ -123,7 +123,10 @@ const orderCols = (extra = []) => [
 ]
 const customerCol = { label: 'مشتری', render: (r) => (r.customer_code ? `${r.customer_code} · ${r.customer_name ?? ''}` : '—'), value: (r) => `${r.customer_code ?? ''} ${r.customer_name ?? ''}` }
 
+const podiumClass = (i) => (i === 0 ? 'podium-gold' : i === 1 ? 'podium-silver' : i === 2 ? 'podium-bronze' : '')
+
 const aggCols = (first) => [
+  first,
   first,
   { label: 'تعداد حواله', render: (r) => fa(r.orders), value: (r) => r.orders },
   { label: 'حواله برگشتی', render: (r) => fa(r.returned_orders), value: (r) => r.returned_orders },
@@ -1043,13 +1046,13 @@ export function ReturnsPage({ p, arg, setArg, openCustomer, onReason }) {
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 w-full items-start">
               {scope?.by !== 'customer' && s.customers.length > 0 && (
                 <AppleCard title="مشتریان با بیشترین برگشتی" subtitle="۱۵ مشتری برتر بر پایه مبلغ برگشتی">
-                  <Table name="برگشتی-مشتریان" rows={s.customers} onRow={openCustomer ? (x) => x.code && openCustomer(x.code) : undefined}
+                  <Table name="برگشتی-مشتریان" rows={s.customers} rowClassName={(r) => podiumClass(s.customers.indexOf(r))} onRow={openCustomer ? (x) => x.code && openCustomer(x.code) : undefined}
                     columns={aggCols({ label: 'مشتری', render: (x) => `${x.code} · ${x.name ?? ''}`, value: (x) => `${x.code} ${x.name ?? ''}` })} />
                 </AppleCard>
               )}
               {scope?.by !== 'visitor' && s.visitors.length > 0 && (
                 <AppleCard title="ویزیتورهای دارای برگشتی" subtitle="۱۵ ویزیتور برتر بر پایه مبلغ برگشتی">
-                  <Table name="برگشتی-ویزیتورها" rows={s.visitors} columns={aggCols({ label: 'ویزیتور', render: (x) => x.visitor, value: (x) => String(x.visitor) })} />
+                  <Table name="برگشتی-ویزیتورها" rows={s.visitors} rowClassName={(r) => podiumClass(s.visitors.indexOf(r))} columns={aggCols({ label: 'ویزیتور', render: (x) => x.visitor, value: (x) => String(x.visitor) })} />
                 </AppleCard>
               )}
             </div>

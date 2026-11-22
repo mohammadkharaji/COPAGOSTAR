@@ -192,7 +192,7 @@ def _metrics(row) -> dict:
     }
 
 
-from .query_helpers import _con, _core, DIMS, _dims, _range, BREAKDOWN_BY, SALES_ONLY
+from .query_helpers import _con, _core, DIMS, _dims, _range, BREAKDOWN_BY, SALES_ONLY, CARTON_JOIN, CARTON_EXPR
 
 
 @app.get("/api/health")
@@ -479,6 +479,28 @@ def breakdown(request: Request, by: str, core: str = DEFAULT_CORE, start: str | 
     return out
 
 
+@app.get("/api/branch-offices")
+def branch_offices(request: Request, core: str = DEFAULT_CORE, start: str | None = None, end: str | None = None):
+    """Per-branch office (دفتر) totals: account_class is the office a sale is booked under, so a branch like تهران
+    splits into غرب/شرق/جنوب/حومه offices. Branches with one office report that one row."""
+    name = _core(core)
+    rng, args = _range(start, end)
+    dim, dargs = _dims(request)
+    con = _con()
+    try:
+        rows = con.execute(
+            f"""SELECT branch, COALESCE(NULLIF(account_class, ''), 'بدون دفتر'), {METRICS_SQL}
+                FROM fact_sales WHERE core=? AND branch IS NOT NULL{rng}{dim}
+                GROUP BY 1, 2 ORDER BY 1, 3 DESC""",
+            [*PROMO_KALA_SOURCES, name, *args, *dargs]).fetchall()
+    finally:
+        con.close()
+    offices: dict[str, list] = {}
+    for r in rows:
+        offices.setdefault(r[0], []).append({"office": r[1], **_metrics(r[2:11])})
+    return [{"branch": b, "office_count": len(v), "offices": v} for b, v in offices.items()]
+
+
 @app.get("/api/quantity-monthly")
 def quantity_monthly(request: Request, core: str = DEFAULT_CORE, product: str | None = None,
                      main_group: str | None = None, sub_group: str | None = None):
@@ -495,8 +517,10 @@ def quantity_monthly(request: Request, core: str = DEFAULT_CORE, product: str | 
     con = _con()
     try:
         rows = con.execute(
-            f"""SELECT year_month, SUM(qty) FILTER (WHERE NOT is_promo), SUM(rial_vat) FILTER (WHERE NOT is_promo)
-                FROM fact_sales WHERE core=? AND year_month IS NOT NULL{extra}{dim}
+            f"""SELECT year_month, SUM(qty) FILTER (WHERE NOT is_promo), SUM(rial_vat) FILTER (WHERE NOT is_promo),
+                       {CARTON_EXPR.format(cond="NOT is_promo")}
+                FROM fact_sales {CARTON_JOIN}
+                WHERE core=? AND year_month IS NOT NULL{extra}{dim}
                 GROUP BY 1 ORDER BY 1""",
             [name, *eargs, *dargs]).fetchall()
     finally:
@@ -505,7 +529,7 @@ def quantity_monthly(request: Request, core: str = DEFAULT_CORE, product: str | 
     for i, r in enumerate(rows):
         prev = out[-1]["net_qty"] if out else None
         q = r[1] or 0
-        out.append({"month": r[0], "net_qty": q, "net_rial": r[2] or 0,
+        out.append({"month": r[0], "net_qty": q, "net_rial": r[2] or 0, "net_cartons": round(r[3], 1),
                     "change_percent": ((q - prev) / prev) if prev else None})
     return out
 
@@ -536,7 +560,8 @@ def quantity_split(request: Request, core: str = DEFAULT_CORE, main_group: str |
 @app.get("/api/quantity")
 def quantity(request: Request, core: str = DEFAULT_CORE, start: str | None = None, end: str | None = None,
              limit: int = Query(20, ge=1, le=200)):
-    """Net quantity per product: sales rows minus return rows, promotion rows excluded."""
+    """Net quantity per product: sales rows minus return rows, promotion rows excluded. `net_cartons` divides by the
+    product's Product[تعداد در کارتن] (dim_product.cartons_per_unit); null when the factor is unknown."""
     name = _core(core)
     rng, args = _range(start, end)
     dim, dargs = _dims(request)
@@ -544,14 +569,18 @@ def quantity(request: Request, core: str = DEFAULT_CORE, start: str | None = Non
     try:
         rows = con.execute(
             f"""SELECT product_name, SUM(qty) FILTER (WHERE NOT is_promo) AS net_qty,
-                       SUM(rial_vat) FILTER (WHERE NOT is_promo) AS net_rial, COUNT(DISTINCT invoice_code) AS invoices
-                FROM fact_sales WHERE core=? AND product_name IS NOT NULL{rng}{dim}
+                       SUM(rial_vat) FILTER (WHERE NOT is_promo) AS net_rial, COUNT(DISTINCT invoice_code) AS invoices,
+                       MAX(TRY_CAST(pc.cartons_per_unit AS DOUBLE)) AS per_carton
+                FROM fact_sales {CARTON_JOIN}
+                WHERE core=? AND product_name IS NOT NULL{rng}{dim}
                 GROUP BY 1 HAVING net_qty > 0 ORDER BY net_qty DESC LIMIT {limit}""",
             [name, *args, *dargs]).fetchall()
     finally:
         con.close()
     return [{"product": r[0], "net_qty": r[1], "net_rial": r[2], "invoices": r[3],
-             "rial_per_unit": (r[2] / r[1]) if r[1] else 0} for r in rows]
+             "rial_per_unit": (r[2] / r[1]) if r[1] else 0,
+             "per_carton": r[4] or None, "net_cartons": round(r[1] / r[4], 1) if r[1] and r[4] else None}
+            for r in rows]
 
 
 @app.get("/api/pareto")

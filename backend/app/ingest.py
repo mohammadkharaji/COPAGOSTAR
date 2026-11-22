@@ -13,7 +13,7 @@ from duckdb import CatalogException
 from .config import CORES, RAW_DIR
 from .db import connect
 from .normalize import normalize_text
-from .schema import (COLUMN_MAP, NUMERIC, PRODUCT_DIM_COLS, PRODUCT_DIMS, PRODUCT_FILE, PRODUCT_MAP, RETURN_COLS,
+from .schema import (COLUMN_MAP, NUMERIC, PRODUCT_DIM_COLS, PRODUCT_DIMS, PRODUCT_FILE, PRODUCT_MAP, PRODUCT_OPTIONAL, RETURN_COLS,
                      RETURN_GLOB, RETURN_NUMERIC, RETURN_TEXT, TARGET_COLS, TARGET_GLOB, TEXT)
 
 FACT_DDL = (
@@ -136,10 +136,11 @@ def ingest_product(con, path: Path) -> dict:
         return {"file": path.name, "status": "skipped", "rows": 0}
     header, sep, body = path.read_text(encoding="utf-8").partition("\x1e")
     cols = header.split("\x1f")
-    missing = [c for c in PRODUCT_MAP if c not in cols]
+    # The carton factor is optional: an older extract without it still loads, with cartons left unknown.
+    missing = [c for c in PRODUCT_MAP if c not in cols and c not in PRODUCT_OPTIONAL]
     if not sep or missing:
         raise ValueError(f"{path.name}: truncated extract or missing expected columns {missing}")
-    idx = {PRODUCT_MAP[c]: cols.index(c) for c in PRODUCT_MAP}
+    idx = {PRODUCT_MAP[c]: cols.index(c) for c in PRODUCT_MAP if c in cols}
     seen = {}
     for line in body.split("\x1e"):
         if not line:
@@ -152,7 +153,7 @@ def ingest_product(con, path: Path) -> dict:
             row = {c: normalize_text(vals[idx[c]]) or "" for c in idx if c != "unique_product_code"}
             combo = f"{row['brand']} {row['product_type']}".strip()
             row["sub_group"] = combo or row["sub_group"]  # fall back to ProductCategory when brand and type are both empty
-            seen[code] = [code, *(row[c] for c in PRODUCT_DIM_COLS)]
+            seen[code] = [code, *(row.get(c, "") for c in PRODUCT_DIM_COLS)]
     with tempfile.NamedTemporaryFile("w", suffix=".csv", delete=False, newline="", encoding="utf-8") as tmp:
         csv.writer(tmp).writerows(seen.values())
         tmp_name = tmp.name
