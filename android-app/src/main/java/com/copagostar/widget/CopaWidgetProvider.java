@@ -9,6 +9,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.Uri;
 import android.widget.RemoteViews;
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.BufferedReader;
@@ -108,8 +109,9 @@ public class CopaWidgetProvider extends AppWidgetProvider {
             if (json.has("available") && !json.optBoolean("available")) {
                 views.setTextViewText(R.id.txt_title, "نبض فروش");
                 views.setTextViewText(R.id.txt_amount, json.optString("reason", "داده موجود نیست"));
-                views.setTextViewText(R.id.txt_trend, "—");
-                views.setTextViewText(R.id.txt_footer, toFaDigits(timeNow));
+                views.setTextViewText(R.id.txt_chips, "—");
+                views.setTextViewText(R.id.txt_date, toFaDigits(timeNow));
+                bindPodium(views, null);
                 bindIntents(context, views);
                 push(context, views);
                 return;
@@ -130,24 +132,46 @@ public class CopaWidgetProvider extends AppWidgetProvider {
             views.setTextViewText(R.id.txt_title, "فروش محقق‌شده");
             views.setTextViewText(R.id.txt_amount, amountText);
 
+            String trendText;
             if (!Double.isNaN(targetPct)) {
                 double diff = targetPct - 100.0;
-                String trendText = (diff < 0 ? "↓ " : "↑ ") + toFaDigits(String.format(Locale.US, "%.0f", Math.abs(diff))) + "٪" + (diff < 0 ? "-" : "+");
-                views.setTextViewText(R.id.txt_trend, trendText);
-                views.setTextColor(R.id.txt_trend, diff < 0 ? 0xFFFB7185 : 0xFF34D399);
+                trendText = (diff < 0 ? "↓ " : "↑ ") + toFaDigits(String.format(Locale.US, "%.0f", Math.abs(diff))) + "٪" + (diff < 0 ? "-" : "+");
             } else {
-                views.setTextViewText(R.id.txt_trend, "—");
+                trendText = "—";
             }
 
-            String footerText = "تحقق: " + (Double.isNaN(targetPct) ? "—" : toFaDigits(String.format(Locale.US, "%.0f", targetPct)) + "٪")
-                    + "   |   " + toFaCurrency(activeCust) + " خریدار"
-                    + (workingDays > 0 ? "   |   " + toFaDigits(String.valueOf(elapsedDays)) + " از " + toFaDigits(String.valueOf(workingDays)) + " روز" : "");
-            views.setTextViewText(R.id.txt_footer, footerText);
+            String chips = "تحقق: " + (Double.isNaN(targetPct) ? "—" : toFaDigits(String.format(Locale.US, "%.0f", targetPct)) + "٪")
+                    + "  ·  " + toFaCurrency(activeCust) + " خریدار"
+                    + (workingDays > 0 ? "  ·  " + toFaDigits(String.valueOf(elapsedDays)) + " از " + toFaDigits(String.valueOf(workingDays)) + " روز" : "");
+            views.setTextViewText(R.id.txt_chips, chips);
+
+            bindPodium(views, json.optJSONArray("top_branches"));
 
             bindIntents(context, views);
             push(context, views);
         } catch (Exception ignored) {
             showError(context, "پاسخ نامعتبر از سرور");
+        }
+    }
+
+    /** Renders up to three branches as "1 شهر — ۹۸٪ · ۱۲ میلیارد" lines, blanking unused rows. */
+    private static void bindPodium(RemoteViews views, JSONArray branches) {
+        int[] rows = {R.id.txt_branch_1, R.id.txt_branch_2, R.id.txt_branch_3};
+        for (int i = 0; i < rows.length; i++) {
+            String text = "—";
+            if (branches != null && i < branches.length()) {
+                JSONObject b = branches.optJSONObject(i);
+                if (b != null) {
+                    String name = b.optString("name", "");
+                    double pct = b.optDouble("achieved_pct", Double.NaN);
+                    double rial = b.optDouble("actual_rial", 0);
+                    String amount = toFaDigits(String.valueOf(Math.round(rial / 1e9))) + " میلیارد";
+                    text = toFaDigits(String.valueOf(i + 1)) + ". " + name
+                            + (Double.isNaN(pct) ? "" : " — " + toFaDigits(String.format(Locale.US, "%.0f", pct)) + "٪")
+                            + " · " + amount;
+                }
+            }
+            views.setTextViewText(rows[i], text);
         }
     }
 
@@ -159,9 +183,8 @@ public class CopaWidgetProvider extends AppWidgetProvider {
             views.setTextViewText(R.id.txt_date, toFaDigits(timeNow));
             views.setTextViewText(R.id.txt_title, "نبض فروش");
             views.setTextViewText(R.id.txt_amount, message);
-            views.setTextViewText(R.id.txt_trend, "—");
-            views.setTextColor(R.id.txt_trend, 0xFF94A3B8);
-            views.setTextViewText(R.id.txt_footer, "برای اصلاح، برنامه Copa را باز کنید");
+            views.setTextViewText(R.id.txt_chips, "برای اصلاح، برنامه Copa را باز کنید");
+            bindPodium(views, null);
             bindIntents(context, views);
             push(context, views);
         } catch (Exception ignored) {}

@@ -14,7 +14,7 @@ from datetime import datetime, timedelta
 from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
-from . import auth, rbac
+from . import auth, rbac, widget_tokens
 from .config import CORES, DB_PATH
 from .db import connect as connect_sales
 
@@ -440,6 +440,41 @@ def revoke_session(sid: str, request: Request):
         rbac.audit_row(con, _actor(), "session.revoke", "user", row["username"],
                        {"device": row["device"], "ip": row["ip"]}, _ip(request))
     return {"ok": True}
+
+
+# ---------- widget tokens ----------
+
+class WidgetBlockBody(BaseModel):
+    username: str = Field(min_length=1, max_length=64)
+    blocked: bool = True
+
+
+@router.get("/widget-tokens")
+def widget_tokens_list():
+    """Every issued widget credential with the device using it. Admin-only (router middleware)."""
+    return widget_tokens.listing()
+
+
+@router.post("/widget-tokens/{token_id}/revoke")
+def widget_token_revoke(token_id: str, request: Request):
+    if len(token_id) < 8:
+        raise HTTPException(400, "شناسه توکن نامعتبر است")
+    with _Tx() as con:
+        owner = widget_tokens.revoke_digest(token_id)
+        if owner is None:
+            raise HTTPException(404, "توکن یافت نشد")
+        rbac.audit_row(con, _actor(), "widget_token.revoke", "user", owner, {"token": token_id}, _ip(request))
+    return {"ok": True}
+
+
+@router.post("/widget-tokens/block")
+def widget_token_block(body: WidgetBlockBody, request: Request):
+    """Close (or reopen) issuing widget tokens for one account."""
+    with _Tx() as con:
+        widget_tokens.set_blocked(body.username, body.blocked, _actor())
+        rbac.audit_row(con, _actor(), "widget_token.block" if body.blocked else "widget_token.unblock",
+                       "user", body.username, {}, _ip(request))
+    return {"ok": True, "blocked": body.blocked}
 
 
 # ---------- audit ----------

@@ -5,26 +5,24 @@
     android:layout_height="match_parent"
     android:orientation="vertical"
     android:background="@drawable/widget_bg"
-    android:padding="16dp">
+    android:padding="14dp">
 
-    <!-- Top Row: Refresh (Left) and Brand (Right) -->
+    <!-- Header: brand badge + name (right), refresh (left) -->
     <RelativeLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content">
 
-        <!-- Refresh Button on Left -->
         <ImageView
             android:id="@+id/btn_refresh"
-            android:layout_width="32dp"
-            android:layout_height="32dp"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
             android:layout_alignParentLeft="true"
             android:layout_alignParentStart="true"
             android:layout_centerVertical="true"
-            android:padding="4dp"
+            android:padding="5dp"
             android:src="@drawable/ic_refresh"
-            android:contentDescription="بروزرسانی" />
+            android:contentDescription="@string/action_refresh" />
 
-        <!-- Brand Name & Gold Badge on Right -->
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -40,16 +38,15 @@
                 android:layout_height="wrap_content"
                 android:text="@string/brand_name"
                 android:textColor="#FFFFFF"
-                android:textSize="14sp"
+                android:textSize="13sp"
                 android:textStyle="bold"
-                android:layout_marginRight="6dp"
                 android:layout_marginEnd="6dp" />
 
             <TextView
-                android:layout_width="22dp"
-                android:layout_height="22dp"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
                 android:background="@drawable/gold_badge"
-                android:text="KG"
+                android:text="@string/brand_badge"
                 android:textColor="#0F172A"
                 android:textSize="10sp"
                 android:textStyle="bold"
@@ -57,69 +54,98 @@
         </LinearLayout>
     </RelativeLayout>
 
-    <!-- Timestamp Row (Right-aligned) -->
-    <TextView
-        android:id="@+id/txt_date"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="@string/default_date"
-        android:textColor="#93C5FD"
-        android:textSize="11sp"
-        android:gravity="right|end"
-        android:layout_marginTop="2dp" />
-
-    <!-- Metric Title -->
+    <!-- Metric label + timestamp -->
     <TextView
         android:id="@+id/txt_title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="@string/sales_title"
-        android:textColor="#E2E8F0"
-        android:textSize="12sp"
+        android:textColor="#B9C7E6"
+        android:textSize="11sp"
         android:gravity="right|end"
-        android:layout_marginTop="2dp" />
+        android:layout_marginTop="8dp" />
 
-    <!-- Trend Badge -->
-    <TextView
-        android:id="@+id/txt_trend"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="@string/default_trend"
-        android:textColor="#FB7185"
-        android:textSize="12sp"
-        android:textStyle="bold"
-        android:gravity="right|end"
-        android:layout_marginTop="1dp" />
-
-    <!-- Hero Amount -->
+    <!-- Hero amount (big) -->
     <TextView
         android:id="@+id/txt_amount"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="@string/default_price"
         android:textColor="#FFFFFF"
-        android:textSize="22sp"
+        android:textSize="24sp"
         android:textStyle="bold"
         android:gravity="right|end"
-        android:layout_marginTop="2dp"
-        android:layout_marginBottom="6dp" />
+        android:layout_marginTop="1dp" />
 
-    <!-- Divider Line (Using ImageView to comply with RemoteViews) -->
+    <!-- Chips: target %, customers, working days, timestamp -->
+    <TextView
+        android:id="@+id/txt_chips"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/default_chips"
+        android:textColor="#A8C4F2"
+        android:textSize="10sp"
+        android:gravity="right|end"
+        android:layout_marginTop="3dp" />
+
+    <TextView
+        android:id="@+id/txt_date"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/default_date"
+        android:textColor="#7FA8E8"
+        android:textSize="10sp"
+        android:gravity="right|end"
+        android:layout_marginTop="1dp" />
+
+    <!-- Divider -->
     <ImageView
         android:layout_width="match_parent"
         android:layout_height="1dp"
-        android:background="#26FFFFFF"
+        android:background="#33FFFFFF"
+        android:layout_marginTop="8dp"
         android:layout_marginBottom="6dp"
-        android:contentDescription="خط جداکننده" />
+        android:contentDescription="@string/divider" />
 
-    <!-- Micro Stats Footer -->
+    <!-- Top-3 branches podium -->
     <TextView
-        android:id="@+id/txt_footer"
+        android:id="@+id/txt_podium_title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="@string/default_footer"
-        android:textColor="#CBD5E1"
+        android:text="@string/podium_title"
+        android:textColor="#FCD34D"
         android:textSize="10sp"
-        android:gravity="center" />
+        android:textStyle="bold"
+        android:gravity="right|end"
+        android:layout_marginBottom="3dp" />
+
+    <TextView
+        android:id="@+id/txt_branch_1"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/default_branch"
+        android:textColor="#FFFFFF"
+        android:textSize="11sp"
+        android:gravity="right|end"
+        android:layout_marginBottom="2dp" />
+
+    <TextView
+        android:id="@+id/txt_branch_2"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/default_branch"
+        android:textColor="#E2E8F0"
+        android:textSize="11sp"
+        android:gravity="right|end"
+        android:layout_marginBottom="2dp" />
+
+    <TextView
+        android:id="@+id/txt_branch_3"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/default_branch"
+        android:textColor="#CBD5E1"
+        android:textSize="11sp"
+        android:gravity="right|end" />
 
 </LinearLayout>

@@ -11,20 +11,32 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from fastapi import APIRouter, HTTPException, Request
 
-from . import bi_sync_service, club, club_ladder_report, club_store, rbac, widget_tokens
+from . import auth, bi_sync_service, club, club_ladder_report, club_store, rbac, widget_tokens
 from .jalali import format_jdate
 
 router = APIRouter(prefix="/api/mobile")
 
 
+def _client_ip(request: Request) -> str:
+    forwarded = request.headers.get("x-forwarded-for", "")
+    return (forwarded.split(",")[0].strip() if forwarded else "") or (request.client.host if request.client else "")
+
+
 @router.post("/widget-token")
-def issue_widget_token():
-    return widget_tokens.issue(rbac.require())
+def issue_widget_token(request: Request):
+    p = rbac.require()
+    device = auth.device_of(request.headers.get("user-agent"))
+    result = widget_tokens.issue(p, device=device, ip=_client_ip(request))
+    if result.get("error") == "blocked":
+        raise HTTPException(403, "صدور توکن ویجت برای این حساب توسط مدیر بسته شده است")
+    return result
 
 
 @router.delete("/widget-token")
-def revoke_widget_token():
-    widget_tokens.revoke(rbac.require().user)
+def revoke_widget_token(request: Request):
+    p = rbac.require()
+    device = auth.device_of(request.headers.get("user-agent"))
+    widget_tokens.revoke(p.user, device=device)
     return {"revoked": True}
 
 
@@ -170,6 +182,18 @@ def _pulse(request: Request | None = None, core: str | None = None, month: str |
     if not report.get("available"):
         return {**report, "role_view": "executive"}
     summary = report["summary"]
+    # Top branches by actual sales for the same month/filters, so the widget can show a podium.
+    top_branches = []
+    try:
+        by_branch = target.build_report(selected_core, month, by="branch",
+                                        filters=target._filters(request) if request else {})
+        if by_branch.get("available"):
+            ranked = [r for r in by_branch.get("rows", []) if not r.get("synthetic") and r.get("actual_rial")]
+            for r in sorted(ranked, key=lambda x: -x["actual_rial"])[:3]:
+                top_branches.append({"name": r["label"], "actual_rial": r["actual_rial"],
+                                     "achieved_pct": (r["achieved_pct"] * 100) if r.get("achieved_pct") is not None else None})
+    except Exception:
+        top_branches = []
     return {
         "role_view": "executive", "available": True,
         "core": selected_core, "month": report["month"], "jalali_month": report["jalali_month"],
@@ -182,4 +206,5 @@ def _pulse(request: Request | None = None, core: str | None = None, month: str |
         "eom_forecast_rial": summary["projected_rial"],
         "active_customers_count": report["active_customers_count"],
         "working_days": report["working_days"], "elapsed_working_days": report["elapsed_working_days"],
+        "top_branches": top_branches,
     }

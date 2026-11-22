@@ -9,6 +9,12 @@
     <string name="default_trend">—</string>
     <string name="default_date">در انتظار اتصال…</string>
     <string name="default_footer">توکن ویجت را در برنامه ثبت کنید</string>
+    <string name="default_chips">—</string>
+    <string name="default_branch">—</string>
+    <string name="podium_title">سه شعبهٔ برتر</string>
+    <string name="action_refresh">بروزرسانی</string>
+    <string name="divider">خط جداکننده</string>
+    <string name="brand_badge">KG</string>
     <string name="hint_title">توکن ویجت</string>
     <string name="hint_save">ثبت و به‌روزرسانی</string>
     <string name="hint_placeholder">توکن را از داشبورد وب، بخش ویجت بسازید و اینجا بچسبانید</string>

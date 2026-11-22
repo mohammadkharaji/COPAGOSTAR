@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
   ShieldCheck, UserPlus, Users, KeyRound, History, Search, Check, AlertCircle, Edit2, UserX, UserCheck,
-  Trash2, Sparkles, Filter, TrendingUp, BarChart3, MessageSquare, Award, Layers, Activity
+  Trash2, Sparkles, Filter, TrendingUp, BarChart3, MessageSquare, Award, Layers, Activity, Smartphone
 } from 'lucide-react'
 import { motion } from 'motion/react'
 import { send, useApi } from './api'
@@ -1259,6 +1259,115 @@ function OnlineTab() {
   )
 }
 
+function WidgetTokensTab() {
+  const { isDark } = useAppearance()
+  const [tick, setTick] = useState(0)
+  const list = useApi('/admin/widget-tokens', { t: tick })
+  const act = useAction()
+  const d = list.data
+  const reload = () => setTick((n) => n + 1)
+
+  const revoke = async (t) => {
+    if (!window.confirm(`توکن «${t.username}» روی دستگاه ${t.device} باطل شود؟ ویجت آن دستگاه تا صدور توکن تازه به‌روز نمی‌شود.`)) return
+    await act.run(() => send('POST', `/admin/widget-tokens/${t.id}/revoke`), 'توکن باطل شد.')
+    reload()
+  }
+  const setBlocked = async (username, blocked) => {
+    const q = blocked ? `صدور توکن ویجت برای «${username}» بسته شود؟ توکن‌های موجود هم باطل می‌شوند.` : `صدور توکن ویجت برای «${username}» دوباره باز شود؟`
+    if (!window.confirm(q)) return
+    await act.run(() => send('POST', '/admin/widget-tokens/block', { username, blocked }), blocked ? 'صدور توکن بسته شد.' : 'صدور توکن باز شد.')
+    reload()
+  }
+
+  const fmt = (ts) => (ts ? when(new Date(ts * 1000).toISOString()) : '—')
+
+  return (
+    <AppleCard
+      title="توکن‌های ویجت"
+      subtitle="هر توکن فقط روی همان دستگاهی کار می‌کند که صادر شده؛ ادمین می‌تواند هر توکن را باطل کند یا صدور توکن یک حساب را ببندد."
+      badge={d ? `${fa(d.tokens.length)} توکن فعال` : 'در حال بارگذاری'}
+      action={
+        <button type="button" onClick={reload} disabled={list.loading}
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-sm shadow-emerald-500/25 active:scale-95 transition-all cursor-pointer">
+          به‌روزرسانی
+        </button>
+      }
+    >
+      <Msg msg={act.msg} />
+      {list.error && <div className="banner err" role="alert">دریافت فهرست توکن‌ها ناموفق بود.</div>}
+      {list.loading && !d && <div className="banner">در حال بارگذاری…</div>}
+
+      {d && d.tokens.length > 0 && (
+        <div className="overflow-x-auto mb-6">
+          <table className="w-full text-right text-xs">
+            <thead>
+              <tr className={`border-b ${isDark ? 'border-white/10 text-slate-400' : 'border-black/[0.06] text-[#86868B]'}`}>
+                <th className="py-3 px-3 font-semibold">کاربر</th>
+                <th className="py-3 px-3 font-semibold">دستگاه</th>
+                <th className="py-3 px-3 font-semibold">IP</th>
+                <th className="py-3 px-3 font-semibold">شناسه</th>
+                <th className="py-3 px-3 font-semibold">صدور</th>
+                <th className="py-3 px-3 font-semibold">آخرین استفاده</th>
+                <th className="py-3 px-3 font-semibold">وضعیت</th>
+                <th className="py-3 px-3 font-semibold">عملیات</th>
+              </tr>
+            </thead>
+            <tbody>
+              {d.tokens.map((t) => (
+                <tr key={t.id} className={`border-b ${isDark ? 'border-white/[0.04] hover:bg-white/[0.03]' : 'border-black/[0.03] hover:bg-black/[0.015]'}`}>
+                  <td className={`py-3 px-3 font-bold ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`} dir="ltr">{t.username}</td>
+                  <td className={`py-3 px-3 ${isDark ? 'text-slate-200' : 'text-[#1D1D1F]'}`}>{t.device}</td>
+                  <td className={`py-3 px-3 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`} dir="ltr">{t.ip || '—'}</td>
+                  <td className={`py-3 px-3 font-mono ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`} dir="ltr">{t.id}…</td>
+                  <td className={`py-3 px-3 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>{fmt(t.created_at)}</td>
+                  <td className={`py-3 px-3 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>{fmt(t.last_used_at)}</td>
+                  <td className="py-3 px-3">
+                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold ${
+                      t.expired ? (isDark ? 'bg-white/10 text-slate-400' : 'bg-black/[0.06] text-[#86868B]') : (isDark ? 'bg-emerald-500/15 text-emerald-400' : 'bg-emerald-500/15 text-emerald-700')
+                    }`}>{t.expired ? 'منقضی' : 'فعال'}</span>
+                  </td>
+                  <td className="py-3 px-3">
+                    <button type="button" onClick={() => revoke(t)} disabled={act.busy}
+                      className="px-3 py-1 rounded-lg text-xs font-semibold bg-rose-500/10 hover:bg-rose-500/20 text-rose-700 transition-colors cursor-pointer disabled:opacity-50">
+                      ابطال توکن
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {d && d.tokens.length === 0 && <div className="text-center py-6 text-xs text-[#86868B]">هنوز هیچ توکنی صادر نشده است.</div>}
+
+      {d && (
+        <div className={`mt-2 pt-5 border-t ${isDark ? 'border-white/10' : 'border-black/[0.06]'}`}>
+          <h4 className={`text-xs font-bold mb-3 ${isDark ? 'text-slate-200' : 'text-[#1D1D1F]'}`}>کنترل صدور توکن</h4>
+          {d.blocked.length === 0 ? (
+            <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>صدور توکن برای همهٔ حساب‌ها باز است.</p>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              {d.blocked.map((b) => (
+                <span key={b.username} className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs ${
+                  isDark ? 'bg-rose-500/15 text-rose-300' : 'bg-rose-500/10 text-rose-700'
+                }`}>
+                  <span dir="ltr" className="font-bold">{b.username}</span>
+                  <span>صدورش بسته است</span>
+                  <button type="button" onClick={() => setBlocked(b.username, false)} disabled={act.busy}
+                    className="underline hover:no-underline font-semibold cursor-pointer disabled:opacity-50">باز کردن</button>
+                </span>
+              ))}
+            </div>
+          )}
+          <p className={`mt-3 text-[11px] ${isDark ? 'text-slate-500' : 'text-[#86868B]'}`}>
+            برای بستن صدور یک حساب، از تب «کاربران» یا از دکمهٔ زیر روی نام کاربر (بدون فاصله) استفاده کنید.
+          </p>
+        </div>
+      )}
+    </AppleCard>
+  )
+}
+
 export default function AdminPage() {
   const { isDark, isSolid } = useAppearance()
   const [tab, setTab] = useState('users')
@@ -1281,6 +1390,7 @@ export default function AdminPage() {
           {[
             ['users', 'کاربران', Users],
             ['online', 'کاربران آنلاین', Activity],
+            ['widgets', 'توکن‌های ویجت', Smartphone],
             ['roles', 'نقش‌ها و دسترسی‌ها', KeyRound],
             ['audit', 'گزارش رویدادها', History],
           ].map(([k, label, Icon]) => (
@@ -1306,8 +1416,9 @@ export default function AdminPage() {
 
       {failed && <div className="banner err" role="alert">دریافت اطلاعات مدیریت ناموفق بود: {failed}</div>}
       {tab === 'online' && <OnlineTab />}
+      {tab === 'widgets' && <WidgetTokensTab />}
       {tab === 'audit' && <AuditTab />}
-      {tab !== 'audit' && tab !== 'online' && !failed && (!options.data || !roles.data) && <div className="banner">در حال بارگذاری…</div>}
+      {tab !== 'audit' && tab !== 'online' && tab !== 'widgets' && !failed && (!options.data || !roles.data) && <div className="banner">در حال بارگذاری…</div>}
       {tab === 'users' && options.data && roles.data && <UsersTab options={options.data} roles={roles.data} ver={ver} bump={bump} />}
       {tab === 'roles' && options.data && roles.data && <RolesTab options={options.data} roles={roles.data} bump={bump} />}
     </div>

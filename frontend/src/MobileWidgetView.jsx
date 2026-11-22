@@ -176,6 +176,8 @@ export default function MobileWidgetView({ principal, core, month = '', filters,
   const [guideTab, setGuideTab] = useState('android') // 'android' | 'ios'
   const [widgetToken, setWidgetToken] = useState(null)
   const [tokenBusy, setTokenBusy] = useState(false)
+  const [tokenCopied, setTokenCopied] = useState(false)
+  const [tokenMsg, setTokenMsg] = useState('')
   
   // Customization & Style Settings
   const [widgetTheme, setWidgetTheme] = useState('mili-blue') // 'mili-blue' | 'dark-glass' | 'emerald'
@@ -197,13 +199,29 @@ export default function MobileWidgetView({ principal, core, month = '', filters,
   const manageToken = async (method) => {
     setTokenBusy(true)
     setWidgetToken(null)
+    setTokenMsg('')
     try {
       const response = await fetch('/api/mobile/widget-token', { method, credentials: 'same-origin', cache: 'no-store' })
-      if (!response.ok) throw new Error('عملیات توکن انجام نشد')
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({}))
+        throw new Error(body.detail || 'عملیات توکن انجام نشد')
+      }
       const result = await response.json()
       setWidgetToken(result.token || null)
+      setTokenMsg(method === 'POST' ? 'توکن ساخته شد؛ آن را کپی و در برنامهٔ ویجت ثبت کنید.' : 'توکن این دستگاه باطل شد.')
     } catch (err) { setError(err.message) }
     finally { setTokenBusy(false) }
+  }
+
+  const copyToken = async () => {
+    if (!widgetToken) return
+    try {
+      await navigator.clipboard.writeText(widgetToken)
+      setTokenCopied(true)
+      setTimeout(() => setTokenCopied(false), 2500)
+    } catch {
+      setError('کپی انجام نشد؛ توکن را دستی انتخاب کنید')
+    }
   }
 
   const loadData = useCallback(async () => {
@@ -274,9 +292,9 @@ export default function MobileWidgetView({ principal, core, month = '', filters,
 
   // Theme styling tokens
   const containerClass = useMemo(() => {
-    if (isDark) return 'bg-[#060911] text-slate-100 min-h-screen'
-    if (isSolid) return 'bg-[#EEF2F6] text-slate-900 min-h-screen'
-    return 'bg-[#F4F6F9] text-slate-900 min-h-screen'
+    if (isDark) return 'bg-[#060911] text-slate-100 min-h-screen w-full'
+    if (isSolid) return 'bg-[#EEF2F6] text-slate-900 min-h-screen w-full'
+    return 'bg-[#F4F6F9] text-slate-900 min-h-screen w-full'
   }, [isDark, isSolid])
 
   const glassCard = useMemo(() => {
@@ -335,40 +353,40 @@ export default function MobileWidgetView({ principal, core, month = '', filters,
   }, [isVisitor, data])
 
   return (
-    <div className={containerClass} dir="rtl" style={{ fontFamily: "'Vazirmatn', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" }}>
-      <div className="max-w-md mx-auto px-4 py-4 flex flex-col min-h-screen">
-        
+    <div className={`${containerClass} overflow-x-hidden`} dir="rtl" style={{ fontFamily: "'Vazirmatn', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" }}>
+      <div className="max-w-md w-full mx-auto px-4 py-4 flex flex-col min-h-screen overflow-x-hidden">
+
         {/* Top Header & Settings Bar */}
-        <header className={`flex items-center justify-between p-3.5 rounded-2xl mb-4 ${glassCard}`}>
-          <div className="flex items-center gap-2.5">
+        <header className={`flex items-center justify-between gap-2 p-3.5 rounded-2xl mb-4 ${glassCard}`}>
+          <div className="flex items-center gap-2.5 min-w-0">
             <button
               onClick={() => onNavigate?.('overview')}
               title="بازگشت به داشبورد"
               aria-label="بازگشت به داشبورد"
-              className="p-2 -mr-1 rounded-xl text-slate-500 dark:text-slate-400 hover:bg-black/5 dark:hover:bg-white/5 transition-all"
+              className="p-2 -mr-1 rounded-xl text-slate-500 dark:text-slate-400 hover:bg-black/5 dark:hover:bg-white/5 transition-all flex-none"
             >
               <ArrowLeft className="w-4 h-4" />
             </button>
-            <div className="relative">
+            <div className="relative flex-none">
               <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#0071E3] to-[#38BDF8] flex items-center justify-center text-white shadow-md shadow-[#0071E3]/25">
                 <Flame className="w-5 h-5" />
               </div>
               <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 bg-emerald-500 border-2 border-[#0B111E] rounded-full animate-pulse" />
             </div>
-            <div>
+            <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <h1 className="text-sm font-black tracking-tight leading-tight whitespace-nowrap">نبض فروش کوپا گستر</h1>
-                <span className="text-[10px] px-1.5 py-0.5 rounded-md font-bold bg-[#0071E3]/15 text-[#0071E3] dark:text-[#38BDF8]">
+                <h1 className="text-sm font-black tracking-tight leading-tight truncate">نبض فروش کوپا گستر</h1>
+                <span className="text-[10px] px-1.5 py-0.5 rounded-md font-bold bg-[#0071E3]/15 text-[#0071E3] dark:text-[#38BDF8] flex-none">
                   همراه
                 </span>
               </div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium whitespace-nowrap">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium truncate">
                 {isVisitor ? 'کارنامه باشگاه قدرت فروش' : 'پایش لحظه‌ای تارگت و فروش'}
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1 flex-none">
             <button
               onClick={() => setMode(isDark ? 'light' : 'dark')}
               title={isDark ? 'حالت روشن' : 'حالت تاریک'}
@@ -390,21 +408,21 @@ export default function MobileWidgetView({ principal, core, month = '', filters,
         </header>
 
         {/* User Identity Chip */}
-        <div className="flex items-center justify-between px-2 mb-3">
-          <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-            <ShieldCheck className="w-3.5 h-3.5 text-[#0071E3]" />
-            <span>کاربر:</span>
-            <b className="text-slate-900 dark:text-slate-200">{principal?.display_name || principal?.user || 'مدیر'}</b>
+        <div className="flex items-center justify-between gap-2 px-2 mb-3 min-w-0">
+          <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 min-w-0">
+            <ShieldCheck className="w-3.5 h-3.5 text-[#0071E3] flex-none" />
+            <span className="flex-none">کاربر:</span>
+            <b className="text-slate-900 dark:text-slate-200 truncate">{principal?.display_name || principal?.user || 'مدیر'}</b>
             {isVisitor && (
-              <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-purple-500/15 text-purple-600 dark:text-purple-400 border border-purple-500/20">
+              <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-purple-500/15 text-purple-600 dark:text-purple-400 border border-purple-500/20 flex-none">
                 ویزیتور
               </span>
             )}
           </div>
           {data?.latest_bi_sync && (
-            <div className="flex items-center gap-1 text-[11px] text-emerald-600 dark:text-emerald-400 font-bold bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              <span>همگام‌سازی BI: {data.latest_bi_sync}</span>
+            <div className="flex items-center gap-1 text-[11px] text-emerald-600 dark:text-emerald-400 font-bold bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20 flex-none max-w-[55%]">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse flex-none" />
+              <span className="truncate">BI: {data.latest_bi_sync}</span>
             </div>
           )}
         </div>
@@ -623,6 +641,30 @@ export default function MobileWidgetView({ principal, core, month = '', filters,
                   </>
                 )}
               </div>
+
+              {/* Top-3 branches podium */}
+              {!isVisitor && Array.isArray(data.top_branches) && data.top_branches.length > 0 && (
+                <div className="mt-3 pt-3 border-t border-white/15">
+                  <div className="flex items-center gap-1.5 mb-2 text-[10px] font-bold text-white/60">
+                    <Trophy className="w-3 h-3 text-amber-300" />
+                    <span>سه شعبهٔ برتر</span>
+                  </div>
+                  <div className="space-y-1.5">
+                    {data.top_branches.slice(0, 3).map((b, i) => (
+                      <div key={b.name} className="flex items-center gap-2 text-[11px]">
+                        <span className={`w-4 h-4 rounded-md flex items-center justify-center font-black text-[9px] flex-none ${
+                          i === 0 ? 'bg-amber-400 text-slate-950' : i === 1 ? 'bg-slate-300 text-slate-800' : 'bg-amber-700 text-white'
+                        }`}>{fa(i + 1)}</span>
+                        <span className="flex-1 truncate font-semibold text-white/90">{b.name}</span>
+                        {b.achieved_pct != null && (
+                          <span className="text-emerald-300 font-bold tabular-nums" dir="ltr">{fa1(b.achieved_pct)}٪</span>
+                        )}
+                        <span className="text-white/70 tabular-nums" dir="ltr">{fa(Math.round(b.actual_rial / 1e9))} میلیارد</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Visitor Detail Cards (If Visitor role) */}
@@ -721,15 +763,7 @@ export default function MobileWidgetView({ principal, core, month = '', filters,
                           ۱
                         </span>
                         <p>
-                          در مرورگر کروم، منوی سه نقطه (⋮) را لمس کرده و گزینه <b>«افزودن به صفحه اصلی (Add to Home screen)»</b> یا <b>«نصب برنامه (Install app)»</b> را بزنید.
-                        </p>
-                      </div>
-                      <div className="flex items-start gap-2">
-                        <span className="w-5 h-5 rounded-full bg-[#0071E3]/15 text-[#0071E3] font-bold text-[10px] flex items-center justify-center flex-none mt-0.5">
-                          ۲
-                        </span>
-                        <p>
-                          برای ویجت بومی صفحه اصلی، برنامه <b>Copa - نبض فروش</b> را نصب کنید. توکن اختصاصی را از همین بخش بسازید، در برنامه ویجت بچسبانید و دکمهٔ ثبت را بزنید؛ ویجت با همین توکن اعداد را از سرور می‌خواند. اگر تنها به برنامه وب نیاز دارید، از منوی کروم گزینهٔ <b>افزودن به صفحه اصلی</b> هم کافی است.
+                          برنامهٔ <b>Copa - نبض فروش</b> را نصب کنید (دکمهٔ دانلود پایین). توکن اختصاصی را از همین بخش بسازید و <b>کپی</b> کنید، سپس در برنامه بچسبانید و دکمهٔ ثبت را بزنید.
                         </p>
                       </div>
                       <a
@@ -743,6 +777,54 @@ export default function MobileWidgetView({ principal, core, month = '', filters,
                       <p className="text-[10px] text-slate-400 text-center">
                         پس از نصب، ویجت «نبض فروش — کوپا گستر» در منوی ویجت‌های صفحه اصلی ظاهر می‌شود.
                       </p>
+
+                      <div className="flex items-start gap-2">
+                        <span className="w-5 h-5 rounded-full bg-[#0071E3]/15 text-[#0071E3] font-bold text-[10px] flex items-center justify-center flex-none mt-0.5">
+                          ۲
+                        </span>
+                        <p>توکن زیر را بسازید. این توکن <b>فقط روی همین دستگاه</b> کار می‌کند؛ روی دستگاه دیگر توکن جدا بسازید.</p>
+                      </div>
+
+                      <div className="p-3 rounded-2xl bg-black/5 dark:bg-white/5 space-y-2 text-[11px]">
+                        <p className="text-amber-500 font-medium">توکن ۹۰ روز اعتبار دارد و فقط همین ویجت را می‌خواند. آن را منتشر نکنید. سازگار با ویجت اندروید و Scriptable آیفون.</p>
+                        <div className="flex flex-wrap items-center gap-2 pt-1">
+                          <button
+                            disabled={tokenBusy}
+                            onClick={() => manageToken('POST')}
+                            className="px-3 py-1.5 rounded-xl bg-[#0071E3] text-white font-bold text-xs disabled:opacity-50"
+                          >
+                            ساخت یا جایگزینی توکن این دستگاه
+                          </button>
+                          <button
+                            disabled={tokenBusy || !widgetToken}
+                            onClick={copyToken}
+                            className="px-3 py-1.5 rounded-xl bg-emerald-600 text-white font-bold text-xs disabled:opacity-50 flex items-center gap-1.5"
+                          >
+                            {tokenCopied ? <><Check className="w-3.5 h-3.5" /> کپی شد</> : <><Copy className="w-3.5 h-3.5" /> کپی توکن</>}
+                          </button>
+                          <button
+                            disabled={tokenBusy}
+                            onClick={() => manageToken('DELETE')}
+                            className="px-3 py-1.5 rounded-xl bg-rose-500/10 text-rose-500 hover:bg-rose-500/20 font-bold text-xs disabled:opacity-50"
+                          >
+                            لغو توکن این دستگاه
+                          </button>
+                        </div>
+
+                        {widgetToken && (
+                          <div className="pt-2">
+                            <input
+                              aria-label="توکن اختصاصی ویجت"
+                              readOnly
+                              value={widgetToken}
+                              dir="ltr"
+                              onFocus={(e) => e.currentTarget.select()}
+                              className="w-full text-slate-900 p-2.5 rounded-xl border border-slate-300 dark:border-white/20 bg-white font-mono text-xs"
+                            />
+                          </div>
+                        )}
+                        {tokenMsg && <p role="status" className="text-[11px] text-emerald-600 dark:text-emerald-400">{tokenMsg}</p>}
+                      </div>
                     </div>
                   ) : (
                     <div className="text-xs text-slate-600 dark:text-slate-300 space-y-2.5">
