@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Copa - نبض فروش</string>
-    <string name="widget_description">ویجت پایش لحظه‌ای فروش کوپا گستر</string>
+    <string name="widget_label">نبض فروش — کوپا گستر</string>
+    <string name="widget_description">فروش لحظه‌ای، تحقق تارگت و تعداد خریداران کوپا گستر</string>
     <string name="sales_title">فروش محقق‌شده</string>
     <string name="brand_name">کوپا گستر</string>
     <string name="default_price">—</string>

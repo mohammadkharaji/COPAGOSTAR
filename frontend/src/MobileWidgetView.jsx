@@ -6,6 +6,7 @@ import {
   ChevronDown,
   ChevronUp,
   Copy,
+  Download,
   ExternalLink,
   Flame,
   Gift,
@@ -27,6 +28,7 @@ import {
 } from 'lucide-react'
 import { useAppearance } from './AppearanceContext'
 import { fa, fa1, faDigits, monthLabel } from './format'
+import PwaInstallCard from './PwaInstallCard'
 
 export const SCRIPTABLE_CODE = `// Nabz-e-Foroosh (نبض فروش) - iOS Scriptable Home Screen Widget
 // Displays dynamic Sales Intelligence & Visitor Club metrics with Apple Hybrid Glass styling.
@@ -339,6 +341,14 @@ export default function MobileWidgetView({ principal, core, month = '', filters,
         {/* Top Header & Settings Bar */}
         <header className={`flex items-center justify-between p-3.5 rounded-2xl mb-4 ${glassCard}`}>
           <div className="flex items-center gap-2.5">
+            <button
+              onClick={() => onNavigate?.('overview')}
+              title="بازگشت به داشبورد"
+              aria-label="بازگشت به داشبورد"
+              className="p-2 -mr-1 rounded-xl text-slate-500 dark:text-slate-400 hover:bg-black/5 dark:hover:bg-white/5 transition-all"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </button>
             <div className="relative">
               <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#0071E3] to-[#38BDF8] flex items-center justify-center text-white shadow-md shadow-[#0071E3]/25">
                 <Flame className="w-5 h-5" />
@@ -408,6 +418,11 @@ export default function MobileWidgetView({ principal, core, month = '', filters,
             </button>
           </div>
         )}
+
+        {/* Web app install (full dashboard on the home screen) */}
+        <div className="mb-4">
+          <PwaInstallCard glassCard={glassCard} subCard={subCard} />
+        </div>
 
         {/* Loading Skeleton */}
         {loading && !data && (
@@ -717,6 +732,17 @@ export default function MobileWidgetView({ principal, core, month = '', filters,
                           برای ویجت بومی صفحه اصلی، برنامه <b>Copa - نبض فروش</b> را نصب کنید. توکن اختصاصی را از همین بخش بسازید، در برنامه ویجت بچسبانید و دکمهٔ ثبت را بزنید؛ ویجت با همین توکن اعداد را از سرور می‌خواند. اگر تنها به برنامه وب نیاز دارید، از منوی کروم گزینهٔ <b>افزودن به صفحه اصلی</b> هم کافی است.
                         </p>
                       </div>
+                      <a
+                        href="/CopaSalesWidget.apk"
+                        download="CopaSalesWidget.apk"
+                        className="mt-1 w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md shadow-emerald-600/25 transition-all"
+                      >
+                        <Download className="w-4 h-4" />
+                        <span>دانلود برنامهٔ ویجت اندروید (APK)</span>
+                      </a>
+                      <p className="text-[10px] text-slate-400 text-center">
+                        پس از نصب، ویجت «نبض فروش — کوپا گستر» در منوی ویجت‌های صفحه اصلی ظاهر می‌شود.
+                      </p>
                     </div>
                   ) : (
                     <div className="text-xs text-slate-600 dark:text-slate-300 space-y-2.5">

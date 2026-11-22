@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sr-pulse-v2'
+const CACHE_NAME = 'sr-pulse-v3'
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -8,8 +8,11 @@ const STATIC_ASSETS = [
 ]
 
 self.addEventListener('install', (event) => {
+  // One missing asset must not fail the whole install and leave the app uninstallable.
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS)).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME)
+      .then((cache) => Promise.allSettled(STATIC_ASSETS.map((asset) => cache.add(asset))))
+      .then(() => self.skipWaiting())
   )
 })
 
@@ -37,6 +40,9 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(fetch(request))
     return
   }
+
+  // The APK is a release artifact: always take the newest build, never a cached copy.
+  if (url.pathname.endsWith('.apk')) return
 
   // Network-first shell avoids pinning HTML to obsolete hashed JS after deployment.
   if (request.mode === 'navigate') {

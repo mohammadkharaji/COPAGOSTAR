@@ -28,6 +28,7 @@ import {
   Sparkles,
   PackageX,
   ShieldCheck,
+  Smartphone,
   Target,
   TrendingDown,
   TrendingUp,
@@ -176,6 +177,7 @@ export const UTILITY_PILLAR = {
   activeClass: 'active-utility',
   icon: Sparkles,
   items: [
+    { id: 'widget', label: 'ویجت و نصب روی گوشی', icon: Smartphone },
     { id: 'chat', label: 'دستیار هوشمند', icon: Sparkles, adminOnly: true },
     { id: 'tickets', label: 'تیکت‌ها', icon: MessageSquare },
     { id: 'admin', label: 'مدیریت کاربران و نقش‌ها', icon: ShieldCheck, adminOnly: true },
@@ -267,6 +269,8 @@ export function ExecShell({
       if (item.id === 'admin') return isAdmin
       if (item.id === 'chat') return isAdmin && (!allowedPages || allowedPages.includes('chat'))
       if (item.id === 'health') return isAdmin
+      // The widget/install page is open to every signed-in user (App.canOpen), not a per-role page.
+      if (item.id === 'widget') return true
       return !allowedPages || allowedPages.includes(item.id)
     })
     return { ...UTILITY_PILLAR, items }
@@ -277,7 +281,7 @@ export function ExecShell({
     sales: true,
     club_b2b: page === 'club_b2b',
     club_visitor: page === 'club_visitor',
-    utility: ['chat', 'tickets', 'admin', 'health'].includes(page),
+    utility: ['widget', 'chat', 'tickets', 'admin', 'health'].includes(page),
   }))
 
   // Accordion state for the 3 independent subgroups under 'sales'
@@ -302,13 +306,14 @@ export function ExecShell({
       setOpenPillars((s) => ({ ...s, club_b2b: true }))
     } else if (page === 'club_visitor') {
       setOpenPillars((s) => ({ ...s, club_visitor: true }))
-    } else if (['chat', 'tickets', 'admin', 'health'].includes(page)) {
+    } else if (['widget', 'chat', 'tickets', 'admin', 'health'].includes(page)) {
       setOpenPillars((s) => ({ ...s, utility: true }))
     }
   }, [page, arg])
 
   const currentPageLabel = useMemo(() => {
     if (page === 'admin') return 'مدیریت کاربران'
+    if (page === 'widget') return 'ویجت و نصب روی گوشی'
     const found = NAV.find(([id]) => id === page)
     return found ? found[1] : (title || 'صفحه اصلی')
   }, [page, title])

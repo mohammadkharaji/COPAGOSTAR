@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 from contextlib import asynccontextmanager, suppress
 import json
+import mimetypes
 import subprocess
 import sys
 import time
@@ -1338,6 +1339,10 @@ if DIST.is_dir():
     from fastapi.responses import FileResponse
 
     index_html = DIST / "index.html"
+
+    # Python's mimetypes has no entry for these; without them the browser gets octet-stream/JS and refuses the install.
+    mimetypes.add_type("application/vnd.android.package-archive", ".apk")
+    mimetypes.add_type("application/manifest+json", ".webmanifest")
 
     @app.get("/")
     @app.get("/index.html")

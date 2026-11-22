@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Static fallback preview for the widget picker on Android < 12 (previewLayout is used on 12+). -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="26dp" />
+            <gradient
+                android:angle="315"
+                android:startColor="#0A2B78"
+                android:centerColor="#07205D"
+                android:endColor="#041238"
+                android:type="linear" />
+            <stroke
+                android:width="1.5dp"
+                android:color="#4060A5FA" />
+        </shape>
+    </item>
+
+    <!-- Brand badge -->
+    <item
+        android:width="22dp"
+        android:height="22dp"
+        android:gravity="top|end"
+        android:top="16dp"
+        android:right="16dp">
+        <shape android:shape="rectangle">
+            <corners android:radius="8dp" />
+            <gradient
+                android:angle="45"
+                android:startColor="#F59E0B"
+                android:endColor="#FCD34D"
+                android:type="linear" />
+        </shape>
+    </item>
+
+    <!-- Metric label bar -->
+    <item
+        android:width="96dp"
+        android:height="8dp"
+        android:gravity="end|center_vertical"
+        android:right="16dp"
+        android:top="12dp">
+        <shape android:shape="rectangle">
+            <corners android:radius="4dp" />
+            <solid android:color="#59FFFFFF" />
+        </shape>
+    </item>
+
+    <!-- Hero amount bar -->
+    <item
+        android:width="170dp"
+        android:height="18dp"
+        android:gravity="end|center_vertical"
+        android:right="16dp">
+        <shape android:shape="rectangle">
+            <corners android:radius="5dp" />
+            <solid android:color="#FFFFFFFF" />
+        </shape>
+    </item>
+
+    <!-- Footer divider -->
+    <item
+        android:height="1dp"
+        android:gravity="bottom"
+        android:bottom="34dp"
+        android:left="16dp"
+        android:right="16dp">
+        <shape android:shape="rectangle">
+            <solid android:color="#26FFFFFF" />
+        </shape>
+    </item>
+</layer-list>

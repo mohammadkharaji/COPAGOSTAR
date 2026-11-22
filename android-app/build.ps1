@@ -61,13 +61,14 @@ $alignedApk = Join-Path $BuildDir "app-aligned.apk"
 if ($LASTEXITCODE -ne 0) { throw "zipalign failed" }
 
 Write-Host "==> Signing APK"
-$keystore = Join-Path $BuildDir "debug.keystore"
+# Keep one stable signing key: a rebuilt APK with a different key cannot update an installed one.
+$keystore = Join-Path $AppDir "widget.keystore"
 if (-not (Test-Path $keystore)) {
-    & $Keytool -genkeypair -v -keystore $keystore -alias androiddebugkey -storepass android -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+    & $Keytool -genkeypair -v -keystore $keystore -alias copa -storepass copawidget -keypass copawidget -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Copa Sales Widget,O=Copa Gostar,C=IR"
 }
 
 $finalApk = Join-Path $BuildDir "CopaSalesWidget.apk"
-& cmd /c "$ApkSigner" sign --ks $keystore --ks-pass pass:android --key-pass pass:android --out $finalApk $alignedApk
+& cmd /c "$ApkSigner" sign --ks $keystore --ks-pass pass:copawidget --key-pass pass:copawidget --out $finalApk $alignedApk
 if ($LASTEXITCODE -ne 0) { throw "apksigner failed" }
 
 Write-Host "==> APK Built Successfully: $finalApk"

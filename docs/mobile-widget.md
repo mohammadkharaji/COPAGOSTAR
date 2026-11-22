@@ -30,6 +30,28 @@ cookie into Scriptable. iOS controls the actual refresh schedule; the script's
 implemented. Native Android widgets are not generally supported by PWA
 installation; Add to Home Screen installs the web application instead.
 
+## Android app widget
+
+The native widget is a separate APK (`android-app/`, built with
+`android-app/build.ps1`, published at `/CopaSalesWidget.apk`). It appears in the
+Android widget picker as «نبض فروش — کوپا گستر». It reads the same
+`/api/mobile/widget-pulse` endpoint with the same widget token, so its numbers
+match the mobile view. The widget provider declares a label, a preview layout
+and a fallback preview image; without them the picker entry is unnamed and
+shows a blank tile.
+
+## Web app install (PWA)
+
+Installing the web app to the home screen opens the **full dashboard**
+(`start_url: /#overview`), not the widget page. The widget page stays reachable
+at `/#widget` and through the manifest shortcut.
+
+Chromium exposes a real install prompt: the app captures `beforeinstallprompt`
+and shows a «نصب برنامه روی این گوشی» button. iOS Safari has no such event, so
+the same card falls back to the Share → Add to Home Screen steps. The card
+lives on the widget page and is reachable from the sidebar under
+«امکانات و سامانه → ویجت و نصب روی گوشی».
+
 ## Data semantics
 
 - Visitor plan selection uses the club's current/upcoming/archive/inactive

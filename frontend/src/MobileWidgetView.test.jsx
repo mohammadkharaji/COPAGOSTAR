@@ -69,6 +69,8 @@ describe('MobileWidgetView and PWA Integration', () => {
     expect(content.lang).toBe('fa')
     expect(content.theme_color).toBe('#0071E3')
     expect(content.display).toBe('standalone')
+    // The installed web app must open the full dashboard, not the widget page.
+    expect(content.start_url).toBe('/#overview')
     expect(content.widgets).toBeDefined()
     expect(content.widgets.length).toBeGreaterThan(0)
     expect(content.widgets[0].data).toBe('/api/mobile/widget-pulse')
