@@ -12,8 +12,8 @@ from collections import defaultdict, namedtuple
 
 from fastapi import APIRouter, HTTPException, Query, Request
 
-from . import config, rbac, target_sales
-from .config import CORES, HOLIDAYS
+from . import rbac, target_sales
+from .config import CORES, DB_PATH, HOLIDAYS
 from .db import connect
 from .jalali import days_in_jalali_month, format_jdate, jalali_to_gregorian, jalali_weekday
 
@@ -74,7 +74,7 @@ def build_report(core: str, month: str | None = None, by: str = "branch",
     rbac.check_core(core)
     if core not in TARGET_CORES:
         return {"available": False, "core": core, "months": [], "reason": "تارگت این هسته هنوز تعریف نشده است."}
-    if not config.DB_PATH.exists():
+    if not DB_PATH.exists():
         raise HTTPException(503, "پایگاه داده هنوز ساخته نشده است")
     name = CORES[core]
     filters = filters or {}

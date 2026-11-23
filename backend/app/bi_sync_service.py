@@ -29,10 +29,13 @@ from .schema import NUMERIC, TEXT, PRODUCT_DIMS
 
 logger = logging.getLogger("bi_sync")
 
-# File & Table definitions
-SALES_TABLE = "SRSalesProcedure1405"
-PROMO_TABLE = "SRPromotionsProcedure1405"
-RETURNS_TABLE = "SRDatedSalesReturnProcedurewithVAT1405"
+# File & Table definitions.
+# The BI views are named per fiscal year, so the year is one setting: set SR_BI_YEAR=1406 when the new views exist,
+# or the sync keeps reading last year's tables without any code change.
+BI_YEAR = os.environ.get("SR_BI_YEAR") or str(gregorian_to_jalali(date.today())[0])
+SALES_TABLE = f"SRSalesProcedure{BI_YEAR}"
+PROMO_TABLE = f"SRPromotionsProcedure{BI_YEAR}"
+RETURNS_TABLE = f"SRDatedSalesReturnProcedurewithVAT{BI_YEAR}"
 PROMO_EXCLUDED_STATUS = "کل برگشتي"
 CORE_KG = "کوپا گستر"
 
@@ -281,11 +284,9 @@ def read_status(skip_stale_check: bool = False) -> Dict[str, Any]:
     defaults = {
         "state": "idle",
         "last_successful_sync": None,
-        "max_invoice_date": "1405/08/24",
-        "total_invoices": 20589,
-        "total_net_rial": 2402321437420,
-        "accuracy": "100.00%",
-        "formula": "SRSalesProcedure1405 (+) + SRPromotionsProcedure1405 (+) - SRDatedSalesReturnProcedurewithVAT1405 (-)",
+        "max_invoice_date": None,
+        "accuracy": None,
+        "formula": f"{SALES_TABLE} (+) + {PROMO_TABLE} (+) - {RETURNS_TABLE} (-)",
     }
     if not STATUS_FILE.is_file():
         return defaults
@@ -321,7 +322,7 @@ def execute_bi_sync(months: Optional[List[str]] = None) -> Dict[str, Any]:
     staging_duck_con: Optional[duckdb.DuckDBPyConnection] = None
 
     if not months:
-        months = ["140508"]
+        months = get_current_jalali_months()
 
     try:
         write_status(

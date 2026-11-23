@@ -136,7 +136,17 @@ def logout(request: Request, response: Response):
     response.delete_cookie(auth.COOKIE, path="/")
     return {"ok": True}
 
-EXPECTED_KG_MONTHS = [f"sr_kg_14050{m}" for m in range(1, 9)]
+def _expected_kg_months() -> list[str]:
+    """Chunks the dashboard expects to have, from فروردین up to the current Jalali month.
+
+    Computed from today's date instead of a fixed list, so a new month is expected the moment it starts; otherwise the
+    dashboard reports "up to date" all year while the newest month is missing.
+    """
+    today = gregorian_to_jalali(date.today())
+    return [f"sr_kg_{today[0]}{m:02d}" for m in range(1, today[1] + 1)]
+
+
+EXPECTED_KG_MONTHS = _expected_kg_months()
 
 CONSOLIDATION_STATUS = {
     "status": "historical_reference",

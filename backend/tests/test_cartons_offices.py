@@ -7,15 +7,15 @@ S = "SRSalesProcedure1405"
 FS = chr(31)   # the extract's field separator
 OFFICE_COL = COLS.index("SR[طبقه حساب مشتری]")   # account_class = the office a sale is booked under
 NAME_COL = COLS.index("SR[ProductName]")
-CODE_COL = COLS.index("SR[ProductCodeOrginal]")
+PCODE_COL = COLS.index("SR[ProductCodeOrginal]")
 
 
 def _row(inv, cust, qty, branch, office, ucode="P1"):
     line = make_row(S, inv, cust, "1000", qty, branch=branch, ucode=ucode, date="1405/07/05")
     vals = line.split(FS)
     vals[OFFICE_COL] = office
-    vals[CODE_COL] = ucode
     vals[NAME_COL] = "بیسکوییت نمونه"   # /api/quantity groups by product_name, which make_row leaves empty
+    vals[PCODE_COL] = ucode             # the carton factor joins on product_code, which the published extracts fill
     return FS.join(vals)
 
 

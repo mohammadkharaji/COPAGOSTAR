@@ -476,7 +476,7 @@ def widget_token_revoke(token_id: str, request: Request):
     if len(token_id) < 8:
         raise HTTPException(400, "شناسه توکن نامعتبر است")
     with _Tx() as con:
-        owner = widget_tokens.revoke_digest(token_id)
+        owner = widget_tokens.revoke_digest(token_id, con=con)
         if owner is None:
             raise HTTPException(404, "توکن یافت نشد")
         rbac.audit_row(con, _actor(), "widget_token.revoke", "user", owner, {"token": token_id}, _ip(request))
@@ -487,7 +487,7 @@ def widget_token_revoke(token_id: str, request: Request):
 def widget_token_block(body: WidgetBlockBody, request: Request):
     """Close (or reopen) issuing widget tokens for one account."""
     with _Tx() as con:
-        widget_tokens.set_blocked(body.username, body.blocked, _actor())
+        widget_tokens.set_blocked(body.username, body.blocked, _actor(), con=con)
         rbac.audit_row(con, _actor(), "widget_token.block" if body.blocked else "widget_token.unblock",
                        "user", body.username, {}, _ip(request))
     return {"ok": True, "blocked": body.blocked}

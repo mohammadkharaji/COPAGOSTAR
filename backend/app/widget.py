@@ -22,8 +22,13 @@ def _client_ip(request: Request) -> str:
     return (forwarded.split(",")[0].strip() if forwarded else "") or (request.client.host if request.client else "")
 
 
+WIDGET_ENABLED = False  # paused: re-enable after the widget is reworked (token issuing and the pulse endpoint)
+
+
 @router.post("/widget-token")
 def issue_widget_token(request: Request):
+    if not WIDGET_ENABLED:
+        raise HTTPException(503, "ویجت موقتاً غیرفعال است")
     p = rbac.require()
     if not _may_use_widget(p):
         raise HTTPException(403, "ویجت فقط برای مدیران و مدیران شعبه/دفتر فعال است")
@@ -190,15 +195,17 @@ def _pulse(request: Request | None = None, core: str | None = None, month: str |
                 "reason": "حساب شما به ویزیتور متصل نیست یا مجوز پایش مدیریتی ندارد"}
     from . import target
     selected_core = core or next((c for c in target.TARGET_CORES if c in p.cores), next(iter(p.cores), "kg"))
-    report = target.build_report(selected_core, month, filters=target._filters(request) if request else {})
+    flt = target._filters(request) if request else {}
+    report = target.build_report(selected_core, month, filters=flt)
     if not report.get("available"):
         return {**report, "role_view": "executive"}
     summary = report["summary"]
-    # Top branches by actual sales for the same month/filters, so the widget can show a podium.
+    # Top branches by actual sales for the same month/filters, so the widget can show a podium. The default view is
+    # already grouped by branch, so reuse it instead of scanning the month a second time.
     top_branches = []
     try:
-        by_branch = target.build_report(selected_core, month, by="branch",
-                                        filters=target._filters(request) if request else {})
+        by_branch = report if report.get("by") == "branch" else target.build_report(
+            selected_core, month, by="branch", filters=flt)
         if by_branch.get("available"):
             ranked = [r for r in by_branch.get("rows", []) if not r.get("synthetic") and r.get("actual_rial")]
             for r in sorted(ranked, key=lambda x: -x["actual_rial"])[:3]:

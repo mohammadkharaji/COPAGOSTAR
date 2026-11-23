@@ -133,7 +133,8 @@ export default function App({ onLogout }) {
   //    (such as a B2B customer account or a visitor account).
   // 3. Otherwise fall back to the first allowed page in NAV (or 'admin' for pure admins).
   const home = getDefaultLandingPage(allowedPages, isAdmin)
-  const canOpen = (pg) => (pg === 'widget' ? Boolean(principal) : pg === 'admin' ? isAdmin : allowedPages.includes(pg))
+  // 'widget' is paused: a direct #widget link falls back to the user's landing page.
+  const canOpen = (pg) => (pg === 'widget' ? false : pg === 'admin' ? isAdmin : allowedPages.includes(pg))
   // A hash for a page the user may not open falls back to their first allowed page.
   const page = principal ? (canOpen(route.page) ? route.page : home) : null
   const arg = page === route.page ? route.arg : ''

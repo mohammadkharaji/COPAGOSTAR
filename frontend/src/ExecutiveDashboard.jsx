@@ -269,8 +269,8 @@ export function ExecShell({
       if (item.id === 'admin') return isAdmin
       if (item.id === 'chat') return isAdmin && (!allowedPages || allowedPages.includes('chat'))
       if (item.id === 'health') return isAdmin
-      // The widget/install page is open to every signed-in user (App.canOpen), not a per-role page.
-      if (item.id === 'widget') return true
+      // The widget is paused (see WIDGET_ENABLED in backend/app/widget.py): hidden until it is reworked.
+      if (item.id === 'widget') return false
       return !allowedPages || allowedPages.includes(item.id)
     })
     return { ...UTILITY_PILLAR, items }

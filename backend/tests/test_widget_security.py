@@ -20,6 +20,8 @@ def session(tmp_path, monkeypatch):
     sid = rbac.start_session(auth.username(), "تست", "127.0.0.1")
     client.cookies.set(auth.COOKIE, auth.make_token(auth.username(), sid=sid))
     monkeypatch.setattr(widget, "_pulse", lambda *args: {"available": True})
+    # The widget is paused in production; these tests guard its logic, so they run with it enabled.
+    monkeypatch.setattr(widget, "WIDGET_ENABLED", True)
     return client
 
 
@@ -154,3 +156,56 @@ def test_office_scope_limits_rows_to_the_assigned_office():
         assert rbac.scope_clause() == (' AND 1=0', [])
     finally:
         rbac.CURRENT.reset(ctx)
+
+
+def test_admin_revoke_does_not_deadlock(session):
+    """Revoking a token inside the admin transaction must not take the global write lock a second time.
+
+    `rbac.write_lock` is a plain Lock, so nesting it blocks forever — and because every authenticated request touches
+    the sessions table under that lock, one such call froze the whole dashboard for every user.
+    """
+    import threading
+    from app.admin import _Tx
+    token = session.post("/api/mobile/widget-token").json()["token"]
+    token_id = widget_tokens.listing()["tokens"][0]["id"]
+    done = []
+
+    def worker():
+        with _Tx() as con:
+            owner = widget_tokens.revoke_digest(token_id, con=con)
+        done.append(owner)
+
+    thread = threading.Thread(target=worker, daemon=True)
+    thread.start()
+    thread.join(timeout=10)
+    assert done == [auth.username()], "revoking inside the admin transaction deadlocked"
+    assert widget_tokens.resolve(token) is None
+
+
+def test_widget_pulse_builds_the_report_once(monkeypatch):
+    """The default report is already grouped by branch, so the podium reuses it instead of scanning the month twice."""
+    calls = []
+
+    def fake_build_report(core, month=None, by="branch", filters=None):
+        calls.append(by)
+        return {"available": True, "by": by, "summary": {"actual_rial": 1, "target_rial": 2, "achieved_pct": 0.5,
+                "projected_rial": 3},
+                "month": "140508", "jalali_month": "1405/08", "as_of": None, "months": [], "filters": {},
+                "active_customers_count": 1, "working_days": 30, "elapsed_working_days": 10,
+                "rows": [{"label": "شعبه تهران", "actual_rial": 100, "achieved_pct": 0.9, "synthetic": False}]}
+
+    from app import target
+    monkeypatch.setattr(target, "build_report", fake_build_report)
+    monkeypatch.setattr(target, "_filters", lambda request: {})
+    ctx = rbac.CURRENT.set(rbac.superadmin())
+    try:
+        result = widget._pulse()
+    finally:
+        rbac.CURRENT.reset(ctx)
+    assert calls == ["branch"], f"build_report called {len(calls)} times: {calls}"
+    assert result["top_branches"][0]["name"] == "شعبه تهران"
+
+
+def test_widget_paused_blocks_token_issuing(session, monkeypatch):
+    monkeypatch.setattr(widget, "WIDGET_ENABLED", False)
+    assert session.post("/api/mobile/widget-token").status_code == 503

@@ -75,26 +75,41 @@ def revoke(username: str, device: str | None = None):
             con.execute("DELETE FROM widget_tokens WHERE username=? AND device=?", (username, device))
 
 
-def revoke_digest(digest_prefix: str) -> str | None:
-    """Admin side: revoke one token by its digest prefix. Returns the username it belonged to, or None."""
-    with rbac.write_lock, closing(rbac.connect(create=True)) as con:
-        _migrate(con)
-        row = con.execute("SELECT username, digest FROM widget_tokens WHERE digest LIKE ?",
-                          (digest_prefix.replace("%", "") + "%",)).fetchone()
+def revoke_digest(digest_prefix: str, con=None) -> str | None:
+    """Admin side: revoke one token by its digest prefix. Returns the username it belonged to, or None.
+
+    `con` lets the caller pass the connection of an already-open admin transaction: taking the global write lock again
+    inside one would deadlock (it is not reentrant), and a second connection would block on SQLite's own write lock."""
+    def run(c):
+        row = c.execute("SELECT username, digest FROM widget_tokens WHERE digest LIKE ?",
+                        (digest_prefix.replace("%", "") + "%",)).fetchone()
         if row is None:
             return None
-        con.execute("DELETE FROM widget_tokens WHERE digest=?", (row["digest"],))
+        c.execute("DELETE FROM widget_tokens WHERE digest=?", (row["digest"],))
         return row["username"]
 
-
-def set_blocked(username: str, blocked_flag: bool, actor: str):
-    """Admin switch: stop (or resume) issuing widget tokens for an account."""
-    with rbac.write_lock, closing(rbac.connect(create=True)) as con:
+    if con is not None:
         _migrate(con)
+        return run(con)
+    with rbac.write_lock, closing(rbac.connect(create=True)) as own:
+        _migrate(own)
+        return run(own)
+
+
+def set_blocked(username: str, blocked_flag: bool, actor: str, con=None):
+    """Admin switch: stop (or resume) issuing widget tokens for an account."""
+    def run(c):
         if blocked_flag:
-            con.execute("INSERT OR REPLACE INTO widget_token_block VALUES(?,?,?)", (username, actor, time.time()))
+            c.execute("INSERT OR REPLACE INTO widget_token_block VALUES(?,?,?)", (username, actor, time.time()))
         else:
-            con.execute("DELETE FROM widget_token_block WHERE username=?", (username,))
+            c.execute("DELETE FROM widget_token_block WHERE username=?", (username,))
+
+    if con is not None:
+        _migrate(con)
+        return run(con)
+    with rbac.write_lock, closing(rbac.connect(create=True)) as own:
+        _migrate(own)
+        run(own)
 
 
 def is_blocked(username: str) -> bool:

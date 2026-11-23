@@ -663,3 +663,14 @@ def test_month_filter_includes_the_current_jalali_month(client):
     months = client.get("/api/filters").json()["month"]
     assert current in months
     assert months == sorted(months)
+
+
+def test_expected_kg_months_follow_the_calendar():
+    """The dashboard expects every month up to the current Jalali one, not a fixed 1405 list."""
+    from datetime import date
+    from app import api
+    from app.jalali import gregorian_to_jalali
+    y, m, _ = gregorian_to_jalali(date.today())
+    expected = api.EXPECTED_KG_MONTHS
+    assert expected[-1] == f"sr_kg_{y}{m:02d}"
+    assert len(expected) == m
