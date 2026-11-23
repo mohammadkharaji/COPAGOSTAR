@@ -38,7 +38,16 @@ public class CopaWidgetProvider extends AppWidgetProvider {
     public void onReceive(Context context, Intent intent) {
         super.onReceive(context, intent);
         if (ACTION_REFRESH.equals(intent.getAction())) {
-            fetchDataAndUpdate(context);
+            // goAsync keeps the process alive while the network call runs: a plain thread started from a
+            // broadcast may be killed by the system before it finishes, which shows as "no connection".
+            final PendingResult pending = goAsync();
+            new Thread(() -> {
+                try {
+                    fetchDataAndUpdateBlocking(context);
+                } finally {
+                    pending.finish();
+                }
+            }).start();
         }
     }
 
@@ -64,39 +73,47 @@ public class CopaWidgetProvider extends AppWidgetProvider {
     }
 
     private static void fetchDataAndUpdate(Context context) {
-        new Thread(() -> {
-            try {
-                URL url = new URL(API_URL);
-                HttpURLConnection conn = (HttpURLConnection) url.openConnection();
-                conn.setRequestMethod("GET");
-                conn.setConnectTimeout(8000);
-                conn.setReadTimeout(8000);
-                conn.setRequestProperty("Accept", "application/json");
-                // Widget credential issued by the dashboard; without it the API returns 401.
-                String token = context.getSharedPreferences(MainActivity.PREFS, Context.MODE_PRIVATE)
-                        .getString(MainActivity.TOKEN, "");
-                if (token != null && !token.isEmpty()) {
-                    conn.setRequestProperty("Authorization", "Bearer " + token);
-                }
+        new Thread(() -> fetchDataAndUpdateBlocking(context)).start();
+    }
 
-                int code = conn.getResponseCode();
-                StringBuilder response = new StringBuilder();
-                if (code == 200) {
-                    BufferedReader reader = new BufferedReader(new InputStreamReader(conn.getInputStream(), "UTF-8"));
-                    String line;
-                    while ((line = reader.readLine()) != null) {
-                        response.append(line);
-                    }
-                    reader.close();
-                    parseAndUpdateViews(context, response.toString());
-                } else {
-                    showError(context, code == 401 ? "توکن ویجت ثبت یا تمدید نشده" : "خطای سرور");
-                }
-                conn.disconnect();
-            } catch (Exception e) {
-                showError(context, "عدم اتصال به سرور");
+    private static void fetchDataAndUpdateBlocking(Context context) {
+        HttpURLConnection conn = null;
+        try {
+            URL url = new URL(API_URL);
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setRequestMethod("GET");
+            conn.setConnectTimeout(15000);
+            conn.setReadTimeout(15000);
+            conn.setInstanceFollowRedirects(true);
+            conn.setRequestProperty("Accept", "application/json");
+            // Widget credential issued by the dashboard; without it the API returns 401.
+            String token = context.getSharedPreferences(MainActivity.PREFS, Context.MODE_PRIVATE)
+                    .getString(MainActivity.TOKEN, "");
+            if (token != null && !token.isEmpty()) {
+                conn.setRequestProperty("Authorization", "Bearer " + token);
             }
-        }).start();
+
+            int code = conn.getResponseCode();
+            StringBuilder response = new StringBuilder();
+            if (code == 200) {
+                BufferedReader reader = new BufferedReader(new InputStreamReader(conn.getInputStream(), "UTF-8"));
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    response.append(line);
+                }
+                reader.close();
+                parseAndUpdateViews(context, response.toString());
+            } else if (code == 401) {
+                showError(context, "توکن ویجت ثبت یا تمدید نشده");
+            } else {
+                showError(context, "خطای سرور " + code);
+            }
+        } catch (Exception e) {
+            // Surface the real reason instead of a generic message, so a failed connection is diagnosable.
+            showError(context, "عدم اتصال: " + e.getClass().getSimpleName());
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
     }
 
     private static void parseAndUpdateViews(Context context, String jsonStr) {

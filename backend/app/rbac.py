@@ -36,7 +36,7 @@ PAGES = ("overview", "trend", "monthly", "growth", "target", "branch", "product"
          "tickets", "chat")
 USERNAME_RE = re.compile(r"^[A-Za-z0-9_.@-]{3,64}$")
 MIN_PASSWORD = 8
-SCOPE_MODES = ("all", "branch", "supervisor")
+SCOPE_MODES = ("all", "branch", "office", "supervisor")
 
 # roles.branches is the legacy role-level branch list: kept only so old files migrate, never read for access any more.
 SCHEMA = """
@@ -130,7 +130,7 @@ def _migrate(con: sqlite3.Connection) -> None:
         legacy = False
     if "closed_at" not in _columns(con, "tickets") and _columns(con, "tickets"):
         con.execute("ALTER TABLE tickets ADD COLUMN closed_at TEXT")
-    for col in ("branches", "supervisors"):
+    for col in ("branches", "supervisors", "offices"):
         if col not in _columns(con, "users"):
             con.execute(f"ALTER TABLE users ADD COLUMN {col} TEXT NOT NULL DEFAULT '[]'")
     if legacy:
@@ -221,9 +221,10 @@ class Principal:
     is_admin: bool
     pages: tuple[str, ...]
     cores: tuple[str, ...]
-    scope_mode: str = "all"               # all | branch | supervisor; anything else sees no rows
+    scope_mode: str = "all"               # all | branch | office | supervisor; anything else sees no rows
     branches: tuple[str, ...] = ()        # assigned branches (used when scope_mode == "branch")
     supervisors: tuple[str, ...] = ()     # assigned supervisors (used when scope_mode == "supervisor")
+    offices: tuple[str, ...] = ()         # assigned offices as "branch|office" (used when scope_mode == "office")
     superadmin: bool = False
     display_name: str = ""
     token_version: int | None = None      # None for the environment superadmin
@@ -232,7 +233,7 @@ class Principal:
         return {"user": self.user, "display_name": self.display_name, "role": self.role, "is_admin": self.is_admin,
                 "superadmin": self.superadmin, "pages": list(self.pages), "cores": list(self.cores),
                 "scope_mode": self.scope_mode, "branches": list(self.branches), "supervisors": list(self.supervisors),
-                "all_branches": self.scope_mode == "all"}
+                "offices": list(self.offices), "all_branches": self.scope_mode == "all"}
 
 
 def superadmin() -> Principal:
@@ -249,7 +250,8 @@ def _principal(user: sqlite3.Row, role: sqlite3.Row) -> Principal:
         mode = r["scope_mode"]
     return Principal(user["username"], r["name"], r["is_admin"], pages, cores, mode,
                      tuple(json.loads(user["branches"])), tuple(json.loads(user["supervisors"])),
-                     display_name=user["display_name"], token_version=user["token_version"])
+                     display_name=user["display_name"], token_version=user["token_version"],
+                     offices=tuple(json.loads(user["offices"])) if "offices" in user.keys() else ())
 
 
 def _is_env_user(name: str) -> bool:
@@ -420,7 +422,10 @@ def check_core(key: str) -> None:
 
 
 def scope_clause(alias: str = "") -> tuple[str, list]:
-    """` AND ...` limiting a query to the rows the user may see, on `[alias.]branch` / `[alias.]supervisor`.
+    """` AND ...` limiting a query to the rows the user may see, on `[alias.]branch` / `[alias.]supervisor` / office.
+
+    An office is stored as "branch|office" because the office name alone repeats across branches (every branch has a
+    غرب), so matching on the pair is what keeps a Tehran-غرب manager out of another branch's غرب.
 
     Empty only for scope `all`. A scoped user with nothing assigned, or an unknown scope mode, gets a clause that matches
     nothing: access is never widened by missing data."""
@@ -428,10 +433,20 @@ def scope_clause(alias: str = "") -> tuple[str, list]:
     prefix = f"{alias}." if alias else ""
     if p.scope_mode == "all":
         return "", []
-    if p.scope_mode in ("branch", "supervisor"):
-        col, values = (prefix + "branch", p.branches) if p.scope_mode == "branch" else (prefix + "supervisor", p.supervisors)
-        if values:
-            return f" AND {col} IN ({','.join('?' * len(values))})", list(values)
+    if p.scope_mode == "branch":
+        if p.branches:
+            return f" AND {prefix}branch IN ({','.join('?' * len(p.branches))})", list(p.branches)
+        return " AND 1=0", []
+    if p.scope_mode == "supervisor":
+        if p.supervisors:
+            return f" AND {prefix}supervisor IN ({','.join('?' * len(p.supervisors))})", list(p.supervisors)
+        return " AND 1=0", []
+    if p.scope_mode == "office":
+        pairs = [o.split("|", 1) for o in p.offices if "|" in o]
+        if pairs:
+            clause = " OR ".join(f"({prefix}branch=? AND {prefix}account_class=?)" for _ in pairs)
+            return f" AND ({clause})", [v for pair in pairs for v in pair]
+        return " AND 1=0", []
     return " AND 1=0", []
 
 

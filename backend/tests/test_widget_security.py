@@ -110,3 +110,47 @@ def test_basket_uses_achieved_groups_and_shared_plan_order(monkeypatch):
         assert result["rings"]["basket"] == 40
     finally:
         rbac.CURRENT.reset(ctx)
+
+def test_widget_is_for_managers_only(session):
+    """A viewer with no `overview` page gets no widget token; a scoped manager does."""
+    viewer_role = session.post('/api/admin/roles', json={
+        'name': 'Plain viewer', 'pages': ['tickets'], 'cores': ['kg'], 'scope_mode': 'all',
+    }).json()['id']
+    session.post('/api/admin/users', json={
+        'username': 'plain.viewer', 'password': 'widget-password', 'role_id': viewer_role,
+    })
+    viewer = TestClient(session.app, base_url='https://testserver')
+    assert viewer.post('/api/auth/login', json={
+        'username': 'plain.viewer', 'password': 'widget-password',
+    }).status_code == 200
+    assert viewer.post('/api/mobile/widget-token').status_code == 403
+
+
+def test_office_scope_limits_rows_to_the_assigned_office():
+    """Office scope matches on branch+office, so a Tehran-غرب manager never sees another branch's غرب."""
+    from app.rbac import Principal
+    p = Principal('office.manager', 'branch manager', False, ('overview',), ('kg',), 'office',
+                  offices=('شعبه تهران|غرب',))
+    ctx = rbac.CURRENT.set(p)
+    try:
+        clause, args = rbac.scope_clause()
+    finally:
+        rbac.CURRENT.reset(ctx)
+    assert 'branch=?' in clause and 'account_class=?' in clause
+    assert args == ['شعبه تهران', 'غرب']
+    # A second office in the same branch adds a second OR group.
+    p2 = Principal('m2', 'r', False, ('overview',), ('kg',), 'office', offices=('شعبه تهران|غرب', 'شعبه تهران|شرق'))
+    ctx = rbac.CURRENT.set(p2)
+    try:
+        clause2, args2 = rbac.scope_clause()
+    finally:
+        rbac.CURRENT.reset(ctx)
+    assert clause2.count(' OR ') == 1
+    assert args2 == ['شعبه تهران', 'غرب', 'شعبه تهران', 'شرق']
+    # An office user with nothing assigned sees no rows rather than everything.
+    p3 = Principal('m3', 'r', False, ('overview',), ('kg',), 'office', offices=())
+    ctx = rbac.CURRENT.set(p3)
+    try:
+        assert rbac.scope_clause() == (' AND 1=0', [])
+    finally:
+        rbac.CURRENT.reset(ctx)

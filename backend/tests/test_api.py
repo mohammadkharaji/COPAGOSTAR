@@ -652,3 +652,14 @@ def test_audit_name_escapes_control_characters_and_truncates():
     from app.api import _audit_name
     out = _audit_name("a\nb\x00" + "x" * 200)
     assert "\n" not in out and "\x00" not in out and len(out) <= 64
+
+
+def test_month_filter_includes_the_current_jalali_month(client):
+    """The month filter rolls over on its own: the current Jalali month is offered even before BI has any rows for it."""
+    from datetime import date
+    from app.jalali import gregorian_to_jalali
+    y, m, _ = gregorian_to_jalali(date.today())
+    current = f"{y}{m:02d}"
+    months = client.get("/api/filters").json()["month"]
+    assert current in months
+    assert months == sorted(months)

@@ -25,11 +25,23 @@ def _client_ip(request: Request) -> str:
 @router.post("/widget-token")
 def issue_widget_token(request: Request):
     p = rbac.require()
+    if not _may_use_widget(p):
+        raise HTTPException(403, "ویجت فقط برای مدیران و مدیران شعبه/دفتر فعال است")
     device = auth.device_of(request.headers.get("user-agent"))
     result = widget_tokens.issue(p, device=device, ip=_client_ip(request))
     if result.get("error") == "blocked":
         raise HTTPException(403, "صدور توکن ویجت برای این حساب توسط مدیر بسته شده است")
     return result
+
+
+def _may_use_widget(p) -> bool:
+    """Widget access is for admins and managers only — a role that sees the whole company or a whole branch/office.
+    A plain viewer (no `overview`, no scope) does not get a widget, so no per-customer or per-visitor numbers leak."""
+    if p.is_admin:
+        return True
+    if "overview" not in p.pages:
+        return False
+    return p.scope_mode in ("all", "branch", "office", "supervisor")
 
 
 @router.delete("/widget-token")

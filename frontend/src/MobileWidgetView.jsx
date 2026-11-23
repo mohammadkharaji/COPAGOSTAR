@@ -186,6 +186,8 @@ export default function MobileWidgetView({ principal, core, month = '', filters,
   const [currentTimeStr, setCurrentTimeStr] = useState('')
 
   const pendingRequest = useRef(null)
+  // Widget tokens are for managers and admins only; a plain viewer sees the pulse but cannot issue a token.
+  const widgetAllowed = Boolean(principal?.is_admin) || (principal?.pages ?? []).includes('overview')
   const query = widgetQuery(core, month, filters)
   const generatedScript = scriptableCode(typeof window !== 'undefined' ? window.location.origin : 'https://copadash.amadehlaziz.com', query)
 
@@ -785,6 +787,12 @@ export default function MobileWidgetView({ principal, core, month = '', filters,
                         <p>توکن زیر را بسازید. این توکن <b>فقط روی همین دستگاه</b> کار می‌کند؛ روی دستگاه دیگر توکن جدا بسازید.</p>
                       </div>
 
+                      {!widgetAllowed && (
+                        <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-[11px] text-amber-600 dark:text-amber-400">
+                          ساخت توکن ویجت فقط برای مدیران و مدیران شعبه/دفتر فعال است. برای دریافت دسترسی با مدیر سامانه تماس بگیرید.
+                        </div>
+                      )}
+                      {widgetAllowed && (
                       <div className="p-3 rounded-2xl bg-black/5 dark:bg-white/5 space-y-2 text-[11px]">
                         <p className="text-amber-500 font-medium">توکن ۹۰ روز اعتبار دارد و فقط همین ویجت را می‌خواند. آن را منتشر نکنید. سازگار با ویجت اندروید و Scriptable آیفون.</p>
                         <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -825,6 +833,7 @@ export default function MobileWidgetView({ principal, core, month = '', filters,
                         )}
                         {tokenMsg && <p role="status" className="text-[11px] text-emerald-600 dark:text-emerald-400">{tokenMsg}</p>}
                       </div>
+                      )}
                     </div>
                   ) : (
                     <div className="text-xs text-slate-600 dark:text-slate-300 space-y-2.5">
@@ -845,6 +854,12 @@ export default function MobileWidgetView({ principal, core, month = '', filters,
                         </p>
                       </div>
 
+                      {!widgetAllowed && (
+                        <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-[11px] text-amber-600 dark:text-amber-400">
+                          ساخت توکن ویجت فقط برای مدیران و مدیران شعبه/دفتر فعال است.
+                        </div>
+                      )}
+                      {widgetAllowed && (
                       <div className="p-3 rounded-2xl bg-black/5 dark:bg-white/5 space-y-2 text-[11px]">
                         <p>کد زیر ماه، هسته و فیلترهای فعلی تارگت را همراه دارد؛ بعد از تغییر انتخاب‌ها، کد Scriptable را دوباره کپی کنید. حالت بدون انتخاب ماه، آخرین ماه دارای تارگت را نشان می‌دهد.</p>
                         <p className="text-amber-500 font-medium">توکن ۹۰ روز اعتبار دارد و فقط همین ویجت را می‌خواند. ساخت توکن جدید، قبلی را باطل می‌کند. آن را منتشر نکنید.</p>
@@ -878,6 +893,7 @@ export default function MobileWidgetView({ principal, core, month = '', filters,
                           </div>
                         )}
                       </div>
+                      )}
 
                       {/* Scriptable Code Box */}
                       <div className="relative mt-2">

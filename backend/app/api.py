@@ -434,9 +434,16 @@ def filters(request: Request, core: str = DEFAULT_CORE):
         if tehran_active and out.get("state"):
             ex_set = set(TEHRAN_EXCLUDED_GEO.get("state", ()))
             out["state"] = [s for s in out["state"] if s not in ex_set]
-        out["month"] = [r[0] for r in con.execute(
+        months = [r[0] for r in con.execute(
             f"SELECT DISTINCT year_month FROM fact_sales WHERE core=? AND year_month IS NOT NULL{scope} ORDER BY 1",
             [name, *sargs]).fetchall()]
+        # The current Jalali month is offered even before BI has any rows for it, so the month filter rolls over on its
+        # own at the start of a month instead of waiting for the first sale to arrive.
+        today = gregorian_to_jalali(date.today())
+        current = f"{today[0]}{today[1]:02d}"
+        if current not in months:
+            months = sorted([*months, current])
+        out["month"] = months
     finally:
         con.close()
     return out

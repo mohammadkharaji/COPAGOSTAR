@@ -84,10 +84,11 @@ const PERMISSION_GROUPS = [
     ],
   },
 ]
-const SCOPE_LABEL = { all: 'همهٔ داده‌ها', branch: 'شعبه‌های تعیین‌شده', supervisor: 'سرپرست‌های تعیین‌شده' }
+const SCOPE_LABEL = { all: 'همهٔ داده‌ها', branch: 'شعبه‌های تعیین‌شده', office: 'دفترهای تعیین‌شده', supervisor: 'سرپرست‌های تعیین‌شده' }
 const SCOPE_HINT = {
   all: 'کاربر همهٔ ردیف‌های داده را در هسته‌های مجاز می‌بیند.',
   branch: 'هر کاربر فقط داده‌های شعبه‌هایی را می‌بیند که برایش انتخاب می‌شود.',
+  office: 'هر کاربر فقط داده‌های دفترهای انتخاب‌شده را می‌بیند؛ شعبهٔ تهران چند دفتر دارد (غرب، شرق، جنوب، حومه…) و هر دفتر مدیر خودش را دارد.',
   supervisor: 'هر کاربر فقط داده‌های سرپرست‌هایی را می‌بیند که برایش انتخاب می‌شود.',
 }
 const KNOWN_ACTIONS = ['login', 'login.failed', 'logout', 'session.revoke', 'role.create', 'role.update', 'role.delete', 'role.defaults', 'user.create', 'user.update', 'user.deactivate', 'user.reset_password']
@@ -201,10 +202,11 @@ function Checks({ items, value, onChange, label }) {
   )
 }
 
-function ScopePicker({ mode, options, branches, supervisors, onBranches, onSupervisors }) {
+function ScopePicker({ mode, options, branches, supervisors, offices, onBranches, onSupervisors, onOffices }) {
   const { isDark } = useAppearance()
   const [q, setQ] = useState('')
   const [branchFilter, setBranchFilter] = useState('')
+  const [officeBranch, setOfficeBranch] = useState('')
   const people = useMemo(() => {
     const byName = new Map()
     ;(options.supervisors ?? []).forEach(({ name, branch }) => {
@@ -225,6 +227,31 @@ function ScopePicker({ mode, options, branches, supervisors, onBranches, onSuper
         <Checks items={list.map((b) => [b, b])} value={branches} onChange={onBranches} label="شعبه‌ها" />
         {branches.length > 0 && <p className="text-xs text-emerald-400 font-semibold">{fa(branches.length)} شعبه انتخاب شده است.</p>}
         {branches.length === 0 && <div className="text-xs text-amber-700 bg-amber-500/10 p-3 rounded-xl" role="status">هیچ شعبه‌ای انتخاب نشده است؛ این کاربر هیچ دادهٔ فروشی نمی‌بیند.</div>}
+      </div>
+    )
+  }
+  if (mode === 'office') {
+    // Offices are stored as "branch|office": the same office name exists in several branches, so the pair is the key.
+    const pairs = (options.offices ?? []).map((o) => o.split('|'))
+    const branchNames = [...new Set(pairs.map(([b]) => b))]
+    const shown = pairs.filter(([b]) => !officeBranch || b === officeBranch)
+    return (
+      <div className="space-y-3">
+        <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>{SCOPE_HINT.office}</p>
+        <select
+          value={officeBranch}
+          onChange={(e) => setOfficeBranch(e.target.value)}
+          className={`rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/25 ${
+            isDark ? 'bg-[#0F1412] border border-white/10 text-slate-100' : 'bg-[#F5F5F7] border border-black/[0.06] text-[#1D1D1F]'
+          }`}
+        >
+          <option value="">همهٔ شعبه‌ها</option>
+          {branchNames.map((b) => <option key={b} value={b}>{b}</option>)}
+        </select>
+        {!pairs.length && <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>فهرست دفاتر هنوز از داده خوانده نشده است.</p>}
+        <Checks items={shown.map(([b, o]) => [`${b}|${o}`, o, b])} value={offices} onChange={onOffices} label="دفاتر" />
+        {offices.length > 0 && <p className="text-xs text-emerald-400 font-semibold">{fa(offices.length)} دفتر انتخاب شده است.</p>}
+        {offices.length === 0 && <div className="text-xs text-amber-700 bg-amber-500/10 p-3 rounded-xl" role="status">هیچ دفتری انتخاب نشده است؛ این کاربر هیچ دادهٔ فروشی نمی‌بیند.</div>}
       </div>
     )
   }
@@ -283,11 +310,12 @@ function ScopePicker({ mode, options, branches, supervisors, onBranches, onSuper
 }
 
 /* ---------- کاربران ---------- */
-const NEW_USER = { id: null, username: '', display_name: '', password: '', role_id: '', is_active: true, branches: [], supervisors: [] }
+const NEW_USER = { id: null, username: '', display_name: '', password: '', role_id: '', is_active: true, branches: [], supervisors: [], offices: [] }
 
 function UsersTab({ options, roles, ver, bump }) {
   const { isDark } = useAppearance()
   const users = useApi('/admin/users', { v: ver })
+  const tokenList = useApi('/admin/widget-tokens', { v: ver })
   const [form, setForm] = useState(null)
   const [q, setQ] = useState('')
   const act = useAction()
@@ -296,11 +324,25 @@ function UsersTab({ options, roles, ver, bump }) {
   const set = (patch) => setForm((f) => ({ ...f, ...patch }))
   const changeRole = (id) => {
     const next = roleOf(id)?.scope_mode ?? ''
-    setForm((f) => ({ ...f, role_id: id, ...(next !== mode ? { branches: [], supervisors: [] } : {}) }))
+    setForm((f) => ({ ...f, role_id: id, ...(next !== mode ? { branches: [], supervisors: [], offices: [] } : {}) }))
+  }
+  // Tokens grouped by owner, so the users table can show who has a widget and let the admin revoke it right there.
+  const tokensByUser = useMemo(() => {
+    const out = {}
+    for (const t of tokenList.data?.tokens ?? []) (out[t.username] ??= []).push(t)
+    return out
+  }, [tokenList.data])
+  const revokeUserTokens = async (u) => {
+    const list = tokensByUser[u.username] ?? []
+    if (!window.confirm(`همهٔ ${fa(list.length)} توکن ویجت کاربر «${u.username}» باطل شود؟ ویجت آن دستگاه‌ها تا ساخت توکن تازه به‌روز نمی‌شود.`)) return
+    await act.run(async () => {
+      for (const t of list) await send('POST', `/admin/widget-tokens/${t.id}/revoke`)
+    }, `توکن‌های «${u.username}» باطل شد.`)
+    bump()
   }
   const open = (u) => {
     act.setMsg(null)
-    setForm(u ? { id: u.id, username: u.username, display_name: u.display_name ?? '', password: '', role_id: String(u.role_id), is_active: u.is_active, branches: u.branches ?? [], supervisors: u.supervisors ?? [] } : { ...NEW_USER })
+    setForm(u ? { id: u.id, username: u.username, display_name: u.display_name ?? '', password: '', role_id: String(u.role_id), is_active: u.is_active, branches: u.branches ?? [], supervisors: u.supervisors ?? [], offices: u.offices ?? [] } : { ...NEW_USER })
   }
   const submit = async (e) => {
     e.preventDefault()
@@ -308,6 +350,7 @@ function UsersTab({ options, roles, ver, bump }) {
     const body = {
       display_name: f.display_name.trim(), role_id: Number(f.role_id), is_active: f.is_active,
       branches: mode === 'branch' ? f.branches : [], supervisors: mode === 'supervisor' ? f.supervisors : [],
+      offices: mode === 'office' ? f.offices : [],
     }
     const ok = await act.run(async () => {
       if (f.id == null) {
@@ -329,7 +372,7 @@ function UsersTab({ options, roles, ver, bump }) {
     await act.run(() => send('PATCH', `/admin/users/${u.id}`, { is_active: true }), `کاربر «${u.username}» دوباره فعال شد.`)
     bump()
   }
-  const scopeText = (u) => (u.scope_mode === 'all' ? 'همهٔ داده‌ها' : u.scope_mode === 'branch' ? `${fa(u.branches.length)} شعبه` : u.scope_mode === 'supervisor' ? `${fa(u.supervisors.length)} سرپرست` : '—')
+  const scopeText = (u) => (u.scope_mode === 'all' ? 'همهٔ داده‌ها' : u.scope_mode === 'branch' ? `${fa(u.branches.length)} شعبه` : u.scope_mode === 'office' ? `${fa((u.offices ?? []).length)} دفتر` : u.scope_mode === 'supervisor' ? `${fa(u.supervisors.length)} سرپرست` : '—')
   const emptyScope = (u) => (u.scope_mode === 'branch' && !u.branches.length) || (u.scope_mode === 'supervisor' && !u.supervisors.length)
   const needle = q.trim().toLowerCase()
   const rows = (users.data ?? []).filter((u) => !needle || `${u.username} ${u.display_name ?? ''} ${u.role}`.toLowerCase().includes(needle))
@@ -446,8 +489,9 @@ function UsersTab({ options, roles, ver, bump }) {
           }`}>
             <span className={`text-xs font-bold block ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`}>دامنهٔ داده{mode ? ` · ${SCOPE_LABEL[mode] ?? mode}` : ''}</span>
             <ScopePicker
-              key={mode} mode={mode} options={options} branches={form.branches} supervisors={form.supervisors}
+              key={mode} mode={mode} options={options} branches={form.branches} supervisors={form.supervisors} offices={form.offices}
               onBranches={(v) => set({ branches: v })} onSupervisors={(v) => set({ supervisors: v })}
+              onOffices={(v) => set({ offices: v })}
             />
           </div>
 
@@ -483,6 +527,7 @@ function UsersTab({ options, roles, ver, bump }) {
                 <th className="py-3 px-3 font-semibold">نام نمایشی</th>
                 <th className="py-3 px-3 font-semibold">نقش</th>
                 <th className="py-3 px-3 font-semibold">دامنهٔ داده</th>
+                <th className="py-3 px-3 font-semibold">ویجت</th>
                 <th className="py-3 px-3 font-semibold">وضعیت</th>
                 <th className="py-3 px-3 font-semibold">عملیات</th>
               </tr>
@@ -499,6 +544,28 @@ function UsersTab({ options, roles, ver, bump }) {
                   <td className="py-3 px-3">
                     <span className="text-[#86868B]">{scopeText(u)}</span>
                     {emptyScope(u) && <span className="mr-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/10 text-rose-700">بدون دامنه</span>}
+                  </td>
+                  <td className="py-3 px-3">
+                    {(() => {
+                      const t = tokensByUser[u.username] ?? []
+                      if (!t.length) return <span className="text-[10px] text-[#86868B]">—</span>
+                      return (
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-700">
+                            {fa(t.length)} دستگاه
+                          </span>
+                          <span className="text-[10px] text-[#86868B]">{t.map((x) => x.device).join('، ')}</span>
+                          <button
+                            type="button"
+                            className="px-2 py-0.5 rounded-lg text-[10px] font-semibold bg-rose-500/10 hover:bg-rose-500/20 text-rose-700 transition-colors cursor-pointer"
+                            onClick={() => revokeUserTokens(u)}
+                            disabled={act.busy}
+                          >
+                            ابطال توکن
+                          </button>
+                        </div>
+                      )
+                    })()}
                   </td>
                   <td className="py-3 px-3">
                     <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${
