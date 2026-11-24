@@ -360,12 +360,12 @@ def trend(request: Request, core: str = DEFAULT_CORE, start: str | None = None, 
     con = _con()
     try:
         rows = con.execute(
-            f"""SELECT jdate_key, SUM(rial_vat), COUNT(DISTINCT customer_code)
+            f"""SELECT jdate_key, SUM(rial_vat), COUNT(DISTINCT customer_code), COALESCE(SUM(qty), 0)
                 FROM fact_sales WHERE core=?{rng}{dim} GROUP BY 1 ORDER BY 1""", [name, *args, *dargs]).fetchall()
     finally:
         con.close()
-    return [{"date": f"{k // 10000}/{k // 100 % 100:02d}/{k % 100:02d}", "sum_rial_vat": g or 0, "customers": c}
-            for k, g, c in rows if k]
+    return [{"date": f"{k // 10000}/{k // 100 % 100:02d}/{k % 100:02d}", "sum_rial_vat": g or 0, "customers": c, "sum_qty": q or 0}
+            for k, g, c, q in rows if k]
 
 
 # Personal purchases (خرید پرسنلی in the Guild column) are not visitor sales: one total, not per-visitor ranks.

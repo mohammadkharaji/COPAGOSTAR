@@ -57,7 +57,7 @@ const PALETTE = [
 /**
  * Custom Glassmorphic Dark/Light Chart Tooltip
  */
-function DailyChartTooltip({ active, payload, label, isDark }) {
+function DailyChartTooltip({ active, payload, label, isDark, activeTab = 'sales' }) {
   if (!active || !payload?.length) return null
 
   const row = payload[0]?.payload
@@ -87,6 +87,20 @@ function DailyChartTooltip({ active, payload, label, isDark }) {
       </div>
 
       <div className="space-y-2 text-xs">
+        {activeTab === 'qty' && (
+          <div className={`p-2 rounded-xl mb-1 flex items-center justify-between border ${
+            isDark ? 'bg-violet-500/15 border-violet-500/30' : 'bg-violet-50 border-violet-200'
+          }`}>
+            <span className={`flex items-center gap-1.5 font-bold ${isDark ? 'text-violet-300' : 'text-violet-800'}`}>
+              <span className="w-2 h-2 rounded-full bg-violet-400 shrink-0" />
+              <span>تعداد کل کالا:</span>
+            </span>
+            <b className={`font-sans font-black tabular-nums text-sm ${isDark ? 'text-violet-300' : 'text-violet-900'}`}>
+              {fa(row.sum_qty)} <span className="text-[10px] font-normal opacity-75">عدد</span>
+            </b>
+          </div>
+        )}
+
         <div className="flex items-center justify-between gap-3">
           <span className={`flex items-center gap-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
             <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
@@ -96,6 +110,18 @@ function DailyChartTooltip({ active, payload, label, isDark }) {
             {fa(row.sum_rial_vat)} <span className="text-[10px] font-normal text-slate-400">ریال</span>
           </b>
         </div>
+
+        {activeTab !== 'qty' && row.sum_qty > 0 && (
+          <div className="flex items-center justify-between gap-3">
+            <span className={`flex items-center gap-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+              <span className="w-2 h-2 rounded-full bg-violet-400 shrink-0" />
+              <span>تعداد کالا:</span>
+            </span>
+            <b className={`font-sans font-bold tabular-nums ${isDark ? 'text-violet-400' : 'text-violet-700'}`}>
+              {fa(row.sum_qty)} <span className="text-[10px] font-normal text-slate-400">عدد</span>
+            </b>
+          </div>
+        )}
 
         <div className="flex items-center justify-between gap-3">
           <span className={`flex items-center gap-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
@@ -113,7 +139,7 @@ function DailyChartTooltip({ active, payload, label, isDark }) {
           }`}>
             <span>میانگین هر مشتری:</span>
             <span className="font-sans font-semibold tabular-nums">
-              {fa(Math.round(row.sum_rial_vat / row.customers))} ریال
+              {activeTab === 'qty' ? `${fa(Math.round(row.sum_qty / row.customers))} عدد` : `${fa(Math.round(row.sum_rial_vat / row.customers))} ریال`}
             </span>
           </div>
         )}
@@ -286,7 +312,7 @@ function DailyShareDonut({ p, defaultBy = 'branch' }) {
 export default function TrendPage({ p }) {
   const { isDark } = useAppearance()
   const t = useApi('/trend', p)
-  const [activeTab, setActiveTab] = useState('sales') // 'sales' | 'customers' | 'combined'
+  const [activeTab, setActiveTab] = useState('sales') // 'sales' | 'customers' | 'qty'
   const [showTable, setShowTable] = useState(false)
 
   return (
@@ -295,15 +321,19 @@ export default function TrendPage({ p }) {
         ...r,
         gross: Number(((r.sum_rial_vat || 0) / 1e9).toFixed(2)),
         customers: Number(r.customers || 0),
+        sum_qty: Number(r.sum_qty || 0),
         arpu: r.customers > 0 ? Math.round(r.sum_rial_vat / r.customers) : 0,
       }))
 
       const total = rows.reduce((s, r) => s + r.sum_rial_vat, 0)
+      const totalQty = rows.reduce((s, r) => s + (r.sum_qty || 0), 0)
       const totalCustomersSum = rows.reduce((s, r) => s + (r.customers || 0), 0)
       const avgDailySales = rows.length ? total / rows.length : 0
+      const avgDailyQty = rows.length ? Math.round(totalQty / rows.length) : 0
       const avgDailyCustomers = rows.length ? Math.round(totalCustomersSum / rows.length) : 0
       const best = rows.reduce((a, r) => (r.sum_rial_vat > (a?.sum_rial_vat ?? -Infinity) ? r : a), null)
       const bestCustomerDay = rows.reduce((a, r) => ((r.customers || 0) > (a?.customers ?? -Infinity) ? r : a), null)
+      const bestQtyDay = rows.reduce((a, r) => ((r.sum_qty || 0) > (a?.sum_qty ?? -Infinity) ? r : a), null)
 
       return (
         <div className="w-full max-w-[1600px] mx-auto space-y-5 sm:space-y-6">
@@ -448,13 +478,23 @@ export default function TrendPage({ p }) {
               <div className="flex items-center justify-between flex-wrap gap-3 mb-4">
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className={`w-2.5 h-2.5 rounded-full ${isDark ? 'bg-emerald-400 shadow-[0_0_10px_#10B981]' : 'bg-emerald-500'}`} />
+                    <span className={`w-2.5 h-2.5 rounded-full ${
+                      activeTab === 'sales'
+                        ? (isDark ? 'bg-emerald-400 shadow-[0_0_10px_#10B981]' : 'bg-emerald-500')
+                        : activeTab === 'qty'
+                        ? (isDark ? 'bg-violet-400 shadow-[0_0_10px_#8B5CF6]' : 'bg-violet-500')
+                        : (isDark ? 'bg-cyan-400 shadow-[0_0_10px_#06B6D4]' : 'bg-cyan-500')
+                    }`} />
                     <h2 className={`text-base sm:text-lg font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
-                      روند روزانه فروش
+                      {activeTab === 'sales' ? 'روند روزانه فروش' : activeTab === 'qty' ? 'روند روزانه فروش تعدادی' : 'روند روزانه مشتریان فعال'}
                     </h2>
                   </div>
                   <p className={`text-xs mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                    نوسان فروش ناخالص روزانه (Rial+Vat) به میلیارد ریال
+                    {activeTab === 'sales'
+                      ? 'نوسان فروش ناخالص روزانه (Rial+Vat) به میلیارد ریال'
+                      : activeTab === 'qty'
+                      ? 'نوسان تعداد کالای فروخته‌شده (QTY) در هر روز کاری'
+                      : 'نوسان شمار خریداران یکتا در هر روز کاری'}
                   </p>
                 </div>
 
@@ -474,6 +514,19 @@ export default function TrendPage({ p }) {
                     }`}
                   >
                     فروش روزانه
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('qty')}
+                    className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                      activeTab === 'qty'
+                        ? 'bg-violet-500 text-white shadow-sm'
+                        : isDark
+                        ? 'text-slate-400 hover:text-slate-200'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    تعداد کالا
                   </button>
                   <button
                     type="button"
@@ -501,6 +554,11 @@ export default function TrendPage({ p }) {
                         <stop offset="60%" stopColor="#10B981" stopOpacity={0.08} />
                         <stop offset="100%" stopColor="#10B981" stopOpacity={0.00} />
                       </linearGradient>
+                      <linearGradient id="violetDailyQty" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#8B5CF6" stopOpacity={0.35} />
+                        <stop offset="60%" stopColor="#8B5CF6" stopOpacity={0.08} />
+                        <stop offset="100%" stopColor="#8B5CF6" stopOpacity={0.00} />
+                      </linearGradient>
                       <linearGradient id="cyanDailyCust" x1="0" y1="0" x2="0" y2="1">
                         <stop offset="0%" stopColor="#06B6D4" stopOpacity={0.35} />
                         <stop offset="60%" stopColor="#06B6D4" stopOpacity={0.08} />
@@ -523,21 +581,25 @@ export default function TrendPage({ p }) {
                     />
                     <YAxis
                       orientation="right"
-                      tickFormatter={(v) => fa(v)}
+                      tickFormatter={(v) => activeTab === 'qty' ? (v >= 1e6 ? `${fa((v / 1e6).toFixed(1))} م` : v >= 1e3 ? `${fa((v / 1e3).toFixed(0))} ک` : fa(v)) : fa(v)}
                       tickLine={false}
                       axisLine={false}
-                      width={52}
+                      width={activeTab === 'qty' ? 60 : 52}
                       tick={{ fill: isDark ? '#94A3B8' : '#64748B', fontSize: 11, fontFamily: 'Vazirmatn' }}
                     />
                     <Tooltip
-                      content={<DailyChartTooltip isDark={isDark} />}
+                      content={<DailyChartTooltip isDark={isDark} activeTab={activeTab} />}
                       cursor={{
-                        stroke: isDark ? 'rgba(16,185,129,0.3)' : 'rgba(16,185,129,0.2)',
+                        stroke: activeTab === 'sales'
+                          ? (isDark ? 'rgba(16,185,129,0.3)' : 'rgba(16,185,129,0.2)')
+                          : activeTab === 'qty'
+                          ? (isDark ? 'rgba(139,92,246,0.3)' : 'rgba(139,92,246,0.2)')
+                          : (isDark ? 'rgba(6,182,212,0.3)' : 'rgba(6,182,212,0.2)'),
                         strokeWidth: 2,
                         strokeDasharray: '4 4',
                       }}
                     />
-                    {activeTab === 'sales' ? (
+                    {activeTab === 'sales' && (
                       <Area
                         type="monotone"
                         dataKey="gross"
@@ -552,7 +614,24 @@ export default function TrendPage({ p }) {
                           strokeWidth: 3,
                         }}
                       />
-                    ) : (
+                    )}
+                    {activeTab === 'qty' && (
+                      <Area
+                        type="monotone"
+                        dataKey="sum_qty"
+                        name="تعداد کالا"
+                        stroke="#8B5CF6"
+                        strokeWidth={2.8}
+                        fill="url(#violetDailyQty)"
+                        activeDot={{
+                          r: 6,
+                          fill: '#8B5CF6',
+                          stroke: isDark ? '#0F1412' : '#FFFFFF',
+                          strokeWidth: 3,
+                        }}
+                      />
+                    )}
+                    {activeTab === 'customers' && (
                       <Area
                         type="monotone"
                         dataKey="customers"
@@ -576,10 +655,14 @@ export default function TrendPage({ p }) {
               <div className={`flex items-center justify-between pt-4 mt-3 border-t text-xs ${
                 isDark ? 'border-white/[0.06] text-slate-400' : 'border-slate-100 text-slate-500'
               }`}>
-                <div className="flex items-center gap-4">
+                <div className="flex items-center gap-4 flex-wrap">
                   <span className="flex items-center gap-1.5">
                     <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
                     <span>مجموع دوره: {billions1(total)} م. ریال</span>
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-full bg-violet-400" />
+                    <span>تعداد کل کالا: <b className="text-violet-400 font-sans">{fa(totalQty)}</b> عدد</span>
                   </span>
                   <span className="flex items-center gap-1.5">
                     <span className="w-2.5 h-2.5 rounded-full bg-cyan-400" />
@@ -704,6 +787,7 @@ export default function TrendPage({ p }) {
                         <th className="py-2.5 px-3 font-bold">تاریخ</th>
                         <th className="py-2.5 px-3 font-bold">عنوان روز</th>
                         <th className="py-2.5 px-3 font-bold">فروش ناخالص (ریال)</th>
+                        <th className="py-2.5 px-3 font-bold">تعداد کالا</th>
                         <th className="py-2.5 px-3 font-bold">مشتری فعال</th>
                         <th className="py-2.5 px-3 font-bold">میانگین خرید مشتری</th>
                         <th className="py-2.5 px-3 font-bold">سهم از کل دوره</th>
@@ -719,8 +803,8 @@ export default function TrendPage({ p }) {
                             className={`transition-colors ${
                               isBestDay
                                 ? isDark
-                                  ? 'bg-amber-500/10 hover:bg-amber-500/15'
-                                  : 'bg-amber-50 hover:bg-amber-100'
+                                ? 'bg-amber-500/10 hover:bg-amber-500/15'
+                                : 'bg-amber-50 hover:bg-amber-100'
                                 : isDark
                                 ? 'hover:bg-white/[0.03]'
                                 : 'hover:bg-slate-50'
@@ -735,6 +819,9 @@ export default function TrendPage({ p }) {
                             </td>
                             <td className="py-3 px-3 font-sans font-bold tabular-nums text-emerald-400">
                               {fa(row.sum_rial_vat)}
+                            </td>
+                            <td className="py-3 px-3 font-sans font-bold tabular-nums text-violet-400">
+                              {fa(row.sum_qty)}
                             </td>
                             <td className="py-3 px-3 font-sans font-bold tabular-nums text-cyan-400">
                               {fa(row.customers)}

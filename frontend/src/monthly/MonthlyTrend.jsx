@@ -58,7 +58,7 @@ const PALETTE = [
 /**
  * Custom Glassmorphic Dark/Light Monthly Chart Tooltip
  */
-function MonthlyChartTooltip({ active, payload, label, isDark }) {
+function MonthlyChartTooltip({ active, payload, label, isDark, chartMetric = 'amount' }) {
   if (!active || !payload?.length) return null
 
   const row = payload[0]?.payload
@@ -91,6 +91,20 @@ function MonthlyChartTooltip({ active, payload, label, isDark }) {
       </div>
 
       <div className="space-y-2 text-xs">
+        {chartMetric === 'qty' && row.sum_qty > 0 && (
+          <div className={`p-2 rounded-xl mb-1 flex items-center justify-between border ${
+            isDark ? 'bg-violet-500/15 border-violet-500/30' : 'bg-violet-50 border-violet-200'
+          }`}>
+            <span className={`flex items-center gap-1.5 font-bold ${isDark ? 'text-violet-300' : 'text-violet-800'}`}>
+              <span className="w-2 h-2 rounded-full bg-violet-400 shrink-0" />
+              <span>تعداد کل کالا:</span>
+            </span>
+            <b className={`font-sans font-black tabular-nums text-sm ${isDark ? 'text-violet-300' : 'text-violet-900'}`}>
+              {fa(row.sum_qty)} <span className="text-[10px] font-normal opacity-75">عدد</span>
+            </b>
+          </div>
+        )}
+
         <div className="flex items-center justify-between gap-3">
           <span className={`flex items-center gap-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
             <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
@@ -110,6 +124,18 @@ function MonthlyChartTooltip({ active, payload, label, isDark }) {
             {fa(row.net_rial)} <span className="text-[10px] font-normal text-slate-400">ریال</span>
           </b>
         </div>
+
+        {chartMetric !== 'qty' && row.sum_qty > 0 && (
+          <div className="flex items-center justify-between gap-3">
+            <span className={`flex items-center gap-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+              <span className="w-2 h-2 rounded-full bg-violet-400 shrink-0" />
+              <span>تعداد کالا:</span>
+            </span>
+            <b className={`font-sans font-bold tabular-nums ${isDark ? 'text-violet-400' : 'text-violet-700'}`}>
+              {fa(row.sum_qty)} <span className="text-[10px] font-normal text-slate-400">عدد</span>
+            </b>
+          </div>
+        )}
 
         {promoAmount > 0 && (
           <div className="flex items-center justify-between gap-3">
@@ -313,7 +339,7 @@ export default function MonthlyTrendPage({ p }) {
   // Monthly overview strips the specific month/date filter so user sees full seasonal curve:
   const { month: _m, start: _s, end: _e, ...q } = p
   const m = useApi('/monthly', q)
-  const [activeTab, setActiveTab] = useState('sales') // 'sales' | 'growth'
+  const [chartMetric, setChartMetric] = useState('amount') // 'amount' | 'qty'
 
   return (
     <Status state={m}>{(rows) => {
@@ -326,6 +352,8 @@ export default function MonthlyTrendPage({ p }) {
         const activeCust = Number(r.active_customers || 0)
         const aov = invoiceCount > 0 ? Math.round((r.net_rial || r.sum_rial_vat) / invoiceCount) : 0
         const growth = r.invoice_growth != null ? Number(r.invoice_growth) : null
+        const sumQty = Number(r.sum_qty || 0)
+        const qtyMillion = Number((sumQty / 1e6).toFixed(2))
 
         return {
           ...r,
@@ -336,12 +364,16 @@ export default function MonthlyTrendPage({ p }) {
           activeCust,
           aov,
           growth,
+          sum_qty: sumQty,
+          qtyMillion,
         }
       })
 
       const totalGross = rows.reduce((s, r) => s + (r.sum_rial_vat || 0), 0)
       const totalNet = rows.reduce((s, r) => s + (r.net_rial || 0), 0)
       const totalInvoices = rows.reduce((s, r) => s + (r.invoice_count || 0), 0)
+      const totalQty = rows.reduce((s, r) => s + (r.sum_qty || 0), 0)
+      const avgMonthlyQty = rows.length ? Math.round(totalQty / rows.length) : 0
       const totalPromo = Math.max(0, totalGross - totalNet)
       const overallPromoPct = totalGross > 0 ? (totalPromo / totalGross) : 0
       const avgMonthlySales = rows.length ? totalGross / rows.length : 0
@@ -488,25 +520,75 @@ export default function MonthlyTrendPage({ p }) {
               <div className="flex items-center justify-between flex-wrap gap-3 mb-4">
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className={`w-2.5 h-2.5 rounded-full ${isDark ? 'bg-emerald-400 shadow-[0_0_10px_#10B981]' : 'bg-emerald-500'}`} />
+                    <span className={`w-2.5 h-2.5 rounded-full ${
+                      chartMetric === 'amount'
+                        ? (isDark ? 'bg-emerald-400 shadow-[0_0_10px_#10B981]' : 'bg-emerald-500')
+                        : (isDark ? 'bg-violet-400 shadow-[0_0_10px_#8B5CF6]' : 'bg-violet-500')
+                    }`} />
                     <h2 className={`text-base sm:text-lg font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
-                      روند ماهانه فروش و مقایسه ناخالص و خالص
+                      {chartMetric === 'amount' ? 'روند ماهانه فروش و مقایسه ناخالص و خالص' : 'روند ماهانه تعداد کالای فروخته‌شده'}
                     </h2>
                   </div>
                   <p className={`text-xs mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                    مبالغ بر حسب میلیارد ریال به تفکیک ماه‌های سال مالی
+                    {chartMetric === 'amount'
+                      ? 'مبالغ بر حسب میلیارد ریال به تفکیک ماه‌های سال مالی'
+                      : 'تعداد کل اقلام (QTY) به تفکیک ماه‌های سال مالی'}
                   </p>
                 </div>
 
-                <div className="flex items-center gap-3 text-xs font-semibold">
-                  <span className="flex items-center gap-1.5 text-emerald-400">
-                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-                    <span>ناخالص (Rial+Vat)</span>
-                  </span>
-                  <span className="flex items-center gap-1.5 text-teal-400">
-                    <span className="w-2.5 h-2.5 rounded-full bg-teal-400" />
-                    <span>ریال خالص</span>
-                  </span>
+                <div className="flex items-center gap-3 flex-wrap">
+                  {/* View Mode Switcher: Amount vs Qty */}
+                  <div className={`flex items-center gap-1 p-1 rounded-xl border ${
+                    isDark ? 'bg-white/[0.04] border-white/[0.06]' : 'bg-slate-100 border-slate-200'
+                  }`}>
+                    <button
+                      type="button"
+                      onClick={() => setChartMetric('amount')}
+                      className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                        chartMetric === 'amount'
+                          ? 'bg-emerald-500 text-[#090C0B] shadow-sm'
+                          : isDark
+                          ? 'text-slate-400 hover:text-slate-200'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      فروش مبلغی
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setChartMetric('qty')}
+                      className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                        chartMetric === 'qty'
+                          ? 'bg-violet-500 text-white shadow-sm'
+                          : isDark
+                          ? 'text-slate-400 hover:text-slate-200'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      فروش تعدادی
+                    </button>
+                  </div>
+
+                  {/* Legend */}
+                  {chartMetric === 'amount' ? (
+                    <div className="flex items-center gap-3 text-xs font-semibold">
+                      <span className="flex items-center gap-1.5 text-emerald-400">
+                        <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
+                        <span>ناخالص (Rial+Vat)</span>
+                      </span>
+                      <span className="flex items-center gap-1.5 text-teal-400">
+                        <span className="w-2.5 h-2.5 rounded-full bg-teal-400" />
+                        <span>ریال خالص</span>
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-3 text-xs font-semibold">
+                      <span className="flex items-center gap-1.5 text-violet-400">
+                        <span className="w-2.5 h-2.5 rounded-full bg-violet-500" />
+                        <span>تعداد کالا (QTY)</span>
+                      </span>
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -522,6 +604,10 @@ export default function MonthlyTrendPage({ p }) {
                       <linearGradient id="tealMonthlyNet" x1="0" y1="0" x2="0" y2="1">
                         <stop offset="0%" stopColor="#14B8A6" />
                         <stop offset="100%" stopColor="#0D9488" />
+                      </linearGradient>
+                      <linearGradient id="violetMonthlyQty" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#8B5CF6" />
+                        <stop offset="100%" stopColor="#6D28D9" />
                       </linearGradient>
                     </defs>
                     <CartesianGrid
@@ -539,41 +625,62 @@ export default function MonthlyTrendPage({ p }) {
                     />
                     <YAxis
                       orientation="right"
-                      tickFormatter={(v) => fa(v)}
+                      tickFormatter={(v) => chartMetric === 'qty' ? (v >= 1e6 ? `${fa((v / 1e6).toFixed(1))} م` : v >= 1e3 ? `${fa((v / 1e3).toFixed(0))} ک` : fa(v)) : fa(v)}
                       tickLine={false}
                       axisLine={false}
-                      width={52}
+                      width={chartMetric === 'qty' ? 62 : 52}
                       tick={{ fill: isDark ? '#94A3B8' : '#64748B', fontSize: 11, fontFamily: 'Vazirmatn' }}
                     />
                     <Tooltip
-                      content={<MonthlyChartTooltip isDark={isDark} />}
+                      content={<MonthlyChartTooltip isDark={isDark} chartMetric={chartMetric} />}
                       cursor={{ fill: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)', radius: 8 }}
                     />
-                    <Bar
-                      dataKey="gross"
-                      name="فروش ناخالص"
-                      fill="url(#emeraldMonthlyGross)"
-                      radius={[8, 8, 2, 2]}
-                      maxBarSize={28}
-                    />
-                    <Bar
-                      dataKey="net"
-                      name="ریال خالص"
-                      fill="url(#tealMonthlyNet)"
-                      radius={[8, 8, 2, 2]}
-                      maxBarSize={28}
-                    />
+                    {chartMetric === 'amount' ? (
+                      <>
+                        <Bar
+                          dataKey="gross"
+                          name="فروش ناخالص"
+                          fill="url(#emeraldMonthlyGross)"
+                          radius={[8, 8, 2, 2]}
+                          maxBarSize={28}
+                        />
+                        <Bar
+                          dataKey="net"
+                          name="ریال خالص"
+                          fill="url(#tealMonthlyNet)"
+                          radius={[8, 8, 2, 2]}
+                          maxBarSize={28}
+                        />
+                      </>
+                    ) : (
+                      <Bar
+                        dataKey="sum_qty"
+                        name="تعداد کالا"
+                        fill="url(#violetMonthlyQty)"
+                        radius={[8, 8, 2, 2]}
+                        maxBarSize={36}
+                      />
+                    )}
                   </BarChart>
                 </ResponsiveContainer>
               </div>
 
               {/* Card Footer Summary */}
-              <div className={`flex items-center justify-between pt-4 mt-3 border-t text-xs ${
-                isDark ? 'border-white/[0.06] text-slate-400' : 'border-slate-100 text-slate-500'
-              }`}>
-                <span>مجموع دوره: {billions1(totalGross)} میلیارد ریال</span>
-                <span className="text-teal-400 font-bold">خالص نهایی: {billions1(totalNet)} میلیارد ریال</span>
-              </div>
+              {chartMetric === 'amount' ? (
+                <div className={`flex items-center justify-between pt-4 mt-3 border-t text-xs ${
+                  isDark ? 'border-white/[0.06] text-slate-400' : 'border-slate-100 text-slate-500'
+                }`}>
+                  <span>مجموع دوره: {billions1(totalGross)} میلیارد ریال</span>
+                  <span className="text-teal-400 font-bold">خالص نهایی: {billions1(totalNet)} میلیارد ریال</span>
+                </div>
+              ) : (
+                <div className={`flex items-center justify-between pt-4 mt-3 border-t text-xs ${
+                  isDark ? 'border-white/[0.06] text-slate-400' : 'border-slate-100 text-slate-500'
+                }`}>
+                  <span>مجموع تعداد دوره: <b className="text-violet-400 font-bold font-sans">{fa(totalQty)}</b> عدد</span>
+                  <span className="text-violet-400 font-bold">میانگین ماهانه: <span className="font-sans">{fa(avgMonthlyQty)}</span> عدد</span>
+                </div>
+              )}
             </div>
 
             {/* Left Card: Monthly Share of Sales Donut */}
