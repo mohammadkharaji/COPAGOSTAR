@@ -23,11 +23,18 @@ PRODUCT_FILE = "product.tsv"
 PRODUCT_MAP = {"Product[UniqueProductCode]": "unique_product_code", "Product[ProductCode]": "product_code",
                "Product[گروه کالای اصلی]": "main_group", "Product[ProductCategory]": "sub_group",
                "Product[TargetCategory]": "target_category", "Product[Brand]": "brand",
-               "Product[ProductType]": "product_type", "Product[تعداد در کارتن]": "cartons_per_unit"}
-PRODUCT_OPTIONAL = frozenset({"Product[تعداد در کارتن]"})   # may be absent from older product.tsv extracts
+               "Product[ProductType]": "product_type", "Product[تعداد در کارتن]": "cartons_per_unit",
+               "Product[SalesUnit]": "sales_unit", "Product[SalesUnitMultiplyer]": "sales_unit_multiplier"}
+PRODUCT_OPTIONAL = frozenset({"Product[تعداد در کارتن]", "Product[SalesUnit]", "Product[SalesUnitMultiplyer]"})   # may be absent from older extracts
 # Sub group = brand + product type (ProductCategory is only the fallback), see ingest.ingest_product.
 PRODUCT_DIMS = ("main_group", "sub_group")
 PRODUCT_DIM_COLS = tuple(v for v in PRODUCT_MAP.values() if v != "unique_product_code")  # columns of dim_product
+
+# SalesUnit dimension (salesunit.tsv, extracted from the model's SalesUnit table) -> dim_sales_unit
+SALESUNIT_FILE = "salesunit.tsv"
+SALESUNIT_MAP = {"SalesUnit[SalesUnit]": "unit_name", "SalesUnit[SalesUnitCode]": "unit_code",
+                 "SalesUnit[ضریب]": "factor"}
+SALESUNIT_COLS = ("unit_name", "unit_code", "factor")
 
 # Monthly sales target (one file per core and month, written by tools/monthly-target/convert_target.py):
 #   target_<core>_<YYYYMM>.tsv, \x1f/\x1e delimited like the other extracts, one row per visitor x target category.

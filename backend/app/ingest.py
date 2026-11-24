@@ -13,16 +13,19 @@ from duckdb import CatalogException
 from .config import CORES, RAW_DIR
 from .db import connect
 from .normalize import normalize_text
-from .schema import (COLUMN_MAP, NUMERIC, PRODUCT_DIM_COLS, PRODUCT_DIMS, PRODUCT_FILE, PRODUCT_MAP, PRODUCT_OPTIONAL, RETURN_COLS,
-                     RETURN_GLOB, RETURN_NUMERIC, RETURN_TEXT, TARGET_COLS, TARGET_GLOB, TEXT)
+from .schema import (COLUMN_MAP, NUMERIC, PRODUCT_DIM_COLS, PRODUCT_DIMS, PRODUCT_FILE, PRODUCT_MAP, PRODUCT_OPTIONAL,
+                     RETURN_COLS, RETURN_GLOB, RETURN_NUMERIC, RETURN_TEXT,
+                     SALESUNIT_COLS, SALESUNIT_FILE, SALESUNIT_MAP, TARGET_COLS, TARGET_GLOB, TEXT)
 
 FACT_DDL = (
     "CREATE TABLE IF NOT EXISTS fact_sales (chunk_id VARCHAR, jdate_key INTEGER, is_promo BOOLEAN, is_return BOOLEAN, "
     + ", ".join(f"{c} VARCHAR" for c in TEXT)
-    + ", " + ", ".join(f"{c} DOUBLE" for c in NUMERIC) + ", " + ", ".join(f"{c} VARCHAR" for c in PRODUCT_DIMS) + ")"
+    + ", " + ", ".join(f"{c} DOUBLE" for c in NUMERIC) + ", " + ", ".join(f"{c} VARCHAR" for c in PRODUCT_DIMS)
+    + ", unit_multiplier DOUBLE)"
 )
 PRODUCT_DDL = ("CREATE TABLE IF NOT EXISTS dim_product (unique_product_code VARCHAR, "
                + ", ".join(f"{c} VARCHAR" for c in PRODUCT_DIM_COLS) + ")")
+SALESUNIT_DDL = "CREATE TABLE IF NOT EXISTS dim_sales_unit (unit_name VARCHAR, unit_code VARCHAR, factor DOUBLE)"
 # One row per visitor x target category for a core and month; chunk_id is the file stem (target_kg_140507).
 # target_coverage is NULL for files written before the coverage target existed.
 TARGET_TEXT = tuple(c for c in TARGET_COLS if c not in ("target_rial", "target_coverage"))
@@ -69,18 +72,20 @@ def initialize(con) -> None:
     if existing == base:  # database from before product groups existed: add the columns, keep the loaded data
         for c in PRODUCT_DIMS:
             con.execute(f"ALTER TABLE fact_sales ADD COLUMN {c} VARCHAR")
-    elif existing and existing != [*base, *PRODUCT_DIMS]:
-        con.execute("DROP TABLE fact_sales")
-        con.execute("DROP TABLE IF EXISTS ingest_manifest")
     con.execute(FACT_DDL)
     con.execute(MANIFEST_DDL)
     con.execute(PRODUCT_DDL)
+    con.execute(SALESUNIT_DDL)
     con.execute(TARGET_DDL)
     try:  # fact_target from before the coverage target existed: add the column, keep the loaded months
         con.execute("ALTER TABLE fact_target ADD COLUMN target_coverage DOUBLE")
     except CatalogException:
         pass
     con.execute(RETURNS_DDL)
+    have_fs = {r[0] for r in con.execute(
+        "SELECT column_name FROM information_schema.columns WHERE table_name='fact_sales'").fetchall()}
+    if have_fs and "unit_multiplier" not in have_fs:
+        con.execute("ALTER TABLE fact_sales ADD COLUMN unit_multiplier DOUBLE")
     have = {r[0] for r in con.execute(
         "SELECT column_name FROM information_schema.columns WHERE table_name='dim_product'").fetchall()}
     for c in PRODUCT_DIM_COLS:  # product table from before a column existed: add it and force product.tsv to reload
@@ -176,23 +181,91 @@ def ingest_product(con, path: Path) -> dict:
     return {"file": path.name, "status": "loaded", "rows": 0, "products": len(seen)}
 
 
+def ingest_salesunit(con, path: Path) -> dict:
+    """Load sales unit dimension (unit_name, unit_code, factor). Skipped when unchanged."""
+    sha = _sha256(path)
+    prev = con.execute("SELECT sha256 FROM ingest_manifest WHERE file_name=?", [path.name]).fetchone()
+    if prev and prev[0] == sha:
+        return {"file": path.name, "status": "skipped", "rows": 0}
+    header, sep, body = path.read_text(encoding="utf-8").partition("\x1e")
+    cols = header.split("\x1f")
+    missing = [c for c in SALESUNIT_MAP if c not in cols and c != "SalesUnit[ضریب]"]
+    if not sep or missing:
+        raise ValueError(f"{path.name}: truncated extract or missing expected columns {missing}")
+    idx = {SALESUNIT_MAP[c]: cols.index(c) for c in SALESUNIT_MAP if c in cols}
+    seen = {}
+    for line in body.split("\x1e"):
+        if not line:
+            continue
+        vals = line.split("\x1f")
+        if len(vals) != len(cols):
+            continue
+        name = normalize_text(vals[idx["unit_name"]])
+        code = normalize_text(vals[idx["unit_code"]]) if "unit_code" in idx else ""
+        factor_str = vals[idx["factor"]].strip() if "factor" in idx else ""
+        try:
+            factor = float(factor_str) if factor_str else 1.0
+        except ValueError:
+            factor = 1.0
+        if name:
+            seen[name] = [name, code, factor]
+    with tempfile.NamedTemporaryFile("w", suffix=".csv", delete=False, newline="", encoding="utf-8") as tmp:
+        csv.writer(tmp).writerows(seen.values())
+        tmp_name = tmp.name
+    try:
+        con.execute("BEGIN")
+        con.execute(SALESUNIT_DDL)
+        con.execute("DELETE FROM dim_sales_unit")
+        con.execute("INSERT INTO dim_sales_unit SELECT column0, column1, TRY_CAST(column2 AS DOUBLE) FROM read_csv(?, header=false)", [tmp_name])
+        con.execute("INSERT OR REPLACE INTO ingest_manifest VALUES (?,?,?,?)",
+                    [path.name, sha, len(seen), time.strftime("%Y-%m-%d %H:%M:%S")])
+        con.execute("COMMIT")
+    except Exception:
+        con.execute("ROLLBACK")
+        raise
+    finally:
+        Path(tmp_name).unlink(missing_ok=True)
+    return {"file": path.name, "status": "loaded", "rows": 0, "units": len(seen)}
+
+
 def apply_product_groups(con, chunk_ids: list[str] | None = None) -> None:
-    """Copy main_group/sub_group from dim_product onto fact rows (all rows, or only the given chunks)."""
+    """Copy main_group/sub_group, unique_product_code and sales_unit_multiplier onto fact rows."""
     where, args = "", []
     if chunk_ids is not None:
         if not chunk_ids:
             return
         where = f" AND fact_sales.chunk_id IN ({','.join('?' * len(chunk_ids))})"
         args = chunk_ids
-    # 1. Match by unique_product_code if available
+    # 1. Populate unique_product_code if null or empty using dim_sales_unit
+    try:
+        con.execute(
+            "UPDATE fact_sales SET unique_product_code = fact_sales.product_code || COALESCE(su.unit_code, '') "
+            "FROM dim_sales_unit su WHERE fact_sales.main_unit = su.unit_name "
+            f"AND (fact_sales.unique_product_code IS NULL OR fact_sales.unique_product_code = ''){where}", args
+        )
+    except Exception:
+        pass
+    # 2. Match by unique_product_code if available
     con.execute("UPDATE fact_sales SET main_group=d.main_group, sub_group=d.sub_group FROM dim_product d "
                 f"WHERE fact_sales.unique_product_code IS NOT NULL AND fact_sales.unique_product_code=d.unique_product_code{where}", args)
-    # 2. Fall back to matching by product_code (which is 100% populated in sales extracts)
+    # 3. Fall back to matching by product_code (which is 100% populated in sales extracts)
     con.execute(
         "UPDATE fact_sales SET main_group=d.main_group, sub_group=d.sub_group "
         "FROM (SELECT product_code, FIRST(main_group) AS main_group, FIRST(sub_group) AS sub_group "
         "      FROM dim_product WHERE product_code IS NOT NULL AND main_group IS NOT NULL GROUP BY product_code) d "
         f"WHERE fact_sales.main_group IS NULL AND fact_sales.product_code IS NOT NULL AND fact_sales.product_code=d.product_code{where}", args)
+    # 4. Apply sales unit multiplier idempotently
+    try:
+        con.execute(
+            "UPDATE fact_sales SET "
+            "  qty = (fact_sales.qty / COALESCE(fact_sales.unit_multiplier, 1.0)) * COALESCE(TRY_CAST(d.sales_unit_multiplier AS DOUBLE), 1.0), "
+            "  unit_multiplier = COALESCE(TRY_CAST(d.sales_unit_multiplier AS DOUBLE), 1.0) "
+            "FROM dim_product d WHERE fact_sales.unique_product_code = d.unique_product_code "
+            f"AND d.sales_unit_multiplier IS NOT NULL{where}", args
+        )
+        con.execute(f"UPDATE fact_sales SET unit_multiplier = 1.0 WHERE unit_multiplier IS NULL{where}", args)
+    except Exception:
+        pass
 
 
 def ingest_target(con, path: Path) -> dict:
@@ -326,16 +399,24 @@ def ingest_all(raw_dir: Path = RAW_DIR) -> list[dict]:
     try:
         initialize(con)
         results = []
+        salesunit = raw_dir / SALESUNIT_FILE
+        salesunit_changed = False
+        if salesunit.exists():
+            su_res = ingest_salesunit(con, salesunit)
+            results.append(su_res)
+            salesunit_changed = su_res["status"] == "loaded"
         product = raw_dir / PRODUCT_FILE
         product_changed = False
         if product.exists():
-            results.append(ingest_product(con, product))
-            product_changed = results[0]["status"] == "loaded"
+            prod_res = ingest_product(con, product)
+            results.append(prod_res)
+            product_changed = prod_res["status"] == "loaded"
         sales = [ingest_file(con, p) for p in sorted(raw_dir.glob("sr_*.tsv"))]
         results += sales
         results += [ingest_target(con, p) for p in sorted(raw_dir.glob(TARGET_GLOB))]
         results += [ingest_returns(con, p) for p in sorted(raw_dir.glob(RETURN_GLOB))]
-        apply_product_groups(con, None if product_changed else [Path(r["file"]).stem for r in sales if r["status"] == "loaded"])
+        reapply_all = product_changed or salesunit_changed
+        apply_product_groups(con, None if reapply_all else [Path(r["file"]).stem for r in sales if r["status"] == "loaded"])
         return results
     finally:
         con.close()

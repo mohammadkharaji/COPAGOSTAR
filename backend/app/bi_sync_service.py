@@ -538,24 +538,46 @@ def execute_bi_sync(months: Optional[List[str]] = None) -> Dict[str, Any]:
             message="گام ۴/۴: به‌روزرسانی ابعاد کالا، تطبیق فرمول تجمیع و جایگزینی اتمیک DuckDB...",
         )
 
-        # Update product dimensions from dim_product if available
+        # Update product dimensions, unique_product_code and sales_unit_multiplier from dim_product
         try:
+            staging_duck_con.execute("""
+                UPDATE fact_sales_staging
+                SET unique_product_code = fact_sales_staging.product_code || COALESCE(su.unit_code, '')
+                FROM dim_sales_unit su
+                WHERE fact_sales_staging.main_unit = su.unit_name
+                  AND (fact_sales_staging.unique_product_code IS NULL OR fact_sales_staging.unique_product_code = '');
+            """)
+            staging_duck_con.execute("""
+                UPDATE fact_sales_staging
+                SET main_group = p.main_group,
+                    sub_group = p.sub_group,
+                    qty = (fact_sales_staging.qty / COALESCE(fact_sales_staging.unit_multiplier, 1.0)) * COALESCE(TRY_CAST(p.sales_unit_multiplier AS DOUBLE), 1.0),
+                    unit_multiplier = COALESCE(TRY_CAST(p.sales_unit_multiplier AS DOUBLE), 1.0)
+                FROM dim_product p
+                WHERE fact_sales_staging.unique_product_code = p.unique_product_code;
+            """)
+            staging_duck_con.execute("""
+                UPDATE fact_sales_staging
+                SET unit_multiplier = 1.0
+                WHERE unit_multiplier IS NULL;
+            """)
             staging_duck_con.execute("""
                 UPDATE fact_sales_staging
                 SET main_group = p.main_group,
                     sub_group = p.sub_group
                 FROM (
-                    SELECT SUBSTRING(unique_product_code, 1, 10) AS pcode,
+                    SELECT product_code,
                            FIRST(main_group) AS main_group,
                            FIRST(sub_group) AS sub_group
                     FROM dim_product
                     WHERE main_group IS NOT NULL
                     GROUP BY 1
                 ) p
-                WHERE fact_sales_staging.product_code = p.pcode;
+                WHERE fact_sales_staging.main_group IS NULL
+                  AND fact_sales_staging.product_code = p.product_code;
             """)
         except Exception as e:
-            logger.debug("dim_product join skipped: %s", e)
+            logger.warning("dim_product and multiplier update skipped: %s", e)
 
         # Verification of staging data
         staging_stats = staging_duck_con.execute("""

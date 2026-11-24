@@ -189,9 +189,47 @@ def read_sheet(zf: zipfile.ZipFile, sheet_path: str, shared: list[str]) -> list[
 # ---------------------------------------------------------------------------
 # تبدیل اصلی
 # ---------------------------------------------------------------------------
+def convert_salesunit(xlsx_path: Path, output_path: Path) -> int:
+    with zipfile.ZipFile(xlsx_path, 'r') as zf:
+        with zf.open("xl/workbook.xml") as f:
+            wb = ET.fromstring(f.read().replace(b' xmlns=', b' _xmlns='))
+        sheets = {s.get('name', ''): s.get('{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id') or s.get('r:id', '') for s in wb.iter('sheet')}
+        with zf.open("xl/_rels/workbook.xml.rels") as f:
+            rels_root = ET.fromstring(f.read().replace(b' xmlns=', b' _xmlns='))
+        rid_to_target = {rel.get('Id', ''): rel.get('Target', '') for rel in rels_root.iter('Relationship')}
+        shared = load_shared_strings(zf)
+        su_rid = sheets.get('SalesUnit', '')
+        if not su_rid:
+            return 0
+        su_target = rid_to_target.get(su_rid, '')
+        if not su_target.startswith('worksheets'):
+            su_target = 'worksheets/' + su_target.lstrip('/')
+        su_rows = read_sheet(zf, f"xl/{su_target}", shared)
+
+    if not su_rows:
+        return 0
+    header_cols = ['SalesUnit[SalesUnit]', 'SalesUnit[SalesUnitCode]', 'SalesUnit[Column3]', 'SalesUnit[ضریب]', 'SalesUnit[Column5]', 'SalesUnit[353]']
+    out_lines = [FS.join(header_cols)]
+    count = 0
+    for r in su_rows[1:]:
+        cells = r['cells']
+        name = cells.get(0, '').strip()
+        code = cells.get(1, '').strip()
+        col3 = cells.get(2, '').strip()
+        factor = cells.get(3, '').strip()
+        col5 = cells.get(4, '').strip()
+        col6 = cells.get(5, '').strip()
+        if name and name != 'SalesUnit':
+            out_lines.append(FS.join([name, code, col3, factor, col5, col6]))
+            count += 1
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_text(RS.join(out_lines) + RS, encoding='utf-8')
+    print(f"[OK] Written SalesUnit ({count} units) to: {output_path}")
+    return count
+
+
 def convert(xlsx_path: Path, output_path: Path, filter_groups: set[str] | None = None) -> int:
-    if filter_groups is None:
-        filter_groups = DASHBOARD_GROUPS
+
 
     with zipfile.ZipFile(xlsx_path, 'r') as zf:
         # لیست شیت‌ها از workbook.xml
@@ -361,9 +399,15 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     print(f"[DONE] {n} products exported -> {out_path}")
 
+    # Also convert SalesUnit to salesunit.tsv
+    su_out_path = out_path.parent / "salesunit.tsv"
+    convert_salesunit(xlsx_path, su_out_path)
+
     if args.upload:
         try:
             upload(out_path, args.upload, args.key, args.remote_data, args.port)
+            if su_out_path.exists():
+                upload(su_out_path, args.upload, args.key, args.remote_data, args.port)
         except subprocess.CalledProcessError as exc:
             print(f"[ERROR] Upload failed (exit {exc.returncode})", file=sys.stderr)
             return 1
