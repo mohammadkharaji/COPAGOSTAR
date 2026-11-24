@@ -11,3 +11,7 @@ HOLIDAYS = tuple(x.strip() for x in os.environ.get("SR_HOLIDAYS", "").split(",")
 
 CORES ={'kg': 'کوپا گستر', 'ch': 'زنجیره ای'}
 DEFAULT_CORE = 'kg'
+
+# Experimental agent feature flag (disabled by default in production)
+ENABLE_EXPERIMENTAL_AGENT = os.environ.get("ENABLE_EXPERIMENTAL_AGENT", "false").lower() in ("1", "true", "yes")
+

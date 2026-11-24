@@ -1368,8 +1368,10 @@ class ChatBody(BaseModel):
 
 @app.post("/api/chat")
 def chat(body: ChatBody):
-    """Runs the LangGraph sales agent. Login + RBAC come from the /api/ middleware (admin-only, fail closed)."""
+    """Runs the LangGraph sales agent. Login + RBAC come from the /api/ middleware (fail closed)."""
     rbac.require()
+    if not config.ENABLE_EXPERIMENTAL_AGENT:
+        raise HTTPException(404, "سرویس آزمایشی دستیار هوشمند در این محیط غیرفعال است.")
     from .agent.graph import run as agent_run   # local import: langgraph loads on first use, not at server start
     try:
         result = agent_run(body.question)

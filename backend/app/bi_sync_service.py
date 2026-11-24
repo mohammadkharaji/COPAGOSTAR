@@ -297,15 +297,19 @@ def read_status(skip_stale_check: bool = False) -> Dict[str, Any]:
 
 
 def _safe_replace(src: Path, dst: Path) -> None:
-    """Atomically replace dst with src, retrying on Windows transient locks."""
-    for attempt in range(5):
+    """Atomically replace dst with src, retrying on transient locks (e.g. active DuckDB readers)."""
+    attempts = 15
+    for attempt in range(attempts):
         try:
             os.replace(src, dst)
             return
-        except PermissionError:
-            if attempt == 4:
+        except (PermissionError, OSError) as exc:
+            if attempt == attempts - 1:
+                logger.error("Failed to replace %s with %s after %d attempts: %s", dst, src, attempts, exc)
                 raise
-            time.sleep(0.3)
+            sleep_time = min(0.2 * (1.4 ** attempt), 2.0)
+            logger.warning("Transient file lock on %s (attempt %d/%d). Retrying in %.2fs...", dst, attempt + 1, attempts, sleep_time)
+            time.sleep(sleep_time)
 
 
 def execute_bi_sync(months: Optional[List[str]] = None) -> Dict[str, Any]:

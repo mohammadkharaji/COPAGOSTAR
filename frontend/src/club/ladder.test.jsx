@@ -29,4 +29,20 @@ describe('ladder config helpers', () => {
     expect(parseLadder('0.6:8.75, 0.7:11.38')).toEqual([[0.6, 8.75], [0.7, 11.38]])
     expect(formatLadder([[0.6, 8.75]])).toBe('0.6:8.75')
   })
+
+  it('validates grade bands order (A must be strictly greater than B)', () => {
+    const valid = validateConfig({
+      kpis: DEFAULT_KPIS,
+      grade_bands: [{ grade: 'C', min_rial: 0 }, { grade: 'B', min_rial: 50 }, { grade: 'A', min_rial: 100 }],
+      prize_table: []
+    })
+    expect(valid).toEqual([])
+
+    const invalid = validateConfig({
+      kpis: DEFAULT_KPIS,
+      grade_bands: [{ grade: 'C', min_rial: 0 }, { grade: 'B', min_rial: 100 }, { grade: 'A', min_rial: 50 }],
+      prize_table: []
+    })
+    expect(invalid.some((e) => e.includes('درجه A'))).toBe(true)
+  })
 })

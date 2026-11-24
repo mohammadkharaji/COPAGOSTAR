@@ -36,3 +36,6 @@ test_*.html
 # Android build outputs and signing key (rebuild with android-app/build.ps1)
 android-app/build/
 android-app/widget.keystore
+
+.mcp.json
+

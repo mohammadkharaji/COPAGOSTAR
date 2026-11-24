@@ -40,5 +40,15 @@ export function validateConfig(config = {}) {
   const prizes = [...(config.prize_table ?? [])].sort((a, b) => a.rank_from - b.rank_from)
   if (prizes.some((row) => row.rank_from > row.rank_to || row.rank_from < 1)) errors.push('بازه رتبه جایزه نامعتبر است.')
   if (prizes.slice(1).some((row, i) => row.rank_from <= prizes[i].rank_to)) errors.push('بازه‌های رتبه جوایز نباید هم‌پوشانی داشته باشند.')
+
+  const bands = config.grade_bands ?? []
+  if (bands.length > 0) {
+    const bMin = bands.find((b) => b.grade === 'B')?.min_rial ?? 0
+    const aMin = bands.find((b) => b.grade === 'A')?.min_rial ?? 0
+    if ((bMin > 0 || aMin > 0) && aMin <= bMin) {
+      errors.push('آستانه فروش درجه A باید بیشتر از درجه B باشد.')
+    }
+  }
+
   return errors
 }

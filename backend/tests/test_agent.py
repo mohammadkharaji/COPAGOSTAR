@@ -70,3 +70,20 @@ def test_chat_requires_login():
     client = TestClient(api.app, base_url="https://testserver")
     r = client.post("/api/chat", json={"question": "فروش"})
     assert r.status_code == 401
+
+
+def test_chat_disabled_when_flag_false(monkeypatch):
+    from app import config, rbac
+    mock_admin = rbac.Principal(
+        user="admin", role="admin", is_admin=True,
+        pages=("chat",), cores=("kg",)
+    )
+    monkeypatch.setattr(rbac, "principal_from_token", lambda tok: mock_admin)
+    monkeypatch.setattr(rbac, "allowed", lambda p, m, path: True)
+    monkeypatch.setattr(config, "ENABLE_EXPERIMENTAL_AGENT", False)
+    client = TestClient(api.app, base_url="https://testserver")
+    r = client.post("/api/chat", json={"question": "فروش"})
+    assert r.status_code == 404
+
+
+
