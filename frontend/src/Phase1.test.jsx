@@ -53,7 +53,7 @@ describe('Modular 3-Pillar Architecture', () => {
     expect(b2bPillar.items).toHaveLength(3)
 
     const labels = b2bPillar.items.map((i) => i.label)
-    expect(labels).toContain('داشبورد باشگاه مشتریان')
+    expect(labels).toContain('داشبورد Customer Club')
     expect(labels).toContain('سطوح وفاداری (برنزی، نقره‌ای، طلایی)')
     expect(labels).toContain('امتیازات و جوایز')
   })
@@ -63,7 +63,7 @@ describe('Modular 3-Pillar Architecture', () => {
     expect(visitorPillar.items).toHaveLength(3)
 
     const labels = visitorPillar.items.map((i) => i.label)
-    expect(labels).toContain('داشبورد ویزیتورها')
+    expect(labels).toContain('داشبورد Sales Power Club')
     expect(labels).toContain('تحقق تارگت و پورسانت')
     expect(labels).toContain('رتبه‌بندی و چالش‌ها')
   })

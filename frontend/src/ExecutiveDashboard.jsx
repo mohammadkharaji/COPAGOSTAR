@@ -87,7 +87,7 @@ export const NAV = [
   ['quantity', 'تحلیل تعداد کالا', PackageSearch],
   ['invoice', 'تحلیل فاکتور', FileText], ['customer', 'پروفایل مشتری', UserRound], ['visitor', 'پروفایل ویزیتور', UserCheck],
   ['health', 'سلامت داده', HeartPulse], ['tickets', 'تیکت‌ها', MessageSquare], ['chat', 'دستیار هوشمند', Sparkles],
-  ['club_b2b', 'باشگاه فروشندگان (B2B)', Store], ['club_visitor', 'باشگاه ویزیتورها', Medal],
+  ['club_b2b', 'Customer Club', Store], ['club_visitor', 'Sales Power Club', Medal],
 ]
 
 export const ADMIN_NAV = ['admin', 'مدیریت کاربران و نقش‌ها', ShieldCheck]
@@ -144,26 +144,26 @@ export const MODULAR_PILLARS = [
   },
   {
     id: 'club_b2b',
-    label: 'باشگاه فروشندگان (B2B)',
+    label: 'Customer Club',
     badge: 'طلایی',
     accentColor: '#F59E0B',
     activeClass: 'active-club',
     icon: Store,
     items: [
-      { id: 'club_b2b', arg: 'dashboard', label: 'داشبورد باشگاه مشتریان', icon: Store },
+      { id: 'club_b2b', arg: 'dashboard', label: 'داشبورد Customer Club', icon: Store },
       { id: 'club_b2b', arg: 'tiers', label: 'سطوح وفاداری (برنزی، نقره‌ای، طلایی)', icon: Medal },
       { id: 'club_b2b', arg: 'points', label: 'امتیازات و جوایز', icon: Sparkles },
     ],
   },
   {
     id: 'club_visitor',
-    label: 'باشگاه ویزیتورها',
+    label: 'Sales Power Club',
     badge: 'تیم فروش',
     accentColor: '#14B8A6',
     activeClass: 'active-visitor',
     icon: Medal,
     items: [
-      { id: 'club_visitor', arg: 'dashboard', label: 'داشبورد ویزیتورها', icon: Medal },
+      { id: 'club_visitor', arg: 'dashboard', label: 'داشبورد Sales Power Club', icon: Medal },
       { id: 'club_visitor', arg: 'targets', label: 'تحقق تارگت و پورسانت', icon: Target },
       { id: 'club_visitor', arg: 'rankings', label: 'رتبه‌بندی و چالش‌ها', icon: TrendingUp },
     ],

@@ -33,7 +33,7 @@ const PILLARS = [
   },
   {
     id: 'customer-club',
-    title: 'باشگاه فروشندگان (B2B)',
+    title: 'Customer Club',
     desc: 'سطوح وفاداری طلایی، نقره‌ای و برنزی، رتبه‌بندی و تنوع سبد خرید فروشگاه‌ها',
     badge: 'وفاداری فروشندگان',
     color: '#F59E0B',
@@ -43,7 +43,7 @@ const PILLARS = [
   },
   {
     id: 'visitor-club',
-    title: 'باشگاه ویزیتورها',
+    title: 'Sales Power Club',
     desc: 'تحقق تارگت ریالی، ضرایب پورسانت و چالش‌های عملکرد تیم فروش',
     badge: 'تیم فروش',
     color: '#10B981',

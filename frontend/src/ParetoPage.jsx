@@ -106,6 +106,7 @@ export function ParetoPage({ p, openCustomer, openVisitor, openProfile }) {
             <Table
               name={`پارتو-${by}`}
               rows={j.items}
+              pageSize={50}
               highlight={(x) => x.rank <= j.pareto_count}
               rowClassName={(x) => {
                 if (x.rank === 1) return 'podium-gold border-r-4 border-r-amber-400'

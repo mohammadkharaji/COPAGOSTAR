@@ -291,8 +291,8 @@ DEFAULT_ROLES = (
     ("معاونت فروش", "دسترسی به همهٔ گزارش‌ها و هسته‌ها", list(rbac.PAGES), "all"),
     ("مدیر شعبه", "گزارش‌های شعبه‌های واگذارشده", _SCOPED_PAGES, "branch"),
     ("سرپرست شعبه", "گزارش‌های سرپرست‌های زیرمجموعه", _SCOPED_PAGES, "supervisor"),
-    ("CustomerClub", "باشگاه فروشندگان B2B: مشاهدهٔ امتیاز و طرح‌های فعال خود", ["club_b2b"], "all"),
-    ("Sales Power Club", "باشگاه ویزیتورها: پیشرفت خود و مشتریانش", ["club_visitor"], "all"),
+    ("CustomerClub", "Customer Club: مشاهدهٔ امتیاز و طرح‌های فعال خود", ["club_b2b"], "all"),
+    ("Sales Power Club", "Sales Power Club: پیشرفت خود و مشتریانش", ["club_visitor"], "all"),
 )
 
 

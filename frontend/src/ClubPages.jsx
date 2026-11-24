@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { motion } from 'motion/react'
 import { Award, CircleDollarSign, Users, Sparkles, Store, TrendingUp, Calendar, Plus, Trash2 } from 'lucide-react'
@@ -14,8 +14,8 @@ import ReportCard, { linearRings, ringsFromScorecard } from './club/ReportCard'
 
 // One page per club, both backed by the same /api/club/<kind>/... routes. `kind` is 'b2b' or 'visitor'.
 const CLUBS = {
-  b2b: { title: 'باشگاه فروشندگان (B2B)', codeLabel: 'کد فروشنده' },
-  visitor: { title: 'باشگاه ویزیتورها', codeLabel: 'کد ویزیتور' },
+  b2b: { title: 'Customer Club', codeLabel: 'کد فروشنده' },
+  visitor: { title: 'Sales Power Club', codeLabel: 'کد ویزیتور' },
 }
 const TIER_TONE = { 'پله ۱': '#b45309', 'پله ۲': '#64748b', 'پله ۳': '#ca8a04', 'پله ۴': '#6d28d9' }
 
@@ -379,7 +379,7 @@ function PointsView({ kind, core, chosenPlanId, onPlanChange }) {
   return (
     <AppleCard
       title={kind === 'b2b' ? 'امتیازات و کارنامه فروشندگان' : 'امتیازات اعضا'}
-      subtitle={kind === 'b2b' ? 'فهرست امتیازات اعضای باشگاه فروشندگان بر اساس فروش خالص (پس از کسر مرجوعی)' : 'فهرست امتیازات اعضای باشگاه بر اساس فروش خالص (پس از کسر مرجوعی)'}
+      subtitle={kind === 'b2b' ? 'فهرست امتیازات اعضای Customer Club بر اساس فروش خالص (پس از کسر مرجوعی)' : 'فهرست امتیازات اعضای Sales Power Club بر اساس فروش خالص (پس از کسر مرجوعی)'}
       badge={`${rows.length} ${kind === 'b2b' ? 'فروشنده' : 'عضو'}`}
       action={
         <div className="flex items-center gap-2">
@@ -489,17 +489,26 @@ export function ClubPage({ kind, core, arg }) {
   const rows = points.data?.rows ?? []
 
   // High-level summary calculations for B2B Sellers Club
-  const totalMembers = rows.length
-  const totalPoints = rows.reduce((s, r) => s + (r.points || 0), 0)
-  const totalRial = rows.reduce((s, r) => s + (r.sales_rial || 0), 0)
-  const topMember = rows[0] || null
-
-  const ringsData = kind === 'visitor' ? {} : {
-    points: totalPoints,
-    tier_progress: totalMembers > 0 ? rows.filter((r) => r.points > 0).length / totalMembers : 0.78,
-    sku_diversity: 0.85,
-    purchase_frequency: 0.92,
-  }
+  const { totalMembers, totalPoints, totalRial, topMember, ringsData } = useMemo(() => {
+    const totalMembers = rows.length
+    let totalPoints = 0
+    let totalRial = 0
+    let pointsCount = 0
+    for (let i = 0; i < totalMembers; i++) {
+      const r = rows[i]
+      totalPoints += r.points || 0
+      totalRial += r.sales_rial || 0
+      if (r.points > 0) pointsCount++
+    }
+    const topMember = rows[0] || null
+    const ringsData = kind === 'visitor' ? {} : {
+      points: totalPoints,
+      tier_progress: totalMembers > 0 ? pointsCount / totalMembers : 0.78,
+      sku_diversity: 0.85,
+      purchase_frequency: 0.92,
+    }
+    return { totalMembers, totalPoints, totalRial, topMember, ringsData }
+  }, [rows, kind])
 
   return (
     <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 space-y-6" dir="rtl">
@@ -575,7 +584,7 @@ export function ClubPage({ kind, core, arg }) {
           <ActivityRingsWidget
             type={kind === 'visitor' ? 'visitor' : 'b2b'}
             data={ringsData}
-            title={kind === 'visitor' ? 'شاخص‌های کلیدی فعالیت ویزیتورها (Apple Activity Rings)' : 'شاخص‌های کلیدی باشگاه فروشندگان (Apple Activity Rings)'}
+            title={kind === 'visitor' ? 'شاخص‌های کلیدی فعالیت ویزیتورها (Sales Power Club)' : 'شاخص‌های کلیدی Customer Club'}
             subtitle={kind === 'visitor' ? 'تحقق تارگت، ویزیت موفق و نسبت وصول مطالبات' : 'ارتقای پله‌های وفاداری، تنوع برندها و تکرار سفارشات فروشگاه‌ها'}
           />
           <PointsView kind={kind} core={core} chosenPlanId={chosen} onPlanChange={setChosenPlanId} />
@@ -619,7 +628,7 @@ export function MyClub({ arg }) {
             <Store size={24} />
           </span>
           <div>
-            <h1 className={`text-lg font-extrabold ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`}>باشگاه فروشندگان (B2B) — امتیاز من</h1>
+            <h1 className={`text-lg font-extrabold ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`}>Customer Club — امتیاز من</h1>
             <p className={`text-xs mt-1 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>{name ? `${name} (شناسه: ${code})` : `شناسه فروشنده: ${code}`}</p>
           </div>
         </div>
@@ -783,7 +792,7 @@ export function MyVisitorClub({ arg }) {
   if (!plan) {
     return (
       <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 space-y-6" dir="rtl">
-        <AppleCard title="باشگاه ویزیتورها — کارنامه و پرتفوی فروش">
+        <AppleCard title="Sales Power Club — کارنامه و پرتفوی فروش">
           <div className={`text-center py-12 text-xs ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>در حال حاضر هیچ طرح فعالی برای ویزیتورها تعریف نشده است.</div>
         </AppleCard>
       </div>
@@ -803,7 +812,7 @@ export function MyVisitorClub({ arg }) {
             <Award size={24} />
           </span>
           <div>
-            <h1 className={`text-lg font-extrabold ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`}>باشگاه ویزیتورها — کارنامه و پرتفوی فروش</h1>
+            <h1 className={`text-lg font-extrabold ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`}>Sales Power Club — کارنامه و پرتفوی فروش</h1>
             <p className={`text-xs mt-1 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>{summary.name ? `${summary.name} (کد ویزیتور: ${summary.code})` : `کد ویزیتور: ${summary.code}`}</p>
           </div>
         </div>
