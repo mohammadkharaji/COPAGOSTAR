@@ -14,7 +14,7 @@ import ReportCard, { linearRings, ringsFromScorecard } from './club/ReportCard'
 
 // One page per club, both backed by the same /api/club/<kind>/... routes. `kind` is 'b2b' or 'visitor'.
 const CLUBS = {
-  b2b: { title: 'Customer Club', codeLabel: 'کد فروشنده' },
+  b2b: { title: 'Customer Club', codeLabel: 'کد مشتری' },
   visitor: { title: 'Sales Power Club', codeLabel: 'کد ویزیتور' },
 }
 const TIER_TONE = { 'پله ۱': '#b45309', 'پله ۲': '#64748b', 'پله ۳': '#ca8a04', 'پله ۴': '#6d28d9' }
@@ -378,9 +378,9 @@ function PointsView({ kind, core, chosenPlanId, onPlanChange }) {
 
   return (
     <AppleCard
-      title={kind === 'b2b' ? 'امتیازات و کارنامه فروشندگان' : 'امتیازات اعضا'}
+      title={kind === 'b2b' ? 'امتیازات و کارنامه مشتریان' : 'امتیازات اعضا'}
       subtitle={kind === 'b2b' ? 'فهرست امتیازات اعضای Customer Club بر اساس فروش خالص (پس از کسر مرجوعی)' : 'فهرست امتیازات اعضای Sales Power Club بر اساس فروش خالص (پس از کسر مرجوعی)'}
-      badge={`${rows.length} ${kind === 'b2b' ? 'فروشنده' : 'عضو'}`}
+      badge={`${rows.length} ${kind === 'b2b' ? 'مشتری' : 'عضو'}`}
       action={
         <div className="flex items-center gap-2">
           <span className={`text-xs font-medium ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>طرح فعال:</span>
@@ -408,7 +408,7 @@ function PointsView({ kind, core, chosenPlanId, onPlanChange }) {
               </span>
               <div>
                 <h3 className="text-sm font-bold">{selectedSeller.name}</h3>
-                <span className="text-xs text-slate-400" dir="ltr">کد فروشنده: {selectedSeller.code}</span>
+                <span className="text-xs text-slate-400" dir="ltr">کد مشتری: {selectedSeller.code}</span>
               </div>
             </div>
             <div className="flex items-center gap-2">
@@ -459,7 +459,7 @@ function PointsView({ kind, core, chosenPlanId, onPlanChange }) {
         onRow={(r) => setSelectedSeller(r)}
         columns={[
           { label: CLUBS[kind]?.codeLabel || 'کد', render: (r) => <span className={`font-bold ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`} dir="ltr">{r.code}</span>, value: (r) => r.code },
-          { label: 'نام فروشنده', render: (r) => <span className="font-semibold cursor-pointer hover:underline text-emerald-500">{r.name}</span>, value: (r) => r.name },
+          { label: 'نام مشتری', render: (r) => <span className="font-semibold cursor-pointer hover:underline text-emerald-500">{r.name}</span>, value: (r) => r.name },
           { label: 'فروش خالص (ریال)', render: (r) => <span className={`tabular-nums font-semibold ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`}>{fa(r.sales_rial)}</span>, value: (r) => r.sales_rial },
           { label: 'امتیاز', render: (r) => <span className="tabular-nums font-extrabold text-emerald-400">{fa(r.points)}</span>, value: (r) => r.points },
           { label: 'تفکیک', render: (r) => (r.breakdown?.length ? r.breakdown.map((b) => `${b.label}: ${fa(b.points)}`).join(' · ') : '—'), value: (r) => r.breakdown?.length ?? 0 },
@@ -571,10 +571,10 @@ export function ClubPage({ kind, core, arg }) {
       {/* KPI Bento Grid for B2B Sellers Club */}
       {kind === 'b2b' && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 w-full">
-          <AppleKpiCard label="تعداد کل فروشندگان عضو" value={fa(totalMembers)} unit="فروشگاه / خریدار عمده" icon={Users} tone="teal" />
+          <AppleKpiCard label="تعداد کل مشتریان عضو" value={fa(totalMembers)} unit="فروشگاه / خریدار عمده" icon={Users} tone="teal" />
           <AppleKpiCard label="مجموع امتیازات اعطا شده" value={fa(totalPoints)} unit="امتیاز فعال باشگاه" icon={Award} tone="amber" />
           <AppleKpiCard label="فروش خالص ریالی اعضا" value={fa(Math.round(totalRial / 1e6))} unit="میلیون ریال" icon={CircleDollarSign} tone="blue" />
-          <AppleKpiCard label="برترین فروشنده طرح" value={topMember ? topMember.name : '—'} unit={topMember ? `${fa(topMember.points)} امتیاز` : 'در حال ارزیابی'} icon={Sparkles} tone="violet" />
+          <AppleKpiCard label="برترین مشتری طرح" value={topMember ? topMember.name : '—'} unit={topMember ? `${fa(topMember.points)} امتیاز` : 'در حال ارزیابی'} icon={Sparkles} tone="violet" />
         </div>
       )}
 
@@ -629,7 +629,7 @@ export function MyClub({ arg }) {
           </span>
           <div>
             <h1 className={`text-lg font-extrabold ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`}>Customer Club — امتیاز من</h1>
-            <p className={`text-xs mt-1 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>{name ? `${name} (شناسه: ${code})` : `شناسه فروشنده: ${code}`}</p>
+            <p className={`text-xs mt-1 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>{name ? `${name} (شناسه: ${code})` : `شناسه مشتری: ${code}`}</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -642,7 +642,7 @@ export function MyClub({ arg }) {
 
       {/* KPI Bento Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 w-full">
-        <AppleKpiCard label="شناسه فروشنده" value={faDigits(code)} unit="کد یکتای عضویت" icon={Store} tone="teal" />
+        <AppleKpiCard label="شناسه مشتری" value={faDigits(code)} unit="کد یکتای عضویت" icon={Store} tone="teal" />
         <AppleKpiCard label="مجموع امتیازات کل طرح‌ها" value={fa(sum(plans, 'points'))} unit="امتیاز فعال کسب‌شده" icon={Award} tone="teal" />
         <AppleKpiCard label="فروش خالص کل (کسر مرجوعی)" value={fa(sum(plans, 'sales_rial'))} unit="ریال خالص" icon={CircleDollarSign} tone="amber" />
         <AppleKpiCard label="وضعیت سطح وفاداری" value={activeTier?.level || 'پله ۱'} unit={activeTier?.points_needed_label || 'فعال'} icon={Sparkles} tone="violet" />
