@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import {
   LineChart,
   Line,
@@ -226,9 +226,8 @@ function TargetProgressBar({ value, expected, isDark }) {
  */
 export default function TargetPage({ core, onUnavailable, selectedMonth, onMonthChange, selectedFilters, onFiltersChange }) {
   const { isDark } = useAppearance()
-  const [localMonth, setLocalMonth] = useState('')
-  const month = selectedMonth ?? localMonth
-  const setMonth = onMonthChange ?? setLocalMonth
+  const [targetMonth, setTargetMonth] = useState(selectedMonth || '')
+  const [hasFallback, setHasFallback] = useState(false)
   const [by, setBy] = useState('branch')
   const [localSel, setLocalSel] = useState({})
   const sel = selectedFilters ?? localSel
@@ -240,8 +239,33 @@ export default function TargetPage({ core, onUnavailable, selectedMonth, onMonth
   const [statusFilter, setStatusFilter] = useState(null) // null | 'ahead' | 'near' | 'behind'
   const [searchQuery, setSearchQuery] = useState('')
 
-  const params = { core, by, ...(month && { month }), ...sel }
+  // Sync if selectedMonth prop changes externally
+  useEffect(() => {
+    if (selectedMonth && selectedMonth !== targetMonth) {
+      setTargetMonth(selectedMonth)
+      setHasFallback(false)
+    }
+  }, [selectedMonth])
+
+  const activeMonth = hasFallback ? '' : targetMonth
+  const params = { core, by, ...(activeMonth && { month: activeMonth }), ...sel }
   const r = useApi('/target', params)
+
+  useEffect(() => {
+    if (r.error && activeMonth && !hasFallback) {
+      // Requested month (e.g. 140509) does not exist in target database (404);
+      // automatically fallback to latest available month.
+      setHasFallback(true)
+      setTargetMonth('')
+      if (onMonthChange) onMonthChange('')
+    }
+  }, [r.error, activeMonth, hasFallback, onMonthChange])
+
+  const setMonth = (m) => {
+    setHasFallback(false)
+    setTargetMonth(m)
+    if (onMonthChange) onMonthChange(m)
+  }
 
   const setFilter = (k, v) =>
     setSel((s) => {
@@ -252,11 +276,30 @@ export default function TargetPage({ core, onUnavailable, selectedMonth, onMonth
     })
 
   if (r.error) {
+    if (activeMonth && !hasFallback) {
+      return (
+        <div className="flex items-center justify-center p-16 text-xs text-slate-400 gap-2">
+          <Sparkles size={16} className="animate-spin text-emerald-400" />
+          <span>در حال دریافت آخرین ماه تارگت بارگذاری‌شده…</span>
+        </div>
+      )
+    }
     return (
-      <div className={`p-6 rounded-2xl border text-xs font-bold text-center ${
-        isDark ? 'bg-rose-500/10 border-rose-500/30 text-rose-400' : 'bg-rose-50 border-rose-200 text-rose-800'
-      }`} role="alert">
-        دریافت داده‌های تارگت با خطا مواجه شد. لطفاً دوباره تلاش فرمایید.
+      <div className="w-full max-w-[1600px] mx-auto p-4 sm:p-6">
+        <div className={`p-6 rounded-2xl border text-xs font-bold text-center ${
+          isDark ? 'bg-rose-500/10 border-rose-500/30 text-rose-400' : 'bg-rose-50 border-rose-200 text-rose-800'
+        }`} role="alert">
+          <p>دریافت داده‌های تارگت با خطا مواجه شد. لطفاً دوباره تلاش فرمایید.</p>
+          <div className="mt-3 flex items-center justify-center gap-2">
+            <button
+              type="button"
+              onClick={() => setMonth('')}
+              className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs cursor-pointer transition-colors shadow-xs"
+            >
+              مشاهده آخرین ماه تارگت موجود
+            </button>
+          </div>
+        </div>
       </div>
     )
   }
@@ -375,7 +418,7 @@ export default function TargetPage({ core, onUnavailable, selectedMonth, onMonth
           isDark ? 'border-white/[0.06]' : 'border-slate-100'
         }`}>
           {FILTERS.map(([k, label]) => {
-            const val = d.filters[k]?.[0] ?? ''
+            const val = d.filters?.[k]?.[0] ?? ''
             const hasVal = Boolean(val)
             return (
               <select
@@ -395,7 +438,7 @@ export default function TargetPage({ core, onUnavailable, selectedMonth, onMonth
                 <option value="" className={isDark ? 'bg-[#0F1412] text-slate-200' : 'bg-white text-slate-800'}>
                   همه {label}‌ها
                 </option>
-                {d.options[k].map((o) => (
+                {(d.options?.[k] || []).map((o) => (
                   <option
                     key={optValue(o)}
                     value={optValue(o)}
