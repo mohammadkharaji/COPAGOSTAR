@@ -6,12 +6,13 @@ Persian, right-to-left sales dashboard. Amounts are in Rial, dates are Jalali (1
 
 | Path | What it is |
 |---|---|
-| `backend/` | FastAPI + DuckDB API (`app/api.py`), pytest tests in `tests/`. Python >=3.11, deps via `uv`. |
-| `frontend/` | React 19 + Vite + Tailwind 4 + Recharts, font Vazirmatn. Entry `src/App.jsx`, pages in `src/pages.jsx`, `src/ExecutiveDashboard.jsx`, styles in `src/styles.css`. |
+| `backend/` | FastAPI + DuckDB API (`app/api.py`), pytest tests in `tests/`. Python >=3.11, deps via `uv`. `ENABLE_EXPERIMENTAL_AGENT` flag in `config.py`. |
+| `frontend/` | React 19 + Vite + Tailwind 4 + Recharts, font Vazirmatn. Entry `src/App.jsx`, pages in `src/pages.jsx`, `src/ExecutiveDashboard.jsx`, modular overview in `src/overview/`, styles in `src/styles.css`. |
 | `scripts/` | `sync.py` (loads new TSVs into DuckDB), `publish_to_server.ps1`, `run_dax.ps1`, `gen_queries.py`. |
 | `data/` | DuckDB + exported TSVs + `.dax` queries. Gitignored. |
 | `deploy/` | systemd service definitions, nginx configurations for production. |
 | `graphify-out/` | AST-based knowledge graph for codebase architecture (`graphify update .`). |
+| `EGM_TECHNICAL_DESIGN_SPEC.md` | Formal Technical Design Specification (data model, 7 routers, RBAC, club ladder, technical debt). |
 
 ## Repository and Deployment
 
