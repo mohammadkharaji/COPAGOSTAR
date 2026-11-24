@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from . import club_ladder_report, club_store, rbac
 from .club_ladder import LadderConfig
-from .config import DB_PATH, DEFAULT_CORE
+from .config import CORES, DB_PATH, DEFAULT_CORE
 from .db import connect
 from .jalali import days_in_jalali_month, gregorian_to_jalali, jalali_to_gregorian
 from .target import TARGET_CORES, _table_exists
@@ -33,6 +33,11 @@ NET_QTY_SQL = "COALESCE(SUM(CASE WHEN is_return THEN -ABS(qty) ELSE ABS(qty) END
 def _con():
     from .api import _con as sales_con   # late import: api.py is still loading when this module is imported
     return sales_con()
+
+
+def _core_name(core: str) -> str:
+    """Map core key ('kg'/'ch') to database core name without requiring an active HTTP request context."""
+    return CORES.get(core, core)
 
 
 def _core(core: str) -> str:
@@ -125,7 +130,7 @@ def _sales_by_code(kind: str, core: str, start: int, end: int) -> dict[str, tupl
         rows = sales.execute(
             f"SELECT {col}, MODE({name_col}), {NET_RIAL_SQL} FROM fact_sales "
             f"WHERE core=? AND {col} IS NOT NULL AND {BASE_SALES} AND jdate_key >= ? AND jdate_key <= ? GROUP BY 1",
-            [_core(core), start, end]).fetchall()
+            [_core_name(core), start, end]).fetchall()
     finally:
         sales.close()
     return {r[0]: (r[1] or r[0], float(r[2])) for r in rows}
@@ -159,7 +164,7 @@ def _scores(plan: dict, kind: str) -> dict[str, dict]:
         return {}
     col = KINDS[kind]
     name_col = "customer_name" if kind == "b2b" else "visitor"
-    core = _core(plan["core"])
+    core = _core_name(plan["core"])
     rules = plan.get("rules") or []
     con = _con()
     try:
@@ -534,7 +539,7 @@ def _prev_customers(plan: dict, visitor_code: str) -> int:
         return con.execute(
             f"SELECT COUNT(DISTINCT customer_code) FROM fact_sales WHERE core=? AND visitor_code=? "
             f"AND customer_code IS NOT NULL AND {ACTIVE_SALES} AND jdate_key>=? AND jdate_key<=?",
-            [_core(plan["core"]), visitor_code, first, last]).fetchone()[0] or 0
+            [_core_name(plan["core"]), visitor_code, first, last]).fetchone()[0] or 0
     finally:
         con.close()
 
@@ -550,7 +555,7 @@ def _team(plan: dict, visitor_code: str) -> list[dict]:
             f"SELECT customer_code, MODE(customer_name), {NET_RIAL_SQL} FROM fact_sales "
             f"WHERE core=? AND visitor_code=? AND customer_code IS NOT NULL AND {BASE_SALES} "
             f"AND jdate_key >= ? AND jdate_key <= ? GROUP BY 1 ORDER BY 3 DESC",
-            [_core(plan["core"]), visitor_code, plan["start_key"], plan["end_key"]]).fetchall()
+            [_core_name(plan["core"]), visitor_code, plan["start_key"], plan["end_key"]]).fetchall()
     finally:
         sales.close()
     out = []

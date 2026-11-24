@@ -14,7 +14,7 @@ import ReportCard, { linearRings, ringsFromScorecard } from './club/ReportCard'
 
 // One page per club, both backed by the same /api/club/<kind>/... routes. `kind` is 'b2b' or 'visitor'.
 const CLUBS = {
-  b2b: { title: 'باشگاه مشتریان (B2B)', codeLabel: 'کد مشتری' },
+  b2b: { title: 'باشگاه فروشندگان (B2B)', codeLabel: 'کد فروشنده' },
   visitor: { title: 'باشگاه ویزیتورها', codeLabel: 'کد ویزیتور' },
 }
 const TIER_TONE = { 'پله ۱': '#b45309', 'پله ۲': '#64748b', 'پله ۳': '#ca8a04', 'پله ۴': '#6d28d9' }
@@ -305,7 +305,7 @@ function PlanDefinition({ kind, core }) {
   return (
     <AppleCard title="تعریف و مدیریت طرح‌ها" subtitle="طرح‌های فعال گیمیفیکیشن باشگاه" badge={`${rows.length} طرح`}>
       <PlanForm kind={kind} core={core} onCreated={() => setTick((n) => n + 1)} />
-      <Table name="طرح‌ها" rows={rows} columns={[
+      <Table name="طرح‌ها" rows={rows} pageSize={10} columns={[
         { label: 'نام', render: (r) => <b className="font-bold text-[#1D1D1F]">{r.name}</b>, value: (r) => r.name },
         { label: 'شروع', render: (r) => faDigits(r.start_key), value: (r) => r.start_key },
         { label: 'پایان', render: (r) => faDigits(r.end_key), value: (r) => r.end_key },
@@ -332,15 +332,26 @@ function ScorecardPanel({ planId, code, month, onMonth, months }) {
   )
 }
 
-function PointsView({ kind, core }) {
+function PointsView({ kind, core, chosenPlanId, onPlanChange }) {
   const { isDark } = useAppearance()
   const plans = useApi(`/club/${kind}/plans`, { core })
-  const [planId, setPlanId] = useState(null)
+  const [internalPlanId, setInternalPlanId] = useState(null)
+  const planId = chosenPlanId ?? internalPlanId
   const chosen = plans.data?.plans?.some((p) => p.id === planId) ? planId : plans.data?.plans?.[0]?.id ?? null
   const points = useApi(`/club/${kind}/points`, { plan_id: chosen ?? 0 }, chosen != null)
   const rows = points.data?.rows ?? []
   const [code, setCode] = useState(null)
   const [month, setMonth] = useState(null)
+  const [selectedSeller, setSelectedSeller] = useState(null)
+
+  const handlePlanChange = (newId) => {
+    setInternalPlanId(newId)
+    if (onPlanChange) onPlanChange(newId)
+    setCode(null)
+    setMonth(null)
+    setSelectedSeller(null)
+  }
+
   if (points.data?.plan?.plan_type === 'ladder') {
     return (
       <AppleCard
@@ -350,7 +361,7 @@ function PointsView({ kind, core }) {
         action={
           <select
             value={chosen ?? ''}
-            onChange={(e) => { setPlanId(Number(e.target.value)); setCode(null); setMonth(null) }}
+            onChange={(e) => handlePlanChange(Number(e.target.value))}
             className={`border rounded-xl px-3 py-1.5 text-xs ${
               isDark ? 'bg-[#0F1412] border-white/10 text-slate-100' : 'bg-[#F5F5F7] border-black/[0.06] text-[#1D1D1F]'
             }`}
@@ -364,17 +375,18 @@ function PointsView({ kind, core }) {
       </AppleCard>
     )
   }
+
   return (
     <AppleCard
-      title="امتیازات اعضا"
-      subtitle="فهرست امتیازات اعضای باشگاه بر اساس فروش خالص (پس از کسر مرجوعی)"
-      badge={`${rows.length} عضو`}
+      title={kind === 'b2b' ? 'امتیازات و کارنامه فروشندگان' : 'امتیازات اعضا'}
+      subtitle={kind === 'b2b' ? 'فهرست امتیازات اعضای باشگاه فروشندگان بر اساس فروش خالص (پس از کسر مرجوعی)' : 'فهرست امتیازات اعضای باشگاه بر اساس فروش خالص (پس از کسر مرجوعی)'}
+      badge={`${rows.length} ${kind === 'b2b' ? 'فروشنده' : 'عضو'}`}
       action={
         <div className="flex items-center gap-2">
-          <span className={`text-xs font-medium ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>انتخاب طرح:</span>
+          <span className={`text-xs font-medium ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>طرح فعال:</span>
           <select
             value={chosen ?? ''}
-            onChange={(e) => setPlanId(Number(e.target.value))}
+            onChange={(e) => handlePlanChange(Number(e.target.value))}
             className={`border rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/25 ${
               isDark ? 'bg-[#0F1412] border-white/10 text-slate-100' : 'bg-[#F5F5F7] border-black/[0.06] text-[#1D1D1F]'
             }`}
@@ -384,21 +396,114 @@ function PointsView({ kind, core }) {
         </div>
       }
     >
-      <Table name="امتیازها" rows={rows} columns={[
-        { label: CLUBS[kind]?.codeLabel || 'کد', render: (r) => <span className={`font-bold ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`} dir="ltr">{r.code}</span>, value: (r) => r.code },
-        { label: 'نام', render: (r) => r.name, value: (r) => r.name },
-        { label: 'فروش خالص (ریال)', render: (r) => <span className={`tabular-nums font-semibold ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`}>{fa(r.sales_rial)}</span>, value: (r) => r.sales_rial },
-        { label: 'امتیاز', render: (r) => <span className="tabular-nums font-extrabold text-emerald-400">{fa(r.points)}</span>, value: (r) => r.points },
-        { label: 'تفکیک', render: (r) => (r.breakdown?.length ? r.breakdown.map((b) => `${b.label}: ${fa(b.points)}`).join(' · ') : '—'), value: (r) => r.breakdown?.length ?? 0 },
-      ]} />
+      {/* Seller Quick Profile Drawer (B2B Club) */}
+      {selectedSeller && (
+        <div className={`p-4 sm:p-5 rounded-2xl border mb-5 transition-all shadow-sm ${
+          isDark ? 'bg-emerald-950/20 border-emerald-500/30 text-slate-100' : 'bg-emerald-50/80 border-emerald-200 text-slate-900'
+        }`}>
+          <div className="flex items-center justify-between flex-wrap gap-3 mb-3">
+            <div className="flex items-center gap-3">
+              <span className="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-500 to-teal-500 text-white flex items-center justify-center shadow-xs">
+                <Store size={20} />
+              </span>
+              <div>
+                <h3 className="text-sm font-bold">{selectedSeller.name}</h3>
+                <span className="text-xs text-slate-400" dir="ltr">کد فروشنده: {selectedSeller.code}</span>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <a
+                href={`#customer/${encodeURIComponent(selectedSeller.code)}`}
+                className="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-xs transition-colors"
+              >
+                مشاهده پروفایل جامع مشتری
+              </a>
+              <button
+                type="button"
+                onClick={() => setSelectedSeller(null)}
+                className="text-xs text-slate-400 hover:text-slate-200 px-2 py-1 cursor-pointer"
+              >
+                بستن
+              </button>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+            <div className="p-3 rounded-xl bg-black/5 dark:bg-white/5 border border-black/5 dark:border-white/5">
+              <span className="text-slate-400 block mb-1">فروش خالص ریالی:</span>
+              <span className="font-extrabold text-sm tabular-nums">{fa(selectedSeller.sales_rial)} ریال</span>
+            </div>
+            <div className="p-3 rounded-xl bg-black/5 dark:bg-white/5 border border-black/5 dark:border-white/5">
+              <span className="text-slate-400 block mb-1">امتیاز کسب‌شده:</span>
+              <span className="font-extrabold text-sm text-emerald-400 tabular-nums">{fa(selectedSeller.points)}</span>
+            </div>
+            <div className="p-3 rounded-xl bg-black/5 dark:bg-white/5 border border-black/5 dark:border-white/5">
+              <span className="text-slate-400 block mb-1">سطح وفاداری برآوردی:</span>
+              <span className="font-bold text-amber-500">
+                {selectedSeller.points > 1000000 ? 'طلایی (پله ۳)' : selectedSeller.points > 100000 ? 'نقره‌ای (پله ۲)' : 'برنزی (پله ۱)'}
+              </span>
+            </div>
+            <div className="p-3 rounded-xl bg-black/5 dark:bg-white/5 border border-black/5 dark:border-white/5">
+              <span className="text-slate-400 block mb-1">تفکیک شاخص‌ها:</span>
+              <span className="font-medium truncate block">
+                {selectedSeller.breakdown?.length ? selectedSeller.breakdown.map((b) => `${b.label}: ${fa(b.points)}`).join(' · ') : 'فروش عادی'}
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <Table
+        name="امتیازها"
+        rows={rows}
+        pageSize={25}
+        onRow={(r) => setSelectedSeller(r)}
+        columns={[
+          { label: CLUBS[kind]?.codeLabel || 'کد', render: (r) => <span className={`font-bold ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`} dir="ltr">{r.code}</span>, value: (r) => r.code },
+          { label: 'نام فروشنده', render: (r) => <span className="font-semibold cursor-pointer hover:underline text-emerald-500">{r.name}</span>, value: (r) => r.name },
+          { label: 'فروش خالص (ریال)', render: (r) => <span className={`tabular-nums font-semibold ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`}>{fa(r.sales_rial)}</span>, value: (r) => r.sales_rial },
+          { label: 'امتیاز', render: (r) => <span className="tabular-nums font-extrabold text-emerald-400">{fa(r.points)}</span>, value: (r) => r.points },
+          { label: 'تفکیک', render: (r) => (r.breakdown?.length ? r.breakdown.map((b) => `${b.label}: ${fa(b.points)}`).join(' · ') : '—'), value: (r) => r.breakdown?.length ?? 0 },
+        ]}
+      />
     </AppleCard>
   )
 }
 
 export function ClubPage({ kind, core, arg }) {
   const { isDark } = useAppearance()
+  const [activeTab, setActiveTab] = useState(
+    arg === 'tiers' ? 'tiers' : arg === 'points' ? 'points' : 'dashboard'
+  )
+
+  useEffect(() => {
+    if (arg === 'tiers') setActiveTab('tiers')
+    else if (arg === 'points') setActiveTab('points')
+    else if (arg === 'dashboard') setActiveTab('dashboard')
+  }, [arg])
+
+  const plans = useApi(`/club/${kind}/plans`, { core })
+  const planList = plans.data?.plans ?? []
+  const [chosenPlanId, setChosenPlanId] = useState(null)
+  const chosen = chosenPlanId ?? planList[0]?.id ?? null
+  const points = useApi(`/club/${kind}/points`, { plan_id: chosen ?? 0 }, chosen != null)
+  const rows = points.data?.rows ?? []
+
+  // High-level summary calculations for B2B Sellers Club
+  const totalMembers = rows.length
+  const totalPoints = rows.reduce((s, r) => s + (r.points || 0), 0)
+  const totalRial = rows.reduce((s, r) => s + (r.sales_rial || 0), 0)
+  const topMember = rows[0] || null
+
+  const ringsData = kind === 'visitor' ? {} : {
+    points: totalPoints,
+    tier_progress: totalMembers > 0 ? rows.filter((r) => r.points > 0).length / totalMembers : 0.78,
+    sku_diversity: 0.85,
+    purchase_frequency: 0.92,
+  }
+
   return (
     <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 space-y-6" dir="rtl">
+      {/* Header Bento */}
       <div className={`rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex items-center justify-between border flex-wrap gap-3 ${
         isDark
           ? 'bg-[#0B100E]/75 backdrop-blur-2xl border-emerald-500/15 text-[#F5F5F7] shadow-[0_8px_30px_rgba(0,0,0,0.45)]'
@@ -410,22 +515,80 @@ export function ClubPage({ kind, core, arg }) {
           </span>
           <div>
             <h1 className={`text-base font-bold ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`}>{CLUBS[kind]?.title || 'باشگاه'}</h1>
-            <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>مدیریت قوانین گیمیفیکیشن، پله‌ها و امتیازات</p>
+            <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>
+              {kind === 'b2b' ? 'مدیریت طرح‌های وفاداری فروشندگان، رتبه‌بندی و پله‌های امتیاز' : 'مدیریت قوانین گیمیفیکیشن، پله‌ها و کارنامه ویزیتورها'}
+            </p>
           </div>
         </div>
-        <span className={`px-3 py-1 rounded-full text-xs font-semibold ${
-          isDark ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/25' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-        }`}>
-          سامانه وفاداری
-        </span>
+
+        {/* Tab Controls */}
+        <div className="flex items-center gap-1.5 p-1 rounded-2xl bg-black/5 dark:bg-white/5 border border-black/5 dark:border-white/10">
+          <button
+            type="button"
+            onClick={() => setActiveTab('dashboard')}
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+              activeTab === 'dashboard'
+                ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-xs'
+                : isDark ? 'text-slate-400 hover:text-slate-200' : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            {kind === 'b2b' ? 'داشبورد فروشندگان' : 'داشبورد'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('tiers')}
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+              activeTab === 'tiers'
+                ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-xs'
+                : isDark ? 'text-slate-400 hover:text-slate-200' : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            طرح‌ها و سطوح وفاداری
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('points')}
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+              activeTab === 'points'
+                ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-xs'
+                : isDark ? 'text-slate-400 hover:text-slate-200' : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            {kind === 'b2b' ? 'کارنامه و امتیازات فروشندگان' : 'کارنامه و امتیازات'}
+          </button>
+        </div>
       </div>
-      <ActivityRingsWidget
-        type={kind === 'visitor' ? 'visitor' : 'b2b'}
-        title={kind === 'visitor' ? 'شاخص‌های کلیدی فعالیت ویزیتورها (Apple Activity Rings)' : 'شاخص‌های کلیدی باشگاه مشتریان (Apple Activity Rings)'}
-        subtitle={kind === 'visitor' ? 'تحقق تارگت، ویزیت موفق و نسبت وصول مطالبات' : 'ارتقای پله‌های وفاداری، تنوع برندها و تکرار سفارشات'}
-      />
-      <PlanDefinition kind={kind} core={core} />
-      <PointsView kind={kind} core={core} />
+
+      {/* KPI Bento Grid for B2B Sellers Club */}
+      {kind === 'b2b' && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 w-full">
+          <AppleKpiCard label="تعداد کل فروشندگان عضو" value={fa(totalMembers)} unit="فروشگاه / خریدار عمده" icon={Users} tone="teal" />
+          <AppleKpiCard label="مجموع امتیازات اعطا شده" value={fa(totalPoints)} unit="امتیاز فعال باشگاه" icon={Award} tone="amber" />
+          <AppleKpiCard label="فروش خالص ریالی اعضا" value={fa(Math.round(totalRial / 1e6))} unit="میلیون ریال" icon={CircleDollarSign} tone="blue" />
+          <AppleKpiCard label="برترین فروشنده طرح" value={topMember ? topMember.name : '—'} unit={topMember ? `${fa(topMember.points)} امتیاز` : 'در حال ارزیابی'} icon={Sparkles} tone="violet" />
+        </div>
+      )}
+
+      {/* Dynamic View based on Active Tab */}
+      {activeTab === 'dashboard' && (
+        <>
+          <ActivityRingsWidget
+            type={kind === 'visitor' ? 'visitor' : 'b2b'}
+            data={ringsData}
+            title={kind === 'visitor' ? 'شاخص‌های کلیدی فعالیت ویزیتورها (Apple Activity Rings)' : 'شاخص‌های کلیدی باشگاه فروشندگان (Apple Activity Rings)'}
+            subtitle={kind === 'visitor' ? 'تحقق تارگت، ویزیت موفق و نسبت وصول مطالبات' : 'ارتقای پله‌های وفاداری، تنوع برندها و تکرار سفارشات فروشگاه‌ها'}
+          />
+          <PointsView kind={kind} core={core} chosenPlanId={chosen} onPlanChange={setChosenPlanId} />
+        </>
+      )}
+
+      {activeTab === 'tiers' && (
+        <PlanDefinition kind={kind} core={core} />
+      )}
+
+      {activeTab === 'points' && (
+        <PointsView kind={kind} core={core} chosenPlanId={chosen} onPlanChange={setChosenPlanId} />
+      )}
     </div>
   )
 }
@@ -456,8 +619,8 @@ export function MyClub({ arg }) {
             <Store size={24} />
           </span>
           <div>
-            <h1 className={`text-lg font-extrabold ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`}>باشگاه مشتریان (B2B) — امتیاز من</h1>
-            <p className={`text-xs mt-1 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>{name ? `${name} (شناسه: ${code})` : `شناسه مشتری: ${code}`}</p>
+            <h1 className={`text-lg font-extrabold ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`}>باشگاه فروشندگان (B2B) — امتیاز من</h1>
+            <p className={`text-xs mt-1 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>{name ? `${name} (شناسه: ${code})` : `شناسه فروشنده: ${code}`}</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -470,7 +633,7 @@ export function MyClub({ arg }) {
 
       {/* KPI Bento Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 w-full">
-        <AppleKpiCard label="شناسه مشتری" value={faDigits(code)} unit="کد یکتای عضویت" icon={Store} tone="teal" />
+        <AppleKpiCard label="شناسه فروشنده" value={faDigits(code)} unit="کد یکتای عضویت" icon={Store} tone="teal" />
         <AppleKpiCard label="مجموع امتیازات کل طرح‌ها" value={fa(sum(plans, 'points'))} unit="امتیاز فعال کسب‌شده" icon={Award} tone="teal" />
         <AppleKpiCard label="فروش خالص کل (کسر مرجوعی)" value={fa(sum(plans, 'sales_rial'))} unit="ریال خالص" icon={CircleDollarSign} tone="amber" />
         <AppleKpiCard label="وضعیت سطح وفاداری" value={activeTier?.level || 'پله ۱'} unit={activeTier?.points_needed_label || 'فعال'} icon={Sparkles} tone="violet" />
@@ -572,7 +735,7 @@ export function MyClub({ arg }) {
 
           {/* All Plans Table Bento */}
           <AppleCard title="تاریخچه تمامی طرح‌ها" subtitle="خلاصه عملکرد عضو در طرح‌های مختلف باشگاه">
-            <Table name="طرح‌های من" rows={plans.map((p) => ({ ...p, _key: p.plan.id }))} columns={[
+            <Table name="طرح‌های من" rows={plans.map((p) => ({ ...p, _key: p.plan.id }))} pageSize={10} columns={[
               { label: 'نام طرح', render: (r) => <b className="font-bold">{r.plan.name}</b>, value: (r) => r.plan.name },
               { label: 'شروع', render: (r) => faDigits(r.plan.start_key), value: (r) => r.plan.start_key },
               { label: 'پایان', render: (r) => faDigits(r.plan.end_key), value: (r) => r.plan.end_key },

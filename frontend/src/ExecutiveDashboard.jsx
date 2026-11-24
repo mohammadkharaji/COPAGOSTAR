@@ -87,7 +87,7 @@ export const NAV = [
   ['quantity', 'تحلیل تعداد کالا', PackageSearch],
   ['invoice', 'تحلیل فاکتور', FileText], ['customer', 'پروفایل مشتری', UserRound], ['visitor', 'پروفایل ویزیتور', UserCheck],
   ['health', 'سلامت داده', HeartPulse], ['tickets', 'تیکت‌ها', MessageSquare], ['chat', 'دستیار هوشمند', Sparkles],
-  ['club_b2b', 'باشگاه مشتریان (B2B)', Store], ['club_visitor', 'باشگاه ویزیتورها', Medal],
+  ['club_b2b', 'باشگاه فروشندگان (B2B)', Store], ['club_visitor', 'باشگاه ویزیتورها', Medal],
 ]
 
 export const ADMIN_NAV = ['admin', 'مدیریت کاربران و نقش‌ها', ShieldCheck]
@@ -144,7 +144,7 @@ export const MODULAR_PILLARS = [
   },
   {
     id: 'club_b2b',
-    label: 'باشگاه مشتریان (B2B)',
+    label: 'باشگاه فروشندگان (B2B)',
     badge: 'طلایی',
     accentColor: '#F59E0B',
     activeClass: 'active-club',

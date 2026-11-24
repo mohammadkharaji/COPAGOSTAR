@@ -70,7 +70,7 @@ const PERMISSION_GROUPS = [
     title: 'باشگاه‌ها',
     icon: Award,
     items: [
-      { id: 'club_b2b', label: 'باشگاه مشتریان B2B' },
+      { id: 'club_b2b', label: 'باشگاه فروشندگان (B2B)' },
       { id: 'club_visitor', label: 'باشگاه ویزیتورها' },
     ],
   },
