@@ -525,7 +525,7 @@ export function ClubPage({ kind, core, arg }) {
           <div>
             <h1 className={`text-base font-bold ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`}>{CLUBS[kind]?.title || 'باشگاه'}</h1>
             <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>
-              {kind === 'b2b' ? 'مدیریت طرح‌های وفاداری فروشندگان، رتبه‌بندی و پله‌های امتیاز' : 'مدیریت قوانین گیمیفیکیشن، پله‌ها و کارنامه ویزیتورها'}
+              {kind === 'b2b' ? 'مدیریت طرح‌های وفاداری مشتریان، رتبه‌بندی و پله‌های امتیاز' : 'مدیریت قوانین گیمیفیکیشن، پله‌ها و کارنامه ویزیتورها'}
             </p>
           </div>
         </div>
@@ -541,7 +541,7 @@ export function ClubPage({ kind, core, arg }) {
                 : isDark ? 'text-slate-400 hover:text-slate-200' : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            {kind === 'b2b' ? 'داشبورد فروشندگان' : 'داشبورد'}
+            {kind === 'b2b' ? 'داشبورد مشتریان' : 'داشبورد'}
           </button>
           <button
             type="button"
@@ -563,7 +563,7 @@ export function ClubPage({ kind, core, arg }) {
                 : isDark ? 'text-slate-400 hover:text-slate-200' : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            {kind === 'b2b' ? 'کارنامه و امتیازات فروشندگان' : 'کارنامه و امتیازات'}
+            {kind === 'b2b' ? 'کارنامه و امتیازات مشتریان' : 'کارنامه و امتیازات'}
           </button>
         </div>
       </div>

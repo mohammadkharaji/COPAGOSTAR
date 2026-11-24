@@ -35,7 +35,7 @@ const PILLARS = [
     id: 'customer-club',
     title: 'Customer Club',
     desc: 'سطوح وفاداری طلایی، نقره‌ای و برنزی، رتبه‌بندی و تنوع سبد خرید فروشگاه‌ها',
-    badge: 'وفاداری فروشندگان',
+    badge: 'وفاداری مشتریان',
     color: '#F59E0B',
     bg: 'from-[#F59E0B]/20 to-[#D97706]/10',
     border: 'border-[#F59E0B]/30',
