@@ -1096,12 +1096,28 @@ def customer_status_summary(
         added_pct = (add_m / buy_m * 100.0) if buy_m else 0.0
         churn_pct = (churn_m / (churn_m + buy_m) * 100.0) if (churn_m + buy_m) else 0.0
 
+        p = rbac.require()
+        if p.is_admin or p.scope_mode == "all":
+            cust_scope, cust_sargs = "", []
+        elif p.scope_mode == "branch" and p.branches:
+            cust_scope = f" AND d.branch IN ({','.join('?' * len(p.branches))})"
+            cust_sargs = list(p.branches)
+        elif p.scope_mode == "office" and p.offices:
+            brs = sorted({o.split("|", 1)[0] for o in p.offices if "|" in o})
+            if brs:
+                cust_scope = f" AND d.branch IN ({','.join('?' * len(brs))})"
+                cust_sargs = brs
+            else:
+                cust_scope, cust_sargs = " AND 1=0", []
+        else:
+            cust_scope, cust_sargs = " AND 1=0", []
+
         by_status = con.execute(f"""
             SELECT d.status, COUNT(*) as cnt
             FROM dim_customer d
-            WHERE d.status IS NOT NULL AND d.status != ''
+            WHERE d.status IS NOT NULL AND d.status != ''{cust_scope}
             GROUP BY 1 ORDER BY 2 DESC
-        """).fetchall()
+        """, cust_sargs).fetchall()
 
         by_branch = con.execute(f"""
             {sales_cte}
@@ -1117,9 +1133,9 @@ def customer_status_summary(
                 COALESCE(SUM(s.month_sales), 0) as branch_sales
             FROM dim_customer d
             LEFT JOIN sales_summary s ON d.customer_code = s.customer_code
-            WHERE d.branch IS NOT NULL AND d.branch != ''
+            WHERE d.branch IS NOT NULL AND d.branch != ''{cust_scope}
             GROUP BY 1 ORDER BY total_customers DESC LIMIT 15
-        """, [*params]).fetchall()
+        """, [*params, *cust_sargs]).fetchall()
 
         by_grade = con.execute(f"""
             {sales_cte}
@@ -1129,8 +1145,9 @@ def customer_status_summary(
                 COUNT(CASE WHEN s.bought_in_month THEN 1 END) as buying_customers
             FROM dim_customer d
             LEFT JOIN sales_summary s ON d.customer_code = s.customer_code
+            WHERE 1=1{cust_scope}
             GROUP BY 1 ORDER BY 2 DESC
-        """, [*params]).fetchall()
+        """, [*params, *cust_sargs]).fetchall()
 
         by_line = con.execute(f"""
             {sales_cte}
@@ -1140,17 +1157,18 @@ def customer_status_summary(
                 COUNT(CASE WHEN s.bought_in_month THEN 1 END) as buying_customers
             FROM dim_customer d
             LEFT JOIN sales_summary s ON d.customer_code = s.customer_code
-            WHERE d.sales_line IS NOT NULL AND d.sales_line != ''
+            WHERE d.sales_line IS NOT NULL AND d.sales_line != ''{cust_scope}
             GROUP BY 1 ORDER BY 2 DESC LIMIT 10
-        """, [*params]).fetchall()
+        """, [*params, *cust_sargs]).fetchall()
 
         by_guild = con.execute(f"""
             SELECT
                 COALESCE(NULLIF(d.guild, ''), 'نامشخص') as g,
                 COUNT(*) as total_customers
             FROM dim_customer d
+            WHERE 1=1{cust_scope}
             GROUP BY 1 ORDER BY 2 DESC LIMIT 10
-        """).fetchall()
+        """, cust_sargs).fetchall()
 
         # Monthly flow
         monthly_flow = []
@@ -1640,7 +1658,8 @@ def invoice_compare(request: Request, core: str = DEFAULT_CORE, day: str | None 
     con = _con()
     try:
         if not day:
-            last = con.execute("SELECT MAX(jdate_key) FROM fact_sales WHERE core=?", [name]).fetchone()[0]
+            scope, sargs = rbac.scope_clause()
+            last = con.execute(f"SELECT MAX(jdate_key) FROM fact_sales WHERE core=?{scope}", [name, *sargs]).fetchone()[0]
             if not last:
                 return {"available": False}
             day = f"{last // 10000}/{(last // 100) % 100:02d}/{last % 100:02d}"
@@ -1806,6 +1825,8 @@ from . import admin as _admin  # noqa: E402  (users, roles, audit log; admin-onl
 app.include_router(_admin.router)
 from . import tickets as _tickets  # noqa: E402  (support tickets; every signed-in user, admins answer)
 app.include_router(_tickets.router)
+from . import knowledge_base as _knowledge_base  # noqa: E402  (project knowledge base; read for allowed roles, write for admins)
+app.include_router(_knowledge_base.router)
 from . import club as _club  # noqa: E402  (loyalty clubs: plans and points; rbac.PREFIX gates them)
 app.include_router(_club.router)
 from . import club_egm as _club_egm  # noqa: E402

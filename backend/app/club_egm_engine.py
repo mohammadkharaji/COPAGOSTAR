@@ -284,7 +284,7 @@ def sync_sales_events(sales_con, club_con, core_name: str, member_code: str, lim
         f"""
         SELECT invoice_code, jdate_key, is_return,
                COALESCE(SUM(ABS(rial_vat)), 0) AS rial_vat,
-               COALESCE(SUM(ABS(qty) * COALESCE(unit_multiplier, 1.0)), 0) AS cartons,
+               COALESCE(SUM(ABS(qty)), 0) AS cartons,
                COUNT(DISTINCT main_group) AS group_count,
                ANY_VALUE(brand) AS brand,
                ANY_VALUE(main_group) AS main_group

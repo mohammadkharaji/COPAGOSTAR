@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import copy
 import threading
 from collections import OrderedDict
 from fastapi import HTTPException, Request
@@ -11,6 +12,12 @@ from .db import connect
 _CACHE_LOCK = threading.Lock()
 _READ_CACHE: OrderedDict[tuple, object] = OrderedDict()
 _MAX_CACHE = 256
+_CACHE_PARAMS = frozenset({
+    "core", "start", "end", "by", "limit", "month", "status", "grade",
+    "sales_line", "buying_status", "target_month", "lookback",
+    "sales_type", "region", "state", "city", "branch", "office",
+    "brand", "group", "visitor", "main_group", "sub_group", "product",
+})
 
 
 def db_version() -> tuple[int, int]:
@@ -25,7 +32,7 @@ def db_version() -> tuple[int, int]:
 def cache_key(endpoint: str, request: Request, core: str, extra: tuple = ()) -> tuple:
     p = rbac.require()
     scope_sig = (p.scope_mode, p.branches, p.supervisors, p.offices)
-    params = tuple(sorted(request.query_params.multi_items()))
+    params = tuple(sorted((k, v) for k, v in request.query_params.multi_items() if k in _CACHE_PARAMS))
     return (db_version(), endpoint, core, scope_sig, params, extra)
 
 
@@ -34,12 +41,13 @@ def cache_get(key: tuple):
         val = _READ_CACHE.get(key)
         if val is not None:
             _READ_CACHE.move_to_end(key)
-        return val
+            return copy.deepcopy(val)
+        return None
 
 
 def cache_set(key: tuple, value: object) -> None:
     with _CACHE_LOCK:
-        _READ_CACHE[key] = value
+        _READ_CACHE[key] = copy.deepcopy(value)
         _READ_CACHE.move_to_end(key)
         while len(_READ_CACHE) > _MAX_CACHE:
             _READ_CACHE.popitem(last=False)

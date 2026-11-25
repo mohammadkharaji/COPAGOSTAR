@@ -53,7 +53,8 @@ def client(tmp_path, monkeypatch):
         ),
         encoding="utf-8",
     )
-    from app import ingest
+    from app import ingest, widget
+    monkeypatch.setattr(widget, "WIDGET_ENABLED", True)
     ingest.ingest_all()
     return c
 

@@ -27,7 +27,7 @@ router = APIRouter(prefix="/api/club")
 BASE_SALES = "NOT is_promo"
 ACTIVE_SALES = "NOT is_promo AND NOT is_return"
 NET_RIAL_SQL = "COALESCE(SUM(CASE WHEN is_return THEN -ABS(rial_vat) ELSE ABS(rial_vat) END), 0)"
-NET_QTY_SQL = "COALESCE(SUM(CASE WHEN is_return THEN -ABS(qty) * COALESCE(unit_multiplier, 1.0) ELSE ABS(qty) * COALESCE(unit_multiplier, 1.0) END), 0)"
+NET_QTY_SQL = "COALESCE(SUM(CASE WHEN is_return THEN -ABS(qty) ELSE ABS(qty) END), 0)"
 
 
 def _con():

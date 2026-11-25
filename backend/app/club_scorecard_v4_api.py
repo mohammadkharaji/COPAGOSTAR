@@ -45,6 +45,7 @@ def _get_plan(plan_id: int | None, core: str = DEFAULT_CORE) -> dict:
 @router.get("/plans")
 def list_plans(core: str = DEFAULT_CORE):
     rbac.require()
+    rbac.check_core(core)
     ccon = club_store.connect()
     try:
         rows = ccon.execute(
@@ -73,6 +74,9 @@ def leaderboard(year_month: str, plan_id: int | None = None, core: str = DEFAULT
     if grade:
         rows = [r for r in rows if r["grade"] == grade]
     if p.scope_mode != "all" and not p.is_admin:
+        if p.scope_mode == "branch":
+            allowed_branches = set(p.branches)
+            rows = [r for r in rows if r.get("branch") in allowed_branches]
         # Scoped manager/visitor: redact national rank & national payout
         rows = [{**r, "rank_national": None, "payout_rial": None} for r in rows]
     return {**board, "rows": rows}
@@ -85,8 +89,12 @@ def scorecard(year_month: str, code: str | None = None, plan_id: int | None = No
     target_code = code or (link[1] if link and link[0] == "visitor" else None)
     if not target_code:
         raise HTTPException(403, "کد عضو مشخص نیست")
-    if not p.is_admin and link and link[0] == "visitor" and target_code != link[1]:
-        raise HTTPException(403, "فقط کارنامه خودتان")
+    if not p.is_admin:
+        if link and link[0] == "visitor":
+            if target_code != link[1]:
+                raise HTTPException(403, "فقط کارنامه خودتان")
+        elif p.scope_mode not in ("all", "branch"):
+            raise HTTPException(403, "دسترسی به کارنامه این ویزیتور مجاز نیست")
 
     plan = _get_plan(plan_id, core)
     rbac.check_core(plan["core"])
@@ -94,6 +102,9 @@ def scorecard(year_month: str, code: str | None = None, plan_id: int | None = No
     row = next((r for r in board["rows"] if r["code"] == target_code), None)
     if not row:
         raise HTTPException(404, "اطلاعاتی برای این کد در ماه انتخاب‌شده یافت نشد")
+    if not p.is_admin and (not link or link[0] != "visitor") and p.scope_mode == "branch":
+        if row.get("branch") not in set(p.branches):
+            raise HTTPException(403, "این ویزیتور در محدوده شعبه شما نیست")
 
     ccon = club_store.connect()
     try:

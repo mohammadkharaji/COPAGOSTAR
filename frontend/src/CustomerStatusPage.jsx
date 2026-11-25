@@ -682,7 +682,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
                 <div className="flex items-center justify-between mb-4">
                   <div>
                     <h3 className="text-sm font-bold flex items-center gap-2">
-                      <PieChart className="text-cyan-400" size={18} />
+                      <BarChart3 className="text-cyan-400" size={18} />
                       توزیع وضعیت پایگاه داده
                     </h3>
                     <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>

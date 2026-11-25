@@ -88,6 +88,8 @@ def _visitor_link(username: str) -> str | None:
 
 @router.get("/widget-pulse")
 def widget_pulse(request: Request, core: str | None = None, month: str | None = None):
+    if not WIDGET_ENABLED:
+        raise HTTPException(503, "ویجت موقتاً غیرفعال است")
     data = _pulse(request, core, month)
     cutoff = data.get("data_cutoff")
     if cutoff:

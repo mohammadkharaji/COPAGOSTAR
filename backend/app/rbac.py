@@ -33,7 +33,7 @@ from .config import CORES
 
 PAGES = ("overview", "trend", "monthly", "growth", "target", "branch", "product", "profile", "pareto", "invoice",
          "customer", "visitor", "returns", "inactive", "health", "quantity", "potential", "customer_status", "customer_metrics", "club_b2b", "club_visitor",
-         "tickets", "chat")
+         "tickets", "chat", "knowledge_base")
 USERNAME_RE = re.compile(r"^[A-Za-z0-9_.@-]{3,64}$")
 MIN_PASSWORD = 8
 SCOPE_MODES = ("all", "branch", "office", "supervisor")
@@ -102,12 +102,27 @@ CREATE TABLE IF NOT EXISTS login_failures(
     key TEXT PRIMARY KEY,
     attempts TEXT NOT NULL DEFAULT '[]',
     updated_at REAL NOT NULL);
+CREATE INDEX IF NOT EXISTS login_failures_updated ON login_failures(updated_at);
 CREATE TABLE IF NOT EXISTS schema_migrations(
     version INTEGER PRIMARY KEY,
     applied_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS kb_articles(
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    slug TEXT NOT NULL UNIQUE,
+    title TEXT NOT NULL,
+    category TEXT NOT NULL,
+    summary TEXT NOT NULL DEFAULT '',
+    content TEXT NOT NULL,
+    tags TEXT NOT NULL DEFAULT '[]',
+    is_pinned INTEGER NOT NULL DEFAULT 0,
+    sort_order INTEGER NOT NULL DEFAULT 100,
+    author TEXT NOT NULL DEFAULT 'system',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS kb_articles_cat ON kb_articles(category, sort_order);
 """
 
-write_lock = threading.Lock()   # admin rules are check-then-write (last admin, role in use): one writer at a time
+write_lock = threading.RLock()   # reentrant lock for SQLite check-then-write operations
 _ready: set[str] = set()
 
 
@@ -146,13 +161,16 @@ def _migrate(con: sqlite3.Connection) -> None:
     try:
         full_roles = ("مدیرعامل", "معاونت فروش")
         scoped_roles = ("مدیر شعبه", "سرپرست شعبه")
-        scoped_pages = [p for p in PAGES if p not in ("health", "club_b2b", "club_visitor")]
+        scoped_pages = [p for p in PAGES if p not in ("health", "club_b2b", "club_visitor", "chat")]
         rows = con.execute("SELECT id, name, pages FROM roles").fetchall()
         for rid, rname, p_json in rows:
             p_list = json.loads(p_json or "[]")
             changed = False
             if ("customer" in p_list or "customer_metrics" in p_list or "inactive" in p_list or "overview" in p_list) and "customer_status" not in p_list:
                 p_list.append("customer_status")
+                changed = True
+            if ("overview" in p_list or "tickets" in p_list) and "knowledge_base" not in p_list:
+                p_list.append("knowledge_base")
                 changed = True
             if rname in full_roles:
                 for p in PAGES:
@@ -511,7 +529,7 @@ EXACT = {
     "/api/branch-offices": ("branch", "overview"),
     "/api/invoice-bands": ("invoice",), "/api/invoice-lines": ("invoice",), "/api/invoice-compare": ("invoice",),
     "/api/quantity": ("quantity",), "/api/quantity-monthly": ("quantity",), "/api/quantity-split": ("quantity",),
-    "/api/tickets": ("tickets",), "/api/chat": ("chat",), "/api/data-health": ("health",),
+    "/api/tickets": ("tickets",), "/api/chat": ("chat",), "/api/knowledge-base": ("knowledge_base",), "/api/data-health": ("health",),
 }
 PREFIX = (("/api/visitor", ("visitor",)), ("/api/customer", ("customer",)), ("/api/profile", ("profile",)),
           ("/api/returns", ("returns",)), ("/api/target", ("target",)), ("/api/inactive-customers", ("inactive",)),
@@ -519,7 +537,7 @@ PREFIX = (("/api/visitor", ("visitor",)), ("/api/customer", ("customer",)), ("/a
           ("/api/analytics/customer-metrics", ("customer_metrics", "overview")),
           ("/api/analytics/product-metrics", ("product", "overview")), ("/api/club/b2b", ("club_b2b",)),
           ("/api/club/visitor", ("club_visitor",)), ("/api/club/me", ("club_b2b", "club_visitor")), ("/api/club/visitor/team", ("club_visitor",)),
-          ("/api/tickets", ("tickets",)))
+          ("/api/tickets", ("tickets",)), ("/api/knowledge-base", ("knowledge_base",)))
 
 
 def access_for(method: str, path: str) -> tuple[str, tuple[str, ...]]:
