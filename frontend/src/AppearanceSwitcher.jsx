@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Check, Moon, Settings, Sun, Monitor } from 'lucide-react'
+import { Check, Moon, Settings, Sun } from 'lucide-react'
 import { useAppearance } from './AppearanceContext'
 
 const APPEARANCE_OPTIONS = [
@@ -18,13 +18,6 @@ const APPEARANCE_OPTIONS = [
     icon: Moon,
     tone: 'text-emerald-400 bg-emerald-500/10',
   },
-  {
-    id: 'system',
-    label: 'هماهنگ با سیستم (System / Auto)',
-    description: 'تشخیص خودکار بر اساس تم سیستم‌عامل کاربر',
-    icon: Monitor,
-    tone: 'text-sky-400 bg-sky-500/10',
-  },
 ]
 
 export default function AppearanceSwitcher({ compact = false }) {
@@ -39,16 +32,29 @@ export default function AppearanceSwitcher({ compact = false }) {
     const rect = containerRef.current.getBoundingClientRect()
 
     if (compact) {
-      // In collapsed mode (w-20 on right in desktop RTL), popover floats cleanly to the left of the sidebar:
-      const right = window.innerWidth - rect.left + 12
-      const bottom = Math.max(16, window.innerHeight - rect.bottom)
-      setCoords({
-        position: 'fixed',
-        bottom: `${bottom}px`,
-        right: `${right}px`,
-        width: '275px',
-        zIndex: 99999,
-      })
+      const width = 275
+      // If the trigger is near the top of the viewport (e.g. LoginPage header), open downward and clamp horizontally
+      if (rect.top < 240) {
+        const left = Math.max(12, Math.min(rect.left, window.innerWidth - width - 12))
+        setCoords({
+          position: 'fixed',
+          top: `${rect.bottom + 10}px`,
+          left: `${left}px`,
+          width: `${width}px`,
+          zIndex: 99999,
+        })
+      } else {
+        // In collapsed mode (w-20 on right in desktop RTL), popover floats cleanly to the left of the sidebar:
+        const right = Math.min(window.innerWidth - width - 12, Math.max(12, window.innerWidth - rect.left + 12))
+        const bottom = Math.max(16, window.innerHeight - rect.bottom)
+        setCoords({
+          position: 'fixed',
+          bottom: `${bottom}px`,
+          right: `${right}px`,
+          width: `${width}px`,
+          zIndex: 99999,
+        })
+      }
     } else {
       // In expanded sidebar mode:
       // Anchor directly to the profile card or sidebar bottom container

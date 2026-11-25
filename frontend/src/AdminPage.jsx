@@ -66,6 +66,7 @@ const PERMISSION_GROUPS = [
     title: 'امکانات و پشتیبانی',
     icon: MessageSquare,
     items: [
+      { id: 'knowledge_base', label: 'پایگاه دانش' },
       { id: 'tickets', label: 'تیکت‌ها' },
       { id: 'chat', label: 'دستیار هوشمند' },
     ],

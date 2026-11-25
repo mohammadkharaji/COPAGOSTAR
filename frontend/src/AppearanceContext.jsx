@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 
 const STORAGE_KEY = 'copa_appearance_mode'
-const VALID_MODES = ['light', 'dark', 'system']
+const VALID_MODES = ['light', 'dark']
 
 const AppearanceContext = createContext({
   mode: 'dark',
@@ -16,7 +16,6 @@ export function AppearanceProvider({ children }) {
   const [mode, setModeState] = useState(() => {
     try {
       const stored = localStorage.getItem(STORAGE_KEY)
-      if (stored === 'solid') return 'system'
       if (stored && VALID_MODES.includes(stored)) {
         return stored
       }

@@ -206,6 +206,16 @@ export default function LoginPage({ onSuccess }) {
           : 'bg-[#F3F6F4] text-[#0F172A]'
       }`}
     >
+      <style>{`
+        .sr-login-input:-webkit-autofill,
+        .sr-login-input:-webkit-autofill:hover,
+        .sr-login-input:-webkit-autofill:focus {
+          -webkit-text-fill-color: ${isDark ? '#F1F5F9' : '#0F172A'};
+          -webkit-box-shadow: 0 0 0px 1000px ${isDark ? '#121916' : '#F8FAFC'} inset;
+          transition: background-color 5000s ease-in-out 0s;
+          caret-color: ${isDark ? '#F1F5F9' : '#0F172A'};
+        }
+      `}</style>
       {/* ── Architectural Ambient Background ────────────────────────── */}
       <div className="fixed inset-0 pointer-events-none -z-10 overflow-hidden">
         {/* Emerald Top-Right Aurora */}
@@ -378,7 +388,7 @@ export default function LoginPage({ onSuccess }) {
                       spellCheck={false}
                       dir="ltr"
                       placeholder="username"
-                      className={`w-full rounded-2xl pr-11 pl-4 py-3.5 text-sm transition-all outline-none font-medium text-left ${
+                      className={`sr-login-input w-full rounded-2xl pr-11 pl-4 py-3.5 text-sm transition-all outline-none font-medium text-left ${
                         isDark
                           ? 'bg-white/[0.04] border border-white/[0.09] text-slate-100 placeholder:text-slate-600 focus:bg-white/[0.07] focus:border-emerald-500/70 focus:ring-4 focus:ring-emerald-500/15'
                           : 'bg-slate-50 border border-slate-200 text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/15'
@@ -438,7 +448,7 @@ export default function LoginPage({ onSuccess }) {
                       autoComplete="current-password"
                       dir="ltr"
                       placeholder="••••••••"
-                      className={`w-full rounded-2xl pr-11 pl-11 py-3.5 text-sm transition-all outline-none font-medium text-left ${
+                      className={`sr-login-input w-full rounded-2xl pr-11 pl-11 py-3.5 text-sm transition-all outline-none font-medium text-left ${
                         isDark
                           ? 'bg-white/[0.04] border border-white/[0.09] text-slate-100 placeholder:text-slate-600 focus:bg-white/[0.07] focus:border-emerald-500/70 focus:ring-4 focus:ring-emerald-500/15'
                           : 'bg-slate-50 border border-slate-200 text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/15'

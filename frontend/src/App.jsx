@@ -8,6 +8,7 @@ const TargetPage = lazy(() => import('./TargetPage'))
 const CustomerMetricsPage = lazy(() => import('./CustomerMetricsPage'))
 const AdminPage = lazy(() => import('./AdminPage'))
 const ChatPage = lazy(() => import('./ChatPage'))
+const KnowledgeBasePage = lazy(() => import('./KnowledgeBasePage'))
 const MobileWidgetView = lazy(() => import('./MobileWidgetView'))
 const ClubPage = lazy(() => import('./ClubPages').then((m) => ({ default: m.ClubPage })))
 const MyClub = lazy(() => import('./ClubPages').then((m) => ({ default: m.MyClub })))
@@ -265,6 +266,8 @@ export default function App({ onLogout }) {
   const title = page === 'admin' ? 'مدیریت کاربران و نقش‌ها' : page ? (NAV.find(([k]) => k === page)?.[1] ?? 'گزارش') : 'بدون دسترسی'
   const subtitle = page === 'chat'
     ? 'پرسش و پاسخ روی دادهٔ فروش · پاسخ‌ها فقط از هسته‌ها و شعب مجاز همین حساب خوانده می‌شوند'
+    : page === 'knowledge_base'
+    ? 'مستندات جامع سامانه، فرمول‌های شاخص‌ها، راهنمای صفحات و قوانین دسترسی'
     : page === 'admin'
     ? 'کاربران، نقش‌ها و گزارش رویدادهای سامانه'
     : !page
@@ -283,7 +286,7 @@ export default function App({ onLogout }) {
     <ExecShell
       page={page} arg={arg} onNavigate={go} core={core} cores={visibleCores} setCore={setCore} title={title} subtitle={subtitle}
       month={month} setMonth={setMonth} filters={options.data ?? {}} dims={dims} onFilterChange={setDim}
-      onReset={() => { setMonth(''); setDims({}) }} showFilters={reports && !['health', 'customer', 'target', 'chat', 'club_b2b', 'club_visitor', 'customer_metrics'].includes(page)} hideMonth={['monthly', 'growth', 'inactive', 'potential', 'customer_metrics', 'chat', 'club_b2b', 'club_visitor', 'target'].includes(page)}
+      onReset={() => { setMonth(''); setDims({}) }} showFilters={reports && !['health', 'customer', 'target', 'chat', 'knowledge_base', 'club_b2b', 'club_visitor', 'customer_metrics'].includes(page)} hideMonth={['monthly', 'growth', 'inactive', 'potential', 'customer_metrics', 'chat', 'knowledge_base', 'club_b2b', 'club_visitor', 'target'].includes(page)}
       error={error} partial={partial} lastDataDate={health?.last_data_date} syncState={syncState} syncNotice={syncNotice} syncMessage={biData?.message} syncProgress={biData?.progress} onDismissNotice={() => setSyncNotice('')} onRefresh={startSync} onLogout={onLogout} user={principal.user}
       allowedPages={allowedPages} isAdmin={isAdmin} canSync={isAdmin}
     >
@@ -291,6 +294,7 @@ export default function App({ onLogout }) {
         <Suspense fallback={pageLoading}>
         {page === 'admin' && isAdmin && <AdminPage />}
         {page === 'chat' && <ChatPage />}
+        {page === 'knowledge_base' && <KnowledgeBasePage isAdmin={isAdmin} />}
         {page in CLUB_KIND && reports && (principal.is_admin
           ? <ClubPage kind={CLUB_KIND[page]} core={core} arg={arg} />
           : CLUB_KIND[page] === 'visitor' ? <MyVisitorClub arg={arg} /> : <MyClub arg={arg} />)}

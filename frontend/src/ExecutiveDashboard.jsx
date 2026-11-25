@@ -3,6 +3,7 @@ import {
   Activity,
   ArrowDownLeft,
   BarChart3,
+  BookOpen,
   Building2,
   ChevronDown,
   ChevronLeft,
@@ -88,7 +89,7 @@ export const NAV = [
   ['pareto', 'تحلیل پارتو', TrendingUp], ['customer_status', 'تحلیل وضعیت مشتریان دیتابیس', UserCheck], ['customer_metrics', 'آنالیز شاخصهای خرید مشتریان', Users], ['inactive', 'مشتریان غیرفعال', UserX], ['potential', 'مشتریان بالقوه', UserPlus], ['returns', 'برگشتی حواله', Undo2],
   ['quantity', 'تحلیل تعداد کالا', PackageSearch],
   ['invoice', 'تحلیل فاکتور', FileText], ['customer', 'پروفایل مشتری', UserRound], ['visitor', 'پروفایل ویزیتور', UserCheck],
-  ['health', 'سلامت داده', HeartPulse], ['tickets', 'تیکت‌ها', MessageSquare], ['chat', 'دستیار هوشمند', Sparkles],
+  ['health', 'سلامت داده', HeartPulse], ['tickets', 'تیکت‌ها', MessageSquare], ['chat', 'دستیار هوشمند', Sparkles], ['knowledge_base', 'پایگاه دانش', BookOpen],
   ['club_b2b', 'Customer Club', Store], ['club_visitor', 'Sales Power Club', Medal],
 ]
 
@@ -181,6 +182,7 @@ export const UTILITY_PILLAR = {
   icon: Sparkles,
   items: [
     { id: 'widget', label: 'ویجت و نصب روی گوشی', icon: Smartphone },
+    { id: 'knowledge_base', label: 'پایگاه دانش', icon: BookOpen },
     { id: 'chat', label: 'دستیار هوشمند', icon: Sparkles },
     { id: 'tickets', label: 'تیکت‌ها', icon: MessageSquare },
     { id: 'admin', label: 'مدیریت کاربران و نقش‌ها', icon: ShieldCheck, adminOnly: true },
@@ -283,7 +285,7 @@ export function ExecShell({
     sales: true,
     club_b2b: page === 'club_b2b',
     club_visitor: page === 'club_visitor',
-    utility: ['widget', 'chat', 'tickets', 'admin', 'health'].includes(page),
+    utility: ['widget', 'knowledge_base', 'chat', 'tickets', 'admin', 'health'].includes(page),
   }))
 
   // Accordion state for the 3 independent subgroups under 'sales'
@@ -310,7 +312,7 @@ export function ExecShell({
       setOpenPillars((s) => ({ ...s, club_b2b: true }))
     } else if (page === 'club_visitor') {
       setOpenPillars((s) => ({ ...s, club_visitor: true }))
-    } else if (['widget', 'chat', 'tickets', 'admin', 'health'].includes(page)) {
+    } else if (['widget', 'knowledge_base', 'chat', 'tickets', 'admin', 'health'].includes(page)) {
       setOpenPillars((s) => ({ ...s, utility: true }))
     }
   }, [page, arg])
