@@ -12,12 +12,13 @@ from typing import Any
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from . import club, club_egm_engine as engine, club_store, rbac
+from . import club, club_egm_engine as engine, club_ladder_report, club_store, rbac
 from .config import CORES, DB_PATH, DEFAULT_CORE
 from .db import connect
 from .jalali import gregorian_to_jalali
 
 router = APIRouter(prefix="/api/club/visitor/egm")
+admin_router = APIRouter(prefix="/api/admin/club/visitor")
 
 
 def _today_jdate() -> int:
@@ -392,4 +393,109 @@ def delete_reward(reward_id: int):
             ccon.execute("DELETE FROM egm_rewards WHERE id=?", [reward_id])
         finally:
             ccon.close()
+    return {"ok": True}
+
+
+# ---------- Admin Scorecard v3: Monthly Snapshot Freeze/Unfreeze & Visitor Overrides ----------
+
+class SnapshotBody(BaseModel):
+    plan_id: int = Field(ge=1)
+    month: str = Field(pattern=r"^\d{6}$")
+    reason: str = Field("", max_length=240)
+
+
+class OverrideBody(BaseModel):
+    core: str = Field(DEFAULT_CORE, max_length=4)
+    visitor_code: str = Field(min_length=1, max_length=40)
+    grade: str | None = Field(None, max_length=16)
+    channel: str | None = Field(None, pattern="^(عمده|هورکا|VIP)$")
+    custom_coverage_target: float | None = Field(None, gt=0)
+
+
+@admin_router.post("/snapshots/freeze")
+def freeze_snapshot(body: SnapshotBody):
+    p = rbac.require()
+    if not p.is_admin:
+        raise HTTPException(403, "فقط مدیر می‌تواند ماه را قفل کند")
+    plan = next((x for x in club._plans("visitor") if x["id"] == body.plan_id), None)
+    if plan is None or plan.get("plan_type") != "ladder":
+        raise HTTPException(404, "طرح نردبانی پیدا نشد")
+    if body.month not in club_ladder_report.plan_months(plan):
+        raise HTTPException(400, "ماه خارج از بازه طرح است")
+    res = club_ladder_report.freeze_month(plan, body.month, p.user)
+    rbac.audit(p.user, "club.snapshot.freeze", "club_plan", str(body.plan_id), {"month": body.month})
+    return res
+
+
+@admin_router.post("/snapshots/unfreeze")
+def unfreeze_snapshot(body: SnapshotBody):
+    p = rbac.require()
+    if not p.is_admin:
+        raise HTTPException(403, "فقط مدیر می‌تواند قفل ماه را باز کند")
+    res = club_ladder_report.unfreeze_month({"id": body.plan_id}, body.month)
+    rbac.audit(p.user, "club.snapshot.unfreeze", "club_plan", str(body.plan_id),
+               {"month": body.month, "reason": body.reason})
+    return res
+
+
+@admin_router.get("/overrides")
+def list_overrides(core: str = DEFAULT_CORE):
+    p = rbac.require()
+    if not p.is_admin:
+        raise HTTPException(403, "فقط مدیر دسترسی دارد")
+    if core not in CORES:
+        raise HTTPException(400, "هسته نامعتبر است")
+    ccon = club_store.connect()
+    try:
+        rows = ccon.execute(
+            "SELECT core, visitor_code, grade, channel, custom_coverage_target, updated_by, updated_at "
+            "FROM visitor_overrides WHERE core=? ORDER BY visitor_code",
+            [core],
+        ).fetchall()
+    finally:
+        ccon.close()
+    return {
+        "overrides": [
+            {"core": r[0], "visitor_code": r[1], "grade": r[2], "channel": r[3],
+             "custom_coverage_target": r[4], "updated_by": r[5], "updated_at": r[6]}
+            for r in rows
+        ]
+    }
+
+
+@admin_router.put("/overrides")
+def upsert_override(body: OverrideBody):
+    p = rbac.require()
+    if not p.is_admin:
+        raise HTTPException(403, "فقط مدیر دسترسی دارد")
+    if body.core not in CORES:
+        raise HTTPException(400, "هسته نامعتبر است")
+    now = datetime.now().isoformat(timespec="seconds")
+    with club_store.write_lock:
+        ccon = club_store.connect()
+        try:
+            ccon.execute(
+                "INSERT OR REPLACE INTO visitor_overrides VALUES (?,?,?,?,?,?,?)",
+                [body.core, body.visitor_code, body.grade, body.channel, body.custom_coverage_target, p.user, now],
+            )
+        finally:
+            ccon.close()
+    club_ladder_report.clear_cache()
+    rbac.audit(p.user, "club.visitor.override", "visitor", body.visitor_code,
+               {"core": body.core, "grade": body.grade, "channel": body.channel})
+    return {"ok": True}
+
+
+@admin_router.delete("/overrides/{core}/{visitor_code}")
+def delete_override(core: str, visitor_code: str):
+    p = rbac.require()
+    if not p.is_admin:
+        raise HTTPException(403, "فقط مدیر دسترسی دارد")
+    with club_store.write_lock:
+        ccon = club_store.connect()
+        try:
+            ccon.execute("DELETE FROM visitor_overrides WHERE core=? AND visitor_code=?", [core, visitor_code])
+        finally:
+            ccon.close()
+    club_ladder_report.clear_cache()
     return {"ok": True}

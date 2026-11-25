@@ -81,7 +81,11 @@ export default function ReportCard({ scorecard, months = [], month, onMonth }) {
       <div className={`text-xs leading-relaxed ${tone}`}>
         <p>{scorecard.ranking_note}</p>
         {scorecard.data_cutoff && <p>آخرین تاریخ فروش در داده: {faDigits(scorecard.data_cutoff)}</p>}
-        <p>امتیاز این ماه: {scorecard.month_provisional ? 'موقت' : 'ماه پایان‌یافته'}؛ جمع ماه‌های پایان‌یافته: {fa(Number((scorecard.total ?? 0).toFixed(2)))}</p>
+        <p>
+          وضعیت ماه: {scorecard.month_frozen ? 'قفل‌شده (اسنپ‌شات قطعی)' : scorecard.month_provisional ? 'در جریان (امتیاز موقت)' : 'ماه پایان‌یافته؛ قابل بازنگری'}
+          {' · '}کانال: {scorecard.channel || 'عمده'}
+          {' · '}جمع ماه‌های پایان‌یافته: {fa(Number((scorecard.total ?? 0).toFixed(2)))}
+        </p>
       </div>
 
       {history.length > 0 && (
@@ -120,11 +124,27 @@ export default function ReportCard({ scorecard, months = [], month, onMonth }) {
       ))}
       {rows.length > 0 && <section aria-label="قدم بعدی" className={`space-y-2 border rounded-xl p-3 ${isDark ? 'border-white/10 bg-white/[0.02]' : 'border-black/[0.08]'}`}>
         <h3 className="text-sm font-bold">قدم بعدی برای ارتقای امتیاز</h3>
-        {rows.map((k) => <p key={k.key} className="text-xs leading-relaxed">
-          {k.label}: {k.target_missing ? 'هدف ثبت نشده؛ ابتدا هدف این شاخص باید تکمیل شود.'
-            : k.next_step ? `${fa(Math.ceil(k.next_step.additional))} ${k.metric === 'basket' ? 'گروه' : k.metric === 'coverage' ? 'مشتری' : 'ریال'} تا پله بعد؛ ${fa(Number(k.next_step.weighted_gain.toFixed(2)))} امتیاز وزنی بیشتر`
-            : 'بالاترین پلهٔ امتیازی این شاخص محقق شده است.'}
-        </p>)}
+        {rows.map((k) => (
+          <div key={k.key} className="text-xs leading-relaxed space-y-1">
+            <p>
+              {k.label}
+              {k.target_estimated ? <span className="mx-1.5 text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-400">تارگت برآوردی</span> : null}:{' '}
+              {k.target_missing ? 'هدف ثبت نشده؛ ابتدا هدف این شاخص باید تکمیل شود.'
+                : k.next_step ? (
+                  <>
+                    {k.next_step.remaining_pct != null ? `با ${faDigits(k.next_step.remaining_pct)}٪ بیشتر (` : ''}
+                    {fa(Math.ceil(k.next_step.additional))} {k.metric === 'basket' ? 'گروه' : k.metric === 'coverage' || k.metric === 'new_customers' ? 'مشتری' : k.metric === 'collection_days' ? 'روز کاهش' : 'ریال'} تا پله بعد
+                    {k.next_step.remaining_pct != null ? ')' : ''}؛ {fa(Number(k.next_step.weighted_gain.toFixed(2)))} امتیاز وزنی بیشتر
+                  </>
+                ) : 'بالاترین پلهٔ امتیازی این شاخص محقق شده است.'}
+            </p>
+            {k.metric === 'basket' && k.near_threshold_groups?.length > 0 && (
+              <p className={`text-[11px] ${tone}`}>
+                گروه‌های نزدیک به ۷۰٪: {k.near_threshold_groups.slice(0, 3).map((g) => `${g.group} (${faDigits(Math.round(g.ratio * 100))}٪)`).join(' · ')}
+              </p>
+            )}
+          </div>
+        ))}
         <p className={`text-xs ${tone}`}>این فاصله با ثابت ماندن هدف و سایر داده‌ها محاسبه می‌شود؛ مرجوعی یا اصلاح هدف می‌تواند نتیجه را تغییر دهد.</p>
       </section>}
     </div>

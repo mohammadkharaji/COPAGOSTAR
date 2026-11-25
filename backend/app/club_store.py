@@ -43,6 +43,43 @@ DDL = (
     "coin_cost DOUBLE, stock INTEGER, active BOOLEAN, created_at VARCHAR)",
     "CREATE TABLE IF NOT EXISTS egm_redemptions (id INTEGER PRIMARY KEY, visitor_code VARCHAR, "
     "reward_id INTEGER, coin_spent DOUBLE, status VARCHAR, created_at VARCHAR)",
+    # --- Scorecard v3: Immutable Monthly Snapshots & Visitor Grade/Channel Overrides ---
+    "CREATE TABLE IF NOT EXISTS ladder_monthly_snapshots (plan_id INTEGER, month VARCHAR, visitor_code VARCHAR, "
+    "visitor_name VARCHAR, branch VARCHAR, grade VARCHAR, channel VARCHAR, total_score DOUBLE, "
+    "kpis_json VARCHAR, rank_national_month INTEGER, rank_grade_month INTEGER, rank_branch_month INTEGER, "
+    "status VARCHAR, snapshot_rev INTEGER, frozen_at VARCHAR, frozen_by VARCHAR, data_cutoff INTEGER, "
+    "PRIMARY KEY (plan_id, month, visitor_code))",
+    "CREATE TABLE IF NOT EXISTS visitor_overrides (core VARCHAR, visitor_code VARCHAR, grade VARCHAR, "
+    "channel VARCHAR, custom_coverage_target DOUBLE, updated_by VARCHAR, updated_at VARCHAR, "
+    "PRIMARY KEY (core, visitor_code))",
+    # --- Scorecard + EGM v4 tables ---
+    "CREATE TABLE IF NOT EXISTS club_plans (id INTEGER PRIMARY KEY, name VARCHAR NOT NULL, "
+    "core VARCHAR NOT NULL DEFAULT 'kg', role_level VARCHAR NOT NULL DEFAULT 'visitor', "
+    "start_key INTEGER NOT NULL, end_key INTEGER NOT NULL, config_json VARCHAR NOT NULL, "
+    "active BOOLEAN NOT NULL DEFAULT TRUE, created_by VARCHAR, created_at VARCHAR NOT NULL)",
+    "CREATE TABLE IF NOT EXISTS club_rules (id INTEGER PRIMARY KEY, plan_id INTEGER, "
+    "rule_type VARCHAR NOT NULL, name VARCHAR NOT NULL, rule_json VARCHAR NOT NULL, "
+    "active BOOLEAN NOT NULL DEFAULT TRUE, created_at VARCHAR NOT NULL)",
+    "CREATE TABLE IF NOT EXISTS club_ledger (id INTEGER PRIMARY KEY, plan_id INTEGER, "
+    "core VARCHAR NOT NULL, role_level VARCHAR NOT NULL, member_code VARCHAR NOT NULL, "
+    "year_month VARCHAR NOT NULL, jdate_key INTEGER NOT NULL, entry_type VARCHAR NOT NULL, "
+    "ref_id VARCHAR, points_delta DOUBLE NOT NULL, description VARCHAR NOT NULL, created_at VARCHAR NOT NULL)",
+    "CREATE TABLE IF NOT EXISTS club_monthly_snapshots (plan_id INTEGER NOT NULL, year_month VARCHAR NOT NULL, "
+    "role_level VARCHAR NOT NULL, member_code VARCHAR NOT NULL, member_name VARCHAR, branch VARCHAR, "
+    "supervisor VARCHAR, grade VARCHAR, base_score DOUBLE NOT NULL, egm_bonus_score DOUBLE NOT NULL DEFAULT 0, "
+    "sprint_score DOUBLE NOT NULL DEFAULT 0, total_score DOUBLE NOT NULL, kpis_json VARCHAR NOT NULL, "
+    "rank_national INTEGER, rank_grade INTEGER, rank_branch INTEGER, rank_supervisor INTEGER, "
+    "payout_rial DOUBLE DEFAULT 0, status VARCHAR NOT NULL DEFAULT 'frozen', "
+    "snapshot_rev INTEGER NOT NULL DEFAULT 1, frozen_by VARCHAR, frozen_at VARCHAR NOT NULL, "
+    "PRIMARY KEY (plan_id, year_month, role_level, member_code))",
+    "CREATE TABLE IF NOT EXISTS club_flash_sprints (id INTEGER PRIMARY KEY, core VARCHAR NOT NULL DEFAULT 'kg', "
+    "role_level VARCHAR NOT NULL DEFAULT 'visitor', title VARCHAR NOT NULL, start_key INTEGER NOT NULL, "
+    "end_key INTEGER NOT NULL, target_json VARCHAR NOT NULL, bonus_points DOUBLE NOT NULL, "
+    "active BOOLEAN NOT NULL DEFAULT TRUE, created_at VARCHAR NOT NULL)",
+    "CREATE TABLE IF NOT EXISTS club_grades (core VARCHAR NOT NULL DEFAULT 'kg', "
+    "role_level VARCHAR NOT NULL DEFAULT 'visitor', member_code VARCHAR NOT NULL, grade VARCHAR NOT NULL, "
+    "custom_coverage_target DOUBLE, updated_by VARCHAR, updated_at VARCHAR NOT NULL, "
+    "PRIMARY KEY (core, role_level, member_code))",
 )
 
 

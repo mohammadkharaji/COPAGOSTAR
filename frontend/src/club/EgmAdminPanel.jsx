@@ -1,21 +1,25 @@
 import { useState } from 'react'
-import { Plus, Settings2, Trash2 } from 'lucide-react'
+import { Lock, Plus, Settings2, Trash2, Unlock, UserCog } from 'lucide-react'
 import { postJson, send, useApi } from '../api'
 import { useAppearance } from '../AppearanceContext'
 import { fa, faDigits } from '../format'
 
-export default function EgmAdminPanel() {
+export default function EgmAdminPanel({ core = 'kg' }) {
   const { isDark } = useAppearance()
   const [tick, setTick] = useState(0)
   const [msg, setMsg] = useState('')
   const rules = useApi('/club/visitor/egm/rules', { v: tick })
   const missions = useApi('/club/visitor/egm/missions', { v: tick })
   const rewards = useApi('/club/visitor/egm/rewards', { v: tick })
+  const overrides = useApi('/admin/club/visitor/overrides', { core, v: tick })
+  const plans = useApi('/club/visitor/plans', { core, v: tick })
 
   const [ruleForm, setRuleForm] = useState({
     name: '', event_type: 'invoice_sale', xp_delta: '10', coin_delta: '5',
     multiplier: '1', daily_cap: '200', condition_json: '{}', anti_fraud_json: '{}',
   })
+  const [ovForm, setOvForm] = useState({ visitor_code: '', grade: 'A', channel: 'عمده', custom_coverage_target: '' })
+  const [snapForm, setSnapForm] = useState({ plan_id: '', month: '140508', reason: '' })
 
   const card = isDark
     ? 'bg-[#0B100E]/75 backdrop-blur-2xl border-emerald-500/15 text-slate-100'
@@ -53,6 +57,42 @@ export default function EgmAdminPanel() {
   const removeItem = async (kind, id) => {
     await send('DELETE', `/club/visitor/egm/${kind}/${id}`)
     setTick((n) => n + 1)
+  }
+
+  const saveOverride = async (e) => {
+    e.preventDefault()
+    setMsg('')
+    try {
+      await send('PUT', '/admin/club/visitor/overrides', {
+        core,
+        visitor_code: ovForm.visitor_code.trim(),
+        grade: ovForm.grade || null,
+        channel: ovForm.channel || 'عمده',
+        custom_coverage_target: ovForm.custom_coverage_target ? Number(ovForm.custom_coverage_target) : null,
+      })
+      setOvForm((f) => ({ ...f, visitor_code: '', custom_coverage_target: '' }))
+      setMsg('گرید/کانال ویزیتور ذخیره شد.')
+      setTick((n) => n + 1)
+    } catch (err) {
+      setMsg(err.message || 'خطا در ذخیره گرید')
+    }
+  }
+
+  const toggleFreeze = async (action) => {
+    setMsg('')
+    const pid = Number(snapForm.plan_id || (plans.data?.plans?.find((p) => p.plan_type === 'ladder')?.id ?? 0))
+    if (!pid) { setMsg('طرح نردبانی انتخاب نشده است'); return }
+    try {
+      await postJson(`/admin/club/visitor/snapshots/${action}`, {
+        plan_id: pid,
+        month: snapForm.month,
+        reason: snapForm.reason,
+      })
+      setMsg(action === 'freeze' ? `اسنپ‌شات ماه ${snapForm.month} قفل شد.` : `قفل ماه ${snapForm.month} باز شد.`)
+      setTick((n) => n + 1)
+    } catch (err) {
+      setMsg(err.message || 'خطا در عملیات اسنپ‌شات')
+    }
   }
 
   return (
@@ -126,6 +166,51 @@ export default function EgmAdminPanel() {
             </div>
           ))}
         </div>
+      </div>
+      {/* Snapshot Freeze / Unfreeze & Visitor Grade/Channel Overrides */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-3 border-t border-white/10">
+        <div className="space-y-3">
+          <div className="flex items-center gap-1.5 text-xs font-bold"><Lock size={14} className="text-emerald-400" /><span>قفل / بازنگری اسنپ‌شات ماهانه</span></div>
+          <div className="flex flex-wrap gap-2">
+            <select className={input} value={snapForm.plan_id} onChange={(e) => setSnapForm({ ...snapForm, plan_id: e.target.value })}>
+              <option value="">طرح نردبانی پیش‌فرض</option>
+              {(plans.data?.plans ?? []).filter((p) => p.plan_type === 'ladder').map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+            <input className={`${input} w-28`} dir="ltr" placeholder="140508" value={snapForm.month} onChange={(e) => setSnapForm({ ...snapForm, month: e.target.value })} />
+            <input className={`${input} flex-1`} placeholder="علت بازنگری (اختیاری)" value={snapForm.reason} onChange={(e) => setSnapForm({ ...snapForm, reason: e.target.value })} />
+          </div>
+          <div className="flex gap-2">
+            <button type="button" onClick={() => toggleFreeze('freeze')} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 text-white cursor-pointer">
+              <Lock size={13} /><span>قفل ماه</span>
+            </button>
+            <button type="button" onClick={() => toggleFreeze('unfreeze')} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-600 text-white cursor-pointer">
+              <Unlock size={13} /><span>باز کردن قفل (بازنگری)</span>
+            </button>
+          </div>
+        </div>
+
+        <form onSubmit={saveOverride} className="space-y-3">
+          <div className="flex items-center gap-1.5 text-xs font-bold"><UserCog size={14} className="text-sky-400" /><span>تخصیص دستی گرید و کانال ویزیتور</span></div>
+          <div className="flex flex-wrap gap-2">
+            <input className={`${input} w-28`} placeholder="کد ویزیتور" value={ovForm.visitor_code} onChange={(e) => setOvForm({ ...ovForm, visitor_code: e.target.value })} required />
+            <select className={input} value={ovForm.grade} onChange={(e) => setOvForm({ ...ovForm, grade: e.target.value })}>
+              <option value="A">گرید A</option><option value="B">گرید B</option><option value="C">گرید C</option>
+            </select>
+            <select className={input} value={ovForm.channel} onChange={(e) => setOvForm({ ...ovForm, channel: e.target.value })}>
+              <option value="عمده">عمده</option><option value="هورکا">هورکا</option><option value="VIP">VIP</option>
+            </select>
+            <input className={`${input} w-32`} inputMode="numeric" placeholder="تارگت پوشش دستی" value={ovForm.custom_coverage_target} onChange={(e) => setOvForm({ ...ovForm, custom_coverage_target: e.target.value })} />
+            <button type="submit" className="px-3 py-1.5 rounded-xl text-xs font-bold bg-sky-600 text-white cursor-pointer">ذخیره</button>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {(overrides.data?.overrides ?? []).map((o) => (
+              <span key={o.visitor_code} className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] ${isDark ? 'bg-white/5 border-white/10' : 'bg-slate-50 border-slate-200'}`}>
+                {o.visitor_code}: {o.grade || '—'} / {o.channel || 'عمده'}
+                <button type="button" onClick={async () => { await send('DELETE', `/admin/club/visitor/overrides/${core}/${o.visitor_code}`); setTick((n) => n + 1) }} className="text-rose-400 cursor-pointer">×</button>
+              </span>
+            ))}
+          </div>
+        </form>
       </div>
     </div>
   )

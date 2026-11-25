@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from collections import defaultdict
 from dataclasses import dataclass
+import math
+from statistics import median
 
 from . import target_sales
 from .club_ladder import Kpi
@@ -27,6 +29,19 @@ class VisitorMonth:
     rial_actuals: dict[str, float]
     coverage_target: float | None
     coverage_actual: int
+    coverage_fallback_target: float | None = None
+    new_customers_actual: int = 0
+
+
+def _rolling_prior_months(month: str, count: int = 3) -> list[str]:
+    y, m = int(month[:4]), int(month[4:])
+    out = []
+    for _ in range(count):
+        m -= 1
+        if m == 0:
+            y, m = y - 1, 12
+        out.append(f"{y:04d}{m:02d}")
+    return out
 
 
 def load_visitor_months(con, core_name: str, months: list[str]) -> list[VisitorMonth]:
@@ -49,6 +64,34 @@ def load_visitor_months(con, core_name: str, months: list[str]) -> list[VisitorM
         f"""SELECT year_month, visitor_code, COUNT(DISTINCT customer_code) FROM fact_sales
             WHERE core=? AND year_month IN ({marks}) AND {SALES_ONLY} GROUP BY 1, 2""",
         [core_name, *months]).fetchall()}
+
+    # New customers per (month, visitor_code): customer's first active purchase in this core falls in that month
+    new_cust_rows = con.execute(
+        f"""WITH first_buy AS (
+                SELECT customer_code, MIN(year_month) AS first_ym
+                FROM fact_sales
+                WHERE core=? AND customer_code IS NOT NULL AND {SALES_ONLY}
+                GROUP BY 1
+            )
+            SELECT s.year_month, s.visitor_code, COUNT(DISTINCT s.customer_code)
+            FROM fact_sales s
+            JOIN first_buy fb ON fb.customer_code = s.customer_code AND fb.first_ym = s.year_month
+            WHERE s.core=? AND s.year_month IN ({marks}) AND s.visitor_code IS NOT NULL AND {SALES_ONLY}
+            GROUP BY 1, 2""",
+        [core_name, core_name, *months]).fetchall()
+    new_customers_map = {(ym, code): int(n) for ym, code, n in new_cust_rows}
+
+    # Prior 3-month active buyer counts for coverage fallback (avg of visitor's active prior months * 1.10)
+    prior_needed = sorted({pm for m in months for pm in _rolling_prior_months(m, 3)})
+    prior_cov: dict[tuple[str, str], int] = {}
+    if prior_needed:
+        pmarks = ",".join("?" * len(prior_needed))
+        for ym, code, n in con.execute(
+            f"""SELECT year_month, visitor_code, COUNT(DISTINCT customer_code) FROM fact_sales
+                WHERE core=? AND year_month IN ({pmarks}) AND visitor_code IS NOT NULL AND {SALES_ONLY}
+                GROUP BY 1, 2""",
+            [core_name, *prior_needed]).fetchall():
+            prior_cov[(ym, code)] = int(n or 0)
 
     targets: dict[tuple[str, str], dict] = {}   # (code, month) -> name, branch, {group: target}, coverage
     group_of: dict[str, dict[str, str]] = defaultdict(dict)   # month -> target_category -> product_group
@@ -78,9 +121,29 @@ def load_visitor_months(con, core_name: str, months: list[str]) -> list[VisitorM
     for (month, code, group), v in group_actual.items():
         actual_by_code[(month, code)][group] = v
 
+    # Compute branch medians for coverage fallback when a new visitor has 0 active prior months
+    raw_fallback: dict[tuple[str, str], float] = {}
+    branch_fallbacks: dict[tuple[str, str], list[float]] = defaultdict(list)
+    for (code, month), t in targets.items():
+        if t["coverage"] is None or t["coverage"] <= 0:
+            active_counts = [prior_cov[(pm, code)] for pm in _rolling_prior_months(month, 3) if prior_cov.get((pm, code), 0) > 0]
+            if active_counts:
+                est = float(math.ceil((sum(active_counts) / len(active_counts)) * 1.10))
+                raw_fallback[(code, month)] = est
+                branch_fallbacks[(month, t["branch"] or "")].append(est)
+
     out = []
     for (code, month), t in sorted(targets.items()):
         groups = dict(t["groups"])
+        cov_tgt = t["coverage"]
+        cov_fb = None
+        if cov_tgt is None or cov_tgt <= 0:
+            est = raw_fallback.get((code, month))
+            if est is None:
+                b_vals = branch_fallbacks.get((month, t["branch"] or ""), [])
+                est = float(math.ceil(median(b_vals))) if b_vals else None
+            if est is not None and est > 0:
+                cov_fb = est
         out.append(VisitorMonth(
             code=code, name=t["name"], branch=t["branch"], month=month,
             rial_targets={**groups, ALL: sum(groups.values())},
@@ -89,8 +152,10 @@ def load_visitor_months(con, core_name: str, months: list[str]) -> list[VisitorM
             # the visitor made stays visible to a group-level KPI instead of only moving the total
             rial_actuals={**{g: 0.0 for g in groups}, **actual_by_code[(month, code)],
                           ALL: month_actual.get((month, code), 0.0)},
-            coverage_target=t["coverage"],
+            coverage_target=cov_tgt,
             coverage_actual=coverage.get((month, code), 0),
+            coverage_fallback_target=cov_fb,
+            new_customers_actual=new_customers_map.get((month, code), 0),
         ))
     return out
 
@@ -102,7 +167,10 @@ def kpi_inputs(vm: VisitorMonth, kpi: Kpi) -> tuple[float | None, float]:
         return (sum(vm.rial_targets.get(k, 0.0) for k in keys),
                 sum(vm.rial_actuals.get(k, 0.0) for k in keys))
     if kpi.metric == "coverage":
-        return (vm.coverage_target, float(vm.coverage_actual))
+        tgt = vm.coverage_target
+        if (tgt is None or tgt <= 0) and kpi.coverage_fallback == "avg3m_plus_10pct":
+            tgt = vm.coverage_fallback_target
+        return (tgt, float(vm.coverage_actual))
     return (None, 0.0)
 
 
@@ -110,6 +178,20 @@ def basket_groups(vm: VisitorMonth, threshold: float) -> int:
     """Groups with a target where the visitor reached `threshold` of it."""
     return sum(1 for group, target in vm.rial_targets.items()
                if group != ALL and target > 0 and vm.rial_actuals.get(group, 0.0) / target >= threshold)
+
+
+def near_threshold_groups(vm: VisitorMonth, threshold: float, min_ratio: float = 0.50) -> list[dict]:
+    """Targeted groups between min_ratio (50%) and threshold (e.g. 70%) so the visitor knows which groups are closest."""
+    out = []
+    for group, target in vm.rial_targets.items():
+        if group == ALL or target <= 0:
+            continue
+        actual = vm.rial_actuals.get(group, 0.0)
+        ratio = actual / target
+        if min_ratio <= ratio < threshold:
+            out.append({"group": group, "target": target, "actual": actual, "ratio": round(ratio, 3)})
+    out.sort(key=lambda g: -g["ratio"])
+    return out
 
 
 def last_sales_key(con, core_name: str) -> int | None:
