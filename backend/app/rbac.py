@@ -32,7 +32,7 @@ from . import auth, config
 from .config import CORES
 
 PAGES = ("overview", "trend", "monthly", "growth", "target", "branch", "product", "profile", "pareto", "invoice",
-         "customer", "visitor", "returns", "inactive", "health", "quantity", "potential", "customer_metrics", "club_b2b", "club_visitor",
+         "customer", "visitor", "returns", "inactive", "health", "quantity", "potential", "customer_status", "customer_metrics", "club_b2b", "club_visitor",
          "tickets", "chat")
 USERNAME_RE = re.compile(r"^[A-Za-z0-9_.@-]{3,64}$")
 MIN_PASSWORD = 8
@@ -136,6 +136,15 @@ def _migrate(con: sqlite3.Connection) -> None:
     if legacy:
         con.execute("UPDATE users SET branches=(SELECT branches FROM roles WHERE roles.id=users.role_id) "
                     "WHERE role_id IN (SELECT id FROM roles WHERE scope_mode='branch')")
+    try:
+        rows = con.execute("SELECT id, pages FROM roles").fetchall()
+        for rid, p_json in rows:
+            p_list = json.loads(p_json or "[]")
+            if ("customer" in p_list or "customer_metrics" in p_list or "inactive" in p_list or "overview" in p_list) and "customer_status" not in p_list:
+                p_list.append("customer_status")
+                con.execute("UPDATE roles SET pages=? WHERE id=?", (json.dumps(p_list), rid))
+    except Exception:
+        pass
 
 
 def ensure_store() -> Path:
@@ -481,7 +490,8 @@ EXACT = {
 }
 PREFIX = (("/api/visitor", ("visitor",)), ("/api/customer", ("customer",)), ("/api/profile", ("profile",)),
           ("/api/returns", ("returns",)), ("/api/target", ("target",)), ("/api/inactive-customers", ("inactive",)),
-          ("/api/potential-customers", ("potential",)), ("/api/analytics/customer-metrics", ("customer_metrics", "overview")),
+          ("/api/potential-customers", ("potential",)), ("/api/customer_status", ("customer_status", "overview")),
+          ("/api/analytics/customer-metrics", ("customer_metrics", "overview")),
           ("/api/analytics/product-metrics", ("product", "overview")), ("/api/club/b2b", ("club_b2b",)),
           ("/api/club/visitor", ("club_visitor",)), ("/api/club/me", ("club_b2b", "club_visitor")), ("/api/club/visitor/team", ("club_visitor",)),
           ("/api/tickets", ("tickets",)))

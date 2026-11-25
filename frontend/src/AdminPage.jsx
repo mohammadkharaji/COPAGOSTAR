@@ -44,6 +44,8 @@ const PERMISSION_GROUPS = [
     title: 'مشتری و فاکتور',
     icon: Users,
     items: [
+      { id: 'customer_status', label: 'تحلیل وضعیت مشتریان دیتابیس' },
+      { id: 'customer_metrics', label: 'آنالیز شاخصهای خرید مشتریان' },
       { id: 'invoice', label: 'تحلیل فاکتور' },
       { id: 'customer', label: 'پروفایل مشتری' },
       { id: 'visitor', label: 'پروفایل ویزیتور' },

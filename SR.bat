@@ -13,20 +13,20 @@ set "KEY=%USERPROFILE%\.ssh\sr_deploy"
 :menu
 cls
 echo ====================================================================
-echo                   منوی مدیریت و بارگزاری داده‌های SR
+echo                        SR Data ^& Server Manager
 echo ====================================================================
 echo.
-echo   [1] بارگزاری مرجوعی روزانه (40614*.xlsx به سرور)
-echo   [2] بارگزاری اطلاعات مشتریان (اطلاعات کامل مشتریان.xlsx به سرور)
-echo   [3] بارگزاری تارگت ماهانه (Target.MM.xlsx به سرور)
-echo   [4] بارگزاری فایل کالاها (Product.xlsx به صورت محلی یا سرور)
-echo   [5] بارگزاری فروش ماه‌های اخیر (SR-1405.xlsx به سرور)
-echo   [6] تبدیل و بارگزاری دستی مرجوعی (انتخاب مسیر فایل)
-echo   [7] اجرای داشبورد محلی (Backend + Frontend + Sync)
-echo   [0] خروج
+echo   [1] Publish Daily Returns      (40614*.xlsx -^> server)
+echo   [2] Publish Customers          (Customers Excel -^> server)
+echo   [3] Publish Monthly Target     (Target.MM.xlsx -^> server)
+echo   [4] Publish Products           (Product.xlsx -^> local or server)
+echo   [5] Publish Recent Sales       (SR-1405.xlsx -^> server)
+echo   [6] Manual Returns Convert     (choose file path / local or server)
+echo   [7] Start Local Dashboard      (Backend + Frontend + Sync)
+echo   [0] Exit
 echo.
 echo ====================================================================
-choice /C 12345670 /N /M "گزینه مورد نظر را انتخاب کنید (0 تا 7): "
+choice /C 12345670 /N /M "Select an option (0-7): "
 set "OPT=%ERRORLEVEL%"
 
 if "%OPT%"=="1" goto returns_only
@@ -40,19 +40,19 @@ if "%OPT%"=="8" exit /b 0
 goto menu
 
 :: --------------------------------------------------------------------
-:: [1] بارگزاری مرجوعی روزانه (معادل publish-returns-only.bat)
+:: [1] Publish Daily Returns (40614*.xlsx -> server)
 :: --------------------------------------------------------------------
 :returns_only
 echo.
 set "WB="
 for %%F in ("%ROOT%40614*.xlsx") do if not defined WB if exist "%%~fF" set "WB=%%~fF"
 if not exist "%PUB%" (
-  echo [خطا] اسکریپت یافت نشد: "%PUB%"
+  echo [ERROR] Script not found: "%PUB%"
   pause
   goto menu
 )
 if not defined WB (
-  echo [خطا] فایل مرجوعی ^(40614*.xlsx^) در پوشه پروژه یافت نشد.
+  echo [ERROR] Returns workbook ^(40614*.xlsx^) not found in "%ROOT%".
   pause
   goto menu
 )
@@ -60,16 +60,16 @@ echo Returns: convert, upload with SHA-256 checks, wait for sr-sync, then commit
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%PUB%" -ReturnsOnly -ReturnsWorkbook "%WB%"
 if errorlevel 1 (
   echo.
-  echo [خطا] بارگزاری مرجوعی ناموفق بود. وضعیت commit نشد مگر اینکه همگام‌سازی سرور موفق بوده باشد.
+  echo [ERROR] Returns publish failed. State was not committed unless server sync succeeded.
 ) else (
   echo.
-  echo [موفقیت] بارگزاری مرجوعی با موفقیت انجام شد.
+  echo [OK] Returns publish completed.
 )
 pause
 goto menu
 
 :: --------------------------------------------------------------------
-:: [2] بارگزاری اطلاعات مشتریان (معادل publish-customers.bat)
+:: [2] Publish Customers (اطلاعات کامل مشتریان.xlsx -> server)
 :: --------------------------------------------------------------------
 :customers
 echo.
@@ -77,101 +77,97 @@ set "CONVERTER=%ROOT%tools\convert_customer\convert_customer.py"
 set "WORKBOOK=%ROOT%اطلاعات کامل مشتریان.xlsx"
 
 echo ====================================================================
-echo      عملیات تبدیل و بارگزاری فایل اطلاعات مشتریان روی سرور
+echo                   Convert and Upload Customers Excel
 echo ====================================================================
 echo.
 if not exist "%WORKBOOK%" (
-  echo [خطا] فایل اکسل مشتریان یافت نشد:
-  echo "%WORKBOOK%"
-  echo.
-  set /p "WORKBOOK=مسیر فایل اکسل مشتریان را وارد کنید: "
+  echo [ERROR] Default customers workbook not found in project root.
+  set /p "WORKBOOK=Enter path to customers Excel file: "
 )
 if not exist "%WORKBOOK%" (
-  echo [خطا] فایل مشخص‌شده وجود ندارد. عملیات متوقف شد.
+  echo [ERROR] File not found. Aborted.
   pause
   goto menu
 )
 
-echo در حال اعتبارسنجی و خواندن اطلاعات از:
-echo "%WORKBOOK%"
-echo.
+echo Validating workbook...
 "%PY%" -X utf8 "%CONVERTER%" "%WORKBOOK%" --check
 if errorlevel 1 (
-  echo [خطا] اعتبارسنجی فایل اکسل با خطا مواجه شد.
+  echo [ERROR] Validation failed.
   pause
   goto menu
 )
 
 echo.
-echo در حال تبدیل به فرمت سریع TSV برای پایگاه داده...
+echo Converting to customer.tsv...
 "%PY%" -X utf8 "%CONVERTER%" "%WORKBOOK%"
 if errorlevel 1 (
-  echo [خطا] تبدیل فایل با خطا مواجه شد.
+  echo [ERROR] Conversion failed.
   pause
   goto menu
 )
 
 echo.
-choice /M "آیا مایل به آپلود روی سرور اصلی (%SERVER%) هستید"
+choice /M "Upload to server (%SERVER%)"
 if errorlevel 2 (
-  echo تبدیل فقط به صورت محلی انجام شد و فایل customer.tsv در پوشه data/raw ذخیره گردید.
+  echo Converted locally only (data/raw/customer.tsv).
   pause
   goto menu
 )
 
 echo.
-echo در حال آپلود و اعمال تغییرات روی دیتابیس سرور...
+echo Uploading and applying changes on server...
 "%PY%" -X utf8 "%CONVERTER%" "%WORKBOOK%" --upload "%SERVER%" --port %PORT% --key "%KEY%"
 if errorlevel 1 (
-  echo [خطا] بارگزاری روی سرور با خطا مواجه شد.
+  echo [ERROR] Server upload failed.
 ) else (
   echo.
-  echo [موفقیت] اطلاعات کامل مشتریان با موفقیت روی سرور بارگزاری و اعمال شد.
+  echo [OK] Customers uploaded and applied on server.
 )
 pause
 goto menu
 
 :: --------------------------------------------------------------------
-:: [3] بارگزاری تارگت ماهانه (معادل publish-target.bat)
+:: [3] Publish Monthly Target (Target.MM.xlsx -> server)
 :: --------------------------------------------------------------------
 :target
 echo.
 set "WORKBOOK="
-set /p "WORKBOOK=نام فایل تارگت (Target.MM.xlsx در پوشه پروژه یا مسیر کامل): "
+set /p "WORKBOOK=Target workbook (Target.MM.xlsx in project folder, or full path): "
 if not defined WORKBOOK goto menu
 set "TARGET_CONVERTER=%ROOT%tools\monthly-target\convert_target.py"
 if not exist "%ROOT%backend\.venv\Scripts\python.exe" (
-  echo [خطا] محیط پایتون بک‌اند یافت نشد: "%ROOT%backend\.venv\Scripts\python.exe"
-  echo دستور زیر را یک بار اجرا کنید: cd /d "%ROOT%backend" ^&^& uv sync
+  echo [ERROR] Backend Python not found: "%ROOT%backend\.venv\Scripts\python.exe"
+  echo Run once: cd /d "%ROOT%backend" ^&^& uv sync
   pause
   goto menu
 )
 echo.
-echo در حال اعتبارسنجی و آماده‌سازی داده‌های تارگت...
+echo Validating workbook and preparing target data...
 powershell -NoProfile -Command "$ErrorActionPreference = 'Stop'; try { $entered = $env:WORKBOOK; $name = [IO.Path]::GetFileName($entered); $match = [regex]::Match($name, '^Target\.(0[1-9]|1[0-2])\.xlsx$'); if (-not $match.Success) { throw 'Expected Target.MM.xlsx, with MM from 01 to 12.' }; if ($entered -cne $name -and $entered -notmatch '^(?:[A-Za-z]:[\\/]|\\\\[^\\/]+[\\/][^\\/]+[\\/])') { throw 'Use a filename or an absolute path.' }; $workbook = if ($entered -ceq $name) { Join-Path $env:ROOT $name } else { $entered }; if (-not (Test-Path -LiteralPath $workbook -PathType Leaf)) { throw ('Workbook not found: ' + $workbook) }; $month = '1405/' + $match.Groups[1].Value; & $env:PY -X utf8 $env:TARGET_CONVERTER $workbook --month $month --check; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; Write-Host 'Validation complete. Uploading target to server...'; & $env:PY -X utf8 $env:TARGET_CONVERTER $workbook --month $month --upload $env:SERVER --key $env:KEY --port $env:PORT; exit $LASTEXITCODE } catch { Write-Error $_; exit 2 }"
 set "RESULT=%ERRORLEVEL%"
 echo.
 if "%RESULT%"=="0" (
-  echo [موفقیت] تارگت با موفقیت روی سرور بارگزاری شد.
+  echo [OK] Target published successfully.
 ) else if "%RESULT%"=="3" (
-  echo بارگزاری تارگت لغو شد. فایل قبلی سرور جایگزین نشد.
+  echo Target publication cancelled. Existing server file was not replaced.
 ) else (
-  echo [خطا] بارگزاری تارگت با کد خطا %RESULT% متوقف شد.
+  echo [ERROR] Target publication failed with exit code %RESULT%.
 )
 pause
 goto menu
 
 :: --------------------------------------------------------------------
-:: [4] بارگزاری فایل کالاها (معادل publish-product.bat)
+:: [4] Publish Products (Product.xlsx -> local or server)
 :: --------------------------------------------------------------------
 :product
 echo.
 set "PROD_CONVERTER=%ROOT%tools\convert_product\convert_product.py"
 set "WORKBOOK=%ROOT%Product.xlsx"
 if not exist "%WORKBOOK%" set "WORKBOOK="
-if not defined WORKBOOK set /p "WORKBOOK=مسیر فایل Product.xlsx: "
+if not defined WORKBOOK set /p "WORKBOOK=Path to Product.xlsx: "
 if not exist "%WORKBOOK%" (
-  echo [خطا] فایل یافت نشد: "%WORKBOOK%"
+  echo [ERROR] Workbook not found: "%WORKBOOK%"
   pause
   goto menu
 )
@@ -185,15 +181,15 @@ if errorlevel 1 (
   pause
   goto menu
 )
-choice /M "آیا فایل product.tsv تولید شود"
+choice /M "Write product.tsv locally"
 if errorlevel 2 goto menu
 set "TARGET_SRV="
-set /p "TARGET_SRV=آدرس سرور برای آپلود (مثلا %SERVER% یا Enter برای ذخیره فقط محلی): "
+set /p "TARGET_SRV=Server to upload to (e.g. %SERVER%, empty = local only): "
 if not defined TARGET_SRV (
   "%PY%" -X utf8 "%PROD_CONVERTER%" "%WORKBOOK%"
 ) else (
   set "TARGET_PORT="
-  set /p "TARGET_PORT=پورت SSH (Enter = %PORT%): "
+  set /p "TARGET_PORT=SSH port (Enter = %PORT%): "
   if not defined TARGET_PORT set "TARGET_PORT=%PORT%"
   "%PY%" -X utf8 "%PROD_CONVERTER%" "%WORKBOOK%" --upload "%TARGET_SRV%" --key "%KEY%" --port %TARGET_PORT%
 )
@@ -201,18 +197,18 @@ pause
 goto menu
 
 :: --------------------------------------------------------------------
-:: [5] بارگزاری فروش ماه‌های اخیر (معادل publish-recent-months.bat)
+:: [5] Publish Recent Sales (SR-1405.xlsx -> server)
 :: --------------------------------------------------------------------
 :recent_months
 echo.
 set "WB=%ROOT%SR-1405.xlsx"
 if not exist "%PUB%" (
-  echo [خطا] اسکریپت یافت نشد: "%PUB%"
+  echo [ERROR] Script not found: "%PUB%"
   pause
   goto menu
 )
 if not exist "%WB%" (
-  echo [خطا] فایل اکسل فروش یافت نشد: "%WB%"
+  echo [ERROR] Sales workbook not found: "%WB%"
   pause
   goto menu
 )
@@ -220,24 +216,24 @@ echo Sales: export current and previous Jalali months, upload and verify server 
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%PUB%" -Scope recent -SalesWorkbook "%WB%"
 if errorlevel 1 (
   echo.
-  echo [خطا] بارگزاری فروش ناموفق بود.
+  echo [ERROR] Sales publish failed.
 ) else (
   echo.
-  echo [موفقیت] بارگزاری فروش با موفقیت انجام شد.
+  echo [OK] Sales publish completed.
 )
 pause
 goto menu
 
 :: --------------------------------------------------------------------
-:: [6] تبدیل و بارگزاری دستی مرجوعی (معادل publish-returns.bat)
+:: [6] Manual Returns Convert
 :: --------------------------------------------------------------------
 :returns_manual
 echo.
 set "RET_CONVERTER=%ROOT%tools\returns\convert_returns.py"
 set "WORKBOOK="
-set /p "WORKBOOK=مسیر فایل اکسل مرجوعی روزانه: "
+set /p "WORKBOOK=Path to daily returns workbook: "
 if not exist "%WORKBOOK%" (
-  echo [خطا] فایل یافت نشد: "%WORKBOOK%"
+  echo [ERROR] Workbook not found: "%WORKBOOK%"
   pause
   goto menu
 )
@@ -251,15 +247,15 @@ if errorlevel 1 (
   pause
   goto menu
 )
-choice /M "آیا فایل دلتا تولید شود (state به‌روزرسانی می‌شود)"
+choice /M "Write the delta file locally (state is updated)"
 if errorlevel 2 goto menu
 set "TARGET_SRV="
-set /p "TARGET_SRV=آدرس سرور برای آپلود (مثلا %SERVER% یا Enter برای ذخیره فقط محلی): "
+set /p "TARGET_SRV=Server to upload to (e.g. %SERVER%, empty = local only): "
 if not defined TARGET_SRV (
   "%PY%" -X utf8 "%RET_CONVERTER%" "%WORKBOOK%"
 ) else (
   set "TARGET_PORT="
-  set /p "TARGET_PORT=پورت SSH (Enter = %PORT%): "
+  set /p "TARGET_PORT=SSH port (Enter = %PORT%): "
   if not defined TARGET_PORT set "TARGET_PORT=%PORT%"
   "%PY%" -X utf8 "%RET_CONVERTER%" "%WORKBOOK%" --upload "%TARGET_SRV%" --key "%KEY%" --port %TARGET_PORT%
 )
@@ -267,7 +263,7 @@ pause
 goto menu
 
 :: --------------------------------------------------------------------
-:: [7] اجرای داشبورد محلی (معادل start-dashboard.bat)
+:: [7] Start Local Dashboard
 :: --------------------------------------------------------------------
 :dashboard
 echo.
@@ -276,14 +272,14 @@ if exist "%USERPROFILE%\.bun\bin\bun.exe" set "PATH=%USERPROFILE%\.bun\bin;%PATH
 if exist "%ROOT%auth.local.bat" call "%ROOT%auth.local.bat"
 
 if not exist "%ROOT%backend\.venv\Scripts\python.exe" (
-  echo [خطا] محیط پایتون بک‌اند یافت نشد: %ROOT%backend\.venv\Scripts\python.exe
-  echo دستور زیر را یک بار اجرا کنید: cd /d "%ROOT%backend" ^&^& uv sync
+  echo [ERROR] Backend environment not found: %ROOT%backend\.venv\Scripts\python.exe
+  echo Run once: cd /d "%ROOT%backend" ^&^& uv sync
   pause
   goto menu
 )
 
 if not exist "%ROOT%frontend\node_modules" (
-  echo در حال نصب پکیج‌های فرانت‌اند ^(فقط در اولین اجرا^)...
+  echo Installing frontend packages, first run only...
   pushd "%ROOT%frontend"
   call npm install
   popd
@@ -306,6 +302,6 @@ start "SR Sync Watcher" /D "%ROOT%" cmd /k ""%ROOT%backend\.venv\Scripts\python.
 echo Waiting for servers...
 timeout /t 5 /nobreak >nul
 start "" "http://127.0.0.1:5173"
-echo داشبورد محلی در مرورگر باز شد.
+echo Dashboard opened in browser.
 pause
 goto menu
