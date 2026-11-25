@@ -185,44 +185,7 @@ CONSOLIDATION_STATUS = {
     "last_cutoff": "1405/08/24",
 }
 
-# Mirrors the workbook pivot (SR-1405 sheet) and model measures:
-#   Sum of Rial+Vat = SUM(Rial+Vat) over ALL rows (sales + returns + promotion rows)
-#   PromisonRial    = SUM(TotalDiscount) + SUM(DISCOUNT)
-#   Promosion Kala  = Rial+Vat of the 1404 promotion sources (the model measure; zero for 1405 data)
-#   مجموع پروموشن   = Promosion Kala + PromisonRial + SUM(settlement discount)
-#   ریال خالص       = Sum of Rial+Vat - مجموع پروموشن
-METRICS_SQL = """
-    COALESCE(SUM(rial_vat), 0),
-    COALESCE(SUM(qty), 0),
-    COUNT(DISTINCT invoice_code),
-    COALESCE(SUM(rial_vat) FILTER (WHERE source_table IN (?, ?)), 0),
-    COALESCE(SUM(total_discount), 0) + COALESCE(SUM(discount), 0),
-    COALESCE(SUM(settlement_discount), 0),
-    COALESCE(SUM(rial_vat) FILTER (WHERE is_return), 0),
-    COALESCE(SUM(rial_vat) FILTER (WHERE is_promo), 0),
-    COUNT(DISTINCT customer_code)
-"""
-
-
-def _metrics(row) -> dict:
-    gross, qty, invoices, promo_kala, promison_rial, settlement, returns, promo_rows, customers = row
-    promo_total = promo_kala + promison_rial + settlement
-    return {
-        "sum_rial_vat": gross,
-        "sum_qty": qty,
-        "invoice_count": invoices,
-        "promo_total_rial": promo_total,
-        "promo_kala_rial": promo_kala,
-        "promison_rial": promison_rial,
-        "settlement_discount_rial": settlement,
-        "promo_percent": (promo_total / gross) if gross else 0,
-        "net_rial": gross - promo_total,
-        "returns_rial": returns,
-        "promo_rows_rial": promo_rows,
-        "active_customers": customers,
-    }
-
-
+from .queries import METRICS_SQL, metrics_dict as _metrics, distinct_months as _distinct_months
 from .query_helpers import _con, _core, DIMS, _dims, _range, BREAKDOWN_BY, SALES_ONLY, cache_key, cache_get, cache_set
 
 

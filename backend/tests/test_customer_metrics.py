@@ -42,3 +42,24 @@ def test_customer_metrics_calculation(metrics_data):
         assert len(res["breakdown_branch"]) > 0
     finally:
         rbac.CURRENT.reset(ctx)
+
+
+def test_customer_metrics_lookback_modes_and_branch_filter(metrics_data):
+    p = rbac.superadmin()
+    ctx = rbac.CURRENT.set(p)
+    try:
+        req = Request({"type": "http", "query_string": b"", "headers": []})
+        for mode in ("prev_1m", "prev_2m", "ytd"):
+            res = api.customer_metrics(req, core="kg", target_month="140508", lookback=mode)
+            assert res["available"] is True
+            assert res["lookback"] == mode
+            assert res["metrics"]["active_customers"] == 2
+
+        empty_branch = api.customer_metrics(req, core="kg", target_month="140508", branch="شعبه ناموجود")
+        assert empty_branch["available"] is True
+        assert empty_branch["metrics"]["active_customers"] == 0
+
+        ch_res = api.customer_metrics(req, core="ch")
+        assert ch_res["available"] in (True, False)
+    finally:
+        rbac.CURRENT.reset(ctx)

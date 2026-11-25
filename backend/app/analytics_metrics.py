@@ -5,6 +5,7 @@ from fastapi import APIRouter, Query, Request
 from . import rbac
 from .config import CORES, DEFAULT_CORE
 from .jalali import JALALI_MONTHS
+from .queries import distinct_branches as _distinct_branches, distinct_months as _distinct_months
 from .query_helpers import _con, _core, _dims, _range, BREAKDOWN_BY, SALES_ONLY, cache_key, cache_get, cache_set
 
 router = APIRouter()
@@ -24,7 +25,7 @@ def customer_metrics(request: Request, core: str = DEFAULT_CORE, target_month: s
                      lookback: str = "prev_1m", branch: str | None = None):
     """Calculates all 13 customer purchase, retention, churn, CLV and invoice metrics across cohort windows."""
     name = _core(core)
-    ck = cache_key("customer_metrics", request, core)
+    ck = cache_key("customer_metrics", request, core, extra=(target_month, lookback, branch))
     if (cached := cache_get(ck)) is not None:
         return cached
     dim, dargs = _dims(request)
@@ -35,11 +36,7 @@ def customer_metrics(request: Request, core: str = DEFAULT_CORE, target_month: s
     con = _con()
     try:
         l_scope, l_args = rbac.scope_clause()
-        months_rows = con.execute(
-            f"SELECT DISTINCT year_month FROM fact_sales WHERE core=? AND year_month IS NOT NULL{l_scope} ORDER BY year_month ASC",
-            [name, *l_args],
-        ).fetchall()
-        all_months = [r[0] for r in months_rows if r[0]]
+        all_months = _distinct_months(con, name, l_scope, l_args)
         if not all_months:
             return {"available": False, "reason": "داده‌ای برای این هسته بارگذاری نشده است."}
 
@@ -522,11 +519,7 @@ def customer_metrics(request: Request, core: str = DEFAULT_CORE, target_month: s
             {"value": m, "label": _format_month_label(m)} for m in reversed(all_months)
         ]
 
-        branch_filter_rows = con.execute(
-            f"SELECT DISTINCT branch FROM fact_sales WHERE core=? AND branch IS NOT NULL{l_scope} ORDER BY 1",
-            [name, *l_args],
-        ).fetchall()
-        available_branches = [r[0] for r in branch_filter_rows if r[0]]
+        available_branches = _distinct_branches(con, name, l_scope, l_args)
 
         res = {
             "available": True,

@@ -40,3 +40,20 @@ def test_product_metrics_calculation(metrics_data):
         assert res_filtered["kpis"]["unique_customers"] <= k["unique_customers"]
     finally:
         rbac.CURRENT.reset(ctx)
+
+
+def test_product_metrics_dimensions_and_empty_core(metrics_data):
+    p = rbac.superadmin()
+    ctx = rbac.CURRENT.set(p)
+    try:
+        req = Request({"type": "http", "query_string": b"", "headers": []})
+        for dim in ("brand", "main_group", "sub_group", "product"):
+            res = api.product_metrics(req, core="kg", by=dim)
+            assert res["available"] is True
+            assert res["by"] == dim
+            assert res["kpis"]["total_cartons"] > 0
+
+        ch_res = api.product_metrics(req, core="ch", by="brand")
+        assert ch_res["core"] == "ch"
+    finally:
+        rbac.CURRENT.reset(ctx)

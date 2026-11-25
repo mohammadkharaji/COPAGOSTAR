@@ -22,11 +22,11 @@ def db_version() -> tuple[int, int]:
         return (0, 0)
 
 
-def cache_key(endpoint: str, request: Request, core: str) -> tuple:
+def cache_key(endpoint: str, request: Request, core: str, extra: tuple = ()) -> tuple:
     p = rbac.require()
     scope_sig = (p.scope_mode, p.branches, p.supervisors, p.offices)
     params = tuple(sorted(request.query_params.multi_items()))
-    return (db_version(), endpoint, core, scope_sig, params)
+    return (db_version(), endpoint, core, scope_sig, params, extra)
 
 
 def cache_get(key: tuple):

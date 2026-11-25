@@ -364,7 +364,7 @@ def test_returns_only_with_no_delta_skips_server_and_state(env):
     )
     venv = env / "backend" / ".venv"
     venv.parent.mkdir()
-    subprocess.run([sys._base_executable, "-m", "venv", str(venv)], check=True, timeout=60)
+    subprocess.run([sys._base_executable, "-m", "venv", "--without-pip", str(venv)], check=True, timeout=60)
     workbook = env / "returns.xlsx"
     workbook.write_bytes(b"test-only; converter stub never opens this")
     key = env / "test-key"
