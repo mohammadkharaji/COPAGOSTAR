@@ -509,7 +509,8 @@ EXACT = {
     "/api/trend": ("trend",), "/api/pace": ("overview",), "/api/pareto": ("pareto",), "/api/visitors": ("visitor",),
     "/api/breakdown": ("overview", "branch", "product", "profile"),
     "/api/branch-offices": ("branch", "overview"),
-    "/api/invoice-bands": ("invoice",), "/api/invoice-lines": ("invoice",), "/api/quantity": ("quantity",), "/api/quantity-monthly": ("quantity",), "/api/quantity-split": ("quantity",),
+    "/api/invoice-bands": ("invoice",), "/api/invoice-lines": ("invoice",), "/api/invoice-compare": ("invoice",),
+    "/api/quantity": ("quantity",), "/api/quantity-monthly": ("quantity",), "/api/quantity-split": ("quantity",),
     "/api/tickets": ("tickets",), "/api/chat": ("chat",), "/api/data-health": ("health",),
 }
 PREFIX = (("/api/visitor", ("visitor",)), ("/api/customer", ("customer",)), ("/api/profile", ("profile",)),

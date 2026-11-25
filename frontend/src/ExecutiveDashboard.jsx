@@ -179,7 +179,7 @@ export const UTILITY_PILLAR = {
   icon: Sparkles,
   items: [
     { id: 'widget', label: 'ویجت و نصب روی گوشی', icon: Smartphone },
-    { id: 'chat', label: 'دستیار هوشمند', icon: Sparkles, adminOnly: true },
+    { id: 'chat', label: 'دستیار هوشمند', icon: Sparkles },
     { id: 'tickets', label: 'تیکت‌ها', icon: MessageSquare },
     { id: 'admin', label: 'مدیریت کاربران و نقش‌ها', icon: ShieldCheck, adminOnly: true },
     { id: 'health', label: 'سلامت داده', icon: HeartPulse, adminOnly: true },
@@ -268,7 +268,6 @@ export function ExecShell({
   const filteredUtility = useMemo(() => {
     const items = UTILITY_PILLAR.items.filter((item) => {
       if (item.id === 'admin') return isAdmin
-      if (item.id === 'chat') return isAdmin && (!allowedPages || allowedPages.includes('chat'))
       if (item.id === 'health') return isAdmin
       // The widget is paused (see WIDGET_ENABLED in backend/app/widget.py): hidden until it is reworked.
       if (item.id === 'widget') return false

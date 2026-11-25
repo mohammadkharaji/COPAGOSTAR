@@ -11,6 +11,8 @@ import LadderPlanForm from './club/LadderPlanForm'
 import { DEFAULT_KPIS, validateConfig } from './club/ladder'
 import LadderLeaderboard from './club/LadderLeaderboard'
 import ReportCard, { linearRings, ringsFromScorecard } from './club/ReportCard'
+import EgmClubPanel from './club/EgmClubPanel'
+import EgmAdminPanel from './club/EgmAdminPanel'
 
 // One page per club, both backed by the same /api/club/<kind>/... routes. `kind` is 'b2b' or 'visitor'.
 const CLUBS = {
@@ -299,6 +301,7 @@ function PlanForm({ kind, core, onCreated }) {
 }
 
 function PlanDefinition({ kind, core }) {
+  const { isDark } = useAppearance()
   const [tick, setTick] = useState(0)
   const plans = useApi(`/club/${kind}/plans`, { core, v: tick })
   const rows = (plans.data?.plans ?? []).map((p) => ({ ...p, _key: p.id }))
@@ -306,7 +309,7 @@ function PlanDefinition({ kind, core }) {
     <AppleCard title="تعریف و مدیریت طرح‌ها" subtitle="طرح‌های فعال گیمیفیکیشن باشگاه" badge={`${rows.length} طرح`}>
       <PlanForm kind={kind} core={core} onCreated={() => setTick((n) => n + 1)} />
       <Table name="طرح‌ها" rows={rows} pageSize={10} columns={[
-        { label: 'نام', render: (r) => <b className="font-bold text-[#1D1D1F]">{r.name}</b>, value: (r) => r.name },
+        { label: 'نام', render: (r) => <b className={`font-bold ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`}>{r.name}</b>, value: (r) => r.name },
         { label: 'شروع', render: (r) => faDigits(r.start_key), value: (r) => r.start_key },
         { label: 'پایان', render: (r) => faDigits(r.end_key), value: (r) => r.end_key },
         { label: 'ریال به ازای امتیاز', render: (r) => fa(r.rial_per_point), value: (r) => r.rial_per_point },
@@ -412,12 +415,14 @@ function PointsView({ kind, core, chosenPlanId, onPlanChange }) {
               </div>
             </div>
             <div className="flex items-center gap-2">
-              <a
-                href={`#customer/${encodeURIComponent(selectedSeller.code)}`}
-                className="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-xs transition-colors"
-              >
-                مشاهده پروفایل جامع مشتری
-              </a>
+              {kind === 'b2b' && (
+                <a
+                  href={`#customer/${encodeURIComponent(selectedSeller.code)}`}
+                  className="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-xs transition-colors"
+                >
+                  مشاهده پروفایل جامع مشتری
+                </a>
+              )}
               <button
                 type="button"
                 onClick={() => setSelectedSeller(null)}
@@ -459,7 +464,7 @@ function PointsView({ kind, core, chosenPlanId, onPlanChange }) {
         onRow={(r) => setSelectedSeller(r)}
         columns={[
           { label: CLUBS[kind]?.codeLabel || 'کد', render: (r) => <span className={`font-bold ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`} dir="ltr">{r.code}</span>, value: (r) => r.code },
-          { label: 'نام مشتری', render: (r) => <span className="font-semibold cursor-pointer hover:underline text-emerald-500">{r.name}</span>, value: (r) => r.name },
+          { label: kind === 'visitor' ? 'نام ویزیتور' : 'نام مشتری', render: (r) => <span className="font-semibold cursor-pointer hover:underline text-emerald-500">{r.name}</span>, value: (r) => r.name },
           { label: 'فروش خالص (ریال)', render: (r) => <span className={`tabular-nums font-semibold ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`}>{fa(r.sales_rial)}</span>, value: (r) => r.sales_rial },
           { label: 'امتیاز', render: (r) => <span className="tabular-nums font-extrabold text-emerald-400">{fa(r.points)}</span>, value: (r) => r.points },
           { label: 'تفکیک', render: (r) => (r.breakdown?.length ? r.breakdown.map((b) => `${b.label}: ${fa(b.points)}`).join(' · ') : '—'), value: (r) => r.breakdown?.length ?? 0 },
@@ -469,16 +474,14 @@ function PointsView({ kind, core, chosenPlanId, onPlanChange }) {
   )
 }
 
+const tabForArg = (a) => (a === 'tiers' || a === 'targets' ? 'tiers' : a === 'points' || a === 'rankings' ? 'points' : 'dashboard')
+
 export function ClubPage({ kind, core, arg }) {
   const { isDark } = useAppearance()
-  const [activeTab, setActiveTab] = useState(
-    arg === 'tiers' ? 'tiers' : arg === 'points' ? 'points' : 'dashboard'
-  )
+  const [activeTab, setActiveTab] = useState(() => tabForArg(arg))
 
   useEffect(() => {
-    if (arg === 'tiers') setActiveTab('tiers')
-    else if (arg === 'points') setActiveTab('points')
-    else if (arg === 'dashboard') setActiveTab('dashboard')
+    setActiveTab(tabForArg(arg))
   }, [arg])
 
   const plans = useApi(`/club/${kind}/plans`, { core })
@@ -592,7 +595,10 @@ export function ClubPage({ kind, core, arg }) {
       )}
 
       {activeTab === 'tiers' && (
-        <PlanDefinition kind={kind} core={core} />
+        <div className="space-y-6">
+          <PlanDefinition kind={kind} core={core} />
+          {kind === 'visitor' && <EgmAdminPanel />}
+        </div>
       )}
 
       {activeTab === 'points' && (
@@ -841,7 +847,7 @@ export function MyVisitorClub({ arg }) {
       </div>
 
       {/* Activity Rings for Visitor Club */}
-      {(!isLadder || (!sc.loading && !sc.error && sc.data?.kpis?.length > 0)) && <ActivityRingsWidget
+      {(!arg || arg === 'dashboard') && (!isLadder || (!sc.loading && !sc.error && sc.data?.kpis?.length > 0)) && <ActivityRingsWidget
         type="visitor"
         customRings={isLadder ? ringsFromScorecard(sc.data) : linearRings(summary, visTarget)}
         title="حلقه‌های فعالیت ویزیتور (Apple Activity Rings)"
@@ -851,7 +857,7 @@ export function MyVisitorClub({ arg }) {
       />}
 
       {/* Section 1: Visitor Progress Bento Card */}
-      {isLadder ? (
+      {(!arg || arg === 'dashboard' || arg === 'targets') && (isLadder ? (
         <AppleCard
           title={`کارنامه اختصاصی در طرح: ${plan.name}`}
           subtitle="امتیاز هر شاخص از نردبان تحقق همین طرح"
@@ -909,18 +915,18 @@ export function MyVisitorClub({ arg }) {
           )}
         </div>
       </AppleCard>
-      )}
+      ))}
 
       {/* Section 2: Portfolio Customers Leaderboard */}
-      {!isLadder && <AppleCard
+      {(!arg || arg === 'dashboard' || arg === 'rankings') && !isLadder && <AppleCard
         title="لیدربورد پرتفوی مشتریان من"
         subtitle="بررسی فروش خالص، امتیاز و فاصله هر مشتری تا ارتقای پله بعدی جهت پیگیری و تارگت‌گذاری"
         badge={`${customers.length} مشتری`}
       >
         <Table name="رتبه‌بندی مشتریان" rows={customers.map((r) => ({ ...r, _key: r.code }))} columns={[
-          { label: 'رتبه', render: (r) => <span className="font-bold text-[#1D1D1F]">{fa(r.rank)}</span>, value: (r) => r.rank },
+          { label: 'رتبه', render: (r) => <span className={`font-bold ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`}>{fa(r.rank)}</span>, value: (r) => r.rank },
           { label: 'کد مشتری', render: (r) => <span dir="ltr" className="font-mono text-xs">{r.code}</span>, value: (r) => r.code },
-          { label: 'نام مشتری', render: (r) => <b className="font-bold text-[#1D1D1F]">{r.name}</b>, value: (r) => r.name },
+          { label: 'نام مشتری', render: (r) => <b className={`font-bold ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`}>{r.name}</b>, value: (r) => r.name },
           { label: 'فروش خالص (ریال)', render: (r) => <span className="tabular-nums font-semibold">{fa(r.sales_rial)}</span>, value: (r) => r.sales_rial },
           { label: 'امتیاز', render: (r) => <span className="tabular-nums font-extrabold text-emerald-400">{fa(r.points)}</span>, value: (r) => r.points },
           { label: 'سطح مشتری', render: (r) => <TierBadge tier={r.tier} />, value: (r) => r.tier?.step ?? 0 },
@@ -943,6 +949,9 @@ export function MyVisitorClub({ arg }) {
       {!isLadder && <AppleCard title="روند امتیازات ماهانه پرتفوی" subtitle="روند رشد امتیازات ماهانه بر اساس فروش خالص تجمیعی">
         <PointsChart history={summary.history} name="نمودار امتیاز ماهانه ویزیتور" />
       </AppleCard>}
+
+      {/* EGM Dual Economy, Missions, Rewards & Ledger */}
+      <EgmClubPanel arg={arg} />
     </div>
   )
 }

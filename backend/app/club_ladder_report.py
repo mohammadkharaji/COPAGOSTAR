@@ -6,7 +6,10 @@ safe to call only once those gates passed.
 """
 from __future__ import annotations
 
-from collections import defaultdict
+from collections import OrderedDict, defaultdict
+import hashlib
+import json
+import threading
 
 from . import club_ladder_data as D
 from .club_ladder import (DEFAULT_BASKET_THRESHOLD, LadderConfig, dense_ranks, grade_for, month_score, prize_for)
@@ -131,25 +134,90 @@ def _rows(cfg: LadderConfig, vms: list, scores: dict, completed: dict, last_mont
     return rows
 
 
-def leaderboard(plan: dict) -> dict:
-    """Scores, grades, ranks and prizes for every visitor with a target row inside the plan window."""
+MAX_CACHE_ENTRIES = 16
+_cache_guard = threading.Lock()
+_plan_locks: dict[int | str, threading.Lock] = {}
+_board_cache: OrderedDict[tuple, dict] = OrderedDict()
+
+
+def clear_cache() -> None:
+    """Drop cached ladder leaderboards (intended for tests)."""
+    with _cache_guard:
+        _board_cache.clear()
+
+
+def _plan_lock(plan_id: int | str) -> threading.Lock:
+    with _cache_guard:
+        lock = _plan_locks.get(plan_id)
+        if lock is None:
+            lock = threading.Lock()
+            _plan_locks[plan_id] = lock
+        return lock
+
+
+def _config_hash(plan: dict) -> str:
+    payload = {"start_key": plan.get("start_key"), "end_key": plan.get("end_key"),
+               "core": plan.get("core"), "config": plan.get("config")}
+    raw = json.dumps(payload, sort_keys=True, ensure_ascii=False, default=str)
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
+
+
+def _freshness_key(con, core_name: str, plan: dict) -> tuple:
+    last = D.last_sales_key(con, core_name)
+    target_count = con.execute("SELECT COUNT(*) FROM fact_target WHERE core=?", [core_name]).fetchone()[0]
+    return (plan.get("id"), last, int(target_count or 0), _config_hash(plan))
+
+
+def _cached_leaderboard(plan: dict) -> dict:
+    """Return {"board": ..., "vm_by_key": ...} from bounded single-flight cache."""
     cfg = _config(plan)
     months = plan_months(plan)
     core_name = CORES[plan["core"]]
     con = connect(read_only=True)
     try:
-        last = D.last_sales_key(con, core_name)
-        vms = D.load_visitor_months(con, core_name, months)
-        averages = _grade_averages(con, core_name, _prior_months(plan["start_key"]))
+        key = _freshness_key(con, core_name, plan)
+        with _cache_guard:
+            entry = _board_cache.get(key)
+            if entry is not None:
+                _board_cache.move_to_end(key)
+                return entry
     finally:
         con.close()
-    scores = _month_scores(cfg, vms)
-    completed = _completed(months, last)
-    latest_loaded = max((vm.month for vm in vms), default=None)
-    rows = _rows(cfg, vms, scores, completed, latest_loaded, averages)
-    return {"available": True, "plan": plan,
-            "last_sales_key": last,
-            "months": [{"month": m, "completed": completed[m]} for m in months], "rows": rows}
+
+    with _plan_lock(plan.get("id") or _config_hash(plan)):
+        con = connect(read_only=True)
+        try:
+            key = _freshness_key(con, core_name, plan)
+            with _cache_guard:
+                entry = _board_cache.get(key)
+                if entry is not None:
+                    _board_cache.move_to_end(key)
+                    return entry
+            last = key[1]
+            vms = D.load_visitor_months(con, core_name, months)
+            averages = _grade_averages(con, core_name, _prior_months(plan["start_key"]))
+        finally:
+            con.close()
+
+        scores = _month_scores(cfg, vms)
+        completed = _completed(months, last)
+        latest_loaded = max((vm.month for vm in vms), default=None)
+        rows = _rows(cfg, vms, scores, completed, latest_loaded, averages)
+        board = {"available": True, "plan": plan,
+                 "last_sales_key": last,
+                 "months": [{"month": m, "completed": completed[m]} for m in months], "rows": rows}
+        entry = {"board": board, "vm_by_key": {(vm.code, vm.month): vm for vm in vms}}
+        with _cache_guard:
+            _board_cache[key] = entry
+            _board_cache.move_to_end(key)
+            while len(_board_cache) > MAX_CACHE_ENTRIES:
+                _board_cache.popitem(last=False)
+        return entry
+
+
+def leaderboard(plan: dict) -> dict:
+    """Scores, grades, ranks and prizes for every visitor with a target row inside the plan window."""
+    return _cached_leaderboard(plan)["board"]
 
 
 def _month_kpis(cfg: LadderConfig, vm) -> list[dict]:
@@ -169,19 +237,14 @@ def _month_kpis(cfg: LadderConfig, vm) -> list[dict]:
 
 def scorecard(plan: dict, code: str, month: str | None = None) -> dict:
     """One visitor's leaderboard row plus the chosen month's KPI breakdown."""
-    board = leaderboard(plan)
+    cached = _cached_leaderboard(plan)
+    board = cached["board"]
     cfg = _config(plan)
     months = [m["month"] for m in board["months"]]
     loaded_months = sorted({m for r in board["rows"] for m in r["months"]} |
                            {r["provisional_month"]["month"] for r in board["rows"] if r.get("provisional_month")})
     chosen = month or (loaded_months[-1] if loaded_months else months[0] if months else None)
-    vm = None
-    if chosen:
-        con = connect(read_only=True)
-        try:
-            vm = next((v for v in D.load_visitor_months(con, CORES[plan["core"]], [chosen]) if v.code == code), None)
-        finally:
-            con.close()
+    vm = cached["vm_by_key"].get((code, chosen)) if chosen else None
     row = next((r for r in board["rows"] if r["code"] == code), None) or {
         "code": code, "name": code, "branch": None, "grade": None, "tenure": 0, "months": {}, "total": 0.0,
         "average": 0.0, "rank_national": None, "rank_grade": None, "rank_branch": None,

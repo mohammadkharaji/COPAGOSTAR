@@ -86,11 +86,16 @@ def _role_fields(pages, cores, scope_mode, is_admin) -> dict:
         raise HTTPException(400, "حوزهٔ دسترسی نامعتبر است")
     out = {"pages": _clean(pages, rbac.PAGES, "صفحه"), "cores": _clean(cores, tuple(CORES), "هسته"),
            "scope_mode": scope_mode, "is_admin": bool(is_admin)}
-    if not out["is_admin"] and not (out["pages"] and out["cores"]):
-        raise HTTPException(400, "نقش غیرمدیر باید دست‌کم یک صفحه و یک هسته داشته باشد")
-    denied = sorted(set(out["pages"]) & rbac.ADMIN_ONLY_PAGES)
-    if denied and not out["is_admin"]:
-        raise HTTPException(400, f"صفحهٔ {', '.join(denied)} فقط برای نقش مدیر است")
+    if out["is_admin"]:
+        out["pages"] = list(rbac.PAGES)
+        out["cores"] = list(CORES)
+        out["scope_mode"] = "all"
+    else:
+        if not (out["pages"] and out["cores"]):
+            raise HTTPException(400, "نقش غیرمدیر باید دست‌کم یک صفحه و یک هسته داشته باشد")
+        denied = sorted(set(out["pages"]) & rbac.ADMIN_ONLY_PAGES)
+        if denied:
+            raise HTTPException(400, f"صفحهٔ {', '.join(denied)} فقط برای نقش مدیر است")
     return out
 
 
@@ -227,7 +232,8 @@ def _read(sql: str, args=()) -> list[sqlite3.Row]:
 def options():
     """What a role or user can be given: page ids, cores, scope modes and (when the data exists) branches and supervisors."""
     branches, pairs, offices = _scope_values()
-    return {"pages": list(rbac.PAGES), "cores": CORES, "scope_modes": list(rbac.SCOPE_MODES), "branches": branches,
+    return {"pages": list(rbac.PAGES), "admin_only_pages": sorted(rbac.ADMIN_ONLY_PAGES),
+            "cores": CORES, "scope_modes": list(rbac.SCOPE_MODES), "branches": branches,
             "supervisors": [{"name": s, "branch": b} for b, s in pairs], "offices": offices}
 
 

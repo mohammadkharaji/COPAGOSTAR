@@ -45,4 +45,16 @@ describe('AdminPage tabs render', () => {
     screen.getByRole('button', { name: /کاربران آنلاین/ }).click()
     await waitFor(() => expect(screen.getByText('کاربران آنلاین')).toBeInTheDocument())
   })
+
+  it('renders the roles tab and shows updated permission groups', async () => {
+    render(<AppearanceProvider><AdminPage /></AppearanceProvider>)
+    await waitFor(() => expect(screen.getByText('کاربران سامانه')).toBeInTheDocument())
+    screen.getByRole('button', { name: /نقش‌ها و دسترسی‌ها/ }).click()
+    await waitFor(() => expect(screen.getByText('نقش جدید')).toBeInTheDocument())
+    screen.getByRole('button', { name: 'نقش جدید' }).click()
+    await waitFor(() => expect(screen.getByText('شعب، کالا و پارتو')).toBeInTheDocument())
+    expect(screen.getByText('مشتریان و فاکتورها')).toBeInTheDocument()
+    expect(screen.getByText('امکانات و پشتیبانی')).toBeInTheDocument()
+    expect(screen.getByText('فقط مدیر')).toBeInTheDocument()
+  })
 })

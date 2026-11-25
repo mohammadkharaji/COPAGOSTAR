@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import shutil
 import threading
 import time
@@ -23,16 +24,23 @@ import duckdb
 import pyarrow as pa
 from sqlalchemy import create_engine, text
 
-from . import config, db
+from . import config, db, ingest
 from .jalali import gregorian_to_jalali
 from .schema import NUMERIC, TEXT, PRODUCT_DIMS
 
 logger = logging.getLogger("bi_sync")
 
+_MONTH_RE = re.compile(r"^\d{6}$")
+
+
+def _bi_year() -> str:
+    return os.environ.get("SR_BI_YEAR") or str(gregorian_to_jalali(date.today())[0])
+
+
 # File & Table definitions.
 # The BI views are named per fiscal year, so the year is one setting: set SR_BI_YEAR=1406 when the new views exist,
 # or the sync keeps reading last year's tables without any code change.
-BI_YEAR = os.environ.get("SR_BI_YEAR") or str(gregorian_to_jalali(date.today())[0])
+BI_YEAR = _bi_year()
 SALES_TABLE = f"SRSalesProcedure{BI_YEAR}"
 PROMO_TABLE = f"SRPromotionsProcedure{BI_YEAR}"
 RETURNS_TABLE = f"SRDatedSalesReturnProcedurewithVAT{BI_YEAR}"
@@ -232,8 +240,8 @@ def write_status(state: str, **kwargs) -> None:
 
 
 def _check_and_recover_stale_lock() -> bool:
-    """If sync has been 'running' or 'staging' for > 5 min, or thread died, auto-recover."""
-    global _is_running, _sync_lock
+    """If sync has been 'running' or 'staging' and the worker thread died, auto-recover."""
+    global _is_running
     st = read_status(skip_stale_check=True)
     state = st.get("state")
     if state not in ("running", "staging"):
@@ -254,7 +262,7 @@ def _check_and_recover_stale_lock() -> bool:
         t.name == "bi-sync-worker" and t.is_alive() for t in threading.enumerate()
     )
 
-    if is_timed_out or not has_active_worker:
+    if not has_active_worker and (is_timed_out or state in ("running", "staging")):
         logger.warning(
             "Auto-recovering stale BI sync lock (timed_out=%s, active_thread=%s, started_at=%s)",
             is_timed_out, has_active_worker, started_at_str
@@ -263,8 +271,8 @@ def _check_and_recover_stale_lock() -> bool:
         try:
             if _sync_lock.locked():
                 _sync_lock.release()
-        except Exception:
-            _sync_lock = threading.Lock()
+        except RuntimeError:
+            pass
 
         write_status(
             "failed",
@@ -276,7 +284,7 @@ def _check_and_recover_stale_lock() -> bool:
     return False
 
 
-def read_status(skip_stale_check: bool = False) -> Dict[str, Any]:
+def read_status(skip_stale_check: bool = True) -> Dict[str, Any]:
     """Read the latest persisted sync status."""
     if not skip_stale_check:
         _check_and_recover_stale_lock()
@@ -312,13 +320,36 @@ def _safe_replace(src: Path, dst: Path) -> None:
             time.sleep(sleep_time)
 
 
+def _acquire_file_lock():
+    """Shared OS-level lock with scripts/sync.py so both sync pipelines never mutate sr.duckdb concurrently."""
+    config.DATA_DIR.mkdir(parents=True, exist_ok=True)
+    f = open(config.DATA_DIR / "sync.lock", "a+b")
+    try:
+        if os.name == "nt":
+            import msvcrt
+            f.seek(0)
+            msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        f.close()
+        return None
+    return f
+
+
 def execute_bi_sync(months: Optional[List[str]] = None) -> Dict[str, Any]:
     """Execute direct extraction and atomic refresh from BI SQL Server to DuckDB using PyArrow staging."""
-    global _is_running, _sync_lock
+    global _is_running
     _check_and_recover_stale_lock()
 
     if not _sync_lock.acquire(blocking=False):
         raise RuntimeError("Another BI sync is currently running.")
+
+    file_lock = _acquire_file_lock()
+    if file_lock is None:
+        _sync_lock.release()
+        raise RuntimeError("Another sync process (scripts/sync.py) is currently running.")
 
     _is_running = True
     start_time = time.time()
@@ -327,6 +358,23 @@ def execute_bi_sync(months: Optional[List[str]] = None) -> Dict[str, Any]:
 
     if not months:
         months = get_current_jalali_months()
+    else:
+        for ym in months:
+            if not _MONTH_RE.fullmatch(str(ym)):
+                _is_running = False
+                file_lock.close()
+                _sync_lock.release()
+                raise ValueError(f"Invalid Jalali year_month: {ym!r}")
+
+    bi_year = _bi_year()
+    sales_table = f"SRSalesProcedure{bi_year}"
+    promo_table = f"SRPromotionsProcedure{bi_year}"
+    returns_table = f"SRDatedSalesReturnProcedurewithVAT{bi_year}"
+    sources = {
+        sales_table: (SALES_SPEC, False, False),
+        promo_table: (PROMO_SPEC, True, False),
+        returns_table: (RETURNS_SPEC, False, True),
+    }
 
     try:
         write_status(
@@ -355,6 +403,11 @@ def execute_bi_sync(months: Optional[List[str]] = None) -> Dict[str, Any]:
             active_db.parent.mkdir(parents=True, exist_ok=True)
 
         staging_duck_con = duckdb.connect(str(STAGING_DB_PATH), read_only=False)
+        has_fact = staging_duck_con.execute(
+            "SELECT 1 FROM information_schema.tables WHERE table_name = 'fact_sales'"
+        ).fetchone()
+        if not has_fact:
+            ingest.initialize(staging_duck_con)
         init_sync_tables(staging_duck_con)
 
         # Vectorized Persian normalization macro in DuckDB C++
@@ -386,9 +439,9 @@ def execute_bi_sync(months: Optional[List[str]] = None) -> Dict[str, Any]:
 
         # Step configuration for UI feedback
         steps_info = [
-            (SALES_TABLE, 1, "گام ۱/۴: استخراج فروش با مالیات از SRSalesProcedure1405..."),
-            (PROMO_TABLE, 2, "گام ۲/۴: استخراج پروموشن‌ها از SRPromotionsProcedure1405..."),
-            (RETURNS_TABLE, 3, "گام ۳/۴: استخراج مرجوعی‌ها از SRDatedSalesReturnProcedurewithVAT1405..."),
+            (sales_table, 1, f"گام ۱/۴: استخراج فروش با مالیات از {sales_table}..."),
+            (promo_table, 2, f"گام ۲/۴: استخراج پروموشن‌ها از {promo_table}..."),
+            (returns_table, 3, f"گام ۳/۴: استخراج مرجوعی‌ها از {returns_table}..."),
         ]
 
         with engine.connect() as bi_conn:
@@ -398,7 +451,7 @@ def execute_bi_sync(months: Optional[List[str]] = None) -> Dict[str, Any]:
             cursor.arraysize = 10000
 
             for table, step_num, step_label in steps_info:
-                spec, is_p, is_r = SOURCES[table]
+                spec, is_p, is_r = sources[table]
                 progress_pct = 10 + (step_num - 1) * 25
                 write_status(
                     "running",
@@ -416,7 +469,7 @@ def execute_bi_sync(months: Optional[List[str]] = None) -> Dict[str, Any]:
 
                 for ym in months:
                     where_clause = f"WHERE MonthOfInsert = '{ym}'"
-                    if table == PROMO_TABLE:
+                    if table == promo_table:
                         where_clause += f" AND Status <> N'{PROMO_EXCLUDED_STATUS}'"
 
                     query = f"SELECT {select_sql} FROM dbo.{table} {where_clause}"
@@ -594,8 +647,11 @@ def execute_bi_sync(months: Optional[List[str]] = None) -> Dict[str, Any]:
 
         # Atomic swap inside staging database
         staging_duck_con.execute("BEGIN TRANSACTION;")
-        month_list_sql = ", ".join(f"'{m}'" for m in months)
-        staging_duck_con.execute(f"DELETE FROM fact_sales WHERE core = '{CORE_KG}' AND year_month IN ({month_list_sql});")
+        placeholders = ", ".join("?" for _ in months)
+        staging_duck_con.execute(
+            f"DELETE FROM fact_sales WHERE core = ? AND year_month IN ({placeholders});",
+            [CORE_KG, *months],
+        )
         staging_duck_con.execute("INSERT INTO fact_sales SELECT * FROM fact_sales_staging;")
         staging_duck_con.execute("COMMIT;")
 
@@ -701,6 +757,10 @@ def execute_bi_sync(months: Optional[List[str]] = None) -> Dict[str, Any]:
 
     finally:
         _is_running = False
+        try:
+            file_lock.close()
+        except Exception:
+            pass
         try:
             if _sync_lock.locked():
                 _sync_lock.release()

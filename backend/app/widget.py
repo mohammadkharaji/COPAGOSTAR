@@ -18,8 +18,7 @@ router = APIRouter(prefix="/api/mobile")
 
 
 def _client_ip(request: Request) -> str:
-    forwarded = request.headers.get("x-forwarded-for", "")
-    return (forwarded.split(",")[0].strip() if forwarded else "") or (request.client.host if request.client else "")
+    return request.client.host if request.client else ""
 
 
 WIDGET_ENABLED = False  # paused: re-enable after the widget is reworked (token issuing and the pulse endpoint)
@@ -63,8 +62,9 @@ def _freshness():
     if sync:
         try:
             stamp = datetime.fromisoformat(sync.replace("Z", "+00:00"))
-            stamp = stamp if stamp.tzinfo else stamp.replace(tzinfo=timezone.utc)
-            age = max(0, (datetime.now(timezone.utc) - stamp).total_seconds())
+            if stamp.tzinfo is None:
+                stamp = stamp.replace(tzinfo=datetime.now().astimezone().tzinfo)
+            age = max(0, (datetime.now(timezone.utc) - stamp.astimezone(timezone.utc)).total_seconds())
         except (TypeError, ValueError):
             pass
     return {"schema_version": 2, "generated_at": datetime.now(timezone.utc).isoformat(),

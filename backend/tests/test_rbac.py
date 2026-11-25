@@ -299,3 +299,15 @@ def test_audit_log_14_day_retention_policy(client):
         recent_count = con.execute("SELECT COUNT(*) FROM audit_log WHERE actor='recent_actor'").fetchone()[0]
     assert old_count == 0
     assert recent_count == 1
+
+
+def test_admin_options_and_invoice_compare_rbac(client):
+    """/api/admin/options exposes admin_only_pages and /api/invoice-compare is granted to the invoice page."""
+    opts = client.get("/api/admin/options")
+    assert opts.status_code == 200
+    assert "health" in opts.json().get("admin_only_pages", [])
+
+    role = _mkrole(client, "فقط فاکتور", "all", pages=("invoice",))
+    _mkuser(client, "invoice.only", role)
+    c2 = _login(client.app, "invoice.only")
+    assert c2.get("/api/invoice-compare", params={"core": "kg"}).status_code != 403

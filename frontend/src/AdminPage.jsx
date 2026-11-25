@@ -14,7 +14,7 @@ const PAGE_LABEL = Object.fromEntries(NAV.map(([id, label]) => [id, label]))
 const PERMISSION_GROUPS = [
   {
     id: 'sales',
-    title: 'فروش',
+    title: 'فروش و عملکرد',
     icon: TrendingUp,
     items: [
       { id: 'overview', label: 'نمای کلی' },
@@ -25,46 +25,30 @@ const PERMISSION_GROUPS = [
     ],
   },
   {
-    id: 'analysis',
-    title: 'تحلیل',
+    id: 'branches_products',
+    title: 'شعب، کالا و پارتو',
     icon: BarChart3,
     items: [
       { id: 'branch', label: 'شعب و مناطق' },
       { id: 'product', label: 'کالا و برند' },
       { id: 'profile', label: 'تحلیل شعبه و برند' },
       { id: 'pareto', label: 'تحلیل پارتو' },
-      { id: 'inactive', label: 'مشتریان غیرفعال' },
-      { id: 'potential', label: 'مشتریان بالقوه' },
       { id: 'returns', label: 'برگشتی حواله' },
       { id: 'quantity', label: 'تحلیل تعداد کالا' },
     ],
   },
   {
-    id: 'customer',
-    title: 'مشتری و فاکتور',
+    id: 'customers_invoices',
+    title: 'مشتریان و فاکتورها',
     icon: Users,
     items: [
       { id: 'customer_status', label: 'تحلیل وضعیت مشتریان دیتابیس' },
       { id: 'customer_metrics', label: 'آنالیز شاخصهای خرید مشتریان' },
+      { id: 'inactive', label: 'مشتریان غیرفعال' },
+      { id: 'potential', label: 'مشتریان بالقوه' },
       { id: 'invoice', label: 'تحلیل فاکتور' },
       { id: 'customer', label: 'پروفایل مشتری' },
       { id: 'visitor', label: 'پروفایل ویزیتور' },
-    ],
-  },
-  {
-    id: 'support',
-    title: 'پشتیبانی',
-    icon: MessageSquare,
-    items: [
-      { id: 'tickets', label: 'تیکت‌ها' },
-    ],
-  },
-  {
-    id: 'ai',
-    title: 'تحلیل هوشمند',
-    icon: Sparkles,
-    items: [
-      { id: 'chat', label: 'دستیار هوشمند' },
     ],
   },
   {
@@ -77,11 +61,20 @@ const PERMISSION_GROUPS = [
     ],
   },
   {
+    id: 'utility',
+    title: 'امکانات و پشتیبانی',
+    icon: MessageSquare,
+    items: [
+      { id: 'tickets', label: 'تیکت‌ها' },
+      { id: 'chat', label: 'دستیار هوشمند' },
+    ],
+  },
+  {
     id: 'system',
-    title: 'سیستم / مدیریت',
+    title: 'سیستم و مدیریت',
     icon: ShieldCheck,
     items: [
-      { id: 'health', label: 'سلامت داده' },
+      { id: 'health', label: 'سلامت داده', requiresAdmin: true },
       { id: 'admin', label: 'مدیریت کاربران و نقش‌ها', isAdminFlag: true },
     ],
   },
@@ -93,7 +86,13 @@ const SCOPE_HINT = {
   office: 'هر کاربر فقط داده‌های دفترهای انتخاب‌شده را می‌بیند؛ شعبهٔ تهران چند دفتر دارد (غرب، شرق، جنوب، حومه…) و هر دفتر مدیر خودش را دارد.',
   supervisor: 'هر کاربر فقط داده‌های سرپرست‌هایی را می‌بیند که برایش انتخاب می‌شود.',
 }
-const KNOWN_ACTIONS = ['login', 'login.failed', 'logout', 'session.revoke', 'role.create', 'role.update', 'role.delete', 'role.defaults', 'user.create', 'user.update', 'user.deactivate', 'user.reset_password']
+const KNOWN_ACTIONS = [
+  'login', 'login.failed', 'logout', 'session.revoke',
+  'role.create', 'role.update', 'role.delete', 'role.defaults',
+  'user.create', 'user.update', 'user.deactivate', 'user.reset_password', 'user.change_own_password',
+  'widget_token.revoke', 'widget_token.block', 'widget_token.unblock',
+  'club.plan.create', 'club.plan.delete',
+]
 const AUDIT_PAGE = 50
 
 const when = (ts) => {
@@ -375,7 +374,7 @@ function UsersTab({ options, roles, ver, bump }) {
     bump()
   }
   const scopeText = (u) => (u.scope_mode === 'all' ? 'همهٔ داده‌ها' : u.scope_mode === 'branch' ? `${fa(u.branches.length)} شعبه` : u.scope_mode === 'office' ? `${fa((u.offices ?? []).length)} دفتر` : u.scope_mode === 'supervisor' ? `${fa(u.supervisors.length)} سرپرست` : '—')
-  const emptyScope = (u) => (u.scope_mode === 'branch' && !u.branches.length) || (u.scope_mode === 'supervisor' && !u.supervisors.length)
+  const emptyScope = (u) => (u.scope_mode === 'branch' && !u.branches.length) || (u.scope_mode === 'office' && !(u.offices ?? []).length) || (u.scope_mode === 'supervisor' && !u.supervisors.length)
   const needle = q.trim().toLowerCase()
   const rows = (users.data ?? []).filter((u) => !needle || `${u.username} ${u.display_name ?? ''} ${u.role}`.toLowerCase().includes(needle))
 
@@ -524,7 +523,7 @@ function UsersTab({ options, roles, ver, bump }) {
         <div className="overflow-x-auto">
           <table className="w-full text-right text-xs">
             <thead>
-              <tr className="border-b border-black/[0.06] text-[#86868B]">
+              <tr className={`border-b ${isDark ? 'border-white/10 text-slate-400' : 'border-black/[0.06] text-[#86868B]'}`}>
                 <th className="py-3 px-3 font-semibold">نام کاربری</th>
                 <th className="py-3 px-3 font-semibold">نام نمایشی</th>
                 <th className="py-3 px-3 font-semibold">نقش</th>
@@ -536,30 +535,30 @@ function UsersTab({ options, roles, ver, bump }) {
             </thead>
             <tbody>
               {rows.map((u) => (
-                <tr key={u.id} className="border-b border-black/[0.03] hover:bg-black/[0.015] transition-colors">
-                  <td className="py-3 px-3 font-medium text-[#1D1D1F]" dir="ltr">{u.username}</td>
-                  <td className="py-3 px-3 text-[#1D1D1F]">{u.display_name || '—'}</td>
+                <tr key={u.id} className={`border-b transition-colors ${isDark ? 'border-white/[0.04] hover:bg-white/[0.03]' : 'border-black/[0.03] hover:bg-black/[0.015]'}`}>
+                  <td className={`py-3 px-3 font-medium ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`} dir="ltr">{u.username}</td>
+                  <td className={`py-3 px-3 ${isDark ? 'text-slate-200' : 'text-[#1D1D1F]'}`}>{u.display_name || '—'}</td>
                   <td className="py-3 px-3">
-                    <span className="font-semibold text-[#1D1D1F]">{u.role}</span>
-                    {u.is_admin && <span className="mr-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-700">مدیر</span>}
+                    <span className={`font-semibold ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`}>{u.role}</span>
+                    {u.is_admin && <span className={`mr-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold ${isDark ? 'bg-amber-500/20 text-amber-300' : 'bg-amber-500/15 text-amber-700'}`}>مدیر</span>}
                   </td>
                   <td className="py-3 px-3">
-                    <span className="text-[#86868B]">{scopeText(u)}</span>
-                    {emptyScope(u) && <span className="mr-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/10 text-rose-700">بدون دامنه</span>}
+                    <span className={isDark ? 'text-slate-400' : 'text-[#86868B]'}>{scopeText(u)}</span>
+                    {emptyScope(u) && <span className={`mr-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold ${isDark ? 'bg-rose-500/20 text-rose-300' : 'bg-rose-500/10 text-rose-700'}`}>بدون دامنه</span>}
                   </td>
                   <td className="py-3 px-3">
                     {(() => {
                       const t = tokensByUser[u.username] ?? []
-                      if (!t.length) return <span className="text-[10px] text-[#86868B]">—</span>
+                      if (!t.length) return <span className={`text-[10px] ${isDark ? 'text-slate-500' : 'text-[#86868B]'}`}>—</span>
                       return (
                         <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-700">
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${isDark ? 'bg-emerald-500/20 text-emerald-300' : 'bg-emerald-500/15 text-emerald-700'}`}>
                             {fa(t.length)} دستگاه
                           </span>
-                          <span className="text-[10px] text-[#86868B]">{t.map((x) => x.device).join('، ')}</span>
+                          <span className={`text-[10px] ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>{t.map((x) => x.device).join('، ')}</span>
                           <button
                             type="button"
-                            className="px-2 py-0.5 rounded-lg text-[10px] font-semibold bg-rose-500/10 hover:bg-rose-500/20 text-rose-700 transition-colors cursor-pointer"
+                            className={`px-2 py-0.5 rounded-lg text-[10px] font-semibold transition-colors cursor-pointer ${isDark ? 'bg-rose-500/15 hover:bg-rose-500/25 text-rose-300' : 'bg-rose-500/10 hover:bg-rose-500/20 text-rose-700'}`}
                             onClick={() => revokeUserTokens(u)}
                             disabled={act.busy}
                           >
@@ -571,7 +570,9 @@ function UsersTab({ options, roles, ver, bump }) {
                   </td>
                   <td className="py-3 px-3">
                     <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${
-                      u.is_active ? 'bg-emerald-500/15 text-emerald-700' : 'bg-rose-500/15 text-rose-700'
+                      u.is_active
+                        ? isDark ? 'bg-emerald-500/20 text-emerald-300' : 'bg-emerald-500/15 text-emerald-700'
+                        : isDark ? 'bg-rose-500/20 text-rose-300' : 'bg-rose-500/15 text-rose-700'
                     }`}>
                       {u.is_active ? 'فعال' : 'غیرفعال'}
                     </span>
@@ -580,7 +581,7 @@ function UsersTab({ options, roles, ver, bump }) {
                     <div className="flex items-center gap-1.5">
                       <button
                         type="button"
-                        className="px-3 py-1 rounded-lg text-xs font-semibold bg-black/[0.04] hover:bg-black/[0.08] text-[#1D1D1F] transition-colors"
+                        className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${isDark ? 'bg-white/10 hover:bg-white/15 text-slate-100' : 'bg-black/[0.04] hover:bg-black/[0.08] text-[#1D1D1F]'}`}
                         onClick={() => open(u)}
                       >
                         ویرایش
@@ -588,7 +589,7 @@ function UsersTab({ options, roles, ver, bump }) {
                       {u.is_active ? (
                         <button
                           type="button"
-                          className="px-3 py-1 rounded-lg text-xs font-semibold bg-rose-500/10 hover:bg-rose-500/20 text-rose-700 transition-colors"
+                          className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${isDark ? 'bg-rose-500/15 hover:bg-rose-500/25 text-rose-300' : 'bg-rose-500/10 hover:bg-rose-500/20 text-rose-700'}`}
                           onClick={() => deactivate(u)}
                           disabled={act.busy}
                         >
@@ -597,7 +598,7 @@ function UsersTab({ options, roles, ver, bump }) {
                       ) : (
                         <button
                           type="button"
-                          className="px-3 py-1 rounded-lg text-xs font-semibold bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 transition-colors"
+                          className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${isDark ? 'bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300' : 'bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700'}`}
                           onClick={() => reactivate(u)}
                           disabled={act.busy}
                         >
@@ -619,8 +620,9 @@ function UsersTab({ options, roles, ver, bump }) {
 /* ---------- نقش‌ها ---------- */
 const NEW_ROLE = { id: null, name: '', description: '', pages: [], cores: [], scope_mode: 'all', is_admin: false, user_count: 0, original_mode: 'all' }
 
-function RolePermissionsTree({ form, set, options }) {
+function RolePermissionsTree({ form, set, options, onAdminToggle }) {
   const { isDark } = useAppearance()
+  const adminOnlyPages = useMemo(() => new Set(options?.admin_only_pages ?? ['health']), [options?.admin_only_pages])
   const allConfiguredPages = useMemo(() => {
     const list = []
     PERMISSION_GROUPS.forEach((g) => {
@@ -639,17 +641,21 @@ function RolePermissionsTree({ form, set, options }) {
     }))
   }, [allConfiguredPages, options?.pages])
 
+  const allAvailablePages = useMemo(
+    () => [...new Set([...allConfiguredPages, ...otherPages.map((p) => p.id)])],
+    [allConfiguredPages, otherPages],
+  )
+
   const selectAllAll = () => {
-    const all = [...new Set([...allConfiguredPages, ...otherPages.map((p) => p.id)])]
-    set({ pages: all, is_admin: true })
+    onAdminToggle(true, allAvailablePages)
   }
 
   const deselectAllAll = () => {
     set({ pages: [], is_admin: false })
   }
 
-  const totalPermissions = allConfiguredPages.length + 1 + otherPages.length
-  const selectedCount = form.pages.length + (form.is_admin ? 1 : 0)
+  const totalPermissions = allAvailablePages.length + 1
+  const selectedCount = (form.is_admin ? allAvailablePages.length : form.pages.length) + (form.is_admin ? 1 : 0)
 
   return (
     <div className="space-y-3">
@@ -689,27 +695,30 @@ function RolePermissionsTree({ form, set, options }) {
           const GroupIcon = group.icon
           const groupItemCount = group.items.length
           const groupSelectedCount = group.items.filter((it) =>
-            it.isAdminFlag ? Boolean(form.is_admin) : form.pages.includes(it.id)
+            it.isAdminFlag ? Boolean(form.is_admin) : (Boolean(form.is_admin) || form.pages.includes(it.id))
           ).length
 
           const selectGroup = () => {
-            const pageIdsToAdd = group.items.filter((it) => !it.isAdminFlag).map((it) => it.id)
-            const nextPages = [...new Set([...form.pages, ...pageIdsToAdd])]
+            if (form.is_admin) return
             const hasAdmin = group.items.some((it) => it.isAdminFlag)
-            set({
-              pages: nextPages,
-              ...(hasAdmin ? { is_admin: true } : {}),
-            })
+            if (hasAdmin) {
+              onAdminToggle(true)
+              return
+            }
+            const pageIdsToAdd = group.items.filter((it) => !it.isAdminFlag && !adminOnlyPages.has(it.id)).map((it) => it.id)
+            set({ pages: [...new Set([...form.pages, ...pageIdsToAdd])] })
           }
 
           const deselectGroup = () => {
             const pageIdsToRemove = new Set(group.items.filter((it) => !it.isAdminFlag).map((it) => it.id))
             const nextPages = form.pages.filter((p) => !pageIdsToRemove.has(p))
             const hasAdmin = group.items.some((it) => it.isAdminFlag)
-            set({
-              pages: nextPages,
-              ...(hasAdmin ? { is_admin: false } : {}),
-            })
+            if (hasAdmin && form.is_admin) {
+              onAdminToggle(false, nextPages)
+              return
+            }
+            if (form.is_admin) return
+            set({ pages: nextPages })
           }
 
           return (
@@ -754,11 +763,13 @@ function RolePermissionsTree({ form, set, options }) {
               {/* Group Items / Sub-menus */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {group.items.map((item) => {
-                  const isChecked = item.isAdminFlag ? Boolean(form.is_admin) : form.pages.includes(item.id)
+                  const needsAdmin = Boolean(item.requiresAdmin || adminOnlyPages.has(item.id))
+                  const isChecked = item.isAdminFlag ? Boolean(form.is_admin) : (Boolean(form.is_admin) || form.pages.includes(item.id))
+                  const disabled = (!item.isAdminFlag && Boolean(form.is_admin)) || (needsAdmin && !form.is_admin)
                   const toggle = () => {
                     if (item.isAdminFlag) {
-                      set({ is_admin: !form.is_admin })
-                    } else {
+                      onAdminToggle(!form.is_admin)
+                    } else if (!disabled) {
                       set({ pages: toggleIn(form.pages, item.id) })
                     }
                   }
@@ -767,7 +778,11 @@ function RolePermissionsTree({ form, set, options }) {
                       key={item.id}
                       type="button"
                       onClick={toggle}
-                      className={`px-3 py-2 rounded-xl text-xs font-medium border transition-all text-right flex items-center justify-between gap-2 select-none cursor-pointer ${
+                      disabled={disabled}
+                      title={needsAdmin && !form.is_admin ? 'این صفحه فقط با فعال‌سازی دسترسی مدیریت قابل انتخاب است' : undefined}
+                      className={`px-3 py-2 rounded-xl text-xs font-medium border transition-all text-right flex items-center justify-between gap-2 select-none ${
+                        disabled ? 'opacity-65 cursor-not-allowed' : 'cursor-pointer'
+                      } ${
                         isChecked
                           ? isDark
                             ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-400 font-bold shadow-xs'
@@ -792,8 +807,13 @@ function RolePermissionsTree({ form, set, options }) {
                         <span className="truncate">{item.label}</span>
                       </div>
                       {item.isAdminFlag && (
-                        <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-amber-500/15 text-amber-800 font-semibold shrink-0">
+                        <span className={`text-[10px] px-1.5 py-0.5 rounded-md font-semibold shrink-0 ${isDark ? 'bg-amber-500/20 text-amber-300' : 'bg-amber-500/15 text-amber-800'}`}>
                           سطح ارشد
+                        </span>
+                      )}
+                      {needsAdmin && !item.isAdminFlag && (
+                        <span className={`text-[10px] px-1.5 py-0.5 rounded-md font-semibold shrink-0 ${isDark ? 'bg-amber-500/15 text-amber-300' : 'bg-amber-500/10 text-amber-700'}`}>
+                          فقط مدیر
                         </span>
                       )}
                     </button>
@@ -883,9 +903,27 @@ function RolesTab({ options, roles, bump }) {
   const [form, setForm] = useState(null)
   const act = useAction()
   const set = (patch) => setForm((f) => ({ ...f, ...patch }))
-  const pageItems = (options.pages ?? []).map((id) => [id, PAGE_LABEL[id] ?? id])
   const coreItems = Object.entries(options.cores ?? {})
+  const allCoreKeys = Object.keys(options.cores ?? {})
+  const allPageKeys = options.pages ?? []
+  const adminOnlySet = new Set(options.admin_only_pages ?? ['health'])
   const locked = form && form.id != null && form.user_count > 0
+  const toggleAdmin = (nextAdmin, customPages = null) => {
+    setForm((f) => {
+      if (!f) return f
+      if (nextAdmin) {
+        return {
+          ...f,
+          is_admin: true,
+          pages: [...new Set([...(customPages ?? f.pages), ...allPageKeys])],
+          cores: allCoreKeys.length ? allCoreKeys : f.cores,
+          ...(!(f.id != null && f.user_count > 0) ? { scope_mode: 'all' } : {}),
+        }
+      }
+      const nextPages = (customPages ?? f.pages).filter((p) => !adminOnlySet.has(p))
+      return { ...f, is_admin: false, pages: nextPages }
+    })
+  }
   const open = (r) => {
     act.setMsg(null)
     setForm(r ? { ...r, description: r.description ?? '', original_mode: r.scope_mode } : { ...NEW_ROLE })
@@ -987,13 +1025,19 @@ function RolesTab({ options, roles, bump }) {
           </div>
           {locked && <p className="text-xs text-amber-700">دامنهٔ داده تا وقتی نقش به کاربری داده شده تغییر نمی‌کند ({fa(form.user_count)} کاربر).</p>}
 
-          <RolePermissionsTree form={form} set={set} options={options} />
+          <RolePermissionsTree form={form} set={set} options={options} onAdminToggle={toggleAdmin} />
 
           <div className={`p-4 rounded-xl border space-y-2 ${
             isDark ? 'bg-white/[0.02] border-white/10' : 'bg-white border-black/[0.05]'
           }`}>
             <span className={`text-xs font-bold block mb-2 ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`}>هسته‌های مجاز</span>
-            <Checks items={coreItems} value={form.cores} onChange={(v) => set({ cores: v })} label="هسته‌های مجاز" />
+            {form.is_admin ? (
+              <p className={`text-xs ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>
+                نقش مدیر به همهٔ هسته‌ها ({Object.values(options.cores ?? {}).join('، ') || 'کوپا گستر، زنجیره‌ای'}) دسترسی کامل دارد.
+              </p>
+            ) : (
+              <Checks items={coreItems} value={form.cores} onChange={(v) => set({ cores: v })} label="هسته‌های مجاز" />
+            )}
           </div>
 
           <div className="flex items-center gap-2 pt-1">
@@ -1001,11 +1045,11 @@ function RolesTab({ options, roles, bump }) {
               type="checkbox"
               id="role_admin_check"
               checked={form.is_admin}
-              onChange={(e) => set({ is_admin: e.target.checked })}
+              onChange={(e) => toggleAdmin(e.target.checked)}
               className="rounded"
             />
             <label htmlFor="role_admin_check" className={`text-xs font-medium ${isDark ? 'text-slate-200' : 'text-[#1D1D1F]'}`}>
-              دسترسی مدیریت (کاربران، نقش‌ها، گزارش رویدادها و به‌روزرسانی داده)
+              دسترسی مدیریت (همهٔ صفحات، سلامت داده، کاربران، نقش‌ها، گزارش رویدادها و به‌روزرسانی داده)
             </label>
           </div>
 
@@ -1034,7 +1078,7 @@ function RolesTab({ options, roles, bump }) {
         <div className="overflow-x-auto">
           <table className="w-full text-right text-xs">
             <thead>
-              <tr className="border-b border-black/[0.06] text-[#86868B]">
+              <tr className={`border-b ${isDark ? 'border-white/10 text-slate-400' : 'border-black/[0.06] text-[#86868B]'}`}>
                 <th className="py-3 px-3 font-semibold">نقش</th>
                 <th className="py-3 px-3 font-semibold">صفحه‌ها</th>
                 <th className="py-3 px-3 font-semibold">هسته‌ها</th>
@@ -1044,31 +1088,36 @@ function RolesTab({ options, roles, bump }) {
               </tr>
             </thead>
             <tbody>
-              {roles.map((r) => (
-                <tr key={r.id} className="border-b border-black/[0.03] hover:bg-black/[0.015] transition-colors">
+              {roles.map((r) => {
+                const totalPagesCount = (options.pages ?? []).length
+                const effectivePagesCount = r.is_admin ? totalPagesCount : r.pages.length
+                const effectiveCores = r.is_admin ? Object.values(options.cores ?? {}).join('، ') : (r.cores.map((c) => options.cores?.[c] ?? c).join('، ') || '—')
+                const effectiveScope = r.is_admin ? SCOPE_LABEL.all : (SCOPE_LABEL[r.scope_mode] ?? r.scope_mode)
+                return (
+                <tr key={r.id} className={`border-b transition-colors ${isDark ? 'border-white/[0.04] hover:bg-white/[0.03]' : 'border-black/[0.03] hover:bg-black/[0.015]'}`}>
                   <td className="py-3 px-3">
-                    <b className="font-bold text-[#1D1D1F]">{r.name}</b>
-                    {r.is_admin && <span className="mr-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-700">مدیر</span>}
-                    {r.description && <small className="block text-[#86868B] text-[11px] mt-0.5">{r.description}</small>}
+                    <b className={`font-bold ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`}>{r.name}</b>
+                    {r.is_admin && <span className={`mr-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold ${isDark ? 'bg-amber-500/20 text-amber-300' : 'bg-amber-500/15 text-amber-700'}`}>مدیر</span>}
+                    {r.description && <small className={`block text-[11px] mt-0.5 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>{r.description}</small>}
                   </td>
-                  <td className="py-3 px-3 text-[#1D1D1F]" title={r.pages.map((p) => PAGE_LABEL[p] ?? p).join('، ')}>
-                    {fa(r.pages.length)} از {fa((options.pages ?? []).length)}
+                  <td className={`py-3 px-3 ${isDark ? 'text-slate-200' : 'text-[#1D1D1F]'}`} title={r.is_admin ? 'دسترسی کامل به همهٔ صفحات' : r.pages.map((p) => PAGE_LABEL[p] ?? p).join('، ')}>
+                    {fa(effectivePagesCount)} از {fa(totalPagesCount)}
                   </td>
-                  <td className="py-3 px-3 text-[#1D1D1F]">{r.cores.map((c) => options.cores?.[c] ?? c).join('، ') || '—'}</td>
-                  <td className="py-3 px-3 text-[#86868B]">{SCOPE_LABEL[r.scope_mode] ?? r.scope_mode}</td>
-                  <td className="py-3 px-3 tabular-nums font-semibold text-[#1D1D1F]">{fa(r.user_count)}</td>
+                  <td className={`py-3 px-3 ${isDark ? 'text-slate-200' : 'text-[#1D1D1F]'}`}>{effectiveCores}</td>
+                  <td className={`py-3 px-3 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>{effectiveScope}</td>
+                  <td className={`py-3 px-3 tabular-nums font-semibold ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`}>{fa(r.user_count)}</td>
                   <td className="py-3 px-3">
                     <div className="flex items-center gap-1.5">
                       <button
                         type="button"
-                        className="px-3 py-1 rounded-lg text-xs font-semibold bg-black/[0.04] hover:bg-black/[0.08] text-[#1D1D1F] transition-colors"
+                        className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${isDark ? 'bg-white/10 hover:bg-white/15 text-slate-100' : 'bg-black/[0.04] hover:bg-black/[0.08] text-[#1D1D1F]'}`}
                         onClick={() => open(r)}
                       >
                         ویرایش
                       </button>
                       <button
                         type="button"
-                        className="px-3 py-1 rounded-lg text-xs font-semibold bg-rose-500/10 hover:bg-rose-500/20 text-rose-700 disabled:opacity-40 transition-colors"
+                        className={`px-3 py-1 rounded-lg text-xs font-semibold disabled:opacity-40 transition-colors cursor-pointer ${isDark ? 'bg-rose-500/15 hover:bg-rose-500/25 text-rose-300' : 'bg-rose-500/10 hover:bg-rose-500/20 text-rose-700'}`}
                         onClick={() => remove(r)}
                         disabled={act.busy || r.user_count > 0}
                         title={r.user_count > 0 ? 'نقشی که به کاربر داده شده حذف نمی‌شود' : undefined}
@@ -1078,7 +1127,8 @@ function RolesTab({ options, roles, bump }) {
                     </div>
                   </td>
                 </tr>
-              ))}
+                )
+              })}
             </tbody>
           </table>
         </div>

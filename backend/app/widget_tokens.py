@@ -27,15 +27,20 @@ BLOCK_DDL = """CREATE TABLE IF NOT EXISTS widget_token_block(
     username TEXT PRIMARY KEY, blocked_by TEXT NOT NULL, blocked_at REAL NOT NULL)"""
 
 TOKEN_TTL = 90 * 86400
+_migrated: set[str] = set()
 
 
 def _migrate(con):
+    key = str(rbac.accounts_path())
+    if key in _migrated:
+        return
     con.execute(DDL)
     con.execute(BLOCK_DDL)
     have = {row[1] for row in con.execute("PRAGMA table_info(widget_tokens)").fetchall()}
     for name, ddl in EXTRA:
         if name not in have:
             con.execute(f"ALTER TABLE widget_tokens ADD COLUMN {name} {ddl}")
+    _migrated.add(key)
 
 
 def blocked(username: str) -> bool:
@@ -141,14 +146,22 @@ def listing():
 def resolve(token):
     if not token or not token.startswith("srw_") or len(token) > 128:
         return None
-    with rbac.write_lock, closing(rbac.connect(create=True)) as con:
-        _migrate(con)
-        digest = hashlib.sha256(token.encode()).hexdigest()
-        row = con.execute("SELECT * FROM widget_tokens WHERE digest=? AND expires_at>?", (digest, time.time())).fetchone()
+    now = time.time()
+    digest = hashlib.sha256(token.encode()).hexdigest()
+    key = str(rbac.accounts_path())
+    if key not in _migrated:
+        with rbac.write_lock, closing(rbac.connect(create=True)) as con:
+            _migrate(con)
+    with closing(rbac.connect(create=True)) as con:
+        row = con.execute(
+            "SELECT username, version, last_used_at FROM widget_tokens WHERE digest=? AND expires_at>?",
+            (digest, now),
+        ).fetchone()
         if row is None:
             return None
         # Re-resolve current role, scopes, active flag and password/session version on every request.
         p = rbac.principal_for(row["username"], row["version"])
-        if p is not None:
-            con.execute("UPDATE widget_tokens SET last_used_at=? WHERE digest=?", (time.time(), digest))
+        if p is not None and (row["last_used_at"] is None or now - row["last_used_at"] >= 60):
+            with rbac.write_lock:
+                con.execute("UPDATE widget_tokens SET last_used_at=? WHERE digest=?", (now, digest))
         return p

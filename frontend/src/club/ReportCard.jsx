@@ -56,12 +56,13 @@ export default function ReportCard({ scorecard, months = [], month, onMonth }) {
   const rows = scorecard.kpis ?? []
   const history = (scorecard.history ?? []).map((h) => ({ ...h, label: monthLabel(h.month) }))
   const tone = isDark ? 'text-slate-400' : 'text-[#86868B]'
+  const primaryText = isDark ? 'text-slate-100' : 'text-[#1D1D1F]'
 
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-3 flex-wrap">
         <div>
-          <div className="text-sm font-bold text-[#1D1D1F]">{scorecard.name || scorecard.code}</div>
+          <div className={`text-sm font-bold ${primaryText}`}>{scorecard.name || scorecard.code}</div>
           <div className={`text-[11px] mt-0.5 ${tone}`}>
             درجه {scorecard.grade ?? '—'} · {fa(scorecard.tenure ?? 0)} ماه · رتبه کشوری {fa(scorecard.rank_national ?? '—')}
             {' · '}رتبه شعبه و درجه {fa(scorecard.rank_branch ?? '—')}
@@ -71,7 +72,7 @@ export default function ReportCard({ scorecard, months = [], month, onMonth }) {
         <div className="mr-auto flex items-center gap-2">
           <span className={`text-xs ${tone}`}>ماه:</span>
           <select value={month ?? scorecard.month ?? ''} onChange={(e) => onMonth?.(e.target.value)}
-            className="bg-white border border-black/[0.08] rounded-xl px-3 py-1.5 text-xs text-[#1D1D1F]">
+            className={`border rounded-xl px-3 py-1.5 text-xs ${isDark ? 'bg-[#0F1412] border-white/10 text-slate-100' : 'bg-white border-black/[0.08] text-[#1D1D1F]'}`}>
             {months.map((m) => <option key={m.month} value={m.month}>{monthLabel(m.month)}</option>)}
           </select>
         </div>
@@ -99,25 +100,25 @@ export default function ReportCard({ scorecard, months = [], month, onMonth }) {
       )}
 
       {rows.length === 0 ? (
-        <p className="text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-xl p-3" role="status">
+        <p className={`text-xs font-semibold rounded-xl p-3 border ${isDark ? 'text-amber-300 bg-amber-500/10 border-amber-500/25' : 'text-amber-700 bg-amber-50 border-amber-200'}`} role="status">
           {scorecard.note || 'برای این ماه کارنامه‌ای ثبت نشده است.'}
         </p>
       ) : (
         <Table name="شاخص‌های کارنامه" rows={rows.map((k) => ({ ...k, _key: k.key }))} columns={[
-          { label: 'شاخص', render: (r) => <b className="font-bold text-[#1D1D1F]">{r.label}</b>, value: (r) => r.label },
+          { label: 'شاخص', render: (r) => <b className={`font-bold ${primaryText}`}>{r.label}</b>, value: (r) => r.label },
           { label: 'هدف', render: (r) => r.metric === 'basket' ? `${fa(Math.max(...r.ladder.map(([t]) => t)))} گروه` : (r.target == null ? '—' : <span className="tabular-nums">{fa(Math.round(r.target))}</span>), value: (r) => r.target ?? 0 },
           { label: 'واقعی', render: (r) => <span className="tabular-nums">{r.metric === 'basket' ? `${fa(r.ratio)} گروه` : fa(Math.round(r.actual))}</span>, value: (r) => r.metric === 'basket' ? r.ratio : r.actual },
           { label: 'تحقق', render: (r) => <span className="tabular-nums">{r.metric === 'basket' ? `${fa(r.ratio)} گروه` : `${faDigits(Math.round((r.ratio ?? 0) * 100))}٪`}</span>, value: (r) => r.ratio },
-          { label: 'امتیاز', render: (r) => <span className="tabular-nums font-bold text-[#1D1D1F]">{fa(r.score)}</span>, value: (r) => r.score },
+          { label: 'امتیاز', render: (r) => <span className={`tabular-nums font-bold ${primaryText}`}>{fa(r.score)}</span>, value: (r) => r.score },
           { label: 'ضریب', render: (r) => <span className="tabular-nums">{fa(r.weight)}</span>, value: (r) => r.weight },
-          { label: 'امتیاز وزنی', render: (r) => <span className="tabular-nums font-extrabold text-[#0071E3]">{fa(Number((r.weighted ?? 0).toFixed(2)))}</span>, value: (r) => r.weighted },
+          { label: 'امتیاز وزنی', render: (r) => <span className={`tabular-nums font-extrabold ${isDark ? 'text-sky-400' : 'text-[#0071E3]'}`}>{fa(Number((r.weighted ?? 0).toFixed(2)))}</span>, value: (r) => r.weighted },
         ]} />
       )}
 
       {rows.filter((k) => k.ladder?.length).map((k) => (
         <p key={k.key} className={`text-[11px] leading-relaxed ${tone}`}>قاعده نردبان {k.label}: {ladderRule(k.ladder, k.metric)}</p>
       ))}
-      {rows.length > 0 && <section aria-label="قدم بعدی" className="space-y-2 border rounded-xl p-3">
+      {rows.length > 0 && <section aria-label="قدم بعدی" className={`space-y-2 border rounded-xl p-3 ${isDark ? 'border-white/10 bg-white/[0.02]' : 'border-black/[0.08]'}`}>
         <h3 className="text-sm font-bold">قدم بعدی برای ارتقای امتیاز</h3>
         {rows.map((k) => <p key={k.key} className="text-xs leading-relaxed">
           {k.label}: {k.target_missing ? 'هدف ثبت نشده؛ ابتدا هدف این شاخص باید تکمیل شود.'
