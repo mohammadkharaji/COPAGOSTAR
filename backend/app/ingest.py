@@ -124,7 +124,7 @@ def ingest_file(con, path: Path) -> dict:
         con.execute(
             "INSERT INTO fact_sales SELECT chunk_id, TRY_CAST(jdate_key AS INTEGER), is_promo::BOOLEAN, is_return::BOOLEAN, "
             + ", ".join(f"NULLIF({c},'')" for c in TEXT) + ", " + ", ".join(f"TRY_CAST(NULLIF({c},'') AS DOUBLE)" for c in NUMERIC)
-            + ", NULL::VARCHAR, NULL::VARCHAR FROM read_csv(?, header=false, all_varchar=true, columns={"
+            + ", NULL::VARCHAR, NULL::VARCHAR, 1.0::DOUBLE FROM read_csv(?, header=false, all_varchar=true, columns={"
             + ", ".join(f"'{c}': 'VARCHAR'" for c in out_cols) + "})",
             [tmp_name],
         )

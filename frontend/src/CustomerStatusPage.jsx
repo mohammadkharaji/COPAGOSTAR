@@ -1,12 +1,16 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import {
   Users,
   UserCheck,
   UserX,
   UserPlus,
+  UserMinus,
+  Edit3,
+  Clock,
   Store,
   Building2,
   TrendingUp,
+  TrendingDown,
   Search,
   Filter,
   CheckCircle2,
@@ -24,7 +28,12 @@ import {
   Award,
   Layers,
   CircleDollarSign,
-  FileText
+  FileText,
+  Calendar,
+  Activity,
+  ShieldCheck,
+  Database,
+  BarChart3
 } from 'lucide-react'
 import {
   BarChart,
@@ -36,7 +45,10 @@ import {
   ResponsiveContainer,
   PieChart,
   Pie,
-  Cell
+  Cell,
+  Legend,
+  AreaChart,
+  Area
 } from 'recharts'
 import { useApi } from './api'
 import { useAppearance } from './AppearanceContext'
@@ -48,7 +60,7 @@ const STATUS_COLORS = {
   'غیرفعال': '#EF4444',
   'غيرفعال': '#EF4444',
   'ثبت موقت': '#06B6D4',
-  'درحال ویرایش': '#F59E0B',
+  'درحال ویرایش': '#8B5CF6',
   'نامشخص': '#64748B'
 }
 
@@ -58,33 +70,48 @@ const GRADE_COLORS = {
   'B': '#06B6D4',
   'C': '#8B5CF6',
   'D': '#64748B',
-  'بدون گرید': '#94A3B8'
+  'بدون گرید': '#475569'
 }
 
-export default function CustomerStatusPage({ p, openCustomer }) {
+export default function CustomerStatusPage({ p, month: propMonth, setMonth: setPropMonth, openCustomer }) {
   const { isDark } = useAppearance()
 
-  // Filter states
+  // State Filters
+  const [selectedMonth, setSelectedMonth] = useState(propMonth || '')
   const [selectedBranch, setSelectedBranch] = useState('')
   const [selectedStatus, setSelectedStatus] = useState('')
   const [selectedGrade, setSelectedGrade] = useState('')
   const [selectedLine, setSelectedLine] = useState('')
-  const [buyingStatus, setBuyingStatus] = useState('') // '' | 'bought' | 'never_bought'
+  const [buyingStatus, setBuyingStatus] = useState('') // '' | 'bought' | 'added' | 'churned' | 'dormant_active' | 'never_bought'
   const [searchQuery, setSearchQuery] = useState('')
   const [page, setPage] = useState(1)
   const [sortBy, setSortBy] = useState('sales')
   const [sortDir, setSortDir] = useState('desc')
 
+  // Sync with propMonth if it changes from global bar
+  useEffect(() => {
+    if (propMonth !== undefined) {
+      setSelectedMonth(propMonth)
+    }
+  }, [propMonth])
+
+  const handleMonthChange = (m) => {
+    setSelectedMonth(m)
+    if (setPropMonth) setPropMonth(m)
+    setPage(1)
+  }
+
   // Query parameters for Summary API
   const summaryParams = useMemo(() => {
     const q = { core: p.core }
+    if (selectedMonth) q.month = selectedMonth
     if (selectedBranch) q.branch = selectedBranch
     if (selectedStatus) q.status = selectedStatus
     if (selectedGrade) q.grade = selectedGrade
     if (selectedLine) q.sales_line = selectedLine
     if (buyingStatus) q.buying_status = buyingStatus
     return q
-  }, [p.core, selectedBranch, selectedStatus, selectedGrade, selectedLine, buyingStatus])
+  }, [p.core, selectedMonth, selectedBranch, selectedStatus, selectedGrade, selectedLine, buyingStatus])
 
   // Query parameters for List API
   const listParams = useMemo(() => {
@@ -102,6 +129,8 @@ export default function CustomerStatusPage({ p, openCustomer }) {
   const list = useApi('/customer_status/list', listParams)
 
   const handleResetFilters = () => {
+    setSelectedMonth('')
+    if (setPropMonth) setPropMonth('')
     setSelectedBranch('')
     setSelectedStatus('')
     setSelectedGrade('')
@@ -134,50 +163,55 @@ export default function CustomerStatusPage({ p, openCustomer }) {
             <span className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 border ${
               isDark ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-400' : 'bg-emerald-100 border-emerald-200 text-emerald-800'
             }`}>
-              <Users size={24} />
+              <Database size={24} />
             </span>
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="text-xl sm:text-2xl font-black tracking-tight">تحلیل جامع وضعیت مشتریان</h1>
+                <h1 className="text-xl sm:text-2xl font-black tracking-tight">تحلیل وضعیت مشتریان دیتابیس</h1>
                 <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
                   isDark ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400' : 'bg-emerald-50 border-emerald-200 text-emerald-800'
                 }`}>
-                  پایگاه داده کامل (Master Data)
+                  پایگاه داده جامع (Master Database)
                 </span>
               </div>
               <p className={`text-xs mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                پایش ۸۵,۰۰۰+ مشتری کل دیتابیس، سنجش ضریب نفوذ فروش، مشتریان فعال بدون خرید (راکد) و پوشش جغرافیایی شعب
+                پایش جامع کل مشتریان دیتابیس، مشتریان اضافه شده، غیرفعال‌شده، ثبت موقت، در حال ویرایش، ضریب نفوذ و نرخ ریزش
               </p>
             </div>
           </div>
 
-          {/* Quick Stats Badge */}
+          {/* Quick Context Strip */}
           {summary.data?.kpis && (
-            <div className={`flex items-center gap-4 px-4 py-2 rounded-2xl border text-xs font-semibold self-start md:self-auto ${
+            <div className={`flex items-center gap-4 px-4 py-2 rounded-2xl border text-xs font-semibold self-start md:self-auto flex-wrap ${
               isDark ? 'bg-white/[0.03] border-white/10 text-slate-300' : 'bg-white border-slate-200 text-slate-700 shadow-xs'
             }`}>
               <div className="flex items-center gap-1.5">
                 <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                <span>کل ثبت‌شده: <b className="font-sans text-emerald-400">{fa(summary.data.kpis.total_customers)}</b></span>
+                <span>کل دیتابیس: <b className="font-sans text-emerald-400">{fa(summary.data.kpis.total_customers)}</b></span>
               </div>
               <div className="h-4 w-px bg-white/10" />
               <div className="flex items-center gap-1.5">
                 <span className="w-2 h-2 rounded-full bg-cyan-400" />
-                <span>نرخ نفوذ: <b className="font-sans text-cyan-400">{pct(summary.data.kpis.coverage_pct)}</b></span>
+                <span>فعال در سیستم: <b className="font-sans text-cyan-400">{fa(summary.data.kpis.active_db)}</b> ({summary.data.kpis.active_pct}٪)</span>
+              </div>
+              <div className="h-4 w-px bg-white/10" />
+              <div className="flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-teal-400" />
+                <span>نرخ نفوذ خرید: <b className="font-sans text-teal-400">{summary.data.kpis.coverage_pct}٪</b></span>
               </div>
             </div>
           )}
         </div>
       </div>
 
-      {/* ── 2. Top 6 Executive KPI Cards ── */}
+      {/* ── 2. Top 8 Balanced Executive KPI Cards ── */}
       <Status state={summary}>{(data) => {
         const k = data.kpis || {}
         return (
           <>
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4 w-full">
+            <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-3 sm:gap-3.5 w-full">
               {/* Card 1: Total Customers */}
-              <div className={`rounded-2xl p-4 flex flex-col justify-between border transition-all ${
+              <div className={`rounded-2xl p-3.5 flex flex-col justify-between border transition-all ${
                 isDark ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-sm' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
               }`}>
                 <div className="flex items-center justify-between text-xs font-semibold">
@@ -185,22 +219,23 @@ export default function CustomerStatusPage({ p, openCustomer }) {
                   <span className={`w-7 h-7 rounded-lg flex items-center justify-center ${
                     isDark ? 'bg-slate-500/15 text-slate-300' : 'bg-slate-100 text-slate-700'
                   }`}>
-                    <Users size={15} />
+                    <Users size={14} />
                   </span>
                 </div>
                 <div className="my-2">
-                  <div className="text-xl font-black font-sans tabular-nums text-slate-100">
+                  <div className="text-lg sm:text-xl font-black font-sans tabular-nums text-slate-100">
                     {fa(k.total_customers)}
                   </div>
-                  <div className="text-[11px] text-slate-400 mt-0.5">مشتری ثبت‌شده</div>
+                  <div className="text-[11px] text-slate-400 mt-0.5">کل مشتریان ثبتی</div>
                 </div>
-                <div className="text-[10px] text-slate-400 pt-1.5 border-t border-white/[0.06]">
-                  پوشش کل کشور
+                <div className="text-[10px] text-slate-400 pt-1.5 border-t border-white/[0.06] flex items-center justify-between">
+                  <span>سهم:</span>
+                  <b className="text-slate-200">۱۰۰٪ پایگاه</b>
                 </div>
               </div>
 
               {/* Card 2: Active in DB */}
-              <div className={`rounded-2xl p-4 flex flex-col justify-between border transition-all ${
+              <div className={`rounded-2xl p-3.5 flex flex-col justify-between border transition-all ${
                 isDark ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-sm' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
               }`}>
                 <div className="flex items-center justify-between text-xs font-semibold">
@@ -208,251 +243,390 @@ export default function CustomerStatusPage({ p, openCustomer }) {
                   <span className={`w-7 h-7 rounded-lg flex items-center justify-center ${
                     isDark ? 'bg-emerald-500/15 text-emerald-400' : 'bg-emerald-50 text-emerald-700'
                   }`}>
-                    <UserCheck size={15} />
+                    <UserCheck size={14} />
                   </span>
                 </div>
                 <div className="my-2">
-                  <div className="text-xl font-black font-sans tabular-nums text-emerald-400">
+                  <div className="text-lg sm:text-xl font-black font-sans tabular-nums text-emerald-400">
                     {fa(k.active_db)}
                   </div>
-                  <div className="text-[11px] text-emerald-500/80 mt-0.5 font-sans">
-                    {k.total_customers ? pct(k.active_db / k.total_customers) : '—'} از دیتابیس
-                  </div>
+                  <div className="text-[11px] text-emerald-500/80 mt-0.5">وضعیت فعال سیستم</div>
                 </div>
-                <div className="text-[10px] text-emerald-400 pt-1.5 border-t border-white/[0.06]">
-                  وضعیت «فعال» در سیستم
+                <div className="text-[10px] text-emerald-400 pt-1.5 border-t border-white/[0.06] flex items-center justify-between">
+                  <span>درصد فعال:</span>
+                  <b className="font-sans font-bold">{k.active_pct}٪</b>
                 </div>
               </div>
 
-              {/* Card 3: Buying Customers */}
-              <div className={`rounded-2xl p-4 flex flex-col justify-between border transition-all ${
+              {/* Card 3: Added Customers (New) */}
+              <div className={`rounded-2xl p-3.5 flex flex-col justify-between border transition-all ${
                 isDark ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-sm' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
               }`}>
                 <div className="flex items-center justify-between text-xs font-semibold">
-                  <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>خریداران در سال</span>
+                  <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>اضافه شده</span>
                   <span className={`w-7 h-7 rounded-lg flex items-center justify-center ${
                     isDark ? 'bg-cyan-500/15 text-cyan-400' : 'bg-cyan-50 text-cyan-700'
                   }`}>
-                    <Store size={15} />
+                    <UserPlus size={14} />
                   </span>
                 </div>
                 <div className="my-2">
-                  <div className="text-xl font-black font-sans tabular-nums text-cyan-400">
-                    {fa(k.buying_customers)}
+                  <div className="text-lg sm:text-xl font-black font-sans tabular-nums text-cyan-400">
+                    {fa(k.added_customers)}
                   </div>
-                  <div className="text-[11px] text-cyan-500/80 mt-0.5">دارای فاکتور خرید</div>
+                  <div className="text-[11px] text-cyan-500/80 mt-0.5">جذب جدید دوره/ماه</div>
                 </div>
-                <div className="text-[10px] text-cyan-400 pt-1.5 border-t border-white/[0.06]">
-                  {fa(k.total_invoices)} فاکتور صادرشده
+                <div className="text-[10px] text-cyan-400 pt-1.5 border-t border-white/[0.06] flex items-center justify-between">
+                  <span>سهم خرید:</span>
+                  <b className="font-sans font-bold">{k.added_pct}٪</b>
                 </div>
               </div>
 
-              {/* Card 4: Penetration Rate */}
-              <div className={`rounded-2xl p-4 flex flex-col justify-between border transition-all ${
+              {/* Card 4: Churned Customers */}
+              <div className={`rounded-2xl p-3.5 flex flex-col justify-between border transition-all ${
                 isDark ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-sm' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
               }`}>
                 <div className="flex items-center justify-between text-xs font-semibold">
-                  <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>ضریب نفوذ فروش</span>
-                  <span className={`w-7 h-7 rounded-lg flex items-center justify-center ${
-                    isDark ? 'bg-teal-500/15 text-teal-400' : 'bg-teal-50 text-teal-700'
-                  }`}>
-                    <Percent size={15} />
-                  </span>
-                </div>
-                <div className="my-2">
-                  <div className="text-xl font-black font-sans tabular-nums text-teal-400">
-                    {pct(k.coverage_pct)}
-                  </div>
-                  <div className="text-[11px] text-teal-500/80 mt-0.5">پوشش مشتریان فعال</div>
-                </div>
-                <div className="text-[10px] text-teal-400 pt-1.5 border-t border-white/[0.06]">
-                  خریداران نسبت به فعال‌ها
-                </div>
-              </div>
-
-              {/* Card 5: Dormant Active Customers */}
-              <div className={`rounded-2xl p-4 flex flex-col justify-between border transition-all ${
-                isDark ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-sm' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
-              }`}>
-                <div className="flex items-center justify-between text-xs font-semibold">
-                  <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>فعال بدون خرید (راکد)</span>
-                  <span className={`w-7 h-7 rounded-lg flex items-center justify-center ${
-                    isDark ? 'bg-amber-500/15 text-amber-400' : 'bg-amber-50 text-amber-700'
-                  }`}>
-                    <AlertCircle size={15} />
-                  </span>
-                </div>
-                <div className="my-2">
-                  <div className="text-xl font-black font-sans tabular-nums text-amber-400">
-                    {fa(k.dormant_active)}
-                  </div>
-                  <div className="text-[11px] text-amber-500/80 mt-0.5">فرصت احیای فروش</div>
-                </div>
-                <div className="text-[10px] text-amber-400 pt-1.5 border-t border-white/[0.06]">
-                  پتانسیل خرید بلااستفاده
-                </div>
-              </div>
-
-              {/* Card 6: Inactive / Temp */}
-              <div className={`rounded-2xl p-4 flex flex-col justify-between border transition-all ${
-                isDark ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-sm' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
-              }`}>
-                <div className="flex items-center justify-between text-xs font-semibold">
-                  <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>غیرفعال و موقت</span>
+                  <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>غیرفعال‌شده</span>
                   <span className={`w-7 h-7 rounded-lg flex items-center justify-center ${
                     isDark ? 'bg-rose-500/15 text-rose-400' : 'bg-rose-50 text-rose-700'
                   }`}>
-                    <UserX size={15} />
+                    <UserMinus size={14} />
                   </span>
                 </div>
                 <div className="my-2">
-                  <div className="text-xl font-black font-sans tabular-nums text-rose-400">
-                    {fa((k.inactive_db || 0) + (k.temp_registered || 0))}
+                  <div className="text-lg sm:text-xl font-black font-sans tabular-nums text-rose-400">
+                    {fa(k.churned_customers)}
                   </div>
-                  <div className="text-[11px] text-rose-500/80 mt-0.5 font-sans">
-                    {fa(k.temp_registered)} موقت | {fa(k.inactive_db)} مسدود
-                  </div>
+                  <div className="text-[11px] text-rose-500/80 mt-0.5">ریزش دوره قبل</div>
                 </div>
-                <div className="text-[10px] text-rose-400 pt-1.5 border-t border-white/[0.06]">
-                  نیاز به تعیین تکلیف
+                <div className="text-[10px] text-rose-400 pt-1.5 border-t border-white/[0.06] flex items-center justify-between">
+                  <span>نرخ ریزش:</span>
+                  <b className="font-sans font-bold">{k.churn_pct}٪</b>
+                </div>
+              </div>
+
+              {/* Card 5: Temporary Registered */}
+              <div className={`rounded-2xl p-3.5 flex flex-col justify-between border transition-all ${
+                isDark ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-sm' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
+              }`}>
+                <div className="flex items-center justify-between text-xs font-semibold">
+                  <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>مشتری موقت</span>
+                  <span className={`w-7 h-7 rounded-lg flex items-center justify-center ${
+                    isDark ? 'bg-amber-500/15 text-amber-400' : 'bg-amber-50 text-amber-700'
+                  }`}>
+                    <Clock size={14} />
+                  </span>
+                </div>
+                <div className="my-2">
+                  <div className="text-lg sm:text-xl font-black font-sans tabular-nums text-amber-400">
+                    {fa(k.temp_registered)}
+                  </div>
+                  <div className="text-[11px] text-amber-500/80 mt-0.5">وضعیت «ثبت موقت»</div>
+                </div>
+                <div className="text-[10px] text-amber-400 pt-1.5 border-t border-white/[0.06] flex items-center justify-between">
+                  <span>سهم دیتابیس:</span>
+                  <b className="font-sans font-bold">{k.temp_pct}٪</b>
+                </div>
+              </div>
+
+              {/* Card 6: Under Edit Customers */}
+              <div className={`rounded-2xl p-3.5 flex flex-col justify-between border transition-all ${
+                isDark ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-sm' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
+              }`}>
+                <div className="flex items-center justify-between text-xs font-semibold">
+                  <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>در حال ویرایش</span>
+                  <span className={`w-7 h-7 rounded-lg flex items-center justify-center ${
+                    isDark ? 'bg-purple-500/15 text-purple-400' : 'bg-purple-50 text-purple-700'
+                  }`}>
+                    <Edit3 size={14} />
+                  </span>
+                </div>
+                <div className="my-2">
+                  <div className="text-lg sm:text-xl font-black font-sans tabular-nums text-purple-400">
+                    {fa(k.editing_db)}
+                  </div>
+                  <div className="text-[11px] text-purple-500/80 mt-0.5">در حال ویرایش سیستم</div>
+                </div>
+                <div className="text-[10px] text-purple-400 pt-1.5 border-t border-white/[0.06] flex items-center justify-between">
+                  <span>سهم دیتابیس:</span>
+                  <b className="font-sans font-bold">{k.editing_pct}٪</b>
+                </div>
+              </div>
+
+              {/* Card 7: Inactive DB Customers */}
+              <div className={`rounded-2xl p-3.5 flex flex-col justify-between border transition-all ${
+                isDark ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-sm' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
+              }`}>
+                <div className="flex items-center justify-between text-xs font-semibold">
+                  <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>غیرفعال دیتابیس</span>
+                  <span className={`w-7 h-7 rounded-lg flex items-center justify-center ${
+                    isDark ? 'bg-red-500/15 text-red-400' : 'bg-red-50 text-red-700'
+                  }`}>
+                    <UserX size={14} />
+                  </span>
+                </div>
+                <div className="my-2">
+                  <div className="text-lg sm:text-xl font-black font-sans tabular-nums text-red-400">
+                    {fa(k.inactive_db)}
+                  </div>
+                  <div className="text-[11px] text-red-500/80 mt-0.5">وضعیت «غیرفعال»</div>
+                </div>
+                <div className="text-[10px] text-red-400 pt-1.5 border-t border-white/[0.06] flex items-center justify-between">
+                  <span>سهم دیتابیس:</span>
+                  <b className="font-sans font-bold">{k.inactive_pct}٪</b>
+                </div>
+              </div>
+
+              {/* Card 8: Buying in Month / Coverage */}
+              <div className={`rounded-2xl p-3.5 flex flex-col justify-between border transition-all ${
+                isDark ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-sm' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
+              }`}>
+                <div className="flex items-center justify-between text-xs font-semibold">
+                  <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>خریداران دوره</span>
+                  <span className={`w-7 h-7 rounded-lg flex items-center justify-center ${
+                    isDark ? 'bg-teal-500/15 text-teal-400' : 'bg-teal-50 text-teal-700'
+                  }`}>
+                    <Store size={14} />
+                  </span>
+                </div>
+                <div className="my-2">
+                  <div className="text-lg sm:text-xl font-black font-sans tabular-nums text-teal-400">
+                    {fa(k.buying_customers)}
+                  </div>
+                  <div className="text-[11px] text-teal-500/80 mt-0.5">پوشش {k.coverage_pct}٪</div>
+                </div>
+                <div className="text-[10px] text-teal-400 pt-1.5 border-t border-white/[0.06] flex items-center justify-between">
+                  <span>ضریب نفوذ:</span>
+                  <b className="font-sans font-bold">{k.coverage_pct}٪</b>
                 </div>
               </div>
             </div>
 
-            {/* ── 3. Visual Charts Grid ── */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch w-full">
-              {/* Branches Comparison Bar Chart (8 Cols) */}
-              <div className={`lg:col-span-8 rounded-[24px] sm:rounded-[28px] p-5 sm:p-6 flex flex-col justify-between border transition-all ${
-                isDark
-                  ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.3)]'
-                  : 'bg-white border-slate-200/90 text-slate-900 shadow-sm'
+            {/* ── 3. Visual Analytics & Charts ── */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              {/* Chart 1: Monthly Customer Flow (Buyers, Added, Churned) */}
+              <div className={`lg:col-span-2 rounded-3xl p-6 border transition-all ${
+                isDark ? 'bg-[#0F1412] border-white/[0.06] text-slate-100' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
               }`}>
-                <div className="flex items-center justify-between flex-wrap gap-2 mb-4">
+                <div className="flex items-center justify-between mb-4">
                   <div>
-                    <h2 className="text-base font-bold flex items-center gap-2">
-                      <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#10B981]" />
-                      <span>مقایسه مشتریان شعب: کل ثبت‌شده، فعال و خریداران واقعی</span>
-                    </h2>
+                    <h3 className="text-sm font-bold flex items-center gap-2">
+                      <BarChart3 className="text-emerald-400" size={18} />
+                      روند جریان ماهانه مشتریان (خریدار، اضافه شده، غیرفعال‌شده)
+                    </h3>
                     <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                      سنجش ضریب نفوذ و پتانسیل خریدار در ۱۰ مرکز فروش برتر
+                      پویایی پایگاه مشتریان در ماه‌های سال مالی جاری
                     </p>
                   </div>
-
-                  <div className="flex items-center gap-4 text-xs font-semibold">
-                    <span className="flex items-center gap-1.5 text-slate-400">
-                      <span className="w-2.5 h-2.5 rounded-full bg-slate-500" />
-                      <span>کل ثبت‌شده</span>
-                    </span>
+                  <div className="flex items-center gap-3 text-xs font-semibold">
                     <span className="flex items-center gap-1.5 text-emerald-400">
-                      <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-                      <span>فعال دیتابیس</span>
+                      <span className="w-2.5 h-2.5 rounded-sm bg-emerald-500" />
+                      خریداران ماه
                     </span>
                     <span className="flex items-center gap-1.5 text-cyan-400">
-                      <span className="w-2.5 h-2.5 rounded-full bg-cyan-500" />
-                      <span>خریدار دوره</span>
+                      <span className="w-2.5 h-2.5 rounded-sm bg-cyan-400" />
+                      اضافه شده (جذب)
+                    </span>
+                    <span className="flex items-center gap-1.5 text-rose-400">
+                      <span className="w-2.5 h-2.5 rounded-sm bg-rose-500" />
+                      غیرفعال‌شده (ریزش)
                     </span>
                   </div>
                 </div>
 
-                <div className="h-72 w-full mt-2" dir="ltr">
+                <div className="h-64 w-full" dir="ltr">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart
-                      data={data.breakdowns?.by_branch?.slice(0, 8) || []}
-                      margin={{ top: 10, right: 10, left: 0, bottom: 25 }}
-                      barGap={4}
+                      data={data.breakdowns?.monthly_flow || []}
+                      margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
                     >
-                      <CartesianGrid vertical={false} stroke={isDark ? 'rgba(255,255,255,0.06)' : '#E2E8F0'} strokeDasharray="3 3" />
-                      <XAxis
-                        dataKey="branch"
-                        tick={{ fill: isDark ? '#94A3B8' : '#64748B', fontSize: 11, fontFamily: 'Vazirmatn' }}
-                        tickLine={false}
-                        axisLine={false}
-                        interval={0}
-                        angle={-20}
-                        textAnchor="end"
-                      />
-                      <YAxis
-                        orientation="right"
-                        tickFormatter={(v) => fa(v)}
-                        tickLine={false}
-                        axisLine={false}
-                        width={48}
-                        tick={{ fill: isDark ? '#94A3B8' : '#64748B', fontSize: 11, fontFamily: 'Vazirmatn' }}
-                      />
+                      <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#ffffff10' : '#00000010'} />
+                      <XAxis dataKey="label" stroke={isDark ? '#94A3B8' : '#64748B'} fontSize={11} tickLine={false} />
+                      <YAxis stroke={isDark ? '#94A3B8' : '#64748B'} fontSize={11} tickFormatter={(v) => `${(v/1000).toFixed(0)}k`} />
                       <Tooltip
-                        content={({ active, payload }) => {
-                          if (!active || !payload?.length) return null
-                          const d = payload[0]?.payload
-                          if (!d) return null
-                          return (
-                            <div dir="rtl" className="bg-[#0F1412]/95 border border-white/10 p-3 rounded-2xl shadow-xl text-xs space-y-1.5 text-right min-w-[190px]">
-                              <div className="font-bold text-white border-b border-white/10 pb-1.5">{d.branch}</div>
-                              <div className="flex justify-between text-slate-300"><span>کل دیتابیس:</span><b>{fa(d.total)}</b></div>
-                              <div className="flex justify-between text-emerald-400"><span>فعال دیتابیس:</span><b>{fa(d.active)}</b></div>
-                              <div className="flex justify-between text-cyan-400"><span>خریدار واقعی:</span><b>{fa(d.buying)}</b></div>
-                              <div className="flex justify-between text-teal-300 border-t border-white/10 pt-1"><span>ضریب نفوذ:</span><b>{pct(d.coverage_pct)}</b></div>
-                            </div>
-                          )
+                        contentStyle={{
+                          backgroundColor: isDark ? '#121A16' : '#ffffff',
+                          borderColor: isDark ? '#10B98130' : '#E2E8F0',
+                          borderRadius: '16px',
+                          color: isDark ? '#F1F5F9' : '#0F172A',
+                          direction: 'rtl',
+                          textAlign: 'right',
+                          fontSize: '12px'
+                        }}
+                        formatter={(val, name) => {
+                          const n = name === 'buyers' ? 'خریداران ماه' : name === 'added' ? 'مشتریان جدید (اضافه شده)' : 'غیرفعال‌شده (ریزش)'
+                          return [fa(val) + ' مشتری', n]
                         }}
                       />
-                      <Bar dataKey="total" name="کل مشتریان" fill={isDark ? '#334155' : '#CBD5E1'} radius={[6, 6, 0, 0]} maxBarSize={20} />
-                      <Bar dataKey="active" name="مشتریان فعال" fill="#10B981" radius={[6, 6, 0, 0]} maxBarSize={20} />
-                      <Bar dataKey="buying" name="خریدار دوره" fill="#06B6D4" radius={[6, 6, 0, 0]} maxBarSize={20} />
+                      <Bar dataKey="buyers" fill="#10B981" radius={[4, 4, 0, 0]} maxBarSize={28} />
+                      <Bar dataKey="added" fill="#06B6D4" radius={[4, 4, 0, 0]} maxBarSize={28} />
+                      <Bar dataKey="churned" fill="#EF4444" radius={[4, 4, 0, 0]} maxBarSize={28} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
               </div>
 
-              {/* Status & Grade Breakdown Donut/Cards (4 Cols) */}
-              <div className={`lg:col-span-4 rounded-[24px] sm:rounded-[28px] p-5 sm:p-6 flex flex-col justify-between border transition-all ${
-                isDark
-                  ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.3)]'
-                  : 'bg-white border-slate-200/90 text-slate-900 shadow-sm'
+              {/* Chart 2: Database Status Breakdown (Donut) */}
+              <div className={`rounded-3xl p-6 border transition-all ${
+                isDark ? 'bg-[#0F1412] border-white/[0.06] text-slate-100' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
               }`}>
-                <div>
-                  <h3 className="text-base font-bold flex items-center gap-2">
-                    <span className="w-2.5 h-2.5 rounded-full bg-violet-400 shadow-[0_0_8px_#8B5CF6]" />
-                    <span>توزیع گرید مشتریان و نرخ خرید</span>
-                  </h3>
-                  <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                    سهم خرید در هر یک از سطوح VIP، A، B، C
-                  </p>
+                <div className="flex items-center justify-between mb-4">
+                  <div>
+                    <h3 className="text-sm font-bold flex items-center gap-2">
+                      <PieChart className="text-cyan-400" size={18} />
+                      توزیع وضعیت پایگاه داده
+                    </h3>
+                    <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                      ترکیب وضعیت ثبتی مشتریان در Master Data
+                    </p>
+                  </div>
                 </div>
 
-                <div className="space-y-3 my-4">
-                  {data.breakdowns?.by_grade?.map((g) => {
-                    const gradeColor = GRADE_COLORS[g.grade] || '#64748B'
+                <div className="h-52 w-full flex items-center justify-center">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={data.breakdowns?.by_status || []}
+                        cx="50%"
+                        cy="50%"
+                        innerRadius={55}
+                        outerRadius={80}
+                        paddingAngle={4}
+                        dataKey="count"
+                        nameKey="status"
+                      >
+                        {(data.breakdowns?.by_status || []).map((entry, index) => (
+                          <Cell key={`cell-${index}`} fill={STATUS_COLORS[entry.status] || '#64748B'} />
+                        ))}
+                      </Pie>
+                      <Tooltip
+                        contentStyle={{
+                          backgroundColor: isDark ? '#121A16' : '#ffffff',
+                          borderColor: isDark ? '#10B98130' : '#E2E8F0',
+                          borderRadius: '16px',
+                          color: isDark ? '#F1F5F9' : '#0F172A',
+                          direction: 'rtl',
+                          textAlign: 'right',
+                          fontSize: '12px'
+                        }}
+                        formatter={(val, name, props) => [
+                          `${fa(val)} مشتری (${props.payload.pct}٪)`,
+                          `وضعیت: ${name}`
+                        ]}
+                      />
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
+
+                {/* Status Legend Bars */}
+                <div className="grid grid-cols-2 gap-2 mt-2 pt-3 border-t border-white/[0.06]">
+                  {(data.breakdowns?.by_status || []).map((s) => (
+                    <div key={s.status} className="flex items-center justify-between text-xs p-1.5 rounded-xl bg-white/[0.02]">
+                      <div className="flex items-center gap-1.5">
+                        <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: STATUS_COLORS[s.status] || '#64748B' }} />
+                        <span className={isDark ? 'text-slate-300' : 'text-slate-700'}>{s.status}</span>
+                      </div>
+                      <b className="font-sans text-[11px] text-slate-400">{s.pct}٪</b>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Branch & Grade Analysis Bento */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              {/* Branch Analysis */}
+              <div className={`lg:col-span-2 rounded-3xl p-6 border transition-all ${
+                isDark ? 'bg-[#0F1412] border-white/[0.06] text-slate-100' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
+              }`}>
+                <div className="flex items-center justify-between mb-4">
+                  <div>
+                    <h3 className="text-sm font-bold flex items-center gap-2">
+                      <Building2 className="text-emerald-400" size={18} />
+                      پوشش و نفوذ فروش به تفکیک شعب
+                    </h3>
+                    <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                      مقایسه تعداد کل مشتریان دیتابیس، مشتریان فعال و خریداران هر شعبه
+                    </p>
+                  </div>
+                </div>
+
+                <div className="h-64 w-full" dir="ltr">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart
+                      data={(data.breakdowns?.by_branch || []).slice(0, 10)}
+                      margin={{ top: 10, right: 10, left: -20, bottom: 25 }}
+                    >
+                      <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#ffffff10' : '#00000010'} />
+                      <XAxis dataKey="branch" stroke={isDark ? '#94A3B8' : '#64748B'} fontSize={10} interval={0} angle={-25} textAnchor="end" />
+                      <YAxis stroke={isDark ? '#94A3B8' : '#64748B'} fontSize={11} tickFormatter={(v) => `${(v/1000).toFixed(0)}k`} />
+                      <Tooltip
+                        contentStyle={{
+                          backgroundColor: isDark ? '#121A16' : '#ffffff',
+                          borderColor: isDark ? '#10B98130' : '#E2E8F0',
+                          borderRadius: '16px',
+                          color: isDark ? '#F1F5F9' : '#0F172A',
+                          direction: 'rtl',
+                          textAlign: 'right',
+                          fontSize: '12px'
+                        }}
+                        formatter={(val, name) => {
+                          const n = name === 'total' ? 'کل دیتابیس' : name === 'active' ? 'فعال دیتابیس' : 'خریدار'
+                          return [fa(val) + ' مشتری', n]
+                        }}
+                      />
+                      <Bar dataKey="total" fill="#475569" radius={[4, 4, 0, 0]} maxBarSize={16} />
+                      <Bar dataKey="active" fill="#10B981" radius={[4, 4, 0, 0]} maxBarSize={16} />
+                      <Bar dataKey="buying" fill="#06B6D4" radius={[4, 4, 0, 0]} maxBarSize={16} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+
+              {/* Customer Grades Breakdown */}
+              <div className={`rounded-3xl p-6 border transition-all ${
+                isDark ? 'bg-[#0F1412] border-white/[0.06] text-slate-100' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
+              }`}>
+                <div className="flex items-center justify-between mb-4">
+                  <div>
+                    <h3 className="text-sm font-bold flex items-center gap-2">
+                      <Award className="text-amber-400" size={18} />
+                      ضریب نفوذ به تفکیک گرید
+                    </h3>
+                    <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                      پوشش خریداران در هر رده اعتباری
+                    </p>
+                  </div>
+                </div>
+
+                <div className="space-y-3.5">
+                  {(data.breakdowns?.by_grade || []).map((g) => {
+                    const color = GRADE_COLORS[g.grade] || '#64748B'
                     return (
-                      <div key={g.grade} className={`p-2.5 rounded-xl border ${
-                        isDark ? 'bg-white/[0.02] border-white/[0.06]' : 'bg-slate-50 border-slate-200'
-                      }`}>
-                        <div className="flex items-center justify-between text-xs font-bold mb-1.5">
-                          <span className="flex items-center gap-2">
-                            <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: gradeColor }} />
+                      <div key={g.grade} className="space-y-1.5">
+                        <div className="flex items-center justify-between text-xs">
+                          <div className="flex items-center gap-2 font-bold">
+                            <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: color }} />
                             <span>گرید {g.grade}</span>
-                          </span>
-                          <span className="font-sans font-bold tabular-nums">
-                            {fa(g.buying)} <span className="text-[10px] text-slate-400 font-normal">از {fa(g.total)}</span>
-                            <span className="mr-2 text-teal-400 font-bold">({pct(g.coverage_pct)})</span>
-                          </span>
+                          </div>
+                          <div className="flex items-center gap-2 text-slate-400">
+                            <span>{fa(g.buying)} از {fa(g.total)}</span>
+                            <b className="font-sans text-slate-200">{g.coverage_pct}٪</b>
+                          </div>
                         </div>
-                        {/* Progress Bar */}
-                        <div className="w-full h-1.5 rounded-full bg-white/10 overflow-hidden" dir="ltr">
+                        <div className="h-2 w-full rounded-full bg-white/[0.05] overflow-hidden">
                           <div
                             className="h-full rounded-full transition-all duration-500"
-                            style={{ width: `${Math.min(100, (g.coverage_pct || 0) * 100)}%`, backgroundColor: gradeColor }}
+                            style={{
+                              width: `${Math.min(100, Math.max(0, g.coverage_pct))}%`,
+                              backgroundColor: color
+                            }}
                           />
                         </div>
                       </div>
                     )
                   })}
-                </div>
-
-                <div className={`pt-3 border-t text-[11px] flex justify-between ${
-                  isDark ? 'border-white/[0.06] text-slate-400' : 'border-slate-100 text-slate-500'
-                }`}>
-                  <span>مشتریان VIP و A بیشترین نرخ خرید را دارند.</span>
-                  <span className="text-emerald-400 font-bold">اولویت بازاریابی</span>
                 </div>
               </div>
             </div>
@@ -460,359 +634,463 @@ export default function CustomerStatusPage({ p, openCustomer }) {
         )
       }}</Status>
 
-      {/* ── 4. Filter Toolbar ── */}
-      <div className={`rounded-2xl p-4 sm:p-5 border transition-all ${
-        isDark ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-sm' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
+      {/* ── 4. Advanced Interactive Filter Toolbar ── */}
+      <div className={`rounded-3xl p-6 border transition-all ${
+        isDark ? 'bg-[#0F1412] border-white/[0.06] text-slate-100' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
       }`}>
-        <div className="flex items-center justify-between flex-wrap gap-3 mb-3">
-          <div className="flex items-center gap-2 text-xs font-bold">
-            <Filter size={15} className="text-emerald-400" />
-            <span>فیلترهای سفارشی‌سازی جدول و تحلیل</span>
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4">
+          <div className="flex items-center gap-2">
+            <Filter size={18} className="text-emerald-400" />
+            <h2 className="text-base font-extrabold tracking-tight">فیلترهای پیشرفته پایگاه داده مشتریان</h2>
           </div>
-
-          <button
-            type="button"
-            onClick={handleResetFilters}
-            className={`text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
-              isDark ? 'text-slate-400 hover:text-slate-200' : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <RotateCcw size={13} />
-            <span>حذف همه فیلترها</span>
-          </button>
+          {(selectedMonth || selectedBranch || selectedStatus || selectedGrade || selectedLine || buyingStatus || searchQuery) && (
+            <button
+              onClick={handleResetFilters}
+              className="flex items-center gap-1.5 text-xs font-bold text-rose-400 hover:text-rose-300 transition-colors cursor-pointer self-start md:self-auto"
+            >
+              <RotateCcw size={14} />
+              <span>بازنشانی تمام فیلترها</span>
+            </button>
+          )}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
-          {/* Branch Filter */}
-          <div>
-            <label className="block text-[11px] font-semibold text-slate-400 mb-1">مرکز فروش / شعبه:</label>
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+          {/* Filter: Month (ماه) */}
+          <div className="space-y-1.5">
+            <label className={`text-[11px] font-bold ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+              ماه مقایسه / فاکتور:
+            </label>
+            <select
+              value={selectedMonth}
+              onChange={(e) => handleMonthChange(e.target.value)}
+              className={`w-full p-2.5 rounded-xl text-xs font-semibold border outline-none cursor-pointer transition-all ${
+                isDark ? 'bg-[#151D19] border-white/10 text-slate-100 hover:border-emerald-500/50' : 'bg-slate-50 border-slate-200 text-slate-800'
+              }`}
+            >
+              <option value="">آخرین ماه (آبان ۱۴۰۵)</option>
+              {(summary.data?.filter_options?.months || []).map((m) => (
+                <option key={m.value} value={m.value}>{m.label}</option>
+              ))}
+            </select>
+          </div>
+
+          {/* Filter: Branch (شعبه) */}
+          <div className="space-y-1.5">
+            <label className={`text-[11px] font-bold ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+              مرکز فروش / شعبه:
+            </label>
             <select
               value={selectedBranch}
-              onChange={(e) => { setSelectedBranch(e.target.value); setPage(1) }}
-              className={`w-full text-xs rounded-xl px-3 py-2 border transition-colors outline-none cursor-pointer ${
-                isDark ? 'bg-black/30 border-white/10 text-slate-200' : 'bg-slate-50 border-slate-300 text-slate-800'
+              onChange={(e) => { setSelectedBranch(e.target.value); setPage(1); }}
+              className={`w-full p-2.5 rounded-xl text-xs font-semibold border outline-none cursor-pointer transition-all ${
+                isDark ? 'bg-[#151D19] border-white/10 text-slate-100 hover:border-emerald-500/50' : 'bg-slate-50 border-slate-200 text-slate-800'
               }`}
             >
               <option value="">همه شعب</option>
-              {summary.data?.filter_options?.branches?.map((b) => (
+              {(summary.data?.filter_options?.branches || []).map((b) => (
                 <option key={b} value={b}>{b}</option>
               ))}
             </select>
           </div>
 
-          {/* Status Filter */}
-          <div>
-            <label className="block text-[11px] font-semibold text-slate-400 mb-1">وضعیت در دیتابیس:</label>
+          {/* Filter: Status (وضعیت سیستم) */}
+          <div className="space-y-1.5">
+            <label className={`text-[11px] font-bold ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+              وضعیت در سیستم:
+            </label>
             <select
               value={selectedStatus}
-              onChange={(e) => { setSelectedStatus(e.target.value); setPage(1) }}
-              className={`w-full text-xs rounded-xl px-3 py-2 border transition-colors outline-none cursor-pointer ${
-                isDark ? 'bg-black/30 border-white/10 text-slate-200' : 'bg-slate-50 border-slate-300 text-slate-800'
+              onChange={(e) => { setSelectedStatus(e.target.value); setPage(1); }}
+              className={`w-full p-2.5 rounded-xl text-xs font-semibold border outline-none cursor-pointer transition-all ${
+                isDark ? 'bg-[#151D19] border-white/10 text-slate-100 hover:border-emerald-500/50' : 'bg-slate-50 border-slate-200 text-slate-800'
               }`}
             >
               <option value="">همه وضعیت‌ها</option>
-              {summary.data?.filter_options?.statuses?.map((s) => (
-                <option key={s} value={s}>{s}</option>
-              ))}
+              <option value="فعال">فعال</option>
+              <option value="ثبت موقت">ثبت موقت</option>
+              <option value="غیرفعال">غیرفعال</option>
+              <option value="درحال ویرایش">درحال ویرایش</option>
             </select>
           </div>
 
-          {/* Sales Line Filter */}
-          <div>
-            <label className="block text-[11px] font-semibold text-slate-400 mb-1">لاین فروش:</label>
+          {/* Filter: Buying Status (وضعیت خرید در ماه) */}
+          <div className="space-y-1.5">
+            <label className={`text-[11px] font-bold ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+              وضعیت خرید در دوره:
+            </label>
             <select
-              value={selectedLine}
-              onChange={(e) => { setSelectedLine(e.target.value); setPage(1) }}
-              className={`w-full text-xs rounded-xl px-3 py-2 border transition-colors outline-none cursor-pointer ${
-                isDark ? 'bg-black/30 border-white/10 text-slate-200' : 'bg-slate-50 border-slate-300 text-slate-800'
+              value={buyingStatus}
+              onChange={(e) => { setBuyingStatus(e.target.value); setPage(1); }}
+              className={`w-full p-2.5 rounded-xl text-xs font-semibold border outline-none cursor-pointer transition-all ${
+                isDark ? 'bg-[#151D19] border-white/10 text-slate-100 hover:border-emerald-500/50' : 'bg-slate-50 border-slate-200 text-slate-800'
               }`}
             >
-              <option value="">همه لاین‌ها</option>
-              {summary.data?.filter_options?.sales_lines?.map((l) => (
-                <option key={l} value={l}>{l}</option>
-              ))}
+              <option value="">همه مشتریان</option>
+              <option value="bought">خریدار در ماه</option>
+              <option value="added">مشتری اضافه شده (جذب جدید)</option>
+              <option value="churned">غیرفعال‌شده (ریزش در ماه)</option>
+              <option value="dormant_active">فعال بدون خرید (راکد)</option>
+              <option value="never_bought">بدون هیچ خرید در سال</option>
             </select>
           </div>
 
-          {/* Grade Filter */}
-          <div>
-            <label className="block text-[11px] font-semibold text-slate-400 mb-1">گرید مشتری:</label>
+          {/* Filter: Grade (گرید) */}
+          <div className="space-y-1.5">
+            <label className={`text-[11px] font-bold ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+              گرید مشتری:
+            </label>
             <select
               value={selectedGrade}
-              onChange={(e) => { setSelectedGrade(e.target.value); setPage(1) }}
-              className={`w-full text-xs rounded-xl px-3 py-2 border transition-colors outline-none cursor-pointer ${
-                isDark ? 'bg-black/30 border-white/10 text-slate-200' : 'bg-slate-50 border-slate-300 text-slate-800'
+              onChange={(e) => { setSelectedGrade(e.target.value); setPage(1); }}
+              className={`w-full p-2.5 rounded-xl text-xs font-semibold border outline-none cursor-pointer transition-all ${
+                isDark ? 'bg-[#151D19] border-white/10 text-slate-100 hover:border-emerald-500/50' : 'bg-slate-50 border-slate-200 text-slate-800'
               }`}
             >
               <option value="">همه گریدها</option>
-              {summary.data?.filter_options?.grades?.map((g) => (
+              {(summary.data?.filter_options?.grades || []).map((g) => (
                 <option key={g} value={g}>{g || 'بدون گرید'}</option>
               ))}
             </select>
           </div>
 
-          {/* Buying Status Filter */}
-          <div>
-            <label className="block text-[11px] font-semibold text-slate-400 mb-1">وضعیت خرید در سال جاری:</label>
+          {/* Filter: Sales Line (لاین فروش) */}
+          <div className="space-y-1.5">
+            <label className={`text-[11px] font-bold ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+              لاین فروش:
+            </label>
             <select
-              value={buyingStatus}
-              onChange={(e) => { setBuyingStatus(e.target.value); setPage(1) }}
-              className={`w-full text-xs rounded-xl px-3 py-2 border transition-colors outline-none cursor-pointer ${
-                isDark ? 'bg-black/30 border-white/10 text-slate-200' : 'bg-slate-50 border-slate-300 text-slate-800'
+              value={selectedLine}
+              onChange={(e) => { setSelectedLine(e.target.value); setPage(1); }}
+              className={`w-full p-2.5 rounded-xl text-xs font-semibold border outline-none cursor-pointer transition-all ${
+                isDark ? 'bg-[#151D19] border-white/10 text-slate-100 hover:border-emerald-500/50' : 'bg-slate-50 border-slate-200 text-slate-800'
               }`}
             >
-              <option value="">همه (خریدار + بدون خرید)</option>
-              <option value="bought">فقط خریداران دارای فاکتور</option>
-              <option value="never_bought">فقط بدون خرید در دوره (فرصت راکد)</option>
+              <option value="">همه لاین‌ها</option>
+              {(summary.data?.filter_options?.sales_lines || []).map((l) => (
+                <option key={l} value={l}>{l}</option>
+              ))}
             </select>
           </div>
         </div>
-      </div>
 
-      {/* ── 5. Search Bar & Interactive Customer Table ── */}
-      <div className={`rounded-3xl p-5 sm:p-7 border transition-all ${
-        isDark ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]' : 'bg-white border-slate-200/90 text-slate-900 shadow-sm'
-      }`}>
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mb-4">
-          <div>
-            <h3 className="text-base font-bold flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#10B981]" />
-              <span>فهرست تفصیلی پایگاه داده مشتریان</span>
-            </h3>
-            <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-              جستجو در میان کدهای مشتری، نام‌ها، تلفن، موبایل، نشانی و شماره مسیرها
-            </p>
-          </div>
-
-          {/* Search Box */}
-          <div className="w-full sm:w-80 relative">
+        {/* Search Box */}
+        <div className="mt-4 pt-4 border-t border-white/[0.06]">
+          <div className="relative">
             <input
               type="text"
-              placeholder="جستجوی نام، کد مشتری، تلفن، آدرس..."
+              placeholder="جستجوی پیشرفته بر اساس نام مشتری، کد مشتری، شماره تلفن، موبایل، مسیر یا آدرس..."
               value={searchQuery}
-              onChange={(e) => { setSearchQuery(e.target.value); setPage(1) }}
-              className={`w-full text-xs rounded-xl pl-8 pr-9 py-2.5 border transition-all outline-none ${
-                isDark ? 'bg-black/40 border-white/10 text-slate-100 focus:border-emerald-500/50' : 'bg-slate-50 border-slate-300 text-slate-900 focus:border-emerald-500'
+              onChange={(e) => { setSearchQuery(e.target.value); setPage(1); }}
+              className={`w-full pr-10 pl-4 py-3 rounded-2xl text-xs font-medium border outline-none transition-all ${
+                isDark
+                  ? 'bg-[#121A16] border-white/10 text-slate-100 placeholder-slate-500 focus:border-emerald-500/60'
+                  : 'bg-slate-50 border-slate-200 text-slate-900 placeholder-slate-400 focus:border-emerald-600'
               }`}
             />
-            <Search size={15} className="absolute right-3 top-3 text-slate-400" />
+            <Search className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             {searchQuery && (
               <button
-                type="button"
-                onClick={() => { setSearchQuery(''); setPage(1) }}
-                className="absolute left-2.5 top-2.5 text-xs text-slate-400 hover:text-white"
+                onClick={() => setSearchQuery('')}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-slate-200"
               >
-                ✕
+                پاک کردن
               </button>
             )}
           </div>
         </div>
+      </div>
 
-        {/* Table Container */}
+      {/* ── 5. Detailed Searchable & Sortable Table ── */}
+      <div className={`rounded-3xl border overflow-hidden transition-all ${
+        isDark ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-sm' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
+      }`}>
+        <div className="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/[0.06]">
+          <div>
+            <h2 className="text-base font-extrabold tracking-tight flex items-center gap-2">
+              <span>فهرست جامع مشتریان</span>
+              <span className={`text-xs px-2.5 py-0.5 rounded-full font-sans font-bold border ${
+                isDark ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400' : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+              }`}>
+                {fa(list.data?.total_count || 0)} مورد یافته‌شده
+              </span>
+            </h2>
+            <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+              صفحه {fa(list.data?.page || 1)} از {fa(list.data?.total_pages || 1)} (نمایش ۴۰ ردیف در هر صفحه)
+            </p>
+          </div>
+
+          {/* Quick Pagination Top Controls */}
+          {list.data?.total_pages > 1 && (
+            <div className="flex items-center gap-2 self-start sm:self-auto">
+              <button
+                disabled={page <= 1}
+                onClick={() => setPage(p => Math.max(1, p - 1))}
+                className={`p-2 rounded-xl border text-xs font-bold transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed ${
+                  isDark ? 'bg-white/[0.03] border-white/10 text-slate-200 hover:bg-white/[0.08]' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                }`}
+              >
+                <ChevronRight size={16} />
+              </button>
+              <span className="text-xs font-sans font-bold px-2">{fa(page)} / {fa(list.data.total_pages)}</span>
+              <button
+                disabled={page >= list.data?.total_pages}
+                onClick={() => setPage(p => p + 1)}
+                className={`p-2 rounded-xl border text-xs font-bold transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed ${
+                  isDark ? 'bg-white/[0.03] border-white/10 text-slate-200 hover:bg-white/[0.08]' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                }`}
+              >
+                <ChevronLeft size={16} />
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* Table Body */}
         <Status state={list}>{(data) => {
           const items = data.items || []
-          const totalCount = data.total_count || 0
-          const totalPages = data.total_pages || 1
+          if (!items.length) {
+            return (
+              <div className="p-12 text-center text-slate-400 text-sm">
+                موردی مطابق با فیلترهای انتخابی یافت نشد.
+              </div>
+            )
+          }
 
           return (
-            <div className="space-y-4">
-              <div className="w-full overflow-x-auto exec-hover-scrollbar rounded-2xl border border-white/[0.06]">
-                <table className="w-full text-right text-xs">
-                  <thead>
-                    <tr className={`border-b ${isDark ? 'bg-white/[0.02] border-white/10 text-slate-400' : 'bg-slate-100 border-slate-200 text-slate-600'}`}>
-                      <th className="py-3 px-3.5 font-bold cursor-pointer" onClick={() => handleSort('code')}>
-                        <div className="flex items-center gap-1">
-                          <span>کد مشتری</span>
-                          <ArrowUpDown size={12} />
-                        </div>
-                      </th>
-                      <th className="py-3 px-3.5 font-bold cursor-pointer" onClick={() => handleSort('name')}>
-                        <div className="flex items-center gap-1">
-                          <span>نام مشتری</span>
-                          <ArrowUpDown size={12} />
-                        </div>
-                      </th>
-                      <th className="py-3 px-3.5 font-bold cursor-pointer" onClick={() => handleSort('branch')}>
-                        <div className="flex items-center gap-1">
-                          <span>شعبه</span>
-                          <ArrowUpDown size={12} />
-                        </div>
-                      </th>
-                      <th className="py-3 px-3.5 font-bold">لاین فروش</th>
-                      <th className="py-3 px-3.5 font-bold cursor-pointer" onClick={() => handleSort('status')}>
-                        <div className="flex items-center gap-1">
-                          <span>وضعیت</span>
-                          <ArrowUpDown size={12} />
-                        </div>
-                      </th>
-                      <th className="py-3 px-3.5 font-bold cursor-pointer" onClick={() => handleSort('grade')}>
-                        <div className="flex items-center gap-1">
-                          <span>گرید</span>
-                          <ArrowUpDown size={12} />
-                        </div>
-                      </th>
-                      <th className="py-3 px-3.5 font-bold">صنف</th>
-                      <th className="py-3 px-3.5 font-bold cursor-pointer" onClick={() => handleSort('sales')}>
-                        <div className="flex items-center gap-1 text-emerald-400">
-                          <span>فروش سال جاری (ریال)</span>
-                          <ArrowUpDown size={12} />
-                        </div>
-                      </th>
-                      <th className="py-3 px-3.5 font-bold cursor-pointer" onClick={() => handleSort('invoices')}>
-                        <div className="flex items-center gap-1">
-                          <span>فاکتورها</span>
-                          <ArrowUpDown size={12} />
-                        </div>
-                      </th>
-                      <th className="py-3 px-3.5 font-bold">تماس / مسیر</th>
-                      <th className="py-3 px-3.5 font-bold text-center">عملیات</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-white/[0.04]">
-                    {items.length === 0 ? (
-                      <tr>
-                        <td colSpan={11} className="py-8 text-center text-slate-400">
-                          مشتری با این مشخصات یافت نشد.
+            <div className="overflow-x-auto">
+              <table className="w-full text-right text-xs">
+                <thead>
+                  <tr className={`border-b text-[11px] font-bold ${
+                    isDark ? 'bg-white/[0.02] border-white/[0.06] text-slate-400' : 'bg-slate-50/80 border-slate-100 text-slate-600'
+                  }`}>
+                    <th className="py-3.5 px-4 cursor-pointer hover:text-emerald-400" onClick={() => handleSort('code')}>
+                      <div className="flex items-center gap-1">
+                        <span>کد مشتری</span>
+                        <ArrowUpDown size={11} />
+                      </div>
+                    </th>
+                    <th className="py-3.5 px-4 cursor-pointer hover:text-emerald-400" onClick={() => handleSort('name')}>
+                      <div className="flex items-center gap-1">
+                        <span>نام مشتری</span>
+                        <ArrowUpDown size={11} />
+                      </div>
+                    </th>
+                    <th className="py-3.5 px-4 cursor-pointer hover:text-emerald-400" onClick={() => handleSort('status')}>
+                      <div className="flex items-center gap-1">
+                        <span>وضعیت دیتابیس</span>
+                        <ArrowUpDown size={11} />
+                      </div>
+                    </th>
+                    <th className="py-3.5 px-4 cursor-pointer hover:text-emerald-400" onClick={() => handleSort('branch')}>
+                      <div className="flex items-center gap-1">
+                        <span>مرکز فروش (شعبه)</span>
+                        <ArrowUpDown size={11} />
+                      </div>
+                    </th>
+                    <th className="py-3.5 px-4">لاین فروش</th>
+                    <th className="py-3.5 px-4 cursor-pointer hover:text-emerald-400" onClick={() => handleSort('grade')}>
+                      <div className="flex items-center gap-1">
+                        <span>گرید</span>
+                        <ArrowUpDown size={11} />
+                      </div>
+                    </th>
+                    <th className="py-3.5 px-4">صنف</th>
+                    <th className="py-3.5 px-4">تماس</th>
+                    <th className="py-3.5 px-4 text-left cursor-pointer hover:text-emerald-400" onClick={() => handleSort('sales')}>
+                      <div className="flex items-center justify-end gap-1">
+                        <span>فروش ماه جاری</span>
+                        <ArrowUpDown size={11} />
+                      </div>
+                    </th>
+                    <th className="py-3.5 px-4 text-center">وضعیت خرید</th>
+                    <th className="py-3.5 px-4 text-center">اقدام</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/[0.04]">
+                  {items.map((row) => {
+                    const statusColor = STATUS_COLORS[row.status] || '#64748B'
+                    const gradeColor = GRADE_COLORS[row.grade] || '#64748B'
+
+                    return (
+                      <tr
+                        key={row.customer_code}
+                        className={`transition-colors ${
+                          isDark ? 'hover:bg-white/[0.02]' : 'hover:bg-slate-50/80'
+                        }`}
+                      >
+                        {/* Code */}
+                        <td className="py-3.5 px-4 font-sans font-bold text-slate-300">
+                          {row.customer_code}
+                        </td>
+
+                        {/* Name & Route */}
+                        <td className="py-3.5 px-4">
+                          <div className="font-bold text-slate-100">{row.customer_name}</div>
+                          <div className={`text-[10px] mt-0.5 line-clamp-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                            {row.address || (row.route_no ? `مسیر: ${row.route_no}` : '—')}
+                          </div>
+                        </td>
+
+                        {/* Status Badge */}
+                        <td className="py-3.5 px-4">
+                          <span
+                            className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border"
+                            style={{
+                              backgroundColor: `${statusColor}15`,
+                              borderColor: `${statusColor}30`,
+                              color: statusColor
+                            }}
+                          >
+                            <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: statusColor }} />
+                            {row.status || 'نامشخص'}
+                          </span>
+                        </td>
+
+                        {/* Branch */}
+                        <td className="py-3.5 px-4 font-medium text-slate-300">
+                          {row.branch || '—'}
+                        </td>
+
+                        {/* Line */}
+                        <td className="py-3.5 px-4 text-[11px] text-slate-400">
+                          {row.sales_line || '—'}
+                        </td>
+
+                        {/* Grade */}
+                        <td className="py-3.5 px-4">
+                          {row.grade ? (
+                            <span
+                              className="font-sans font-extrabold px-2 py-0.5 rounded text-[10px] border"
+                              style={{
+                                backgroundColor: `${gradeColor}15`,
+                                borderColor: `${gradeColor}30`,
+                                color: gradeColor
+                              }}
+                            >
+                              {row.grade}
+                            </span>
+                          ) : (
+                            <span className="text-slate-500 text-[10px]">—</span>
+                          )}
+                        </td>
+
+                        {/* Guild */}
+                        <td className="py-3.5 px-4 text-slate-400 text-[11px]">
+                          {row.guild || '—'}
+                        </td>
+
+                        {/* Contact */}
+                        <td className="py-3.5 px-4 text-slate-400 font-sans text-[11px]">
+                          {row.mobile || row.phone || '—'}
+                        </td>
+
+                        {/* Month Sales */}
+                        <td className="py-3.5 px-4 text-left font-sans tabular-nums font-bold">
+                          {row.month_sales_rial > 0 ? (
+                            <span className="text-emerald-400">{rial(row.month_sales_rial)}</span>
+                          ) : (
+                            <span className="text-slate-500">—</span>
+                          )}
+                        </td>
+
+                        {/* Purchase Status Tag */}
+                        <td className="py-3.5 px-4 text-center">
+                          {row.is_added ? (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-cyan-500/15 border border-cyan-500/30 text-cyan-400">
+                              اضافه شده جدید
+                            </span>
+                          ) : row.is_churned ? (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 border border-rose-500/30 text-rose-400">
+                              غیرفعال‌شده (ریزش)
+                            </span>
+                          ) : row.bought_in_month ? (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 border border-emerald-500/30 text-emerald-400">
+                              خریدار فعال
+                            </span>
+                          ) : row.status === 'فعال' ? (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 border border-amber-500/20 text-amber-400">
+                              فعال بدون خرید (راکد)
+                            </span>
+                          ) : (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-500/10 border border-slate-500/20 text-slate-400">
+                              بدون خرید
+                            </span>
+                          )}
+                        </td>
+
+                        {/* Action: Profile Button */}
+                        <td className="py-3.5 px-4 text-center">
+                          {openCustomer && (
+                            <button
+                              onClick={() => openCustomer(row.customer_code)}
+                              className={`p-1.5 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
+                                isDark
+                                  ? 'bg-white/[0.04] border-white/10 text-emerald-400 hover:bg-emerald-500/15 hover:border-emerald-500/30'
+                                  : 'bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100'
+                              }`}
+                              title="مشاهده پروفایل مشتری"
+                            >
+                              <ExternalLink size={13} />
+                            </button>
+                          )}
                         </td>
                       </tr>
-                    ) : (
-                      items.map((row) => {
-                        const statusColor = STATUS_COLORS[row.status] || '#64748B'
-                        return (
-                          <tr
-                            key={row.customer_code}
-                            className={`transition-colors ${
-                              isDark ? 'hover:bg-white/[0.02]' : 'hover:bg-slate-50'
-                            }`}
-                          >
-                            <td className="py-3 px-3.5 font-mono font-bold text-slate-300">
-                              {row.customer_code}
-                            </td>
-                            <td className="py-3 px-3.5 font-bold max-w-[220px] truncate" title={row.customer_name}>
-                              <div className="flex items-center gap-1.5">
-                                <span className="truncate">{row.customer_name}</span>
-                              </div>
-                            </td>
-                            <td className="py-3 px-3.5 text-slate-300 whitespace-nowrap">
-                              {row.branch || '—'}
-                            </td>
-                            <td className="py-3 px-3.5 text-slate-400 text-[11px] whitespace-nowrap">
-                              {row.sales_line || '—'}
-                            </td>
-                            <td className="py-3 px-3.5 whitespace-nowrap">
-                              <span
-                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border"
-                                style={{
-                                  backgroundColor: `${statusColor}15`,
-                                  borderColor: `${statusColor}30`,
-                                  color: statusColor
-                                }}
-                              >
-                                {row.status || 'نامشخص'}
-                              </span>
-                            </td>
-                            <td className="py-3 px-3.5 font-sans font-bold whitespace-nowrap">
-                              <span
-                                className="inline-block px-1.5 py-0.5 rounded text-[10px]"
-                                style={{
-                                  backgroundColor: `${GRADE_COLORS[row.grade] || '#64748B'}20`,
-                                  color: GRADE_COLORS[row.grade] || '#94A3B8'
-                                }}
-                              >
-                                {row.grade || '—'}
-                              </span>
-                            </td>
-                            <td className="py-3 px-3.5 text-slate-300 text-[11px] whitespace-nowrap">
-                              {row.guild || '—'}
-                            </td>
-                            <td className="py-3 px-3.5 font-sans font-bold tabular-nums whitespace-nowrap">
-                              {row.sales_rial > 0 ? (
-                                <span className="text-emerald-400">{fa(row.sales_rial)}</span>
-                              ) : (
-                                <span className="text-slate-500 font-normal">فاقد خرید</span>
-                              )}
-                            </td>
-                            <td className="py-3 px-3.5 font-sans text-center whitespace-nowrap">
-                              {row.invoice_count > 0 ? (
-                                <span className="text-cyan-400 font-bold">{fa(row.invoice_count)}</span>
-                              ) : (
-                                <span className="text-slate-500">۰</span>
-                              )}
-                            </td>
-                            <td className="py-3 px-3.5 text-[11px] text-slate-400 whitespace-nowrap">
-                              <div className="flex flex-col gap-0.5">
-                                {(row.mobile || row.phone) && (
-                                  <span className="font-mono text-slate-300 flex items-center gap-1" dir="ltr">
-                                    <Phone size={10} className="text-slate-500" />
-                                    {row.mobile || row.phone}
-                                  </span>
-                                )}
-                                {row.route_no && (
-                                  <span className="text-[10px] text-slate-500">مسیر: {row.route_no}</span>
-                                )}
-                              </div>
-                            </td>
-                            <td className="py-3 px-3.5 text-center whitespace-nowrap">
-                              <button
-                                type="button"
-                                onClick={() => openCustomer?.(row.customer_code)}
-                                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer border ${
-                                  isDark
-                                    ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/20'
-                                    : 'bg-emerald-50 border-emerald-200 text-emerald-800 hover:bg-emerald-100'
-                                }`}
-                              >
-                                <span>پروفایل</span>
-                                <ExternalLink size={12} />
-                              </button>
-                            </td>
-                          </tr>
-                        )
-                      })
-                    )}
-                  </tbody>
-                </table>
-              </div>
-
-              {/* Pagination Controls */}
-              <div className="flex items-center justify-between flex-wrap gap-3 pt-2 text-xs">
-                <span className={isDark ? 'text-slate-400' : 'text-slate-600'}>
-                  نمایش ردیف‌های {fa((page - 1) * 40 + 1)} تا {fa(Math.min(page * 40, totalCount))} از مجموع <b className="font-sans text-emerald-400">{fa(totalCount)}</b> مشتری
-                </span>
-
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={page <= 1}
-                    onClick={() => setPage(p => Math.max(1, p - 1))}
-                    className={`px-3 py-1.5 rounded-xl border flex items-center gap-1 font-semibold transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
-                      isDark ? 'bg-white/[0.04] border-white/10 text-slate-200 hover:bg-white/[0.08]' : 'bg-slate-100 border-slate-200 text-slate-800 hover:bg-slate-200'
-                    }`}
-                  >
-                    <ChevronRight size={14} />
-                    <span>قبلی</span>
-                  </button>
-
-                  <span className="font-sans font-bold px-2">
-                    {fa(page)} / {fa(totalPages)}
-                  </span>
-
-                  <button
-                    type="button"
-                    disabled={page >= totalPages}
-                    onClick={() => setPage(p => Math.min(totalPages, p + 1))}
-                    className={`px-3 py-1.5 rounded-xl border flex items-center gap-1 font-semibold transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
-                      isDark ? 'bg-white/[0.04] border-white/10 text-slate-200 hover:bg-white/[0.08]' : 'bg-slate-100 border-slate-200 text-slate-800 hover:bg-slate-200'
-                    }`}
-                  >
-                    <span>بعدی</span>
-                    <ChevronLeft size={14} />
-                  </button>
-                </div>
-              </div>
+                    )
+                  })}
+                </tbody>
+              </table>
             </div>
           )
         }}</Status>
+
+        {/* ── 6. Bottom Pagination Bar ── */}
+        {list.data?.total_pages > 1 && (
+          <div className="p-4 sm:p-5 border-t border-white/[0.06] flex items-center justify-between text-xs">
+            <span className={isDark ? 'text-slate-400' : 'text-slate-600'}>
+              نمایش ردیف {fa((page - 1) * 40 + 1)} تا {fa(Math.min(page * 40, list.data.total_count))} از مجموع {fa(list.data.total_count)} مشتری
+            </span>
+
+            <div className="flex items-center gap-1.5">
+              <button
+                disabled={page <= 1}
+                onClick={() => setPage(1)}
+                className={`px-3 py-1.5 rounded-xl border font-bold transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed ${
+                  isDark ? 'bg-white/[0.03] border-white/10 text-slate-300 hover:bg-white/[0.08]' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                }`}
+              >
+                اولین
+              </button>
+              <button
+                disabled={page <= 1}
+                onClick={() => setPage(p => Math.max(1, p - 1))}
+                className={`px-3 py-1.5 rounded-xl border font-bold transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed ${
+                  isDark ? 'bg-white/[0.03] border-white/10 text-slate-300 hover:bg-white/[0.08]' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                }`}
+              >
+                قبلی
+              </button>
+              <span className="font-sans font-bold px-3 text-slate-200">{fa(page)} / {fa(list.data.total_pages)}</span>
+              <button
+                disabled={page >= list.data.total_pages}
+                onClick={() => setPage(p => p + 1)}
+                className={`px-3 py-1.5 rounded-xl border font-bold transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed ${
+                  isDark ? 'bg-white/[0.03] border-white/10 text-slate-300 hover:bg-white/[0.08]' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                }`}
+              >
+                بعدی
+              </button>
+              <button
+                disabled={page >= list.data.total_pages}
+                onClick={() => setPage(list.data.total_pages)}
+                className={`px-3 py-1.5 rounded-xl border font-bold transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed ${
+                  isDark ? 'bg-white/[0.03] border-white/10 text-slate-300 hover:bg-white/[0.08]' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                }`}
+              >
+                آخرین
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   )

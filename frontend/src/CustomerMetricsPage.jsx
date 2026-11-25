@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   ChevronDown,
   Clock,
+  Database,
   Layers,
   MapPin,
   Package,
@@ -153,8 +154,9 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
   }, [data, geoMode, selectedMetric])
 
   // Active / Total customer base ratio
-  const activationPct = metrics.total_customers && metrics.active_customers
-    ? Math.round((metrics.active_customers / metrics.total_customers) * 100)
+  const activeBase = metrics.db_active_customers || metrics.total_customers || 1
+  const activationPct = metrics.active_customers
+    ? Math.round((metrics.active_customers / activeBase) * 100)
     : 0
 
   // New customers share
@@ -343,7 +345,8 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
           </span>
         </div>
         <div className="flex items-center gap-4 text-xs tabular-nums flex-wrap">
-          <span>کل پایگاه: <b className={isDark ? 'text-slate-100' : 'text-slate-900'}>{fa(metrics.total_customers || 0)}</b> مشتری</span>
+          <span>کل پایگاه داده: <b className={isDark ? 'text-slate-100' : 'text-slate-900'}>{fa(metrics.db_total_customers || metrics.total_customers || 0)}</b> مشتری ({fa(metrics.db_active_customers || 0)} فعال)</span>
+          <span>خریداران دوره: <b className={isDark ? 'text-slate-100' : 'text-slate-900'}>{fa(metrics.total_customers || 0)}</b> مشتری</span>
           <span>کل فاکتورها: <b className={isDark ? 'text-slate-100' : 'text-slate-900'}>{fa(metrics.total_invoices || 0)}</b> فقره</span>
           <span>حجم کل: <b className={isDark ? 'text-slate-100' : 'text-slate-900'}>{fa(Math.round(metrics.total_qty || 0))}</b> کارتن</span>
           <span>فروش ناخالص: <b className={isDark ? 'text-emerald-400' : 'text-emerald-700'}>{billions(metrics.total_rial || 0)}</b> م.ر</span>
@@ -366,8 +369,47 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
           </span>
         </div>
 
-        {/* 4 Balanced Bento KPI Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* 5 Balanced Bento KPI Cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
+          {/* Card 0: Master Database Customers */}
+          <motion.div whileHover={{ y: -2 }} className={`rounded-2xl p-4 sm:p-5 flex flex-col justify-between transition-all ${glassCard}`}>
+            <div>
+              <div className="flex items-center justify-between mb-3">
+                <span className={`text-xs font-bold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>پایگاه داده مشتریان</span>
+                <div className="w-9 h-9 rounded-xl bg-blue-500/15 text-blue-400 flex items-center justify-center shrink-0">
+                  <Database className="w-5 h-5" />
+                </div>
+              </div>
+              <div className="text-2xl sm:text-3xl font-black text-blue-400 tabular-nums tracking-tight">
+                {fa(metrics.db_total_customers || metrics.total_customers || 0)}
+              </div>
+              <p className={`text-xs mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                تعداد کل مشتریان در پایگاه داده
+              </p>
+            </div>
+            <div className={`mt-4 pt-3 border-t space-y-1.5 text-xs ${
+              isDark ? 'border-white/5' : 'border-slate-100'
+            }`}>
+              <div className="flex items-center justify-between">
+                <span className={`flex items-center gap-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                  کل فعال در دیتابیس:
+                </span>
+                <span className="font-extrabold tabular-nums text-emerald-400">
+                  {fa(metrics.db_active_customers || 0)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className={`flex items-center gap-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                  <span className="w-1.5 h-1.5 rounded-full bg-rose-400" />
+                  کل غیرفعال در دیتابیس:
+                </span>
+                <span className="font-extrabold tabular-nums text-rose-400">
+                  {fa((metrics.db_inactive_customers || 0) + (metrics.db_temp_customers || 0))}
+                </span>
+              </div>
+            </div>
+          </motion.div>
           {/* Card 1: Active Customers */}
           <motion.div whileHover={{ y: -2 }} className={`rounded-2xl p-4 sm:p-5 flex flex-col justify-between transition-all ${glassCard}`}>
             <div>

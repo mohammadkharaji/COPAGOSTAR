@@ -74,6 +74,32 @@ def customer_metrics(request: Request, core: str = DEFAULT_CORE, target_month: s
         ).fetchone()
         total_customers = total_cust_row[0] if total_cust_row and total_cust_row[0] else 0
 
+        # Master customer database stats (from dim_customer)
+        has_dim_cust = con.execute("SELECT 1 FROM information_schema.tables WHERE table_name='dim_customer'").fetchone()
+        db_total_customers = 0
+        db_active_customers = 0
+        db_inactive_customers = 0
+        db_temp_customers = 0
+        db_editing_customers = 0
+        if has_dim_cust:
+            dim_c_where = "1=1"
+            dim_c_params = []
+            if branch:
+                dim_c_where += " AND branch = ?"
+                dim_c_params.append(branch)
+            dc_row = con.execute(f"""
+                SELECT
+                    COUNT(*),
+                    COUNT(CASE WHEN status = 'فعال' THEN 1 END),
+                    COUNT(CASE WHEN status IN ('غیرفعال', 'غيرفعال') THEN 1 END),
+                    COUNT(CASE WHEN status = 'ثبت موقت' THEN 1 END),
+                    COUNT(CASE WHEN status LIKE '%ویرایش%' OR status LIKE '%ويرايش%' THEN 1 END)
+                FROM dim_customer
+                WHERE {dim_c_where}
+            """, dim_c_params).fetchone()
+            if dc_row:
+                db_total_customers, db_active_customers, db_inactive_customers, db_temp_customers, db_editing_customers = dc_row
+
         # 1. Target month customer set and stats
         curr_cust_rows = con.execute(
             f"""SELECT customer_code,
@@ -513,6 +539,11 @@ def customer_metrics(request: Request, core: str = DEFAULT_CORE, target_month: s
             "available_branches": available_branches,
             "metrics": {
                 "total_customers": total_customers,
+                "db_total_customers": db_total_customers or total_customers,
+                "db_active_customers": db_active_customers,
+                "db_inactive_customers": db_inactive_customers,
+                "db_temp_customers": db_temp_customers,
+                "db_editing_customers": db_editing_customers,
                 "active_customers": active_customers,
                 "prev_active_customers": prev_active_customers,
                 "new_customers": new_customers,

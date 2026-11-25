@@ -973,10 +973,20 @@ def customer_profile(code: str, request: Request, core: str = DEFAULT_CORE):
     }
 
 
+def _format_month_label(ym: str | None) -> str:
+    if ym and len(ym) == 6 and ym.isdigit():
+        m_idx = int(ym[4:6]) - 1
+        y = ym[:4]
+        if 0 <= m_idx < len(JALALI_MONTHS):
+            return f"{JALALI_MONTHS[m_idx]} {y}"
+    return ym or ""
+
+
 @app.get("/api/customer_status/summary")
 def customer_status_summary(
     request: Request,
     core: str = DEFAULT_CORE,
+    month: str | None = None,
     branch: str | None = None,
     status: str | None = None,
     grade: str | None = None,
@@ -991,6 +1001,17 @@ def customer_status_summary(
         if not has_table:
             return {"available": False, "reason": "جدول اطلاعات مشتریان هنوز بارگذاری نشده است."}
 
+        # Available months from fact_sales
+        months_rows = con.execute(
+            f"SELECT DISTINCT year_month FROM fact_sales WHERE core=? AND year_month IS NOT NULL{scope} ORDER BY year_month ASC",
+            [name, *sargs]
+        ).fetchall()
+        all_months = [r[0] for r in months_rows if r[0]]
+
+        target_month = month if (month and month in all_months) else (all_months[-1] if all_months else None)
+        earlier = [m for m in all_months if m < target_month] if target_month else []
+        prev_month = earlier[-1] if earlier else None
+
         where = ["1=1"]
         params = [name, *sargs]
         dim_params = []
@@ -1008,16 +1029,31 @@ def customer_status_summary(
             where.append("d.sales_line LIKE ?")
             dim_params.append(f"%{sales_line}%")
         if buying_status == "bought":
-            where.append("s.customer_code IS NOT NULL")
+            where.append("s.bought_in_month IS TRUE")
+        elif buying_status == "added":
+            where.append(f"s.first_month = '{target_month}'")
+        elif buying_status == "churned":
+            where.append("s.bought_in_prev IS TRUE AND COALESCE(s.bought_in_month, false) IS FALSE")
         elif buying_status == "never_bought":
             where.append("s.customer_code IS NULL")
+        elif buying_status == "dormant_active":
+            where.append("d.status = 'فعال' AND COALESCE(s.bought_in_month, false) IS FALSE")
 
         where_sql = " AND ".join(where)
 
         sales_cte = f"""
             WITH sales_summary AS (
-                SELECT customer_code, SUM(rial_vat) as total_sales, COUNT(DISTINCT invoice_code) as invoices
-                FROM fact_sales WHERE core=? AND {SALES_ONLY}{scope} GROUP BY customer_code
+                SELECT customer_code,
+                       SUM(CASE WHEN year_month = '{target_month}' THEN rial_vat ELSE 0 END) as month_sales,
+                       COUNT(DISTINCT CASE WHEN year_month = '{target_month}' THEN invoice_code ELSE NULL END) as month_invoices,
+                       SUM(rial_vat) as total_sales,
+                       COUNT(DISTINCT invoice_code) as total_invoices,
+                       MIN(year_month) as first_month,
+                       MAX(year_month) as last_month,
+                       BOOL_OR(year_month = '{target_month}') as bought_in_month,
+                       BOOL_OR(year_month = '{prev_month or ''}') as bought_in_prev
+                FROM fact_sales WHERE core=? AND {SALES_ONLY}{scope}
+                GROUP BY customer_code
             )
         """
 
@@ -1026,19 +1062,32 @@ def customer_status_summary(
             SELECT
                 COUNT(*) as total_customers,
                 COUNT(CASE WHEN d.status = 'فعال' THEN 1 END) as active_db,
-                COUNT(CASE WHEN d.status IN ('غیرفعال', 'غيرفعال') THEN 1 END) as inactive_db,
                 COUNT(CASE WHEN d.status = 'ثبت موقت' THEN 1 END) as temp_registered,
-                COUNT(CASE WHEN s.customer_code IS NOT NULL THEN 1 END) as buying_customers,
-                COUNT(CASE WHEN d.status = 'فعال' AND s.customer_code IS NULL THEN 1 END) as dormant_active,
-                COALESCE(SUM(s.total_sales), 0) as total_sales,
-                COALESCE(SUM(s.invoices), 0) as total_invoices
+                COUNT(CASE WHEN d.status LIKE '%ویرایش%' OR d.status LIKE '%ويرايش%' THEN 1 END) as editing_db,
+                COUNT(CASE WHEN d.status IN ('غیرفعال', 'غيرفعال') THEN 1 END) as inactive_db,
+                COUNT(CASE WHEN s.bought_in_month THEN 1 END) as buyers_month,
+                COUNT(CASE WHEN s.first_month = '{target_month}' THEN 1 END) as added_month,
+                COUNT(CASE WHEN s.bought_in_prev AND NOT COALESCE(s.bought_in_month, false) THEN 1 END) as churned_month,
+                COUNT(CASE WHEN d.status = 'فعال' AND NOT COALESCE(s.bought_in_month, false) THEN 1 END) as dormant_active,
+                COUNT(CASE WHEN s.customer_code IS NOT NULL THEN 1 END) as total_buyers_all_time,
+                COALESCE(SUM(s.month_sales), 0) as month_sales,
+                COALESCE(SUM(s.month_invoices), 0) as month_invoices,
+                COALESCE(SUM(s.total_sales), 0) as total_sales_all_time
             FROM dim_customer d
             LEFT JOIN sales_summary s ON d.customer_code = s.customer_code
             WHERE {where_sql}
         """, [*params, *dim_params]).fetchone()
 
-        tot, act, inact, temp, buy, dorm, sales_r, invs = kpi_row
-        coverage = (buy / act) if act else 0.0
+        (tot, act, temp, edit, inact, buy_m, add_m, churn_m, dorm_act, buy_all,
+         sales_m, invs_m, sales_all) = kpi_row
+
+        active_pct = (act / tot * 100.0) if tot else 0.0
+        temp_pct = (temp / tot * 100.0) if tot else 0.0
+        editing_pct = (edit / tot * 100.0) if tot else 0.0
+        inactive_pct = (inact / tot * 100.0) if tot else 0.0
+        coverage_pct = (buy_m / act * 100.0) if act else 0.0
+        added_pct = (add_m / buy_m * 100.0) if buy_m else 0.0
+        churn_pct = (churn_m / (churn_m + buy_m) * 100.0) if (churn_m + buy_m) else 0.0
 
         by_status = con.execute(f"""
             SELECT d.status, COUNT(*) as cnt
@@ -1053,8 +1102,12 @@ def customer_status_summary(
                 d.branch,
                 COUNT(*) as total_customers,
                 COUNT(CASE WHEN d.status = 'فعال' THEN 1 END) as active_customers,
-                COUNT(CASE WHEN s.customer_code IS NOT NULL THEN 1 END) as buying_customers,
-                COALESCE(SUM(s.total_sales), 0) as branch_sales
+                COUNT(CASE WHEN d.status = 'ثبت موقت' THEN 1 END) as temp_customers,
+                COUNT(CASE WHEN d.status IN ('غیرفعال', 'غيرفعال') THEN 1 END) as inactive_customers,
+                COUNT(CASE WHEN s.bought_in_month THEN 1 END) as buying_customers,
+                COUNT(CASE WHEN s.first_month = '{target_month}' THEN 1 END) as added_customers,
+                COUNT(CASE WHEN s.bought_in_prev AND NOT COALESCE(s.bought_in_month, false) THEN 1 END) as churned_customers,
+                COALESCE(SUM(s.month_sales), 0) as branch_sales
             FROM dim_customer d
             LEFT JOIN sales_summary s ON d.customer_code = s.customer_code
             WHERE d.branch IS NOT NULL AND d.branch != ''
@@ -1066,7 +1119,7 @@ def customer_status_summary(
             SELECT
                 COALESCE(NULLIF(d.grade, ''), 'بدون گرید') as gr,
                 COUNT(*) as total_customers,
-                COUNT(CASE WHEN s.customer_code IS NOT NULL THEN 1 END) as buying_customers
+                COUNT(CASE WHEN s.bought_in_month THEN 1 END) as buying_customers
             FROM dim_customer d
             LEFT JOIN sales_summary s ON d.customer_code = s.customer_code
             GROUP BY 1 ORDER BY 2 DESC
@@ -1077,7 +1130,7 @@ def customer_status_summary(
             SELECT
                 d.sales_line,
                 COUNT(*) as total_customers,
-                COUNT(CASE WHEN s.customer_code IS NOT NULL THEN 1 END) as buying_customers
+                COUNT(CASE WHEN s.bought_in_month THEN 1 END) as buying_customers
             FROM dim_customer d
             LEFT JOIN sales_summary s ON d.customer_code = s.customer_code
             WHERE d.sales_line IS NOT NULL AND d.sales_line != ''
@@ -1092,6 +1145,34 @@ def customer_status_summary(
             GROUP BY 1 ORDER BY 2 DESC LIMIT 10
         """).fetchall()
 
+        # Monthly flow
+        monthly_flow = []
+        for idx, m in enumerate(all_months):
+            p_m = all_months[idx - 1] if idx > 0 else None
+            m_row = con.execute(f"""
+                WITH s_sub AS (
+                    SELECT customer_code,
+                           MIN(year_month) as first_m,
+                           BOOL_OR(year_month = '{m}') as in_m,
+                           BOOL_OR(year_month = '{p_m or ''}') as in_prev
+                    FROM fact_sales WHERE core=? AND {SALES_ONLY}{scope}
+                    GROUP BY customer_code
+                )
+                SELECT
+                    COUNT(CASE WHEN in_m THEN 1 END) as buyers,
+                    COUNT(CASE WHEN first_m = '{m}' THEN 1 END) as added,
+                    COUNT(CASE WHEN in_prev AND NOT in_m THEN 1 END) as churned
+                FROM s_sub
+            """, [*params]).fetchone()
+            b_cnt, a_cnt, c_cnt = m_row or (0, 0, 0)
+            monthly_flow.append({
+                "month": m,
+                "label": _format_month_label(m),
+                "buyers": b_cnt,
+                "added": a_cnt,
+                "churned": c_cnt,
+            })
+
         branches = [r[0] for r in con.execute("SELECT DISTINCT branch FROM dim_customer WHERE branch IS NOT NULL AND branch != '' ORDER BY 1").fetchall()]
         statuses = [r[0] for r in con.execute("SELECT DISTINCT status FROM dim_customer WHERE status IS NOT NULL AND status != '' ORDER BY 1").fetchall()]
         grades = [r[0] for r in con.execute("SELECT DISTINCT grade FROM dim_customer WHERE grade IS NOT NULL AND grade != '' ORDER BY 1").fetchall()]
@@ -1102,25 +1183,56 @@ def customer_status_summary(
 
     return {
         "available": True,
+        "target_month": target_month,
+        "target_month_label": _format_month_label(target_month) if target_month else "",
+        "prev_month": prev_month,
+        "prev_month_label": _format_month_label(prev_month) if prev_month else "",
         "kpis": {
             "total_customers": tot,
             "active_db": act,
-            "inactive_db": inact,
             "temp_registered": temp,
-            "buying_customers": buy,
-            "dormant_active": dorm,
-            "coverage_pct": coverage,
-            "total_sales_rial": sales_r,
-            "total_invoices": invs,
+            "editing_db": edit,
+            "inactive_db": inact,
+            "active_pct": round(active_pct, 1),
+            "temp_pct": round(temp_pct, 1),
+            "editing_pct": round(editing_pct, 2),
+            "inactive_pct": round(inactive_pct, 1),
+            "buying_customers": buy_m,
+            "added_customers": add_m,
+            "churned_customers": churn_m,
+            "dormant_active": dorm_act,
+            "total_buyers_all_time": buy_all,
+            "coverage_pct": round(coverage_pct, 1),
+            "added_pct": round(added_pct, 1),
+            "churn_pct": round(churn_pct, 1),
+            "month_sales_rial": sales_m,
+            "month_invoices": invs_m,
+            "total_sales_rial": sales_all,
         },
         "breakdowns": {
-            "by_status": [{"status": s, "count": c} for s, c in by_status],
-            "by_branch": [{"branch": b, "total": t, "active": a, "buying": by, "coverage_pct": (by / a) if a else 0.0, "sales_rial": sr} for b, t, a, by, sr in by_branch],
-            "by_grade": [{"grade": g, "total": t, "buying": by, "coverage_pct": (by / t) if t else 0.0} for g, t, by in by_grade],
-            "by_sales_line": [{"line": l, "total": t, "buying": by, "coverage_pct": (by / t) if t else 0.0} for l, t, by in by_line],
+            "by_status": [{"status": s, "count": c, "pct": round(c / tot * 100.0, 1) if tot else 0.0} for s, c in by_status],
+            "by_branch": [
+                {
+                    "branch": b,
+                    "total": t,
+                    "active": a,
+                    "temp": tmp,
+                    "inactive": inact_c,
+                    "buying": by,
+                    "added": ad,
+                    "churned": ch,
+                    "coverage_pct": round((by / a * 100.0), 1) if a else 0.0,
+                    "sales_rial": sr
+                }
+                for b, t, a, tmp, inact_c, by, ad, ch, sr in by_branch
+            ],
+            "by_grade": [{"grade": g, "total": t, "buying": by, "coverage_pct": round((by / t * 100.0), 1) if t else 0.0} for g, t, by in by_grade],
+            "by_sales_line": [{"line": l, "total": t, "buying": by, "coverage_pct": round((by / t * 100.0), 1) if t else 0.0} for l, t, by in by_line],
             "by_guild": [{"guild": g, "count": c} for g, c in by_guild],
+            "monthly_flow": monthly_flow,
         },
         "filter_options": {
+            "months": [{"value": m, "label": _format_month_label(m)} for m in all_months],
             "branches": branches,
             "statuses": statuses,
             "grades": grades,
@@ -1133,6 +1245,7 @@ def customer_status_summary(
 def customer_status_list(
     request: Request,
     core: str = DEFAULT_CORE,
+    month: str | None = None,
     branch: str | None = None,
     status: str | None = None,
     grade: str | None = None,
@@ -1140,7 +1253,7 @@ def customer_status_list(
     buying_status: str | None = None,
     search: str | None = None,
     page: int = 1,
-    page_size: int = 50,
+    page_size: int = 40,
     sort_by: str = "sales",
     sort_dir: str = "desc",
 ):
@@ -1151,6 +1264,15 @@ def customer_status_list(
         has_table = con.execute("SELECT 1 FROM information_schema.tables WHERE table_name='dim_customer'").fetchone()
         if not has_table:
             return {"items": [], "total_count": 0, "page": page, "page_size": page_size, "total_pages": 0}
+
+        months_rows = con.execute(
+            f"SELECT DISTINCT year_month FROM fact_sales WHERE core=? AND year_month IS NOT NULL{scope} ORDER BY year_month ASC",
+            [name, *sargs]
+        ).fetchall()
+        all_months = [r[0] for r in months_rows if r[0]]
+        target_month = month if (month and month in all_months) else (all_months[-1] if all_months else None)
+        earlier = [m for m in all_months if m < target_month] if target_month else []
+        prev_month = earlier[-1] if earlier else None
 
         where = ["1=1"]
         params = [name, *sargs]
@@ -1169,9 +1291,16 @@ def customer_status_list(
             where.append("d.sales_line LIKE ?")
             dim_params.append(f"%{sales_line}%")
         if buying_status == "bought":
-            where.append("s.customer_code IS NOT NULL")
+            where.append("s.bought_in_month IS TRUE")
+        elif buying_status == "added":
+            where.append(f"s.first_month = '{target_month}'")
+        elif buying_status == "churned":
+            where.append("s.bought_in_prev IS TRUE AND COALESCE(s.bought_in_month, false) IS FALSE")
         elif buying_status == "never_bought":
             where.append("s.customer_code IS NULL")
+        elif buying_status == "dormant_active":
+            where.append("d.status = 'فعال' AND COALESCE(s.bought_in_month, false) IS FALSE")
+
         if search:
             search_pattern = f"%{search.strip()}%"
             where.append("(d.customer_name LIKE ? OR d.customer_code LIKE ? OR d.mobile LIKE ? OR d.phone LIKE ? OR d.address LIKE ? OR d.route_no LIKE ?)")
@@ -1181,8 +1310,18 @@ def customer_status_list(
 
         sales_cte = f"""
             WITH sales_summary AS (
-                SELECT customer_code, SUM(rial_vat) as total_sales, COUNT(DISTINCT invoice_code) as invoices, MAX(jdate_key) as last_jdate
-                FROM fact_sales WHERE core=? AND {SALES_ONLY}{scope} GROUP BY customer_code
+                SELECT customer_code,
+                       SUM(CASE WHEN year_month = '{target_month}' THEN rial_vat ELSE 0 END) as month_sales,
+                       COUNT(DISTINCT CASE WHEN year_month = '{target_month}' THEN invoice_code ELSE NULL END) as month_invoices,
+                       SUM(rial_vat) as total_sales,
+                       COUNT(DISTINCT invoice_code) as total_invoices,
+                       MIN(year_month) as first_month,
+                       MAX(year_month) as last_month,
+                       MAX(jdate_key) as last_jdate,
+                       BOOL_OR(year_month = '{target_month}') as bought_in_month,
+                       BOOL_OR(year_month = '{prev_month or ''}') as bought_in_prev
+                FROM fact_sales WHERE core=? AND {SALES_ONLY}{scope}
+                GROUP BY customer_code
             )
         """
 
@@ -1195,8 +1334,9 @@ def customer_status_list(
 
         order_dir = "DESC" if sort_dir.lower() == "desc" else "ASC"
         order_cols = {
-            "sales": "COALESCE(s.total_sales, 0)",
-            "invoices": "COALESCE(s.invoices, 0)",
+            "sales": "COALESCE(s.month_sales, 0)",
+            "total_sales": "COALESCE(s.total_sales, 0)",
+            "invoices": "COALESCE(s.month_invoices, 0)",
             "name": "d.customer_name",
             "code": "d.customer_code",
             "status": "d.status",
@@ -1204,7 +1344,7 @@ def customer_status_list(
             "branch": "d.branch",
             "last_purchase": "s.last_jdate",
         }
-        order_expr = f"{order_cols.get(sort_by, 'COALESCE(s.total_sales, 0)')} {order_dir}"
+        order_expr = f"{order_cols.get(sort_by, 'COALESCE(s.month_sales, 0)')} {order_dir}"
 
         offset = max(0, (page - 1) * page_size)
         rows = con.execute(f"""
@@ -1221,9 +1361,16 @@ def customer_status_list(
                 d.phone,
                 d.mobile,
                 d.address,
-                COALESCE(s.total_sales, 0) as sales_rial,
-                COALESCE(s.invoices, 0) as invoice_count,
-                s.last_jdate
+                COALESCE(s.month_sales, 0) as month_sales,
+                COALESCE(s.month_invoices, 0) as month_invoices,
+                COALESCE(s.total_sales, 0) as total_sales,
+                COALESCE(s.total_invoices, 0) as total_invoices,
+                s.first_month,
+                s.last_month,
+                s.last_jdate,
+                COALESCE(s.bought_in_month, false) as bought_m,
+                COALESCE(s.first_month = '{target_month}', false) as is_added,
+                COALESCE(s.bought_in_prev AND NOT COALESCE(s.bought_in_month, false), false) as is_churned
             FROM dim_customer d
             LEFT JOIN sales_summary s ON d.customer_code = s.customer_code
             WHERE {where_sql}
@@ -1233,7 +1380,7 @@ def customer_status_list(
 
         items = []
         for r in rows:
-            last = r[13]
+            last = r[17]
             items.append({
                 "customer_code": r[0],
                 "customer_name": r[1],
@@ -1246,10 +1393,17 @@ def customer_status_list(
                 "phone": r[8],
                 "mobile": r[9],
                 "address": r[10],
-                "sales_rial": r[11],
-                "invoice_count": r[12],
+                "month_sales_rial": r[11],
+                "month_invoices": r[12],
+                "total_sales_rial": r[13],
+                "total_invoices": r[14],
+                "first_month": r[15],
+                "first_month_label": _format_month_label(r[15]) if r[15] else None,
+                "last_month": r[16],
                 "last_purchase_date": f"{last // 10000}/{last // 100 % 100:02d}/{last % 100:02d}" if last else None,
-                "has_bought": (r[11] > 0 or r[12] > 0),
+                "bought_in_month": bool(r[18]),
+                "is_added": bool(r[19]),
+                "is_churned": bool(r[20]),
             })
 
         total_pages = (total_count + page_size - 1) // page_size if page_size else 0
@@ -1259,6 +1413,7 @@ def customer_status_list(
             "page": page,
             "page_size": page_size,
             "total_pages": total_pages,
+            "target_month": target_month,
         }
     finally:
         con.close()
