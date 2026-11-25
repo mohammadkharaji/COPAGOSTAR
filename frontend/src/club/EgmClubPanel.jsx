@@ -11,11 +11,11 @@ const TIER_COLORS = {
   diamond: 'from-cyan-500 to-sky-300 text-slate-950',
 }
 
-export default function EgmClubPanel({ arg }) {
+export default function EgmClubPanel({ arg, kind = 'visitor' }) {
   const { isDark } = useAppearance()
   const [tick, setTick] = useState(0)
   const [msg, setMsg] = useState('')
-  const profile = useApi('/club/visitor/egm/profile', { v: tick })
+  const profile = useApi(`/club/${kind}/egm/profile`, { v: tick })
   const data = profile.data
   if (!data) return null
 
@@ -31,7 +31,7 @@ export default function EgmClubPanel({ arg }) {
   const redeem = async (rewardId) => {
     setMsg('')
     try {
-      await postJson('/club/visitor/egm/redeem', { reward_id: rewardId })
+      await postJson(`/club/${kind}/egm/redeem`, { reward_id: rewardId })
       setMsg('درخواست جایزه ثبت شد و سکه کسر گردید.')
       setTick((n) => n + 1)
     } catch (err) {

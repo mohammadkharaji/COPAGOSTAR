@@ -74,6 +74,9 @@ def matches_condition(payload: dict[str, Any], condition: dict[str, Any]) -> boo
     if "min_cartons" in condition and condition["min_cartons"] is not None:
         if float(payload.get("cartons") or 0.0) < float(condition["min_cartons"]):
             return False
+    if "min_distinct_groups" in condition and condition["min_distinct_groups"] is not None:
+        if int(payload.get("group_count") or 0) < int(condition["min_distinct_groups"]):
+            return False
     if condition.get("on_time") is True and not payload.get("on_time"):
         return False
     return True
@@ -187,10 +190,11 @@ def compute_tier_and_decay(
     }
 
 
-def load_rules(club_con) -> list[RuleSpec]:
+def load_rules(club_con, kind: str = "visitor") -> list[RuleSpec]:
     rows = club_con.execute(
         "SELECT id, name, event_type, condition_json, xp_delta, coin_delta, multiplier, "
-        "daily_cap, anti_fraud_json, active FROM egm_rules ORDER BY id"
+        "daily_cap, anti_fraud_json, active FROM egm_rules WHERE COALESCE(kind, 'visitor')=? ORDER BY id",
+        [kind],
     ).fetchall()
     return [
         RuleSpec(
@@ -204,9 +208,11 @@ def load_rules(club_con) -> list[RuleSpec]:
     ]
 
 
-def load_tiers(club_con) -> list[dict[str, Any]]:
+def load_tiers(club_con, kind: str = "visitor") -> list[dict[str, Any]]:
     rows = club_con.execute(
-        "SELECT id, tier_key, label, min_xp, coin_multiplier, sort_order FROM egm_tiers ORDER BY sort_order"
+        "SELECT id, tier_key, label, min_xp, coin_multiplier, sort_order FROM egm_tiers "
+        "WHERE COALESCE(kind, 'visitor')=? ORDER BY sort_order",
+        [kind],
     ).fetchall()
     return [
         {"id": int(r[0]), "tier_key": r[1], "label": r[2], "min_xp": float(r[3]),
@@ -224,6 +230,7 @@ def record_event(
     payload: dict[str, Any],
     rules: list[RuleSpec],
     tier_coin_multiplier: float = 1.0,
+    kind: str = "visitor",
 ) -> dict[str, Any]:
     """Idempotently ingest one event into egm_events and write resulting egm_ledger rows."""
     exists = club_con.execute("SELECT status FROM egm_events WHERE event_id=?", [event_id]).fetchone()
@@ -232,46 +239,49 @@ def record_event(
 
     daily_rows = club_con.execute(
         "SELECT rule_id, COALESCE(SUM(xp_delta), 0) FROM egm_ledger "
-        "WHERE visitor_code=? AND jdate_key=? AND xp_delta > 0 AND rule_id IS NOT NULL GROUP BY 1",
-        [visitor_code, jdate_key],
+        "WHERE COALESCE(kind, 'visitor')=? AND visitor_code=? AND jdate_key=? AND xp_delta > 0 AND rule_id IS NOT NULL GROUP BY 1",
+        [kind, visitor_code, jdate_key],
     ).fetchall()
     daily_map = {int(r[0]): float(r[1]) for r in daily_rows}
 
     status, reason, entries = evaluate_event(event_type, payload, rules, daily_map, tier_coin_multiplier)
     now = datetime.now().isoformat(timespec="seconds")
     club_con.execute(
-        "INSERT INTO egm_events VALUES (?,?,?,?,?,?,?,?)",
-        [event_id, visitor_code, event_type, jdate_key, json.dumps(payload, ensure_ascii=False), status, reason, now],
+        "INSERT INTO egm_events (event_id, visitor_code, event_type, jdate_key, payload_json, status, reject_reason, created_at, kind) "
+        "VALUES (?,?,?,?,?,?,?,?,?)",
+        [event_id, visitor_code, event_type, jdate_key, json.dumps(payload, ensure_ascii=False), status, reason, now, kind],
     )
     next_id = club_con.execute("SELECT COALESCE(MAX(id), 0) + 1 FROM egm_ledger").fetchone()[0]
     for e in entries:
         club_con.execute(
-            "INSERT INTO egm_ledger VALUES (?,?,?,?,?,?,?,?,?,?)",
+            "INSERT INTO egm_ledger (id, visitor_code, event_id, rule_id, entry_type, xp_delta, coin_delta, jdate_key, description, created_at, kind) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
             [next_id, visitor_code, event_id, e["rule_id"], e["entry_type"],
-             e["xp_delta"], e["coin_delta"], jdate_key, e["description"], now],
+             e["xp_delta"], e["coin_delta"], jdate_key, e["description"], now, kind],
         )
         next_id += 1
     return {"event_id": event_id, "status": status, "reject_reason": reason, "entries_written": len(entries)}
 
 
-def sync_sales_events(sales_con, club_con, core_name: str, visitor_code: str, limit_days: int = 30) -> int:
-    """Derive idempotent EGM events from sr.duckdb fact_sales for a visitor."""
+def sync_sales_events(sales_con, club_con, core_name: str, member_code: str, limit_days: int = 30, kind: str = "visitor") -> int:
+    """Derive idempotent EGM events from sr.duckdb fact_sales for a visitor or B2B customer."""
+    col = "customer_code" if kind == "b2b" else "visitor_code"
     max_key = sales_con.execute(
-        "SELECT MAX(jdate_key) FROM fact_sales WHERE core=? AND visitor_code=?", [core_name, visitor_code]
+        f"SELECT MAX(jdate_key) FROM fact_sales WHERE core=? AND {col}=?", [core_name, member_code]
     ).fetchone()[0]
     if not max_key:
         return 0
-    rules = load_rules(club_con)
-    tiers = load_tiers(club_con)
+    rules = load_rules(club_con, kind)
+    tiers = load_tiers(club_con, kind)
     cur_xp = club_con.execute(
-        "SELECT COALESCE(SUM(xp_delta), 0) FROM egm_ledger WHERE visitor_code=?", [visitor_code]
+        "SELECT COALESCE(SUM(xp_delta), 0) FROM egm_ledger WHERE COALESCE(kind, 'visitor')=? AND visitor_code=?",
+        [kind, member_code],
     ).fetchone()[0] or 0.0
-    tier_info = compute_tier_and_decay(float(cur_xp), int(max_key), int(max_key), tiers)
+    tier_info = compute_tier_and_decay(float(cur_xp), int(max_key), int(max_key), tiers, decay_days=45 if kind == "b2b" else DEFAULT_DECAY_DAYS)
     coin_mult = float(tier_info["current_tier"]["coin_multiplier"])
 
-    # Aggregate invoices for the visitor's recent sales & returns
     rows = sales_con.execute(
-        """
+        f"""
         SELECT invoice_code, jdate_key, is_return,
                COALESCE(SUM(ABS(rial_vat)), 0) AS rial_vat,
                COALESCE(SUM(ABS(qty) * COALESCE(unit_multiplier, 1.0)), 0) AS cartons,
@@ -279,21 +289,31 @@ def sync_sales_events(sales_con, club_con, core_name: str, visitor_code: str, li
                ANY_VALUE(brand) AS brand,
                ANY_VALUE(main_group) AS main_group
         FROM fact_sales
-        WHERE core=? AND visitor_code=? AND NOT is_promo AND invoice_code IS NOT NULL AND jdate_key IS NOT NULL
+        WHERE core=? AND {col}=? AND NOT is_promo AND invoice_code IS NOT NULL AND jdate_key IS NOT NULL
         GROUP BY 1, 2, 3
         ORDER BY jdate_key DESC
         LIMIT 200
         """,
-        [core_name, visitor_code],
+        [core_name, member_code],
     ).fetchall()
 
     written = 0
     for inv, jkey, is_ret, rial, cartons, grp_cnt, brand, mgrp in rows:
-        etype = "invoice_return" if is_ret else ("strategic_product" if int(grp_cnt or 0) >= 3 else "invoice_sale")
-        ev_id = f"{etype}:{core_name}:{visitor_code}:{inv}:{jkey}"
+        if kind == "b2b":
+            if is_ret:
+                etype = "invoice_return"
+            elif int(grp_cnt or 0) >= 4:
+                etype = "basket_diversity"
+            elif brand == "کوپا" and float(cartons or 0) >= 5:
+                etype = "strategic_brand"
+            else:
+                etype = "purchase_rial"
+        else:
+            etype = "invoice_return" if is_ret else ("strategic_product" if int(grp_cnt or 0) >= 3 else "invoice_sale")
+        ev_id = f"{kind}:{etype}:{core_name}:{member_code}:{inv}:{jkey}"
         payload = {"invoice_code": inv, "rial_vat": float(rial or 0), "cartons": float(cartons or 0),
                    "group_count": int(grp_cnt or 0), "brand": brand, "main_group": mgrp}
-        res = record_event(club_con, ev_id, visitor_code, etype, int(jkey), payload, rules, coin_mult)
+        res = record_event(club_con, ev_id, member_code, etype, int(jkey), payload, rules, coin_mult, kind=kind)
         if res["status"] == "processed":
             written += 1
     return written

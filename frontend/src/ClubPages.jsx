@@ -598,7 +598,7 @@ export function ClubPage({ kind, core, arg }) {
       {activeTab === 'tiers' && (
         <div className="space-y-6">
           <PlanDefinition kind={kind} core={core} />
-          {kind === 'visitor' && <EgmAdminPanel />}
+          <EgmAdminPanel kind={kind} core={core} />
         </div>
       )}
 
@@ -766,6 +766,8 @@ export function MyClub({ arg }) {
           </AppleCard>
         </>
       )}
+
+      <EgmClubPanel kind="b2b" />
     </div>
   )
 }

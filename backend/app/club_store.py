@@ -96,7 +96,13 @@ def _migrate(con: duckdb.DuckDBPyConnection) -> None:
         con.execute("ALTER TABLE plans ALTER COLUMN tier_points TYPE VARCHAR")
     except duckdb.CatalogException:
         pass
+    for tbl in ("egm_rules", "egm_events", "egm_ledger", "egm_tiers", "egm_missions", "egm_rewards", "egm_redemptions"):
+        try:
+            con.execute(f"ALTER TABLE {tbl} ADD COLUMN kind VARCHAR DEFAULT 'visitor'")
+        except duckdb.CatalogException:
+            pass
     _seed_egm_defaults(con)
+    _seed_b2b_defaults(con)
 
 
 def _seed_egm_defaults(con: duckdb.DuckDBPyConnection) -> None:
@@ -110,7 +116,7 @@ def _seed_egm_defaults(con: duckdb.DuckDBPyConnection) -> None:
             (3, "gold", "طلایی", 1500.0, 1.25, 3),
             (4, "diamond", "الماس", 3500.0, 1.5, 4),
         ]
-        con.executemany("INSERT INTO egm_tiers VALUES (?,?,?,?,?,?)", tiers)
+        con.executemany("INSERT INTO egm_tiers (id, tier_key, label, min_xp, coin_multiplier, sort_order) VALUES (?,?,?,?,?,?)", tiers)
     if con.execute("SELECT COUNT(*) FROM egm_rules").fetchone()[0] == 0:
         rules = [
             (1, "ثبت فاکتور فروش عادی", "invoice_sale", '{"min_rial": 1000000}', 10.0, 5.0, 1.0, 200.0, '{"dedupe_key": "invoice_code"}', True, now),
@@ -119,20 +125,60 @@ def _seed_egm_defaults(con: duckdb.DuckDBPyConnection) -> None:
             (4, "جریمه مرجوعی فاکتور", "invoice_return", '{}', -10.0, -5.0, 1.0, None, '{}', True, now),
             (5, "ثبت ویزیت با لوکیشن تاییدشده", "visit_checkin", '{}', 10.0, 5.0, 1.0, 200.0, '{"min_duration_sec": 120, "max_gps_distance_m": 250}', True, now),
         ]
-        con.executemany("INSERT INTO egm_rules VALUES (?,?,?,?,?,?,?,?,?,?,?)", rules)
+        con.executemany("INSERT INTO egm_rules (id, name, event_type, condition_json, xp_delta, coin_delta, multiplier, daily_cap, anti_fraud_json, active, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)", rules)
     if con.execute("SELECT COUNT(*) FROM egm_missions").fetchone()[0] == 0:
         missions = [
             (1, "جذب ۵ مشتری جدید در ماه", "monthly", "new_customer", 5, 250.0, 150.0, 14050101, 14051230, True, now),
             (2, "ثبت ۳۰ فاکتور موفق", "monthly", "invoice_sale", 30, 200.0, 100.0, 14050101, 14051230, True, now),
         ]
-        con.executemany("INSERT INTO egm_missions VALUES (?,?,?,?,?,?,?,?,?,?,?)", missions)
+        con.executemany("INSERT INTO egm_missions (id, title, period_type, event_type, target_count, xp_reward, coin_reward, start_key, end_key, active, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)", missions)
     if con.execute("SELECT COUNT(*) FROM egm_rewards").fetchone()[0] == 0:
         rewards = [
             (1, "پورسانت تشویقی نقدی (۵ میلیون ریال)", "cash_bonus", 300.0, 50, True, now),
             (2, "بن خرید رفاهی", "voucher", 200.0, 100, True, now),
             (3, "یک روز مرخصی تشویقی", "time_off", 450.0, 20, True, now),
         ]
-        con.executemany("INSERT INTO egm_rewards VALUES (?,?,?,?,?,?,?)", rewards)
+        con.executemany("INSERT INTO egm_rewards (id, title, category, coin_cost, stock, active, created_at) VALUES (?,?,?,?,?,?,?)", rewards)
+
+
+def _seed_b2b_defaults(con: duckdb.DuckDBPyConnection) -> None:
+    """Seed B2B Customer Club EGM tiers, rules, missions, and rewards once."""
+    from datetime import datetime
+    now = datetime.now().isoformat(timespec="seconds")
+    if con.execute("SELECT COUNT(*) FROM egm_tiers WHERE kind='b2b'").fetchone()[0] == 0:
+        nid = con.execute("SELECT COALESCE(MAX(id), 0) + 1 FROM egm_tiers").fetchone()[0]
+        tiers = [
+            (nid, "b2b_bronze", "برنزی", 0.0, 1.0, 1, "b2b"),
+            (nid + 1, "b2b_silver", "نقره‌ای", 1000.0, 1.15, 2, "b2b"),
+            (nid + 2, "b2b_gold", "طلایی", 3000.0, 1.30, 3, "b2b"),
+            (nid + 3, "b2b_diamond", "الماس", 7500.0, 1.50, 4, "b2b"),
+        ]
+        con.executemany("INSERT INTO egm_tiers (id, tier_key, label, min_xp, coin_multiplier, sort_order, kind) VALUES (?,?,?,?,?,?,?)", tiers)
+    if con.execute("SELECT COUNT(*) FROM egm_rules WHERE kind='b2b'").fetchone()[0] == 0:
+        nid = con.execute("SELECT COALESCE(MAX(id), 0) + 1 FROM egm_rules").fetchone()[0]
+        rules = [
+            (nid, "خرید خالص فاکتور", "purchase_rial", '{"min_rial": 5000000}', 10.0, 5.0, 1.0, 500.0, '{"dedupe_key": "invoice_code"}', True, now, "b2b"),
+            (nid + 1, "تنوع سبد کالا (≥۴ گروه)", "basket_diversity", '{"min_distinct_groups": 4, "min_rial": 10000000}', 25.0, 15.0, 1.5, 300.0, '{"dedupe_key": "invoice_code"}', True, now, "b2b"),
+            (nid + 2, "خرید برند استراتژیک (کوپا)", "strategic_brand", '{"brand": "کوپا", "min_cartons": 5}', 15.0, 10.0, 1.5, 400.0, '{"dedupe_key": "invoice_code"}', True, now, "b2b"),
+            (nid + 3, "تداوم خرید ۳ ماه متوالی", "reorder_streak", '{}', 100.0, 50.0, 1.0, 100.0, '{}', True, now, "b2b"),
+            (nid + 4, "کسر امتیاز مرجوعی فاکتور", "invoice_return", '{"min_rial": 500000}', -10.0, -5.0, 1.0, None, '{}', True, now, "b2b"),
+        ]
+        con.executemany("INSERT INTO egm_rules (id, name, event_type, condition_json, xp_delta, coin_delta, multiplier, daily_cap, anti_fraud_json, active, created_at, kind) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)", rules)
+    if con.execute("SELECT COUNT(*) FROM egm_missions WHERE kind='b2b'").fetchone()[0] == 0:
+        nid = con.execute("SELECT COALESCE(MAX(id), 0) + 1 FROM egm_missions").fetchone()[0]
+        missions = [
+            (nid, "تکمیل ۴ سفارش خرید در ماه جاری", "monthly", "purchase_rial", 4, 150.0, 80.0, 14050101, 14051230, True, now, "b2b"),
+            (nid + 1, "ثبت ۳ فاکتور با تنوع ≥۴ گروه کالایی", "monthly", "basket_diversity", 3, 200.0, 120.0, 14050101, 14051230, True, now, "b2b"),
+        ]
+        con.executemany("INSERT INTO egm_missions (id, title, period_type, event_type, target_count, xp_reward, coin_reward, start_key, end_key, active, created_at, kind) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)", missions)
+    if con.execute("SELECT COUNT(*) FROM egm_rewards WHERE kind='b2b'").fetchone()[0] == 0:
+        nid = con.execute("SELECT COALESCE(MAX(id), 0) + 1 FROM egm_rewards").fetchone()[0]
+        rewards = [
+            (nid, "تخفیف اعتباری ۳٪ روی فاکتور بعدی", "invoice_discount", 500.0, 50, True, now, "b2b"),
+            (nid + 1, "کالای اشانتیون (۱ کارتن محصول منتخب)", "free_goods", 300.0, 100, True, now, "b2b"),
+            (nid + 2, "اولویت ارسال و بارگیری ویژه", "priority_delivery", 150.0, 100, True, now, "b2b"),
+        ]
+        con.executemany("INSERT INTO egm_rewards (id, title, category, coin_cost, stock, active, created_at, kind) VALUES (?,?,?,?,?,?,?,?)", rewards)
 
 
 def path():

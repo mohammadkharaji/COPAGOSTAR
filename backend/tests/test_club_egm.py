@@ -107,3 +107,19 @@ def test_egm_api_profile_events_and_redeem(tmp_path: Path, monkeypatch):
     prof2 = vis.get("/api/club/visitor/egm/profile").json()
     assert prof2["coin"] == 30.0
     assert len(prof2["redemptions"]) == 1
+
+
+def test_b2b_customer_club_egm_sync_and_rules(tmp_path: Path, monkeypatch):
+    rows = [
+        make_row("SRSalesProcedure1405", "b1", "CUST1", "15000000", "10", vcode="V1", vname="علی", date="1405/08/10"),
+    ]
+    admin = build_client(tmp_path, monkeypatch, {"sr_kg_140508": rows})
+    club_store._ready.clear()
+
+    rules = admin.get("/api/club/b2b/egm/rules").json()["rules"]
+    assert any(r["event_type"] == "basket_diversity" for r in rules)
+
+    prof = admin.get("/api/club/b2b/egm/profile", params={"code": "CUST1"}).json()
+    assert prof["kind"] == "b2b"
+    assert prof["xp"] >= 10.0
+    assert len(prof["rewards"]) == 3

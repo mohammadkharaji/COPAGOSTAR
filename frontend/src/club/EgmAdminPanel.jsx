@@ -4,18 +4,18 @@ import { postJson, send, useApi } from '../api'
 import { useAppearance } from '../AppearanceContext'
 import { fa, faDigits } from '../format'
 
-export default function EgmAdminPanel({ core = 'kg' }) {
+export default function EgmAdminPanel({ core = 'kg', kind = 'visitor' }) {
   const { isDark } = useAppearance()
   const [tick, setTick] = useState(0)
   const [msg, setMsg] = useState('')
-  const rules = useApi('/club/visitor/egm/rules', { v: tick })
-  const missions = useApi('/club/visitor/egm/missions', { v: tick })
-  const rewards = useApi('/club/visitor/egm/rewards', { v: tick })
-  const overrides = useApi('/admin/club/visitor/overrides', { core, v: tick })
-  const plans = useApi('/club/visitor/plans', { core, v: tick })
+  const rules = useApi(`/club/${kind}/egm/rules`, { v: tick })
+  const missions = useApi(`/club/${kind}/egm/missions`, { v: tick })
+  const rewards = useApi(`/club/${kind}/egm/rewards`, { v: tick })
+  const overrides = useApi('/admin/club/visitor/overrides', { core, v: tick }, kind === 'visitor')
+  const plans = useApi('/club/visitor/plans', { core, v: tick }, kind === 'visitor')
 
   const [ruleForm, setRuleForm] = useState({
-    name: '', event_type: 'invoice_sale', xp_delta: '10', coin_delta: '5',
+    name: '', event_type: kind === 'b2b' ? 'purchase_rial' : 'invoice_sale', xp_delta: '10', coin_delta: '5',
     multiplier: '1', daily_cap: '200', condition_json: '{}', anti_fraud_json: '{}',
   })
   const [ovForm, setOvForm] = useState({ visitor_code: '', grade: 'A', channel: 'عمده', custom_coverage_target: '' })
@@ -37,7 +37,7 @@ export default function EgmAdminPanel({ core = 'kg' }) {
     try {
       const cond = JSON.parse(ruleForm.condition_json || '{}')
       const fraud = JSON.parse(ruleForm.anti_fraud_json || '{}')
-      await postJson('/club/visitor/egm/rules', {
+      await postJson(`/club/${kind}/egm/rules`, {
         name: ruleForm.name,
         event_type: ruleForm.event_type,
         condition: cond,
@@ -56,8 +56,8 @@ export default function EgmAdminPanel({ core = 'kg' }) {
     }
   }
 
-  const removeItem = async (kind, id) => {
-    await send('DELETE', `/club/visitor/egm/${kind}/${id}`)
+  const removeItem = async (itemKind, id) => {
+    await send('DELETE', `/club/${kind}/egm/${itemKind}/${id}`)
     setTick((n) => n + 1)
   }
 
@@ -119,12 +119,24 @@ export default function EgmAdminPanel({ core = 'kg' }) {
         <div>
           <label className={lbl}>نوع رویداد (Event Type)</label>
           <select className={input} value={ruleForm.event_type} onChange={(e) => setRuleForm({ ...ruleForm, event_type: e.target.value })}>
-            <option value="invoice_sale">فروش فاکتور (invoice_sale)</option>
-            <option value="strategic_product">کالای استراتژیک (strategic_product)</option>
-            <option value="new_customer">مشتری جدید (new_customer)</option>
-            <option value="invoice_return">جریمه مرجوعی (invoice_return)</option>
-            <option value="visit_checkin">ویزیت GPS (visit_checkin)</option>
-            <option value="collection_settled">وصول مطالبات (collection_settled)</option>
+            {kind === 'b2b' ? (
+              <>
+                <option value="purchase_rial">خرید خالص ریالی (purchase_rial)</option>
+                <option value="basket_diversity">تنوع سبد کالا (basket_diversity)</option>
+                <option value="strategic_brand">برند استراتژیک (strategic_brand)</option>
+                <option value="reorder_streak">تداوم خرید ماهانه (reorder_streak)</option>
+                <option value="invoice_return">کسر امتیاز مرجوعی (invoice_return)</option>
+              </>
+            ) : (
+              <>
+                <option value="invoice_sale">فروش فاکتور (invoice_sale)</option>
+                <option value="strategic_product">کالای استراتژیک (strategic_product)</option>
+                <option value="new_customer">مشتری جدید (new_customer)</option>
+                <option value="invoice_return">جریمه مرجوعی (invoice_return)</option>
+                <option value="visit_checkin">ویزیت GPS (visit_checkin)</option>
+                <option value="collection_settled">وصول مطالبات (collection_settled)</option>
+              </>
+            )}
           </select>
           <span className={hint}>رویدادی که این قانون روی آن اجرا می‌شود</span>
         </div>
@@ -202,7 +214,7 @@ export default function EgmAdminPanel({ core = 'kg' }) {
         </div>
       </div>
       {/* Snapshot Freeze / Unfreeze & Visitor Grade/Channel Overrides */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-3 border-t border-white/10">
+      {kind === 'visitor' && <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-3 border-t border-white/10">
         <div className="space-y-3">
           <div className="flex items-center gap-1.5 text-xs font-bold"><Lock size={14} className="text-emerald-400" /><span>قفل / بازنگری اسنپ‌شات ماهانه</span></div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -266,7 +278,7 @@ export default function EgmAdminPanel({ core = 'kg' }) {
             ))}
           </div>
         </form>
-      </div>
+      </div>}
     </div>
   )
 }

@@ -1847,6 +1847,7 @@ from . import club as _club  # noqa: E402  (loyalty clubs: plans and points; rba
 app.include_router(_club.router)
 from . import club_egm as _club_egm  # noqa: E402
 app.include_router(_club_egm.router)
+app.include_router(_club_egm.b2b_router)
 app.include_router(_club_egm.admin_router)
 from . import club_scorecard_v4_api as _club_v4  # noqa: E402
 app.include_router(_club_v4.router)

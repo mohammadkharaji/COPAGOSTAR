@@ -18,6 +18,7 @@ from .db import connect
 from .jalali import gregorian_to_jalali
 
 router = APIRouter(prefix="/api/club/visitor/egm")
+b2b_router = APIRouter(prefix="/api/club/b2b/egm")
 admin_router = APIRouter(prefix="/api/admin/club/visitor")
 
 
@@ -26,16 +27,16 @@ def _today_jdate() -> int:
     return y * 10000 + m * 100 + d
 
 
-def _resolve_visitor_code(code: str | None) -> str:
+def _resolve_member_code(code: str | None, kind: str = "visitor") -> str:
     p = rbac.require()
     link = club._link_for(p.user)
-    if link and link[0] == "visitor":
+    if link and link[0] == kind:
         if code and code != link[1] and not p.is_admin:
             raise HTTPException(403, "فقط پروفایل گیمیفیکیشن خودتان")
         return link[1]
     if p.is_admin and code:
         return code
-    raise HTTPException(403, "کد ویزیتور به این حساب متصل نیست")
+    raise HTTPException(403, "کد عضویت به این حساب متصل نیست")
 
 
 class RuleBody(BaseModel):
@@ -82,318 +83,325 @@ class EventIngestBody(BaseModel):
     payload: dict[str, Any] = Field(default_factory=dict)
 
 
-@router.get("/profile")
-def get_egm_profile(code: str | None = None, core: str = DEFAULT_CORE):
-    """Visitor's EGM profile: XP, Coin, Tier + Decay, Active Missions, Ledger, and Rewards Catalog."""
-    vcode = _resolve_visitor_code(code)
-    core_name = CORES.get(core, core)
-    with club_store.write_lock:
+def _register_egm_routes(rtr: APIRouter, kind: str) -> None:
+    @rtr.get("/profile")
+    def get_egm_profile(code: str | None = None, core: str = DEFAULT_CORE):
+        """Member's EGM profile: XP, Coin, Tier + Decay, Active Missions, Ledger, and Rewards Catalog."""
+        mcode = _resolve_member_code(code, kind)
+        core_name = CORES.get(core, core)
+        decay_days = 45 if kind == "b2b" else engine.DEFAULT_DECAY_DAYS
+        with club_store.write_lock:
+            ccon = club_store.connect()
+            try:
+                if DB_PATH.exists():
+                    scon = connect(read_only=True)
+                    try:
+                        engine.sync_sales_events(scon, ccon, core_name, mcode, kind=kind)
+                    finally:
+                        scon.close()
+
+                xp_sum, coin_sum, last_jdate = ccon.execute(
+                    "SELECT COALESCE(SUM(xp_delta), 0), COALESCE(SUM(coin_delta), 0), MAX(jdate_key) "
+                    "FROM egm_ledger WHERE COALESCE(kind, 'visitor')=? AND visitor_code=?",
+                    [kind, mcode],
+                ).fetchone()
+                tiers = engine.load_tiers(ccon, kind)
+                tier_state = engine.compute_tier_and_decay(
+                    float(xp_sum or 0.0), int(last_jdate) if last_jdate else None, _today_jdate(), tiers, decay_days=decay_days
+                )
+
+                mrows = ccon.execute(
+                    "SELECT id, title, period_type, event_type, target_count, xp_reward, coin_reward, start_key, end_key "
+                    "FROM egm_missions WHERE COALESCE(kind, 'visitor')=? AND active=TRUE ORDER BY id",
+                    [kind],
+                ).fetchall()
+                missions = []
+                for mid, title, ptype, etype, tgt, xpr, coinr, sk, ek in mrows:
+                    done_cnt = ccon.execute(
+                        "SELECT COUNT(*) FROM egm_events WHERE COALESCE(kind, 'visitor')=? AND visitor_code=? "
+                        "AND event_type=? AND status='processed' AND jdate_key>=? AND jdate_key<=?",
+                        [kind, mcode, etype, sk, ek],
+                    ).fetchone()[0] or 0
+                    missions.append({
+                        "id": int(mid), "title": title, "period_type": ptype, "event_type": etype,
+                        "target_count": int(tgt), "current_count": int(done_cnt),
+                        "progress": min(1.0, round(done_cnt / max(1, int(tgt)), 3)),
+                        "xp_reward": float(xpr), "coin_reward": float(coinr),
+                        "completed": int(done_cnt) >= int(tgt),
+                    })
+
+                lrows = ccon.execute(
+                    "SELECT id, entry_type, xp_delta, coin_delta, jdate_key, description, created_at "
+                    "FROM egm_ledger WHERE COALESCE(kind, 'visitor')=? AND visitor_code=? ORDER BY id DESC LIMIT 40",
+                    [kind, mcode],
+                ).fetchall()
+                ledger = [
+                    {"id": int(r[0]), "entry_type": r[1], "xp_delta": float(r[2]), "coin_delta": float(r[3]),
+                     "jdate_key": int(r[4] or 0), "description": r[5], "created_at": r[6]}
+                    for r in lrows
+                ]
+
+                rrows = ccon.execute(
+                    "SELECT id, title, category, coin_cost, stock FROM egm_rewards "
+                    "WHERE COALESCE(kind, 'visitor')=? AND active=TRUE ORDER BY coin_cost",
+                    [kind],
+                ).fetchall()
+                rewards = [
+                    {"id": int(r[0]), "title": r[1], "category": r[2], "coin_cost": float(r[3]), "stock": int(r[4])}
+                    for r in rrows
+                ]
+
+                red_rows = ccon.execute(
+                    "SELECT rd.id, rw.title, rd.coin_spent, rd.status, rd.created_at "
+                    "FROM egm_redemptions rd LEFT JOIN egm_rewards rw ON rw.id = rd.reward_id "
+                    "WHERE COALESCE(rd.kind, 'visitor')=? AND rd.visitor_code=? ORDER BY rd.id DESC LIMIT 20",
+                    [kind, mcode],
+                ).fetchall()
+                redemptions = [
+                    {"id": int(r[0]), "reward_title": r[1] or "جایزه", "coin_spent": float(r[2]),
+                     "status": r[3], "created_at": r[4]}
+                    for r in red_rows
+                ]
+            finally:
+                ccon.close()
+
+        return {
+            "kind": kind,
+            "visitor_code": mcode,
+            "xp": tier_state["effective_xp"],
+            "raw_xp": tier_state["raw_xp"],
+            "coin": round(max(0.0, float(coin_sum or 0.0)), 2),
+            "tier": tier_state,
+            "tiers": tiers,
+            "missions": missions,
+            "ledger": ledger,
+            "rewards": rewards,
+            "redemptions": redemptions,
+        }
+
+    @rtr.post("/redeem")
+    def redeem_reward(body: RedeemBody):
+        """Spend Coin on an active reward in egm_rewards."""
+        mcode = _resolve_member_code(None, kind)
+        now = datetime.now().isoformat(timespec="seconds")
+        today = _today_jdate()
+        with club_store.write_lock:
+            ccon = club_store.connect()
+            try:
+                rw = ccon.execute(
+                    "SELECT title, coin_cost, stock, active FROM egm_rewards WHERE id=? AND COALESCE(kind, 'visitor')=?",
+                    [body.reward_id, kind],
+                ).fetchone()
+                if not rw or not rw[3]:
+                    raise HTTPException(404, "جایزه پیدا نشد یا غیرفعال است")
+                title, cost, stock, _ = rw[0], float(rw[1]), int(rw[2]), rw[3]
+                if stock <= 0:
+                    raise HTTPException(400, "موجودی این جایزه به اتمام رسیده است")
+                coin_bal = ccon.execute(
+                    "SELECT COALESCE(SUM(coin_delta), 0) FROM egm_ledger WHERE COALESCE(kind, 'visitor')=? AND visitor_code=?",
+                    [kind, mcode],
+                ).fetchone()[0] or 0.0
+                if float(coin_bal) < cost:
+                    raise HTTPException(400, "موجودی سکه (Coin) کافی نیست")
+
+                lid = ccon.execute("SELECT COALESCE(MAX(id), 0) + 1 FROM egm_ledger").fetchone()[0]
+                rid = ccon.execute("SELECT COALESCE(MAX(id), 0) + 1 FROM egm_redemptions").fetchone()[0]
+                ccon.execute(
+                    "INSERT INTO egm_ledger (id, visitor_code, event_id, rule_id, entry_type, xp_delta, coin_delta, jdate_key, description, created_at, kind) "
+                    "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                    [lid, mcode, None, None, "redeem", 0.0, -cost, today, f"درخواست جایزه: {title}", now, kind],
+                )
+                ccon.execute(
+                    "INSERT INTO egm_redemptions (id, visitor_code, reward_id, coin_spent, status, created_at, kind) VALUES (?,?,?,?,?,?,?)",
+                    [rid, mcode, body.reward_id, cost, "pending", now, kind],
+                )
+                ccon.execute("UPDATE egm_rewards SET stock = stock - 1 WHERE id=?", [body.reward_id])
+            finally:
+                ccon.close()
+        return {"ok": True, "redemption_id": int(rid), "coin_spent": cost}
+
+    @rtr.post("/events")
+    def ingest_event(body: EventIngestBody):
+        """Admin/system ingestion of operational events."""
+        p = rbac.require()
+        if not p.is_admin:
+            raise HTTPException(403, "فقط مدیر می‌تواند رویداد سیستمی ثبت کند")
+        with club_store.write_lock:
+            ccon = club_store.connect()
+            try:
+                rules = engine.load_rules(ccon, kind)
+                res = engine.record_event(
+                    ccon, body.event_id, body.visitor_code, body.event_type, body.jdate_key, body.payload, rules, kind=kind
+                )
+            finally:
+                ccon.close()
+        return res
+
+    @rtr.get("/rules")
+    def list_rules():
+        rbac.require()
         ccon = club_store.connect()
         try:
-            if DB_PATH.exists():
-                scon = connect(read_only=True)
-                try:
-                    engine.sync_sales_events(scon, ccon, core_name, vcode)
-                finally:
-                    scon.close()
-
-            xp_sum, coin_sum, last_jdate = ccon.execute(
-                "SELECT COALESCE(SUM(xp_delta), 0), COALESCE(SUM(coin_delta), 0), MAX(jdate_key) "
-                "FROM egm_ledger WHERE visitor_code=?",
-                [vcode],
-            ).fetchone()
-            tiers = engine.load_tiers(ccon)
-            tier_state = engine.compute_tier_and_decay(
-                float(xp_sum or 0.0), int(last_jdate) if last_jdate else None, _today_jdate(), tiers
-            )
-
-            mrows = ccon.execute(
-                "SELECT id, title, period_type, event_type, target_count, xp_reward, coin_reward, start_key, end_key "
-                "FROM egm_missions WHERE active=TRUE ORDER BY id"
+            rows = ccon.execute(
+                "SELECT id, name, event_type, condition_json, xp_delta, coin_delta, multiplier, "
+                "daily_cap, anti_fraud_json, active, created_at FROM egm_rules WHERE COALESCE(kind, 'visitor')=? ORDER BY id",
+                [kind],
             ).fetchall()
-            missions = []
-            for mid, title, ptype, etype, tgt, xpr, coinr, sk, ek in mrows:
-                done_cnt = ccon.execute(
-                    "SELECT COUNT(*) FROM egm_events WHERE visitor_code=? AND event_type=? AND status='processed' "
-                    "AND jdate_key>=? AND jdate_key<=?",
-                    [vcode, etype, sk, ek],
-                ).fetchone()[0] or 0
-                missions.append({
-                    "id": int(mid), "title": title, "period_type": ptype, "event_type": etype,
-                    "target_count": int(tgt), "current_count": int(done_cnt),
-                    "progress": min(1.0, round(done_cnt / max(1, int(tgt)), 3)),
-                    "xp_reward": float(xpr), "coin_reward": float(coinr),
-                    "completed": int(done_cnt) >= int(tgt),
-                })
-
-            lrows = ccon.execute(
-                "SELECT id, entry_type, xp_delta, coin_delta, jdate_key, description, created_at "
-                "FROM egm_ledger WHERE visitor_code=? ORDER BY id DESC LIMIT 40",
-                [vcode],
-            ).fetchall()
-            ledger = [
-                {"id": int(r[0]), "entry_type": r[1], "xp_delta": float(r[2]), "coin_delta": float(r[3]),
-                 "jdate_key": int(r[4] or 0), "description": r[5], "created_at": r[6]}
-                for r in lrows
+        finally:
+            ccon.close()
+        return {
+            "rules": [
+                {"id": int(r[0]), "name": r[1], "event_type": r[2],
+                 "condition": engine.parse_json_dict(r[3]), "xp_delta": float(r[4]), "coin_delta": float(r[5]),
+                 "multiplier": float(r[6]), "daily_cap": float(r[7]) if r[7] is not None else None,
+                 "anti_fraud": engine.parse_json_dict(r[8]), "active": bool(r[9]), "created_at": r[10]}
+                for r in rows
             ]
+        }
 
-            rrows = ccon.execute(
-                "SELECT id, title, category, coin_cost, stock FROM egm_rewards WHERE active=TRUE ORDER BY coin_cost"
+    @rtr.post("/rules", status_code=201)
+    def create_rule(body: RuleBody):
+        p = rbac.require()
+        if not p.is_admin:
+            raise HTTPException(403, "فقط مدیر می‌تواند قانون تعریف کند")
+        now = datetime.now().isoformat(timespec="seconds")
+        with club_store.write_lock:
+            ccon = club_store.connect()
+            try:
+                nid = ccon.execute("SELECT COALESCE(MAX(id), 0) + 1 FROM egm_rules").fetchone()[0]
+                ccon.execute(
+                    "INSERT INTO egm_rules (id, name, event_type, condition_json, xp_delta, coin_delta, multiplier, daily_cap, anti_fraud_json, active, created_at, kind) "
+                    "VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                    [nid, body.name, body.event_type, json.dumps(body.condition, ensure_ascii=False),
+                     body.xp_delta, body.coin_delta, body.multiplier, body.daily_cap,
+                     json.dumps(body.anti_fraud, ensure_ascii=False), body.active, now, kind],
+                )
+            finally:
+                ccon.close()
+        return {"id": int(nid)}
+
+    @rtr.delete("/rules/{rule_id}")
+    def delete_rule(rule_id: int):
+        p = rbac.require()
+        if not p.is_admin:
+            raise HTTPException(403, "فقط مدیر می‌تواند قانون را حذف کند")
+        with club_store.write_lock:
+            ccon = club_store.connect()
+            try:
+                ccon.execute("DELETE FROM egm_rules WHERE id=? AND COALESCE(kind, 'visitor')=?", [rule_id, kind])
+            finally:
+                ccon.close()
+        return {"ok": True}
+
+    @rtr.get("/missions")
+    def list_missions():
+        rbac.require()
+        ccon = club_store.connect()
+        try:
+            rows = ccon.execute(
+                "SELECT id, title, period_type, event_type, target_count, xp_reward, coin_reward, "
+                "start_key, end_key, active FROM egm_missions WHERE COALESCE(kind, 'visitor')=? ORDER BY id",
+                [kind],
             ).fetchall()
-            rewards = [
-                {"id": int(r[0]), "title": r[1], "category": r[2], "coin_cost": float(r[3]), "stock": int(r[4])}
-                for r in rrows
+        finally:
+            ccon.close()
+        return {
+            "missions": [
+                {"id": int(r[0]), "title": r[1], "period_type": r[2], "event_type": r[3],
+                 "target_count": int(r[4]), "xp_reward": float(r[5]), "coin_reward": float(r[6]),
+                 "start_key": int(r[7]), "end_key": int(r[8]), "active": bool(r[9])}
+                for r in rows
             ]
+        }
 
-            red_rows = ccon.execute(
-                "SELECT rd.id, rw.title, rd.coin_spent, rd.status, rd.created_at "
-                "FROM egm_redemptions rd LEFT JOIN egm_rewards rw ON rw.id = rd.reward_id "
-                "WHERE rd.visitor_code=? ORDER BY rd.id DESC LIMIT 20",
-                [vcode],
+    @rtr.post("/missions", status_code=201)
+    def create_mission(body: MissionBody):
+        p = rbac.require()
+        if not p.is_admin:
+            raise HTTPException(403, "فقط مدیر می‌تواند ماموریت تعریف کند")
+        now = datetime.now().isoformat(timespec="seconds")
+        with club_store.write_lock:
+            ccon = club_store.connect()
+            try:
+                nid = ccon.execute("SELECT COALESCE(MAX(id), 0) + 1 FROM egm_missions").fetchone()[0]
+                ccon.execute(
+                    "INSERT INTO egm_missions (id, title, period_type, event_type, target_count, xp_reward, coin_reward, start_key, end_key, active, created_at, kind) "
+                    "VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                    [nid, body.title, body.period_type, body.event_type, body.target_count,
+                     body.xp_reward, body.coin_reward, body.start_key, body.end_key, body.active, now, kind],
+                )
+            finally:
+                ccon.close()
+        return {"id": int(nid)}
+
+    @rtr.delete("/missions/{mission_id}")
+    def delete_mission(mission_id: int):
+        p = rbac.require()
+        if not p.is_admin:
+            raise HTTPException(403, "فقط مدیر می‌تواند ماموریت را حذف کند")
+        with club_store.write_lock:
+            ccon = club_store.connect()
+            try:
+                ccon.execute("DELETE FROM egm_missions WHERE id=? AND COALESCE(kind, 'visitor')=?", [mission_id, kind])
+            finally:
+                ccon.close()
+        return {"ok": True}
+
+    @rtr.get("/rewards")
+    def list_rewards():
+        rbac.require()
+        ccon = club_store.connect()
+        try:
+            rows = ccon.execute(
+                "SELECT id, title, category, coin_cost, stock, active FROM egm_rewards "
+                "WHERE COALESCE(kind, 'visitor')=? ORDER BY id",
+                [kind],
             ).fetchall()
-            redemptions = [
-                {"id": int(r[0]), "reward_title": r[1] or "جایزه", "coin_spent": float(r[2]),
-                 "status": r[3], "created_at": r[4]}
-                for r in red_rows
+        finally:
+            ccon.close()
+        return {
+            "rewards": [
+                {"id": int(r[0]), "title": r[1], "category": r[2], "coin_cost": float(r[3]),
+                 "stock": int(r[4]), "active": bool(r[5])}
+                for r in rows
             ]
-        finally:
-            ccon.close()
+        }
 
-    return {
-        "visitor_code": vcode,
-        "xp": tier_state["effective_xp"],
-        "raw_xp": tier_state["raw_xp"],
-        "coin": round(max(0.0, float(coin_sum or 0.0)), 2),
-        "tier": tier_state,
-        "tiers": tiers,
-        "missions": missions,
-        "ledger": ledger,
-        "rewards": rewards,
-        "redemptions": redemptions,
-    }
+    @rtr.post("/rewards", status_code=201)
+    def create_reward(body: RewardBody):
+        p = rbac.require()
+        if not p.is_admin:
+            raise HTTPException(403, "فقط مدیر می‌تواند جایزه تعریف کند")
+        now = datetime.now().isoformat(timespec="seconds")
+        with club_store.write_lock:
+            ccon = club_store.connect()
+            try:
+                nid = ccon.execute("SELECT COALESCE(MAX(id), 0) + 1 FROM egm_rewards").fetchone()[0]
+                ccon.execute(
+                    "INSERT INTO egm_rewards (id, title, category, coin_cost, stock, active, created_at, kind) "
+                    "VALUES (?,?,?,?,?,?,?,?)",
+                    [nid, body.title, body.category, body.coin_cost, body.stock, body.active, now, kind],
+                )
+            finally:
+                ccon.close()
+        return {"id": int(nid)}
 
-
-@router.post("/redeem")
-def redeem_reward(body: RedeemBody):
-    """Spend Coin on an active reward in egm_rewards."""
-    vcode = _resolve_visitor_code(None)
-    now = datetime.now().isoformat(timespec="seconds")
-    today = _today_jdate()
-    with club_store.write_lock:
-        ccon = club_store.connect()
-        try:
-            rw = ccon.execute(
-                "SELECT title, coin_cost, stock, active FROM egm_rewards WHERE id=?", [body.reward_id]
-            ).fetchone()
-            if not rw or not rw[3]:
-                raise HTTPException(404, "جایزه پیدا نشد یا غیرفعال است")
-            title, cost, stock, _ = rw[0], float(rw[1]), int(rw[2]), rw[3]
-            if stock <= 0:
-                raise HTTPException(400, "موجودی این جایزه به اتمام رسیده است")
-            coin_bal = ccon.execute(
-                "SELECT COALESCE(SUM(coin_delta), 0) FROM egm_ledger WHERE visitor_code=?", [vcode]
-            ).fetchone()[0] or 0.0
-            if float(coin_bal) < cost:
-                raise HTTPException(400, "موجودی سکه (Coin) کافی نیست")
-
-            lid = ccon.execute("SELECT COALESCE(MAX(id), 0) + 1 FROM egm_ledger").fetchone()[0]
-            rid = ccon.execute("SELECT COALESCE(MAX(id), 0) + 1 FROM egm_redemptions").fetchone()[0]
-            ccon.execute(
-                "INSERT INTO egm_ledger VALUES (?,?,?,?,?,?,?,?,?,?)",
-                [lid, vcode, None, None, "redeem", 0.0, -cost, today, f"درخواست جایزه: {title}", now],
-            )
-            ccon.execute(
-                "INSERT INTO egm_redemptions VALUES (?,?,?,?,?,?)",
-                [rid, vcode, body.reward_id, cost, "pending", now],
-            )
-            ccon.execute("UPDATE egm_rewards SET stock = stock - 1 WHERE id=?", [body.reward_id])
-        finally:
-            ccon.close()
-    return {"ok": True, "redemption_id": int(rid), "coin_spent": cost}
+    @rtr.delete("/rewards/{reward_id}")
+    def delete_reward(reward_id: int):
+        p = rbac.require()
+        if not p.is_admin:
+            raise HTTPException(403, "فقط مدیر می‌تواند جایزه را حذف کند")
+        with club_store.write_lock:
+            ccon = club_store.connect()
+            try:
+                ccon.execute("DELETE FROM egm_rewards WHERE id=? AND COALESCE(kind, 'visitor')=?", [reward_id, kind])
+            finally:
+                ccon.close()
+        return {"ok": True}
 
 
-@router.post("/events")
-def ingest_event(body: EventIngestBody):
-    """Admin/system ingestion of operational events (e.g., visit_checkin, collection_settled)."""
-    p = rbac.require()
-    if not p.is_admin:
-        raise HTTPException(403, "فقط مدیر می‌تواند رویداد سیستمی ثبت کند")
-    with club_store.write_lock:
-        ccon = club_store.connect()
-        try:
-            rules = engine.load_rules(ccon)
-            res = engine.record_event(
-                ccon, body.event_id, body.visitor_code, body.event_type, body.jdate_key, body.payload, rules
-            )
-        finally:
-            ccon.close()
-    return res
-
-
-# ---------- Admin Rule / Mission / Reward Management ----------
-
-@router.get("/rules")
-def list_rules():
-    rbac.require()
-    ccon = club_store.connect()
-    try:
-        rows = ccon.execute(
-            "SELECT id, name, event_type, condition_json, xp_delta, coin_delta, multiplier, "
-            "daily_cap, anti_fraud_json, active, created_at FROM egm_rules ORDER BY id"
-        ).fetchall()
-    finally:
-        ccon.close()
-    return {
-        "rules": [
-            {"id": int(r[0]), "name": r[1], "event_type": r[2],
-             "condition": engine.parse_json_dict(r[3]), "xp_delta": float(r[4]), "coin_delta": float(r[5]),
-             "multiplier": float(r[6]), "daily_cap": float(r[7]) if r[7] is not None else None,
-             "anti_fraud": engine.parse_json_dict(r[8]), "active": bool(r[9]), "created_at": r[10]}
-            for r in rows
-        ]
-    }
-
-
-@router.post("/rules", status_code=201)
-def create_rule(body: RuleBody):
-    p = rbac.require()
-    if not p.is_admin:
-        raise HTTPException(403, "فقط مدیر می‌تواند قانون تعریف کند")
-    now = datetime.now().isoformat(timespec="seconds")
-    with club_store.write_lock:
-        ccon = club_store.connect()
-        try:
-            nid = ccon.execute("SELECT COALESCE(MAX(id), 0) + 1 FROM egm_rules").fetchone()[0]
-            ccon.execute(
-                "INSERT INTO egm_rules VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-                [nid, body.name, body.event_type, json.dumps(body.condition, ensure_ascii=False),
-                 body.xp_delta, body.coin_delta, body.multiplier, body.daily_cap,
-                 json.dumps(body.anti_fraud, ensure_ascii=False), body.active, now],
-            )
-        finally:
-            ccon.close()
-    return {"id": int(nid)}
-
-
-@router.delete("/rules/{rule_id}")
-def delete_rule(rule_id: int):
-    p = rbac.require()
-    if not p.is_admin:
-        raise HTTPException(403, "فقط مدیر می‌تواند قانون را حذف کند")
-    with club_store.write_lock:
-        ccon = club_store.connect()
-        try:
-            ccon.execute("DELETE FROM egm_rules WHERE id=?", [rule_id])
-        finally:
-            ccon.close()
-    return {"ok": True}
-
-
-@router.get("/missions")
-def list_missions():
-    rbac.require()
-    ccon = club_store.connect()
-    try:
-        rows = ccon.execute(
-            "SELECT id, title, period_type, event_type, target_count, xp_reward, coin_reward, "
-            "start_key, end_key, active FROM egm_missions ORDER BY id"
-        ).fetchall()
-    finally:
-        ccon.close()
-    return {
-        "missions": [
-            {"id": int(r[0]), "title": r[1], "period_type": r[2], "event_type": r[3],
-             "target_count": int(r[4]), "xp_reward": float(r[5]), "coin_reward": float(r[6]),
-             "start_key": int(r[7]), "end_key": int(r[8]), "active": bool(r[9])}
-            for r in rows
-        ]
-    }
-
-
-@router.post("/missions", status_code=201)
-def create_mission(body: MissionBody):
-    p = rbac.require()
-    if not p.is_admin:
-        raise HTTPException(403, "فقط مدیر می‌تواند ماموریت تعریف کند")
-    now = datetime.now().isoformat(timespec="seconds")
-    with club_store.write_lock:
-        ccon = club_store.connect()
-        try:
-            nid = ccon.execute("SELECT COALESCE(MAX(id), 0) + 1 FROM egm_missions").fetchone()[0]
-            ccon.execute(
-                "INSERT INTO egm_missions VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-                [nid, body.title, body.period_type, body.event_type, body.target_count,
-                 body.xp_reward, body.coin_reward, body.start_key, body.end_key, body.active, now],
-            )
-        finally:
-            ccon.close()
-    return {"id": int(nid)}
-
-
-@router.delete("/missions/{mission_id}")
-def delete_mission(mission_id: int):
-    p = rbac.require()
-    if not p.is_admin:
-        raise HTTPException(403, "فقط مدیر می‌تواند ماموریت را حذف کند")
-    with club_store.write_lock:
-        ccon = club_store.connect()
-        try:
-            ccon.execute("DELETE FROM egm_missions WHERE id=?", [mission_id])
-        finally:
-            ccon.close()
-    return {"ok": True}
-
-
-@router.get("/rewards")
-def list_rewards():
-    rbac.require()
-    ccon = club_store.connect()
-    try:
-        rows = ccon.execute(
-            "SELECT id, title, category, coin_cost, stock, active FROM egm_rewards ORDER BY id"
-        ).fetchall()
-    finally:
-        ccon.close()
-    return {
-        "rewards": [
-            {"id": int(r[0]), "title": r[1], "category": r[2], "coin_cost": float(r[3]),
-             "stock": int(r[4]), "active": bool(r[5])}
-            for r in rows
-        ]
-    }
-
-
-@router.post("/rewards", status_code=201)
-def create_reward(body: RewardBody):
-    p = rbac.require()
-    if not p.is_admin:
-        raise HTTPException(403, "فقط مدیر می‌تواند جایزه تعریف کند")
-    now = datetime.now().isoformat(timespec="seconds")
-    with club_store.write_lock:
-        ccon = club_store.connect()
-        try:
-            nid = ccon.execute("SELECT COALESCE(MAX(id), 0) + 1 FROM egm_rewards").fetchone()[0]
-            ccon.execute(
-                "INSERT INTO egm_rewards VALUES (?,?,?,?,?,?,?)",
-                [nid, body.title, body.category, body.coin_cost, body.stock, body.active, now],
-            )
-        finally:
-            ccon.close()
-    return {"id": int(nid)}
-
-
-@router.delete("/rewards/{reward_id}")
-def delete_reward(reward_id: int):
-    p = rbac.require()
-    if not p.is_admin:
-        raise HTTPException(403, "فقط مدیر می‌تواند جایزه را حذف کند")
-    with club_store.write_lock:
-        ccon = club_store.connect()
-        try:
-            ccon.execute("DELETE FROM egm_rewards WHERE id=?", [reward_id])
-        finally:
-            ccon.close()
-    return {"ok": True}
+_register_egm_routes(router, "visitor")
+_register_egm_routes(b2b_router, "b2b")
 
 
 # ---------- Admin Scorecard v3: Monthly Snapshot Freeze/Unfreeze & Visitor Overrides ----------
