@@ -22,19 +22,16 @@ export default function ActivityRingsWidget({
 
     if (type === 'visitor') {
       // 1. تحقق تارگت ریالی (Sales Target %) - Emerald #10B981
-      const targetVal = data.target_rial || data.target || 500000000
-      const actualVal = data.sales_rial || data.sales || 425000000
-      const targetPct = Math.min(Math.max(actualVal / (targetVal || 1), 0), 1)
+      const targetVal = data.target_rial ?? data.target ?? 0
+      const actualVal = data.sales_rial ?? data.sales ?? 0
+      const targetPct = targetVal > 0 ? Math.min(Math.max(actualVal / targetVal, 0), 1) : 0
 
       // 2. تعداد فاکتور / ویزیت موفق (Successful Visits %) - Purple #8B5CF6
-      const targetVisits = data.target_visits || 25
-      const actualVisits = data.successful_visits || data.customers_count || 19
-      const visitsPct = Math.min(Math.max(actualVisits / (targetVisits || 1), 0), 1)
+      const targetVisits = data.target_visits ?? 0
+      const actualVisits = data.successful_visits ?? data.customers_count ?? 0
+      const visitsPct = targetVisits > 0 ? Math.min(Math.max(actualVisits / targetVisits, 0), 1) : 0
 
-      // 3. وصول مطالبات / سلامت فاکتور (Collection / Net Ratio %) - Blue #0071E3
-      const collectionPct = data.collection_rate || 0.92
-
-      return [
+      const baseRings = [
         {
           id: 'target_sales',
           label: 'تحقق تارگت ریالی',
@@ -57,7 +54,12 @@ export default function ActivityRingsWidget({
           colorEnd: '#A78BFA',
           icon: Users,
         },
-        {
+      ]
+
+      // 3. وصول مطالبات (فقط در صورت وجود داده واقعی — بدون مقدار ساختگی)
+      if (data.collection_rate != null) {
+        const collectionPct = Math.min(Math.max(Number(data.collection_rate), 0), 1)
+        baseRings.push({
           id: 'collection_health',
           label: 'وصول مطالبات و سلامت فاکتور',
           value: `${fa(Math.round(collectionPct * 100))}٪`,
@@ -67,19 +69,21 @@ export default function ActivityRingsWidget({
           color: '#0071E3',
           colorEnd: '#42A1EC',
           icon: TrendingUp,
-        },
-      ]
+        })
+      }
+
+      return baseRings
     }
 
     // Default: Customer Club B2B
     // 1. فاصله تا سطح بعدی (برنزی -> نقره‌ای -> طلایی)
-    const tierProgress = data.tier_progress != null ? data.tier_progress : (data.points ? Math.min(data.points / 1000, 1) : 0.78)
+    const tierProgress = data.tier_progress != null ? data.tier_progress : (data.points ? Math.min(data.points / 1000, 1) : 0)
 
     // 2. تنوع کالایی (Brand / SKU Diversity)
-    const skuDiversity = data.sku_diversity != null ? data.sku_diversity : 0.65
+    const skuDiversity = data.sku_diversity != null ? data.sku_diversity : 0
 
     // 3. تکرار خرید ماهانه (Purchase Frequency)
-    const frequency = data.purchase_frequency != null ? data.purchase_frequency : 0.88
+    const frequency = data.purchase_frequency != null ? data.purchase_frequency : 0
 
     return [
       {

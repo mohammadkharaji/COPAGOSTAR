@@ -1,6 +1,6 @@
 # Visitor club: achievement-ladder plans
 
-Date: 2026-11-16. Status: draft for approval. Source of the method: an external distributor's 11-month
+Date: 2026-11-16. Status: implemented (updated 2026-11-25). Source of the method: an external distributor's 11-month
 sales-force scorecard analysed in `.claude/completions/2026-11-16-scorecard-analysis.md`.
 
 ## Intent

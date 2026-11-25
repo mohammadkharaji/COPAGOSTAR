@@ -5,7 +5,7 @@ from fastapi import APIRouter, Query, Request
 from . import rbac
 from .config import CORES, DEFAULT_CORE
 from .jalali import JALALI_MONTHS
-from .query_helpers import _con, _core, _dims, _range, BREAKDOWN_BY, SALES_ONLY
+from .query_helpers import _con, _core, _dims, _range, BREAKDOWN_BY, SALES_ONLY, cache_key, cache_get, cache_set
 
 router = APIRouter()
 
@@ -24,6 +24,9 @@ def customer_metrics(request: Request, core: str = DEFAULT_CORE, target_month: s
                      lookback: str = "prev_1m", branch: str | None = None):
     """Calculates all 13 customer purchase, retention, churn, CLV and invoice metrics across cohort windows."""
     name = _core(core)
+    ck = cache_key("customer_metrics", request, core)
+    if (cached := cache_get(ck)) is not None:
+        return cached
     dim, dargs = _dims(request)
     if branch:
         dim += " AND branch = ?"
@@ -525,7 +528,7 @@ def customer_metrics(request: Request, core: str = DEFAULT_CORE, target_month: s
         ).fetchall()
         available_branches = [r[0] for r in branch_filter_rows if r[0]]
 
-        return {
+        res = {
             "available": True,
             "core": core,
             "core_label": CORES.get(core, core),
@@ -570,6 +573,8 @@ def customer_metrics(request: Request, core: str = DEFAULT_CORE, target_month: s
             "by_branch": breakdown_branch,
             "by_region": breakdown_region,
         }
+        cache_set(ck, res)
+        return res
     finally:
         con.close()
 

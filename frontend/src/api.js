@@ -8,6 +8,12 @@ const reject = async (res) => {
   throw Object.assign(new Error(detailOf(data.detail) || `${res.status}`), { status: res.status })
 }
 
+/**
+ * @template T
+ * @param {string} path
+ * @param {Record<string, string | number | boolean | Array<string | number> | null | undefined>} [params]
+ * @returns {Promise<T>}
+ */
 export async function get(path, params = {}) {
   // array values become repeated query parameters (?visitor=a&visitor=b)
   const pairs = Object.entries(params).filter(([, v]) => v !== '' && v != null).flatMap(([k, v]) => (Array.isArray(v) ? v.map((x) => [k, x]) : [[k, v]]))
@@ -50,6 +56,13 @@ export async function login(username, password) {
 
 export const logout = () => fetch('/api/auth/logout', { method: 'POST' }).catch(() => {})
 
+/**
+ * @template T
+ * @param {string} path
+ * @param {Record<string, unknown>} [params]
+ * @param {boolean} [enabled]
+ * @returns {{ data: T | null, error: Error | null, loading: boolean }}
+ */
 export function useApi(path, params, enabled = true) {
   const [state, setState] = useState({ data: null, error: null, loading: true })
   const key = path + JSON.stringify(params)

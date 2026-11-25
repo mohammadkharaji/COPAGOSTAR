@@ -12,9 +12,9 @@
 
 ## Global Constraints
 
-- All code changes are made in `ubuntu-server/` (the only committed copy); `D:\SR` is updated by copying the same files after each task. Commits go to `ubuntu-server` on `main`.
-- Backend tests: `cd ubuntu-server/backend && .venv\Scripts\python.exe -m pytest -q <file>`. The whole suite must stay green (`test_sql_source` fails there by design, see CLAUDE.md).
-- Frontend tests: `cd ubuntu-server/frontend && bun test src/<file>`; build check `npm run build`.
+- All code changes live in `D:\SR` (`D:\SR\backend` and `D:\SR\frontend`). Commits go to `D:\SR` on `main` (retired legacy `ubuntu-server/` sync steps).
+- Backend tests: `D:\SR\backend\.venv\Scripts\python.exe -m pytest -q D:\SR\backend\tests\<file>`.
+- Frontend tests: `cd D:\SR\frontend ; npm test -- src/<file>`; build check `npm run build`.
 - Every new route lives under `/api/club/visitor/` so the existing `club_visitor` prefix in `rbac.PREFIX` covers it; no new `EXACT` entries are needed, and no route may be added outside that prefix.
 - UI text is Persian, RTL; chart containers `dir="ltr"`. Amounts in Rial, months as Jalali `YYYYMM`.
 - Default achievement ladder: `[[0.6, 8.75], [0.7, 11.38], [0.8, 14.79], [0.9, 19.23], [1.05, 25]]`. Default basket ladder: `[[2, 8.75], [3, 11.38], [4, 14.79], [5, 19.23], [6, 25]]`. Default basket threshold `0.7`. Weight-sum tolerance `0.001`.

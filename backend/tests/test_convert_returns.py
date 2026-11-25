@@ -281,9 +281,13 @@ def test_sales_preflight_requires_both_cores_for_each_recent_month(env):
     root = Path(__file__).resolve().parents[2]
     (env / "scripts").mkdir()
     (env / "scripts" / "publish_to_server.ps1").write_bytes((root / "scripts" / "publish_to_server.ps1").read_bytes())
+    from datetime import date as _date
+    from app.jalali import gregorian_to_jalali
+    jy, jm, _ = gregorian_to_jalali(_date.today())
+    cur_ym = f"{jy}{jm:02d}"
     queries = env / "data" / "queries"
     queries.mkdir(parents=True)
-    for name in ("product", "salesunit", "sr_kg_140507", "sr_ch_140507"):
+    for name in ("product", "salesunit", f"sr_kg_{cur_ym}"):
         (queries / f"{name}.dax").write_text("test-only", encoding="ascii")
     workbook = env / "sales.xlsx"
     workbook.write_bytes(b"test-only; never opened")

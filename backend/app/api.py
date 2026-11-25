@@ -49,9 +49,19 @@ PUBLIC_API = {"/api/auth/login"}
 limiter = auth.LoginLimiter(store=rbac)
 
 
+import json as _json
+import logging as _logging
+import secrets as _secrets
+import time as _time
+
+_api_logger = _logging.getLogger("sr.api")
+
+
 @app.middleware("http")
 async def require_login(request: Request, call_next):
     path = request.url.path
+    req_id = request.headers.get("x-request-id") or _secrets.token_hex(6)
+    t0 = _time.perf_counter()
     if path.startswith("/api/"):
         principal = None
         if path not in PUBLIC_API:
@@ -59,24 +69,33 @@ async def require_login(request: Request, call_next):
             if authorization:
                 if path != "/api/mobile/widget-pulse" or request.method != "GET":
                     return JSONResponse({"detail": "Widget credential is read-only"}, status_code=403,
-                                        headers={"Cache-Control": "no-store"})
+                                        headers={"Cache-Control": "no-store", "X-Request-ID": req_id})
                 if authorization[:7].lower() != "bearer ":
-                    return JSONResponse({"detail": "نیاز به ورود"}, status_code=401, headers={"Cache-Control": "no-store"})
+                    return JSONResponse({"detail": "نیاز به ورود"}, status_code=401,
+                                        headers={"Cache-Control": "no-store", "X-Request-ID": req_id})
                 principal = widget_tokens.resolve(authorization[7:].strip())
             else:
                 principal = rbac.principal_from_token(request.cookies.get(auth.COOKIE))
             if principal is None:
-                return JSONResponse({"detail": "نیاز به ورود"}, status_code=401, headers={"Cache-Control": "no-store"})
+                return JSONResponse({"detail": "نیاز به ورود"}, status_code=401,
+                                    headers={"Cache-Control": "no-store", "X-Request-ID": req_id})
             if not rbac.allowed(principal, request.method, path):
                 return JSONResponse({"detail": "دسترسی به این بخش مجاز نیست"}, status_code=403,
-                                    headers={"Cache-Control": "no-store"})
+                                    headers={"Cache-Control": "no-store", "X-Request-ID": req_id})
         request.state.principal = principal
+        request.state.request_id = req_id
         ctx = rbac.CURRENT.set(principal)   # route functions read their core / branch scope from here
         try:
             response = await call_next(request)
         finally:
             rbac.CURRENT.reset(ctx)
+        ms = round((_time.perf_counter() - t0) * 1000, 1)
         response.headers["Cache-Control"] = "no-store"
+        response.headers["X-Request-ID"] = req_id
+        _api_logger.info(_json.dumps({
+            "req_id": req_id, "method": request.method, "path": path,
+            "status": response.status_code, "ms": ms, "user": principal.user if principal else None,
+        }, ensure_ascii=False))
         return response
     return await call_next(request)
 
@@ -482,6 +501,9 @@ def breakdown(request: Request, by: str, core: str = DEFAULT_CORE, start: str | 
         raise HTTPException(403, "دسترسی به این بخش مجاز نیست")
     col = BREAKDOWN_BY[by]
     name = _core(core)
+    ck = cache_key("breakdown", request, core)
+    if (cached := cache_get(ck)) is not None:
+        return cached
     rng, args = _range(start, end)
     dim, dargs = _dims(request)
     con = _con()
@@ -505,6 +527,7 @@ def breakdown(request: Request, by: str, core: str = DEFAULT_CORE, start: str | 
         out.append(m)
     if by in ("month", "day"):
         out.sort(key=lambda x: str(x["key"]))
+    cache_set(ck, out)
     return out
 
 
@@ -1005,6 +1028,9 @@ def customer_status_summary(
     buying_status: str | None = None,
 ):
     name = _core(core)
+    ck = cache_key("customer_status_summary", request, core)
+    if (cached := cache_get(ck)) is not None:
+        return cached
     scope, sargs = rbac.scope_clause()
     con = _con()
     try:
@@ -1199,7 +1225,7 @@ def customer_status_summary(
     finally:
         con.close()
 
-    return {
+    res = {
         "available": True,
         "target_month": target_month,
         "target_month_label": _format_month_label(target_month) if target_month else "",
@@ -1264,6 +1290,8 @@ def customer_status_summary(
             "sales_lines": sales_lines,
         }
     }
+    cache_set(ck, res)
+    return res
 
 
 @app.get("/api/customer_status/list")
