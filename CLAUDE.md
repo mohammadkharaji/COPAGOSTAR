@@ -1,5 +1,9 @@
 # SR — Sales dashboard (نبض فروش | کوپا گستر)
 
+> ⚡ **MANDATORY INSTRUCTION FOR CLAUDE CODE & CLAUDE DESKTOP:**
+> ALWAYS read and strictly follow `NOTEBOOK_MEMORY.md` before analyzing, executing, or editing code in this repository.
+> `NOTEBOOK_MEMORY.md` contains the master memory, database schemas (DuckDB `fact_sales`, `dim_customer` with 84,780 master records, `dim_sales_unit` multiplier), RBAC synchronization invariants, deployment protocol (`178.252.136.184:2222`), and automated scripts.
+
 Persian, right-to-left sales dashboard. Amounts are in Rial, dates are Jalali (1405 data). Default core is `kg` (کوپا گستر); `ch` (زنجیره‌ای) is shown separately.
 
 ## Layout
@@ -51,6 +55,8 @@ checkout moves to another user or machine.
 - Keep the UI RTL (`lang="fa" dir="rtl"`). Chart containers stay `direction: ltr`.
 - Financial numbers must stay consistent between pages and with the overview; add or update a test in `backend/tests/` when changing a query.
 - Reading downloaded spreadsheets with `python -I`: on Windows the console codec is cp1252; put `sys.stdout.reconfigure(encoding="utf-8")` at the top of the script.
+- Update the knowledge graph (`graphify update .`) after every code change.
+- Use NotebookLM (via the `notebooklm` MCP server) for project memory.
 
 ## Existing design language
 
