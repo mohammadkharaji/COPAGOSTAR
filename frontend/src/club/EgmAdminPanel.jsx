@@ -25,9 +25,11 @@ export default function EgmAdminPanel({ core = 'kg' }) {
     ? 'bg-[#0B100E]/75 backdrop-blur-2xl border-emerald-500/15 text-slate-100'
     : 'bg-white/90 backdrop-blur-xl border-slate-200/80 text-slate-900'
   const input = isDark
-    ? 'bg-white/5 border-white/10 text-slate-100 rounded-xl px-3 py-2 text-xs border'
-    : 'bg-white border-slate-200 text-slate-900 rounded-xl px-3 py-2 text-xs border'
+    ? 'w-full bg-[#0F1412] border-white/15 text-slate-100 rounded-xl px-3 py-2 text-xs border focus:outline-none focus:ring-2 focus:ring-emerald-500/25'
+    : 'w-full bg-white border-slate-200 text-slate-900 rounded-xl px-3 py-2 text-xs border focus:outline-none focus:ring-2 focus:ring-emerald-500/25'
   const sub = isDark ? 'text-slate-400' : 'text-slate-500'
+  const lbl = `block text-[11px] font-semibold mb-1 ${isDark ? 'text-slate-300' : 'text-slate-700'}`
+  const hint = `block text-[10px] mt-1 ${sub}`
 
   const createRule = async (e) => {
     e.preventDefault()
@@ -108,22 +110,54 @@ export default function EgmAdminPanel({ core = 'kg' }) {
         {msg && <span className="text-xs font-semibold text-emerald-400" role="status">{msg}</span>}
       </div>
 
-      <form onSubmit={createRule} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        <input className={input} placeholder="عنوان قانون" value={ruleForm.name} onChange={(e) => setRuleForm({ ...ruleForm, name: e.target.value })} required />
-        <select className={input} value={ruleForm.event_type} onChange={(e) => setRuleForm({ ...ruleForm, event_type: e.target.value })}>
-          <option value="invoice_sale">فروش فاکتور (invoice_sale)</option>
-          <option value="strategic_product">کالای استراتژیک (strategic_product)</option>
-          <option value="new_customer">مشتری جدید (new_customer)</option>
-          <option value="invoice_return">جریمه مرجوعی (invoice_return)</option>
-          <option value="visit_checkin">ویزیت GPS (visit_checkin)</option>
-          <option value="collection_settled">وصول مطالبات (collection_settled)</option>
-        </select>
-        <input className={input} placeholder="XP" inputMode="decimal" value={ruleForm.xp_delta} onChange={(e) => setRuleForm({ ...ruleForm, xp_delta: e.target.value })} />
-        <input className={input} placeholder="Coin" inputMode="decimal" value={ruleForm.coin_delta} onChange={(e) => setRuleForm({ ...ruleForm, coin_delta: e.target.value })} />
-        <input className={input} placeholder="ضریب (Multiplier)" inputMode="decimal" value={ruleForm.multiplier} onChange={(e) => setRuleForm({ ...ruleForm, multiplier: e.target.value })} />
-        <input className={input} placeholder="سقف روزانه XP" inputMode="decimal" value={ruleForm.daily_cap} onChange={(e) => setRuleForm({ ...ruleForm, daily_cap: e.target.value })} />
-        <input className={input} dir="ltr" placeholder='شرط JSON: {"min_rial": 1000000}' value={ruleForm.condition_json} onChange={(e) => setRuleForm({ ...ruleForm, condition_json: e.target.value })} />
-        <input className={input} dir="ltr" placeholder='ضدتقلب JSON: {"min_duration_sec": 120}' value={ruleForm.anti_fraud_json} onChange={(e) => setRuleForm({ ...ruleForm, anti_fraud_json: e.target.value })} />
+      <form onSubmit={createRule} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div>
+          <label className={lbl}>عنوان قانون</label>
+          <input className={input} placeholder="مثلاً: فروش کالای استراتژیک" value={ruleForm.name} onChange={(e) => setRuleForm({ ...ruleForm, name: e.target.value })} required />
+          <span className={hint}>نام نمایشی قانون در تاریخچه امتیازات</span>
+        </div>
+        <div>
+          <label className={lbl}>نوع رویداد (Event Type)</label>
+          <select className={input} value={ruleForm.event_type} onChange={(e) => setRuleForm({ ...ruleForm, event_type: e.target.value })}>
+            <option value="invoice_sale">فروش فاکتور (invoice_sale)</option>
+            <option value="strategic_product">کالای استراتژیک (strategic_product)</option>
+            <option value="new_customer">مشتری جدید (new_customer)</option>
+            <option value="invoice_return">جریمه مرجوعی (invoice_return)</option>
+            <option value="visit_checkin">ویزیت GPS (visit_checkin)</option>
+            <option value="collection_settled">وصول مطالبات (collection_settled)</option>
+          </select>
+          <span className={hint}>رویدادی که این قانون روی آن اجرا می‌شود</span>
+        </div>
+        <div>
+          <label className={lbl}>امتیاز سطح (XP)</label>
+          <input className={input} placeholder="مثلاً: 10 یا -10" inputMode="decimal" value={ruleForm.xp_delta} onChange={(e) => setRuleForm({ ...ruleForm, xp_delta: e.target.value })} />
+          <span className={hint}>امتیاز غیرقابل خرج برای ارتقای سطح</span>
+        </div>
+        <div>
+          <label className={lbl}>سکه جایزه (Coin)</label>
+          <input className={input} placeholder="مثلاً: 5 یا -5" inputMode="decimal" value={ruleForm.coin_delta} onChange={(e) => setRuleForm({ ...ruleForm, coin_delta: e.target.value })} />
+          <span className={hint}>سکه قابل خرج در کاتالوگ جوایز</span>
+        </div>
+        <div>
+          <label className={lbl}>ضریب امتیاز (Multiplier)</label>
+          <input className={input} placeholder="پیش‌فرض: 1" inputMode="decimal" value={ruleForm.multiplier} onChange={(e) => setRuleForm({ ...ruleForm, multiplier: e.target.value })} />
+          <span className={hint}>ضریب تشویقی (مثلاً 2 برای ۲ برابر)</span>
+        </div>
+        <div>
+          <label className={lbl}>سقف روزانه XP</label>
+          <input className={input} placeholder="مثلاً: 200 (خالی = نامحدود)" inputMode="decimal" value={ruleForm.daily_cap} onChange={(e) => setRuleForm({ ...ruleForm, daily_cap: e.target.value })} />
+          <span className={hint}>حداکثر XP مجاز در یک روز از این قانون</span>
+        </div>
+        <div>
+          <label className={lbl}>شرط فیلتر (Condition JSON)</label>
+          <input className={input} dir="ltr" placeholder='{"min_rial": 1000000}' value={ruleForm.condition_json} onChange={(e) => setRuleForm({ ...ruleForm, condition_json: e.target.value })} />
+          <span className={hint}>فیلتر دلخواه: brand، min_rial، min_cartons</span>
+        </div>
+        <div>
+          <label className={lbl}>قوانین ضدتقلب (Anti-Fraud JSON)</label>
+          <input className={input} dir="ltr" placeholder='{"min_duration_sec": 120}' value={ruleForm.anti_fraud_json} onChange={(e) => setRuleForm({ ...ruleForm, anti_fraud_json: e.target.value })} />
+          <span className={hint}>محدودیت min_duration_sec یا max_gps_distance_m</span>
+        </div>
         <button type="submit" className="sm:col-span-2 lg:col-span-4 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-emerald-600 to-teal-600 text-white cursor-pointer">
           <Plus size={14} /><span>افزودن قانون رویدادمحور</span>
         </button>
@@ -171,13 +205,22 @@ export default function EgmAdminPanel({ core = 'kg' }) {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-3 border-t border-white/10">
         <div className="space-y-3">
           <div className="flex items-center gap-1.5 text-xs font-bold"><Lock size={14} className="text-emerald-400" /><span>قفل / بازنگری اسنپ‌شات ماهانه</span></div>
-          <div className="flex flex-wrap gap-2">
-            <select className={input} value={snapForm.plan_id} onChange={(e) => setSnapForm({ ...snapForm, plan_id: e.target.value })}>
-              <option value="">طرح نردبانی پیش‌فرض</option>
-              {(plans.data?.plans ?? []).filter((p) => p.plan_type === 'ladder').map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-            </select>
-            <input className={`${input} w-28`} dir="ltr" placeholder="140508" value={snapForm.month} onChange={(e) => setSnapForm({ ...snapForm, month: e.target.value })} />
-            <input className={`${input} flex-1`} placeholder="علت بازنگری (اختیاری)" value={snapForm.reason} onChange={(e) => setSnapForm({ ...snapForm, reason: e.target.value })} />
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div>
+              <label className={lbl}>طرح نردبانی</label>
+              <select className={input} value={snapForm.plan_id} onChange={(e) => setSnapForm({ ...snapForm, plan_id: e.target.value })}>
+                <option value="">طرح نردبانی پیش‌فرض</option>
+                {(plans.data?.plans ?? []).filter((p) => p.plan_type === 'ladder').map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className={lbl}>سال‌ماه (YYYYMM)</label>
+              <input className={input} dir="ltr" placeholder="140508" value={snapForm.month} onChange={(e) => setSnapForm({ ...snapForm, month: e.target.value })} />
+            </div>
+            <div>
+              <label className={lbl}>علت بازنگری (اختیاری)</label>
+              <input className={input} placeholder="مثلاً: اصلاح مرجوعی" value={snapForm.reason} onChange={(e) => setSnapForm({ ...snapForm, reason: e.target.value })} />
+            </div>
           </div>
           <div className="flex gap-2">
             <button type="button" onClick={() => toggleFreeze('freeze')} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 text-white cursor-pointer">
@@ -191,17 +234,29 @@ export default function EgmAdminPanel({ core = 'kg' }) {
 
         <form onSubmit={saveOverride} className="space-y-3">
           <div className="flex items-center gap-1.5 text-xs font-bold"><UserCog size={14} className="text-sky-400" /><span>تخصیص دستی گرید و کانال ویزیتور</span></div>
-          <div className="flex flex-wrap gap-2">
-            <input className={`${input} w-28`} placeholder="کد ویزیتور" value={ovForm.visitor_code} onChange={(e) => setOvForm({ ...ovForm, visitor_code: e.target.value })} required />
-            <select className={input} value={ovForm.grade} onChange={(e) => setOvForm({ ...ovForm, grade: e.target.value })}>
-              <option value="A">گرید A</option><option value="B">گرید B</option><option value="C">گرید C</option>
-            </select>
-            <select className={input} value={ovForm.channel} onChange={(e) => setOvForm({ ...ovForm, channel: e.target.value })}>
-              <option value="عمده">عمده</option><option value="هورکا">هورکا</option><option value="VIP">VIP</option>
-            </select>
-            <input className={`${input} w-32`} inputMode="numeric" placeholder="تارگت پوشش دستی" value={ovForm.custom_coverage_target} onChange={(e) => setOvForm({ ...ovForm, custom_coverage_target: e.target.value })} />
-            <button type="submit" className="px-3 py-1.5 rounded-xl text-xs font-bold bg-sky-600 text-white cursor-pointer">ذخیره</button>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 items-end">
+            <div>
+              <label className={lbl}>کد ویزیتور</label>
+              <input className={input} placeholder="مثلاً: 395" value={ovForm.visitor_code} onChange={(e) => setOvForm({ ...ovForm, visitor_code: e.target.value })} required />
+            </div>
+            <div>
+              <label className={lbl}>گرید دستی</label>
+              <select className={input} value={ovForm.grade} onChange={(e) => setOvForm({ ...ovForm, grade: e.target.value })}>
+                <option value="A">گرید A</option><option value="B">گرید B</option><option value="C">گرید C</option>
+              </select>
+            </div>
+            <div>
+              <label className={lbl}>کانال فروش</label>
+              <select className={input} value={ovForm.channel} onChange={(e) => setOvForm({ ...ovForm, channel: e.target.value })}>
+                <option value="عمده">عمده</option><option value="هورکا">هورکا</option><option value="VIP">VIP</option>
+              </select>
+            </div>
+            <div>
+              <label className={lbl}>تارگت پوشش دستی</label>
+              <input className={input} inputMode="numeric" placeholder="اختیاری" value={ovForm.custom_coverage_target} onChange={(e) => setOvForm({ ...ovForm, custom_coverage_target: e.target.value })} />
+            </div>
           </div>
+          <button type="submit" className="px-4 py-1.5 rounded-xl text-xs font-bold bg-sky-600 text-white cursor-pointer">ذخیره گرید و کانال</button>
           <div className="flex flex-wrap gap-1.5">
             {(overrides.data?.overrides ?? []).map((o) => (
               <span key={o.visitor_code} className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] ${isDark ? 'bg-white/5 border-white/10' : 'bg-slate-50 border-slate-200'}`}>
