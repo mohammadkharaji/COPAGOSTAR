@@ -1,0 +1,431 @@
+import { useEffect, useState } from 'react'
+import { History } from 'lucide-react'
+import { send, useApi } from '../api'
+import { useAppearance } from '../AppearanceContext'
+import { fa } from '../format'
+
+export const KNOWN_ACTIONS = [
+  'login', 'login.failed', 'logout', 'session.revoke',
+  'role.create', 'role.update', 'role.delete', 'role.defaults',
+  'user.create', 'user.update', 'user.deactivate', 'user.reset_password', 'user.change_own_password',
+  'widget_token.revoke', 'widget_token.block', 'widget_token.unblock',
+  'club.plan.create', 'club.plan.delete',
+]
+const AUDIT_PAGE = 50
+
+export const when = (ts) => {
+  const d = new Date(ts)
+  return Number.isNaN(d.getTime()) ? ts : d.toLocaleString('fa-IR')
+}
+
+export function AppleCard({ title, subtitle, badge, action, children, className = '' }) {
+  const { isDark, isSolid } = useAppearance()
+  return (
+    <div
+      className={`apple-card rounded-2xl sm:rounded-3xl border transition-all p-4 sm:p-6 overflow-hidden w-full max-w-full ${
+        isDark
+          ? 'bg-[#0B100E]/75 backdrop-blur-2xl border-emerald-500/15 text-[#F5F5F7] shadow-[0_8px_30px_rgba(0,0,0,0.45)]'
+          : isSolid
+          ? 'bg-white border-slate-200 text-[#1D1D1F] shadow-xs'
+          : 'bg-white/85 backdrop-blur-xl border-black/[0.04] text-[#1D1D1F] shadow-[0_8px_30px_rgb(0,0,0,0.04)]'
+      } ${className}`}
+    >
+      {(title || subtitle || badge || action) && (
+        <div className="flex items-center justify-between mb-4 sm:mb-5 flex-wrap gap-2">
+          <div>
+            {title && <h2 className={`text-base font-bold ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`}>{title}</h2>}
+            {subtitle && <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>{subtitle}</p>}
+          </div>
+          <div className="flex items-center gap-2">
+            {badge && (
+              <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
+                isDark ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/25' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+              }`}>
+                {badge}
+              </span>
+            )}
+            {action}
+          </div>
+        </div>
+      )}
+      {children}
+    </div>
+  )
+}
+
+export function useAction() {
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState(null)
+  const run = async (fn, ok) => {
+    setBusy(true)
+    setMsg(null)
+    try {
+      const r = await fn()
+      setMsg({ tone: 'ok', text: typeof ok === 'function' ? ok(r) : ok })
+      return true
+    } catch (e) {
+      setMsg({ tone: 'err', text: e.message })
+      return false
+    } finally {
+      setBusy(false)
+    }
+  }
+  return { busy, msg, setMsg, run }
+}
+
+export function Msg({ msg }) {
+  if (!msg) return null
+  const ok = msg.tone === 'ok'
+  return (
+    <div className={`px-4 py-3 rounded-2xl text-xs font-semibold flex items-center justify-between mb-4 ${
+      ok ? 'bg-emerald-500/10 border border-emerald-500/20 text-emerald-800' : 'bg-rose-500/10 border border-rose-500/20 text-rose-800'
+    }`} role={ok ? 'status' : 'alert'}>
+      <span>{msg.text}</span>
+    </div>
+  )
+}
+
+export function AuditTab() {
+  const { isDark } = useAppearance()
+  const [draft, setDraft] = useState({ actor: '', action: '' })
+  const [applied, setApplied] = useState({ actor: '', action: '' })
+  const [offset, setOffset] = useState(0)
+  const audit = useApi('/admin/audit', { limit: AUDIT_PAGE, offset, actor: applied.actor, action: applied.action })
+  const apply = (e) => {
+    e.preventDefault()
+    const next = { actor: draft.actor.trim(), action: draft.action.trim() }
+    setOffset(0)
+    setApplied(next)
+  }
+  const reset = () => { setDraft({ actor: '', action: '' }); setApplied({ actor: '', action: '' }); setOffset(0) }
+  const d = audit.data
+  const count = d?.count ?? 0
+  const last = Math.min(offset + AUDIT_PAGE, count)
+  return (
+    <AppleCard
+      title="گزارش رویدادها (Audit Logs)"
+      subtitle="ثبت تمامی ورودها، تغییرات کاربران و نقش‌ها با جزئیات IP و زمان (پالایش خودکار و نگهداری ۱۴ روز اخیر)"
+      badge={d ? `${fa(count)} رویداد (۱۴ روز اخیر)` : 'در حال بارگذاری'}
+    >
+      <div className={`flex items-center gap-2 mb-4 px-3.5 py-2.5 rounded-xl text-xs ${
+        isDark ? 'bg-emerald-500/10 border border-emerald-500/20 text-emerald-400' : 'bg-emerald-50 border border-emerald-200 text-emerald-800'
+      }`}>
+        <History size={15} className="shrink-0" />
+        <span>سیاست نگهداری ۱۴ روزه فعال است: رویدادهای قدیمی‌تر از ۲ هفته به‌طور خودکار پالایش و حذف می‌شوند.</span>
+      </div>
+      <form className="flex items-center gap-3 mb-5 flex-wrap" onSubmit={apply}>
+        <div className="flex items-center gap-2">
+          <span className={`text-xs font-medium ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>کاربر:</span>
+          <input
+            dir="ltr"
+            value={draft.actor}
+            onChange={(e) => setDraft({ ...draft, actor: e.target.value })}
+            placeholder="مثلاً admin"
+            className={`border rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/25 ${
+              isDark ? 'bg-white/5 border-white/10 text-slate-100 placeholder-slate-500' : 'bg-[#F5F5F7] border-black/[0.06] text-[#1D1D1F]'
+            }`}
+          />
+        </div>
+        <div className="flex items-center gap-2">
+          <span className={`text-xs font-medium ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>نوع رویداد:</span>
+          <input
+            dir="ltr"
+            list="adm-actions"
+            value={draft.action}
+            onChange={(e) => setDraft({ ...draft, action: e.target.value })}
+            placeholder="مثلاً login"
+            className={`border rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/25 ${
+              isDark ? 'bg-white/5 border-white/10 text-slate-100 placeholder-slate-500' : 'bg-[#F5F5F7] border-black/[0.06] text-[#1D1D1F]'
+            }`}
+          />
+          <datalist id="adm-actions">{KNOWN_ACTIONS.map((a) => <option key={a} value={a} />)}</datalist>
+        </div>
+        <button type="submit" className="px-4 py-1.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white transition-all shadow-sm shadow-emerald-500/25 cursor-pointer">
+          اعمال فیلتر
+        </button>
+        <button
+          type="button"
+          className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+            isDark ? 'bg-white/10 hover:bg-white/15 text-slate-200' : 'bg-black/[0.05] hover:bg-black/[0.08] text-[#1D1D1F]'
+          }`}
+          onClick={reset}
+        >
+          پاک کردن
+        </button>
+      </form>
+
+      {audit.error && <div className="banner err" role="alert">دریافت گزارش ناموفق بود.</div>}
+      {audit.loading && !d && <div className="banner">در حال بارگذاری…</div>}
+      {d && (d.rows.length ? (
+        <div className="overflow-x-auto">
+          <table className="w-full text-right text-xs">
+            <thead>
+              <tr className={`border-b ${isDark ? 'border-white/10 text-slate-400' : 'border-black/[0.06] text-[#86868B]'}`}>
+                <th className="py-3 px-3 font-semibold">زمان</th>
+                <th className="py-3 px-3 font-semibold">کاربر</th>
+                <th className="py-3 px-3 font-semibold">رویداد</th>
+                <th className="py-3 px-3 font-semibold">هدف</th>
+                <th className="py-3 px-3 font-semibold">IP</th>
+                <th className="py-3 px-3 font-semibold">دستگاه</th>
+                <th className="py-3 px-3 font-semibold">جزئیات</th>
+              </tr>
+            </thead>
+            <tbody>
+              {d.rows.map((r) => (
+                <tr key={r.id} className={`border-b transition-colors ${
+                  isDark ? 'border-white/[0.04] hover:bg-white/[0.03]' : 'border-black/[0.03] hover:bg-black/[0.015]'
+                }`}>
+                  <td className={`py-3 px-3 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`} title={r.ts}>{when(r.ts)}</td>
+                  <td className={`py-3 px-3 font-bold ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`} dir="ltr">{r.actor}</td>
+                  <td className="py-3 px-3">
+                    <span className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${
+                      isDark ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/25' : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                    }`} dir="ltr">
+                      {r.action}
+                    </span>
+                  </td>
+                  <td className={`py-3 px-3 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`} dir="ltr">{[r.target_type, r.target].filter(Boolean).join(': ') || '—'}</td>
+                  <td className={`py-3 px-3 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`} dir="ltr">{r.ip || '—'}</td>
+                  <td className={`py-3 px-3 ${isDark ? 'text-slate-200' : 'text-[#1D1D1F]'}`}>{r.detail?.device || '—'}</td>
+                  <td className="py-3 px-3">
+                    {r.detail && Object.keys(r.detail).length ? (
+                      <details className={`cursor-pointer ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>
+                        <summary className="text-[11px] font-semibold hover:underline">نمایش JSON</summary>
+                        <pre dir="ltr" className="mt-2 p-3 rounded-xl bg-[#0B100E] border border-emerald-500/20 text-slate-200 text-[10px] overflow-auto max-w-xs">{JSON.stringify(r.detail, null, 2)}</pre>
+                      </details>
+                    ) : '—'}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : <div className="text-center py-10 text-xs text-[#86868B]">رویدادی با این فیلتر پیدا نشد.</div>)}
+
+      {d && count > AUDIT_PAGE && (
+        <div className={`flex items-center justify-between pt-4 border-t mt-4 ${isDark ? 'border-white/10' : 'border-black/[0.05]'}`}>
+          <button
+            type="button"
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold disabled:opacity-40 cursor-pointer ${
+              isDark ? 'bg-white/10 hover:bg-white/15 text-slate-200' : 'bg-black/[0.05] hover:bg-black/[0.08] text-[#1D1D1F]'
+            }`}
+            disabled={offset === 0 || audit.loading}
+            onClick={() => setOffset(Math.max(0, offset - AUDIT_PAGE))}
+          >
+            صفحهٔ قبل
+          </button>
+          <span className={`text-xs ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>
+            ردیف {fa(offset + 1)} تا {fa(last)} از {fa(count)}
+          </span>
+          <button
+            type="button"
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold disabled:opacity-40 cursor-pointer ${
+              isDark ? 'bg-white/10 hover:bg-white/15 text-slate-200' : 'bg-black/[0.05] hover:bg-black/[0.08] text-[#1D1D1F]'
+            }`}
+            disabled={offset + AUDIT_PAGE >= count || audit.loading}
+            onClick={() => setOffset(offset + AUDIT_PAGE)}
+          >
+            صفحهٔ بعد
+          </button>
+        </div>
+      )}
+    </AppleCard>
+  )
+}
+
+export function OnlineTab() {
+  const { isDark } = useAppearance()
+  const [tick, setTick] = useState(0)
+  const list = useApi('/admin/sessions', { t: tick })
+  const act = useAction()
+  useEffect(() => {
+    const id = setInterval(() => setTick((n) => n + 1), 15000)
+    return () => clearInterval(id)
+  }, [])
+  const d = list.data
+  const kick = async (s) => {
+    if (!window.confirm(`کاربر «${s.username}» از این دستگاه (${s.device || 'نامشخص'}) خارج شود؟`)) return
+    await act.run(() => send('POST', `/admin/sessions/${s.sid}/revoke`), `کاربر «${s.username}» خارج شد.`)
+    setTick((n) => n + 1)
+  }
+  return (
+    <AppleCard
+      title="کاربران آنلاین"
+      subtitle="همهٔ نشست‌های باز؛ هر کاربر فقط روی یک دستگاه می‌تواند وارد شود و ورود دوباره، دستگاه قبلی را خارج می‌کند."
+      badge={d ? `${fa(d.online)} آنلاین از ${fa(d.count)} نشست باز` : 'در حال بارگذاری'}
+      action={
+        <button
+          type="button"
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-sm shadow-emerald-500/25 active:scale-95 transition-all cursor-pointer"
+          onClick={() => setTick((n) => n + 1)}
+          disabled={list.loading}
+        >
+          به‌روزرسانی
+        </button>
+      }
+    >
+      <Msg msg={act.msg} />
+      {list.error && <div className="banner err" role="alert">دریافت فهرست آنلاین ناموفق بود.</div>}
+      {list.loading && !d && <div className="banner">در حال بارگذاری…</div>}
+      {d && (d.rows.length ? (
+        <div className="overflow-x-auto">
+          <table className="w-full text-right text-xs">
+            <thead>
+              <tr className={`border-b ${isDark ? 'border-white/10 text-slate-400' : 'border-black/[0.06] text-[#86868B]'}`}>
+                <th className="py-3 px-3 font-semibold">کاربر</th>
+                <th className="py-3 px-3 font-semibold">دستگاه</th>
+                <th className="py-3 px-3 font-semibold">IP</th>
+                <th className="py-3 px-3 font-semibold">ورود</th>
+                <th className="py-3 px-3 font-semibold">آخرین فعالیت</th>
+                <th className="py-3 px-3 font-semibold">وضعیت</th>
+                <th className="py-3 px-3 font-semibold">عملیات</th>
+              </tr>
+            </thead>
+            <tbody>
+              {d.rows.map((s) => (
+                <tr key={s.sid} className={`border-b transition-colors ${
+                  isDark ? 'border-white/[0.04] hover:bg-white/[0.03]' : 'border-black/[0.03] hover:bg-black/[0.015]'
+                }`}>
+                  <td className={`py-3 px-3 font-bold ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`} dir="ltr">{s.username}</td>
+                  <td className={`py-3 px-3 ${isDark ? 'text-slate-200' : 'text-[#1D1D1F]'}`}>{s.device || '—'}</td>
+                  <td className={`py-3 px-3 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`} dir="ltr">{s.ip || '—'}</td>
+                  <td className={`py-3 px-3 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`} title={s.created_at}>{when(s.created_at)}</td>
+                  <td className={`py-3 px-3 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`} title={s.last_seen_at}>{when(s.last_seen_at)}</td>
+                  <td className="py-3 px-3">
+                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold ${
+                      s.active
+                        ? isDark ? 'bg-emerald-500/15 text-emerald-400' : 'bg-emerald-500/15 text-emerald-700'
+                        : isDark ? 'bg-white/10 text-slate-400' : 'bg-black/[0.06] text-[#86868B]'
+                    }`}>
+                      <span className={`w-1.5 h-1.5 rounded-full ${s.active ? 'bg-emerald-500' : 'bg-[#86868B]'}`} />
+                      {s.active ? 'آنلاین' : 'بی‌فعالیت'}
+                    </span>
+                  </td>
+                  <td className="py-3 px-3">
+                    <button
+                      type="button"
+                      className="px-3 py-1 rounded-lg text-xs font-semibold bg-rose-500/10 hover:bg-rose-500/20 text-rose-700 transition-colors cursor-pointer"
+                      onClick={() => kick(s)}
+                      disabled={act.busy}
+                    >
+                      خروج از پنل
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : <div className="text-center py-10 text-xs text-[#86868B]">در حال حاضر هیچ نشست بازی وجود ندارد.</div>)}
+    </AppleCard>
+  )
+}
+
+export function WidgetTokensTab() {
+  const { isDark } = useAppearance()
+  const [tick, setTick] = useState(0)
+  const list = useApi('/admin/widget-tokens', { t: tick })
+  const act = useAction()
+  const d = list.data
+  const reload = () => setTick((n) => n + 1)
+
+  const revoke = async (t) => {
+    if (!window.confirm(`توکن «${t.username}» روی دستگاه ${t.device} باطل شود؟ ویجت آن دستگاه تا صدور توکن تازه به‌روز نمی‌شود.`)) return
+    await act.run(() => send('POST', `/admin/widget-tokens/${t.id}/revoke`), 'توکن باطل شد.')
+    reload()
+  }
+  const setBlocked = async (username, blocked) => {
+    const q = blocked ? `صدور توکن ویجت برای «${username}» بسته شود؟ توکن‌های موجود هم باطل می‌شوند.` : `صدور توکن ویجت برای «${username}» دوباره باز شود؟`
+    if (!window.confirm(q)) return
+    await act.run(() => send('POST', '/admin/widget-tokens/block', { username, blocked }), blocked ? 'صدور توکن بسته شد.' : 'صدور توکن باز شد.')
+    reload()
+  }
+
+  const fmt = (ts) => (ts ? when(new Date(ts * 1000).toISOString()) : '—')
+
+  return (
+    <AppleCard
+      title="توکن‌های ویجت"
+      subtitle="هر توکن فقط روی همان دستگاهی کار می‌کند که صادر شده؛ ادمین می‌تواند هر توکن را باطل کند یا صدور توکن یک حساب را ببندد."
+      badge={d ? `${fa(d.tokens.length)} توکن فعال` : 'در حال بارگذاری'}
+      action={
+        <button type="button" onClick={reload} disabled={list.loading}
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-sm shadow-emerald-500/25 active:scale-95 transition-all cursor-pointer">
+          به‌روزرسانی
+        </button>
+      }
+    >
+      <Msg msg={act.msg} />
+      {list.error && <div className="banner err" role="alert">دریافت فهرست توکن‌ها ناموفق بود.</div>}
+      {list.loading && !d && <div className="banner">در حال بارگذاری…</div>}
+
+      {d && d.tokens.length > 0 && (
+        <div className="overflow-x-auto mb-6">
+          <table className="w-full text-right text-xs">
+            <thead>
+              <tr className={`border-b ${isDark ? 'border-white/10 text-slate-400' : 'border-black/[0.06] text-[#86868B]'}`}>
+                <th className="py-3 px-3 font-semibold">کاربر</th>
+                <th className="py-3 px-3 font-semibold">دستگاه</th>
+                <th className="py-3 px-3 font-semibold">IP</th>
+                <th className="py-3 px-3 font-semibold">شناسه</th>
+                <th className="py-3 px-3 font-semibold">صدور</th>
+                <th className="py-3 px-3 font-semibold">آخرین استفاده</th>
+                <th className="py-3 px-3 font-semibold">وضعیت</th>
+                <th className="py-3 px-3 font-semibold">عملیات</th>
+              </tr>
+            </thead>
+            <tbody>
+              {d.tokens.map((t) => (
+                <tr key={t.id} className={`border-b ${isDark ? 'border-white/[0.04] hover:bg-white/[0.03]' : 'border-black/[0.03] hover:bg-black/[0.015]'}`}>
+                  <td className={`py-3 px-3 font-bold ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`} dir="ltr">{t.username}</td>
+                  <td className={`py-3 px-3 ${isDark ? 'text-slate-200' : 'text-[#1D1D1F]'}`}>{t.device}</td>
+                  <td className={`py-3 px-3 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`} dir="ltr">{t.ip || '—'}</td>
+                  <td className={`py-3 px-3 font-mono ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`} dir="ltr">{t.id}…</td>
+                  <td className={`py-3 px-3 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>{fmt(t.created_at)}</td>
+                  <td className={`py-3 px-3 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>{fmt(t.last_used_at)}</td>
+                  <td className="py-3 px-3">
+                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold ${
+                      t.expired ? (isDark ? 'bg-white/10 text-slate-400' : 'bg-black/[0.06] text-[#86868B]') : (isDark ? 'bg-emerald-500/15 text-emerald-400' : 'bg-emerald-500/15 text-emerald-700')
+                    }`}>{t.expired ? 'منقضی' : 'فعال'}</span>
+                  </td>
+                  <td className="py-3 px-3">
+                    <button type="button" onClick={() => revoke(t)} disabled={act.busy}
+                      className="px-3 py-1 rounded-lg text-xs font-semibold bg-rose-500/10 hover:bg-rose-500/20 text-rose-700 transition-colors cursor-pointer disabled:opacity-50">
+                      ابطال توکن
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {d && d.tokens.length === 0 && <div className="text-center py-6 text-xs text-[#86868B]">هنوز هیچ توکنی صادر نشده است.</div>}
+
+      {d && (
+        <div className={`mt-2 pt-5 border-t ${isDark ? 'border-white/10' : 'border-black/[0.06]'}`}>
+          <h4 className={`text-xs font-bold mb-3 ${isDark ? 'text-slate-200' : 'text-[#1D1D1F]'}`}>کنترل صدور توکن</h4>
+          {d.blocked.length === 0 ? (
+            <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>صدور توکن برای همهٔ حساب‌ها باز است.</p>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              {d.blocked.map((b) => (
+                <span key={b.username} className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs ${
+                  isDark ? 'bg-rose-500/15 text-rose-300' : 'bg-rose-500/10 text-rose-700'
+                }`}>
+                  <span dir="ltr" className="font-bold">{b.username}</span>
+                  <span>صدورش بسته است</span>
+                  <button type="button" onClick={() => setBlocked(b.username, false)} disabled={act.busy}
+                    className="underline hover:no-underline font-semibold cursor-pointer disabled:opacity-50">باز کردن</button>
+                </span>
+              ))}
+            </div>
+          )}
+          <p className={`mt-3 text-[11px] ${isDark ? 'text-slate-500' : 'text-[#86868B]'}`}>
+            برای بستن صدور یک حساب، از تب «کاربران» یا از دکمهٔ زیر روی نام کاربر (بدون فاصله) استفاده کنید.
+          </p>
+        </div>
+      )}
+    </AppleCard>
+  )
+}

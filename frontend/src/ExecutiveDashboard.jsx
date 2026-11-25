@@ -24,6 +24,7 @@ import {
   Printer,
   Receipt,
   RefreshCw,
+  Search,
   ShoppingBag,
   Sparkles,
   PackageX,
@@ -42,6 +43,7 @@ import {
   MessageSquare,
 } from 'lucide-react'
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { PasswordDialog } from './exec/ExecWidgets'
 import { postJson, useApi } from './api'
 import { billions1, dayLabel, fa, fa2, faDigits, monthLabel, monthName } from './format'
 import { Table } from './ui'
@@ -292,6 +294,8 @@ export function ExecShell({
   }))
 
   // Auto-expand pillar and the specific subgroup that contains the active page
+  const [menuQuery, setMenuQuery] = useState('')
+
   useEffect(() => {
     if (['overview', 'trend', 'monthly', 'growth', 'target'].includes(page) || !page) {
       setOpenPillars((s) => ({ ...s, sales: true }))
@@ -497,33 +501,42 @@ export function ExecShell({
           data-desktop-sidebar
           className={`exec-sidebar hidden lg:flex flex-col fixed top-3 right-3 h-[calc(100vh-24px)] rounded-3xl select-none transition-all duration-300 z-30 ${
             isDark
-              ? 'bg-[#0A0E0C]/95 backdrop-blur-2xl border border-white/[0.07] text-slate-100 shadow-[0_12px_45px_rgba(0,0,0,0.65)]'
+              ? 'bg-[#080C0A]/95 backdrop-blur-2xl border border-white/[0.08] text-slate-100 shadow-[0_20px_60px_rgba(0,0,0,0.75)]'
               : isSolid
-              ? 'bg-white border border-slate-200 text-slate-900 shadow-[0_4px_20px_rgba(0,0,0,0.06)]'
-              : 'bg-white/95 backdrop-blur-2xl border border-slate-200/90 text-slate-900 shadow-[0_10px_35px_rgba(15,23,42,0.06)]'
+              ? 'bg-white border border-slate-200 text-slate-900 shadow-[0_8px_30px_rgba(0,0,0,0.06)]'
+              : 'bg-white/92 backdrop-blur-2xl border border-slate-200/90 text-slate-900 shadow-[0_16px_45px_rgba(15,23,42,0.08)]'
           } ${
             collapsed
               ? 'w-20 min-w-20 max-w-20 overflow-hidden overflow-y-hidden [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]'
-              : 'w-72 min-w-72 max-w-72 overflow-hidden overflow-y-auto px-2'
+              : 'w-72 min-w-72 max-w-72 overflow-hidden px-2.5'
           }`}
         >
+        {/* Top Emerald-Gold Hairline Glow */}
+        <div className="absolute top-0 inset-x-4 h-[2px] rounded-full bg-gradient-to-l from-emerald-500/0 via-emerald-400/75 to-amber-400/60 pointer-events-none z-20" />
+
         {/* Brand Header */}
-        <div className={`exec-brand flex items-center gap-2.5 px-3 py-3 border-b mb-2 shrink-0 ${
+        <div className={`exec-brand flex items-center gap-2.5 px-2.5 py-3.5 border-b mb-2.5 shrink-0 ${
           isDark ? 'border-white/[0.07]' : 'border-slate-200/80'
         }`}>
-          <div className="relative">
-            <span className="w-9 h-9 rounded-xl bg-white flex items-center justify-center shadow-xs border border-slate-200/80 overflow-hidden shrink-0">
+          <div className="relative shrink-0">
+            <span className={`w-10 h-10 rounded-2xl flex items-center justify-center overflow-hidden border transition-all ${
+              isDark
+                ? 'bg-[#0F1512] border-emerald-500/30 shadow-[0_4px_16px_rgba(16,185,129,0.16)]'
+                : 'bg-white border-slate-200/90 shadow-xs'
+            }`}>
               <img src="/logo.jpg" alt="لوگوی کوپا گستر" className="w-full h-full object-cover" />
             </span>
-            <span className="absolute -bottom-0.5 -left-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-[#0A0E0C] dark:border-[#0A0E0C] light:border-white shadow-xs" />
+            <span className={`absolute -bottom-0.5 -left-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 shadow-xs ${
+              isDark ? 'border-[#080C0A]' : 'border-white'
+            }`} />
           </div>
           {!collapsed && (
             <div className="exec-brand-copy flex-1 min-w-0">
               <div className="flex items-center gap-1.5">
-                <b className={`text-sm font-black tracking-tight block ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
+                <b className={`text-sm font-black tracking-tight block ${isDark ? 'text-white' : 'text-slate-900'}`}>
                   نبض فروش
                 </b>
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_#10B981] animate-pulse" />
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#10B981] animate-pulse" />
               </div>
               <small className={`text-[10.5px] truncate block font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                 {cores[core] || 'کوپا گستر · سال ۱۴۰۵'}
@@ -532,8 +545,10 @@ export function ExecShell({
           )}
           <button
             type="button"
-            className={`exec-collapse w-7 h-7 rounded-lg flex items-center justify-center transition-colors outline-none focus:outline-none ${
-              isDark ? 'text-slate-400 hover:text-slate-100 hover:bg-white/[0.06]' : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100'
+            className={`exec-collapse w-8 h-8 rounded-xl border flex items-center justify-center transition-all outline-none focus:outline-none shrink-0 ${
+              isDark
+                ? 'border-white/[0.07] bg-white/[0.03] text-slate-400 hover:text-white hover:bg-white/[0.08] hover:border-white/[0.14]'
+                : 'border-slate-200/80 bg-slate-50 text-slate-500 hover:text-slate-900 hover:bg-slate-100'
             }`}
             aria-label={collapsed ? 'باز کردن منو' : 'جمع کردن منو'}
             onClick={() => setCollapsed((v) => !v)}
@@ -542,12 +557,53 @@ export function ExecShell({
           </button>
         </div>
 
+        {/* Quick Search Filter (Expanded only) */}
+        {!collapsed && (
+          <div className="px-1 mb-2.5 shrink-0">
+            <div className="relative flex items-center">
+              <Search
+                size={14}
+                className={`absolute right-3 pointer-events-none transition-colors ${
+                  menuQuery
+                    ? 'text-emerald-400'
+                    : isDark
+                    ? 'text-slate-500'
+                    : 'text-slate-400'
+                }`}
+              />
+              <input
+                type="text"
+                value={menuQuery}
+                onChange={(e) => setMenuQuery(e.target.value)}
+                placeholder="جستجوی سریع صفحه..."
+                className={`w-full rounded-xl pr-8 pl-7 py-1.5 text-[11.5px] font-medium outline-none transition-all border ${
+                  isDark
+                    ? 'bg-white/[0.035] border-white/[0.07] text-slate-100 placeholder:text-slate-500 focus:bg-white/[0.06] focus:border-emerald-500/50'
+                    : 'bg-slate-100/70 border-slate-200/80 text-slate-800 placeholder:text-slate-400 focus:bg-white focus:border-emerald-500/60'
+                }`}
+              />
+              {menuQuery && (
+                <button
+                  type="button"
+                  onClick={() => setMenuQuery('')}
+                  className={`absolute left-2 p-0.5 rounded-md transition-colors ${
+                    isDark ? 'text-slate-400 hover:text-white' : 'text-slate-400 hover:text-slate-700'
+                  }`}
+                  aria-label="پاک کردن جستجو"
+                >
+                  <X size={13} />
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* 3 Modular Macro-Sections (Pillars) */}
         <nav
           className={`exec-nav flex-1 py-1 ${
             collapsed
               ? 'overflow-hidden overflow-y-hidden [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]'
-              : 'overflow-y-auto'
+              : 'overflow-y-auto [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-white/10'
           }`}
           aria-label="بخش‌های اصلی سامانه"
         >
@@ -555,7 +611,14 @@ export function ExecShell({
             /* Collapsed view: compact icon pills grouped by pillar */
             <div className="space-y-3 py-1">
               {filteredPillars.map((pillar, pi) => (
-                <div key={pillar.id} className={pi > 0 ? 'pt-2 border-t border-white/[0.06] dark:border-white/[0.06] light:border-slate-200/80' : ''}>
+                <div
+                  key={pillar.id}
+                  className={
+                    pi > 0
+                      ? `pt-2.5 border-t ${isDark ? 'border-white/[0.06]' : 'border-slate-200/80'}`
+                      : ''
+                  }
+                >
                   <div className="space-y-1.5 flex flex-col items-center">
                     {pillar.id === 'sales'
                       ? pillar.subgroups.flatMap((sg) => sg.items).map((item) => renderMenuItem(item, pillar, true))
@@ -564,16 +627,50 @@ export function ExecShell({
                 </div>
               ))}
               {filteredUtility.items.length > 0 && (
-                <div className="pt-2 border-t border-white/[0.06] dark:border-white/[0.06] light:border-slate-200/80">
+                <div className={`pt-2.5 border-t ${isDark ? 'border-white/[0.06]' : 'border-slate-200/80'}`}>
                   <div className="space-y-1.5 flex flex-col items-center">
                     {filteredUtility.items.map((item) => renderMenuItem(item, filteredUtility, true))}
                   </div>
                 </div>
               )}
             </div>
+          ) : menuQuery.trim() ? (
+            /* Instant Search Results View */
+            (() => {
+              const q = menuQuery.trim().toLowerCase()
+              const matches = []
+              filteredPillars.forEach((p) => {
+                const items = p.id === 'sales' ? p.subgroups.flatMap((sg) => sg.items) : p.items
+                items.forEach((item) => {
+                  if (item.label.toLowerCase().includes(q)) {
+                    matches.push({ item, pillar: p })
+                  }
+                })
+              })
+              filteredUtility.items.forEach((item) => {
+                if (item.label.toLowerCase().includes(q)) {
+                  matches.push({ item, pillar: filteredUtility })
+                }
+              })
+              if (matches.length === 0) {
+                return (
+                  <div className={`py-8 text-center text-xs ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
+                    صفحه‌ای با این عنوان یافت نشد
+                  </div>
+                )
+              }
+              return (
+                <div className="space-y-1 px-0.5">
+                  <div className={`px-2 pb-1 text-[10.5px] font-bold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                    نتایج جستجو ({fa(matches.length)})
+                  </div>
+                  {matches.map(({ item, pillar }) => renderMenuItem(item, pillar, false))}
+                </div>
+              )
+            })()
           ) : (
-            /* Expanded view: 3 modular accordion macro-sections */
-            <div className="space-y-2">
+            /* Expanded view: Elevated modular accordion containers */
+            <div className="space-y-2 px-0.5">
               {filteredPillars.map((pillar) => {
                 const isOpen = !!openPillars[pillar.id]
                 const PillarIcon = pillar.icon
@@ -582,24 +679,37 @@ export function ExecShell({
                   : pillar.items.some((item) => isItemActive(item, page, arg))
 
                 return (
-                  <div key={pillar.id} className="mb-2">
+                  <div
+                    key={pillar.id}
+                    className={`rounded-2xl border transition-all duration-200 ${
+                      isOpen || hasActiveItem
+                        ? isDark
+                          ? 'bg-white/[0.025] border-white/[0.07]'
+                          : 'bg-slate-50/80 border-slate-200/80'
+                        : 'bg-transparent border-transparent'
+                    }`}
+                  >
                     {/* Pillar Accordion Header */}
                     <button
                       type="button"
                       onClick={() => setOpenPillars((s) => ({ ...s, [pillar.id]: !isOpen }))}
-                      className={`w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-bold transition-all select-none outline-none focus:outline-none ${
+                      className={`w-full flex items-center justify-between px-2.5 py-2.5 rounded-2xl text-xs font-bold transition-all select-none outline-none focus:outline-none ${
                         isDark
-                          ? 'text-slate-200 hover:bg-white/[0.04]'
+                          ? 'text-slate-100 hover:bg-white/[0.04]'
                           : 'text-slate-800 hover:bg-slate-100/70'
                       }`}
                       aria-expanded={isOpen}
                     >
-                      <div className="flex items-center gap-2 min-w-0">
+                      <div className="flex items-center gap-2.5 min-w-0">
                         <span
-                          className="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 shadow-xs"
-                          style={{ backgroundColor: `${pillar.accentColor}18`, color: pillar.accentColor }}
+                          className="w-7 h-7 rounded-xl flex items-center justify-center shrink-0 border"
+                          style={{
+                            backgroundColor: `${pillar.accentColor}16`,
+                            color: pillar.accentColor,
+                            borderColor: `${pillar.accentColor}30`,
+                          }}
                         >
-                          <PillarIcon size={13} />
+                          <PillarIcon size={14} />
                         </span>
                         <span className="font-extrabold tracking-tight truncate text-[12px]">{pillar.label}</span>
                         {pillar.badge && (
@@ -608,7 +718,7 @@ export function ExecShell({
                             style={{
                               backgroundColor: `${pillar.accentColor}14`,
                               color: pillar.accentColor,
-                              borderColor: `${pillar.accentColor}25`,
+                              borderColor: `${pillar.accentColor}28`,
                             }}
                           >
                             {pillar.badge}
@@ -624,7 +734,7 @@ export function ExecShell({
                           />
                         )}
                         <ChevronDown
-                          size={13}
+                          size={14}
                           className={`transition-transform duration-200 text-slate-400 ${
                             isOpen ? 'rotate-180' : ''
                           }`}
@@ -633,95 +743,124 @@ export function ExecShell({
                     </button>
 
                     {/* Pillar Accordion Content */}
-                    {isOpen && (
-                      <div className="mt-1 space-y-1 pr-1">
-                        {pillar.id === 'sales' ? (
-                          <div className="space-y-1.5 mt-0.5">
-                            {pillar.subgroups.map((sg) => {
-                              const isSubOpen = !!openSubgroups[sg.id]
-                              const SgIcon = sg.icon || BarChart3
-                              const hasActive = sg.items.some((item) => isItemActive(item, page, arg))
+                    <AnimatePresence initial={false}>
+                      {isOpen && (
+                        <motion.div
+                          initial={{ height: 0, opacity: 0 }}
+                          animate={{ height: 'auto', opacity: 1 }}
+                          exit={{ height: 0, opacity: 0 }}
+                          transition={{ duration: 0.2, ease: 'easeOut' }}
+                          className="overflow-hidden"
+                        >
+                          <div className="px-2 pb-2 pt-0.5 space-y-1">
+                            {pillar.id === 'sales' ? (
+                              <div className="space-y-1.5">
+                                {pillar.subgroups.map((sg) => {
+                                  const isSubOpen = !!openSubgroups[sg.id]
+                                  const SgIcon = sg.icon || BarChart3
+                                  const hasActive = sg.items.some((item) => isItemActive(item, page, arg))
 
-                              return (
-                                <div key={sg.id} className="rounded-xl transition-all">
-                                  {/* Subgroup Accordion Header */}
-                                  <button
-                                    type="button"
-                                    onClick={() => setOpenSubgroups((prev) => ({ ...prev, [sg.id]: !isSubOpen }))}
-                                    className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all select-none outline-none focus:outline-none ${
-                                      isDark
-                                        ? 'text-slate-300 hover:bg-white/[0.03]'
-                                        : 'text-slate-700 hover:bg-slate-100/60'
-                                    }`}
-                                    aria-expanded={isSubOpen}
-                                  >
-                                    <div className="flex items-center gap-2 min-w-0">
-                                      <span
-                                        className="w-5 h-5 rounded-md flex items-center justify-center shrink-0"
-                                        style={{ backgroundColor: `${pillar.accentColor}14`, color: pillar.accentColor }}
-                                      >
-                                        <SgIcon size={12} />
-                                      </span>
-                                      <span className="font-bold tracking-tight truncate text-[11px]">
-                                        {sg.label}
-                                      </span>
-                                    </div>
-                                    <div className="flex items-center gap-1.5 shrink-0">
-                                      {!isSubOpen && hasActive && (
-                                        <span
-                                          className="w-1.5 h-1.5 rounded-full animate-pulse shadow-xs"
-                                          style={{ backgroundColor: pillar.accentColor }}
-                                        />
-                                      )}
-                                      <ChevronDown
-                                        size={12}
-                                        className={`transition-transform duration-200 text-slate-400 ${
-                                          isSubOpen ? 'rotate-180' : ''
+                                  return (
+                                    <div key={sg.id} className="rounded-xl transition-all">
+                                      {/* Subgroup Accordion Header */}
+                                      <button
+                                        type="button"
+                                        onClick={() => setOpenSubgroups((prev) => ({ ...prev, [sg.id]: !isSubOpen }))}
+                                        className={`w-full flex items-center justify-between px-2 py-1.5 rounded-xl text-xs font-bold transition-all select-none outline-none focus:outline-none ${
+                                          isSubOpen || hasActive
+                                            ? isDark
+                                              ? 'text-slate-200 bg-white/[0.03]'
+                                              : 'text-slate-800 bg-white/80'
+                                            : isDark
+                                            ? 'text-slate-400 hover:text-slate-200 hover:bg-white/[0.03]'
+                                            : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/70'
                                         }`}
-                                      />
-                                    </div>
-                                  </button>
+                                        aria-expanded={isSubOpen}
+                                      >
+                                        <div className="flex items-center gap-2 min-w-0">
+                                          <span
+                                            className="w-5 h-5 rounded-lg flex items-center justify-center shrink-0"
+                                            style={{ backgroundColor: `${pillar.accentColor}16`, color: pillar.accentColor }}
+                                          >
+                                            <SgIcon size={12} />
+                                          </span>
+                                          <span className="font-bold tracking-tight truncate text-[11px]">
+                                            {sg.label}
+                                          </span>
+                                        </div>
+                                        <div className="flex items-center gap-1.5 shrink-0">
+                                          {!isSubOpen && hasActive && (
+                                            <span
+                                              className="w-1.5 h-1.5 rounded-full animate-pulse shadow-xs"
+                                              style={{ backgroundColor: pillar.accentColor }}
+                                            />
+                                          )}
+                                          <ChevronDown
+                                            size={12}
+                                            className={`transition-transform duration-200 text-slate-400 ${
+                                              isSubOpen ? 'rotate-180' : ''
+                                            }`}
+                                          />
+                                        </div>
+                                      </button>
 
-                                  {/* Subgroup Accordion Content with vertical tree connector */}
-                                  {isSubOpen && (
-                                    <div className="mr-3.5 pr-2 border-r border-white/[0.06] dark:border-white/[0.06] light:border-slate-200/90 space-y-0.5 mt-0.5">
-                                      {sg.items.map((item) => renderMenuItem(item, pillar, false))}
+                                      {/* Subgroup Accordion Content with glowing vertical rail */}
+                                      {isSubOpen && (
+                                        <div
+                                          className="mr-3 pr-2 border-r-2 space-y-0.5 mt-1"
+                                          style={{ borderColor: `${pillar.accentColor}35` }}
+                                        >
+                                          {sg.items.map((item) => renderMenuItem(item, pillar, false))}
+                                        </div>
+                                      )}
                                     </div>
-                                  )}
-                                </div>
-                              )
-                            })}
+                                  )
+                                })}
+                              </div>
+                            ) : (
+                              <div className="space-y-0.5">
+                                {pillar.items.map((item) => renderMenuItem(item, pillar, false))}
+                              </div>
+                            )}
                           </div>
-                        ) : (
-                          <div className="space-y-0.5">
-                            {pillar.items.map((item) => renderMenuItem(item, pillar, false))}
-                          </div>
-                        )}
-                      </div>
-                    )}
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
                   </div>
                 )
               })}
 
-              {/* Utility / System Pillar (Neatly positioned above footer) */}
+              {/* Utility / System Pillar */}
               {filteredUtility.items.length > 0 && (
-                <div className="mt-3 pt-2 border-t border-white/[0.06] dark:border-white/[0.06] light:border-slate-200/80 mb-2">
+                <div
+                  className={`mt-2 rounded-2xl border transition-all duration-200 ${
+                    openPillars.utility || filteredUtility.items.some((item) => isItemActive(item, page, arg))
+                      ? isDark
+                        ? 'bg-white/[0.025] border-white/[0.07]'
+                        : 'bg-slate-50/80 border-slate-200/80'
+                      : `border-transparent pt-1 border-t ${isDark ? 'border-t-white/[0.06]' : 'border-t-slate-200/80'}`
+                  }`}
+                >
                   <button
                     type="button"
                     onClick={() => setOpenPillars((s) => ({ ...s, utility: !openPillars.utility }))}
-                    className={`w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-bold transition-all select-none outline-none focus:outline-none ${
+                    className={`w-full flex items-center justify-between px-2.5 py-2.5 rounded-2xl text-xs font-bold transition-all select-none outline-none focus:outline-none ${
                       isDark
-                        ? 'text-slate-200 hover:bg-white/[0.04]'
+                        ? 'text-slate-100 hover:bg-white/[0.04]'
                         : 'text-slate-800 hover:bg-slate-100/70'
                     }`}
                     aria-expanded={openPillars.utility}
                   >
-                    <div className="flex items-center gap-2 min-w-0">
+                    <div className="flex items-center gap-2.5 min-w-0">
                       <span
-                        className="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 shadow-xs"
-                        style={{ backgroundColor: `${filteredUtility.accentColor}18`, color: filteredUtility.accentColor }}
+                        className="w-7 h-7 rounded-xl flex items-center justify-center shrink-0 border"
+                        style={{
+                          backgroundColor: `${filteredUtility.accentColor}16`,
+                          color: filteredUtility.accentColor,
+                          borderColor: `${filteredUtility.accentColor}30`,
+                        }}
                       >
-                        <Sparkles size={13} />
+                        <Sparkles size={14} />
                       </span>
                       <span className="font-extrabold tracking-tight truncate text-[12px]">{filteredUtility.label}</span>
                     </div>
@@ -734,7 +873,7 @@ export function ExecShell({
                         />
                       )}
                       <ChevronDown
-                        size={13}
+                        size={14}
                         className={`transition-transform duration-200 text-slate-400 ${
                           openPillars.utility ? 'rotate-180' : ''
                         }`}
@@ -742,18 +881,28 @@ export function ExecShell({
                     </div>
                   </button>
 
-                  {openPillars.utility && (
-                    <div className="mt-1 space-y-0.5 pr-1">
-                      {filteredUtility.items.map((item) => renderMenuItem(item, filteredUtility, false))}
-                    </div>
-                  )}
+                  <AnimatePresence initial={false}>
+                    {openPillars.utility && (
+                      <motion.div
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: 'auto', opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        transition={{ duration: 0.2, ease: 'easeOut' }}
+                        className="overflow-hidden"
+                      >
+                        <div className="px-2 pb-2 pt-0.5 space-y-0.5">
+                          {filteredUtility.items.map((item) => renderMenuItem(item, filteredUtility, false))}
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
                 </div>
               )}
             </div>
           )}
         </nav>
 
-        {/* ── Sidebar Footer: User Profile + Appearance Switcher Popover ── */}
+        {/* ── Sidebar Footer: Executive Profile Dock ── */}
         <div className={`exec-sidebar-bottom mt-auto pt-2.5 border-t shrink-0 ${
           isDark ? 'border-white/[0.07]' : 'border-slate-200/80'
         } ${collapsed ? 'px-0 flex flex-col items-center gap-2' : ''}`}>
@@ -761,7 +910,7 @@ export function ExecShell({
             <div className="flex flex-col items-center gap-2 mb-2 w-full">
               <AppearanceSwitcher compact={true} />
               <span
-                className="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-500 text-white flex items-center justify-center shadow-xs shrink-0 cursor-pointer"
+                className="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-500 text-white flex items-center justify-center shadow-xs shrink-0 cursor-pointer ring-2 ring-emerald-500/20"
                 aria-hidden="true"
                 onClick={() => setPwOpen(true)}
                 title="تغییر رمز"
@@ -782,41 +931,48 @@ export function ExecShell({
             </div>
           ) : (
             <div
-              className={`exec-profile relative flex items-center gap-2 p-2 mb-2 rounded-2xl transition-all border ${
+              className={`exec-profile relative flex items-center gap-2 p-2.5 mb-1.5 rounded-2xl transition-all border ${
                 isDark
-                  ? 'bg-white/[0.03] border-white/[0.06]'
-                  : 'bg-slate-50 border-slate-200/90'
+                  ? 'bg-gradient-to-l from-white/[0.04] to-white/[0.02] border-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]'
+                  : 'bg-slate-50/90 border-slate-200/90 shadow-xs'
               }`}
             >
-              <span
-                className="w-8 h-8 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-500 text-white flex items-center justify-center shadow-xs shrink-0 cursor-pointer"
-                aria-hidden="true"
-                onClick={() => setPwOpen(true)}
-                title="تغییر رمز"
-              >
-                <UserRound size={15} />
-              </span>
+              <div className="relative shrink-0">
+                <span
+                  className="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-500 text-white flex items-center justify-center shadow-sm cursor-pointer ring-2 ring-emerald-500/20"
+                  aria-hidden="true"
+                  onClick={() => setPwOpen(true)}
+                  title="تغییر رمز"
+                >
+                  <UserRound size={16} />
+                </span>
+                <span className={`absolute -bottom-0.5 -left-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 border-2 ${
+                  isDark ? 'border-[#0D1311]' : 'border-white'
+                }`} />
+              </div>
               <div className="exec-profile-copy min-w-0 flex-1 px-1">
                 <button
                   type="button"
-                  className={`exec-user-btn text-right font-bold text-xs truncate block w-full outline-none focus:outline-none hover:text-emerald-400 ${
-                    isDark ? 'text-slate-200' : 'text-slate-800'
+                  className={`exec-user-btn text-right font-extrabold text-xs truncate block w-full outline-none focus:outline-none hover:text-emerald-400 transition-colors ${
+                    isDark ? 'text-slate-100' : 'text-slate-800'
                   }`}
                   onClick={() => setPwOpen(true)}
                   title="تغییر رمز"
                 >
                   <b dir="ltr">{user || 'کاربر'}</b>
                 </button>
-                <small className={`text-[10px] block font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                <span className={`inline-block text-[10px] font-semibold mt-0.5 ${
+                  isDark ? 'text-emerald-400/90' : 'text-emerald-700'
+                }`}>
                   {isAdmin ? 'مدیر سیستم' : 'حساب کاربری'}
-                </small>
+                </span>
               </div>
               <AppearanceSwitcher compact={false} />
               {onLogout && (
                 <button
                   type="button"
-                  className={`exec-logout w-7 h-7 rounded-lg flex items-center justify-center transition-colors shrink-0 outline-none ${
-                    isDark ? 'text-slate-400 hover:text-rose-400 hover:bg-rose-500/10' : 'text-slate-500 hover:text-rose-600 hover:bg-rose-50'
+                  className={`exec-logout w-8 h-8 rounded-xl flex items-center justify-center transition-colors shrink-0 outline-none ${
+                    isDark ? 'text-slate-400 hover:text-rose-400 hover:bg-rose-500/12' : 'text-slate-500 hover:text-rose-600 hover:bg-rose-50'
                   }`}
                   onClick={onLogout}
                   aria-label="خروج از حساب"
@@ -1190,184 +1346,6 @@ export function ExecShell({
       </AnimatePresence>
 
       {pwOpen && <PasswordDialog onClose={() => setPwOpen(false)} />}
-    </div>
-  )
-}
-
-function Metric({ icon: Icon, label, value, unit, tone = 'blue', onClick }) {
-  const Tag = onClick ? 'button' : 'article'
-  return (
-    <Tag type={onClick ? 'button' : undefined} onClick={onClick} className={`exec-metric ${tone}${onClick ? ' clickable' : ''}`}>
-      <div className="exec-metric-top"><i aria-hidden="true"><Icon size={18} /></i></div>
-      <span className="exec-metric-label">{label}</span>
-      <strong>{value}</strong>
-      <small>{unit}</small>
-    </Tag>
-  )
-}
-
-
-function CardHead({ title, note, chip }) {
-  return (
-    <div className="exec-card-head">
-      <div><h2>{title}</h2>{note && <p>{note}</p>}</div>
-      {chip}
-    </div>
-  )
-}
-
-function SalesChart({ rows }) {
-  const { isDark } = useAppearance()
-  const data = rows.map((r) => ({ ...r, value: r.sum_rial_vat / 1e9, net: r.net_rial / 1e9 }))
-  const tipConfig = isDark ? TIP_DARK : TIP
-  const gridColor = isDark ? 'rgba(255, 255, 255, 0.08)' : '#e5eaf3'
-  const cursorFill = isDark ? 'rgba(255, 255, 255, 0.04)' : '#f1f5ff'
-  return (
-    <div className="exec-chart">
-      <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={data} margin={{ top: 12, right: 4, left: 4, bottom: 0 }} barGap={6}>
-          <defs>
-            <linearGradient id="execNetBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#3b82f6" /><stop offset="1" stopColor="#1d4ed8" /></linearGradient>
-            <linearGradient id="execGrossBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#5eead4" /><stop offset="1" stopColor="#14b8a6" /></linearGradient>
-          </defs>
-          <CartesianGrid vertical={false} stroke={gridColor} strokeDasharray="4 4" />
-          <XAxis dataKey="year_month" reversed tickFormatter={monthName} axisLine={false} tickLine={false} tick={{ fill: isDark ? '#98989D' : '#64748B' }} />
-          <YAxis orientation="right" axisLine={false} tickLine={false} tickFormatter={(v) => fa(v)} width={50} tick={{ fill: isDark ? '#98989D' : '#64748B' }} />
-          <Tooltip {...tipConfig} formatter={(v, n) => [`${fa(v)} میلیارد ریال`, n]} labelFormatter={monthLabel} cursor={{ fill: cursorFill, radius: 10 }} />
-          <Bar dataKey="net" name="ریال خالص" fill="url(#execNetBar)" radius={[8, 8, 3, 3]} maxBarSize={26} />
-          <Bar dataKey="value" name="فروش ناخالص" fill="url(#execGrossBar)" radius={[8, 8, 3, 3]} maxBarSize={26} />
-        </BarChart>
-      </ResponsiveContainer>
-    </div>
-  )
-}
-
-function DailyChart({ rows }) {
-  const { isDark } = useAppearance()
-  const data = rows.map((r) => ({ ...r, value: r.sum_rial_vat / 1e9 }))
-  const tipConfig = isDark ? TIP_DARK : TIP
-  const gridColor = isDark ? 'rgba(255, 255, 255, 0.08)' : '#e5eaf3'
-  return (
-    <div className="exec-chart">
-      <ResponsiveContainer width="100%" height="100%">
-        <AreaChart data={data} margin={{ top: 12, right: 4, left: 4, bottom: 0 }}>
-          <defs>
-            <linearGradient id="execFill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#2563eb" stopOpacity={isDark ? '.4' : '.28'} />
-              <stop offset="1" stopColor="#2563eb" stopOpacity=".02" />
-            </linearGradient>
-          </defs>
-          <CartesianGrid vertical={false} stroke={gridColor} strokeDasharray="4 4" />
-          <XAxis dataKey="date" reversed tickFormatter={dayLabel} axisLine={false} tickLine={false} minTickGap={32} tick={{ fill: isDark ? '#98989D' : '#64748B' }} />
-          <YAxis orientation="right" axisLine={false} tickLine={false} tickFormatter={(v) => fa(v)} width={50} tick={{ fill: isDark ? '#98989D' : '#64748B' }} />
-          <Tooltip {...tipConfig} formatter={(v) => [`${fa(v)} میلیارد ریال`, 'فروش']} labelFormatter={dayLabel} />
-          <Area type="monotone" dataKey="value" stroke="#3b82f6" fill="url(#execFill)" strokeWidth={2.5} strokeLinejoin="round" activeDot={{ r: 5, fill: isDark ? '#1C1C1E' : '#fff', stroke: '#3b82f6', strokeWidth: 2.5 }} />
-        </AreaChart>
-      </ResponsiveContainer>
-    </div>
-  )
-}
-
-function ShareCardBento({ p }) {
-  const [by, setBy] = useState('branch')
-  const r = useApi('/breakdown', { ...p, by, limit: 40 })
-  const slices = useMemo(() => {
-    const pos = (r.data ?? []).filter((x) => x.sum_rial_vat > 0).sort((a, b) => b.sum_rial_vat - a.sum_rial_vat)
-    const top = pos.slice(0, 8).map((x) => ({ name: String(x.key), value: x.sum_rial_vat }))
-    const rest = pos.slice(8).reduce((s, x) => s + x.sum_rial_vat, 0)
-    if (rest > 0) top.push({ name: 'سایر', value: rest })
-    return top
-  }, [r.data, by])
-  const total = slices.reduce((s, x) => s + x.value, 0)
-  if (r.error) return <div className="ov-empty kok">دریافت داده ناموفق بود.</div>
-  if (!slices.length) return <div className="ov-empty kok">{r.loading ? 'در حال بارگذاری…' : 'داده‌ای وجود ندارد.'}</div>
-  return <ShareTabsCard by={by} setBy={setBy} options={PIE_BY} slices={slices} total={total} colors={PIE_COLORS} />
-}
-
-const prevMonthKey = (ym) => (Number(ym.slice(4)) > 1 ? `${ym.slice(0, 4)}${String(Number(ym.slice(4)) - 1).padStart(2, '0')}` : null)
-const spanOf = (ym, lastDay) => ({ start: `${ym.slice(0, 4)}/${ym.slice(4)}/01`, end: `${ym.slice(0, 4)}/${ym.slice(4)}/${String(lastDay).padStart(2, '0')}` })
-
-function Delta({ cur, prev }) {
-  if (!(prev > 0)) return <span className="exec-delta flat">—</span>
-  const d = cur / prev - 1
-  const up = d >= 0
-  return <span className={`exec-delta ${up ? 'up' : 'down'}`}>{up ? <TrendingUp size={13} /> : <TrendingDown size={13} />}{pct(Math.abs(d))}</span>
-}
-
-function CompareCard({ dims, month, pace, months }) {
-  const { isDark, isSolid } = useAppearance()
-  const pc = pace.data?.available ? pace.data : null
-  const ym = month || pc?.year_month || ''
-  const pym = ym ? prevMonthKey(ym) : null
-  const partial = Boolean(pc && ym === pc.year_month && pc.last_day < pc.month_days)
-  const lastDay = partial ? pc.last_day : 31
-  const ready = Boolean(ym && pym && months.includes(ym) && months.includes(pym))
-  const cur = useApi('/overview', { ...dims, ...spanOf(ym || '000000', lastDay) }, ready)
-  const prev = useApi('/overview', { ...dims, ...spanOf(pym || '000000', lastDay) }, ready)
-  const c = ready ? cur.data : null
-  const b = ready ? prev.data : null
-  const span = partial ? ` (۱ تا ${fa(lastDay)})` : ''
-  const items = [['ریال خالص', 'net_rial'], ['فروش ناخالص', 'sum_rial_vat'], ['تعداد کالا', 'sum_qty'], ['تعداد فاکتور', 'invoice_count'], ['مشتری فعال', 'active_customers']]
-
-  const surfaceClass = isDark
-    ? 'bg-[#1C1C1E]/85 backdrop-blur-2xl border border-white/10 text-[#F5F5F7] shadow-[0_8px_30px_rgba(0,0,0,0.5)]'
-    : isSolid
-    ? 'bg-white border border-slate-200 text-[#1D1D1F] shadow-sm'
-    : 'bg-white/85 backdrop-blur-2xl border border-slate-200/80 text-[#1D1D1F] shadow-[0_8px_30px_rgb(0,0,0,0.04)]'
-
-  return (
-    <div className={`rounded-[28px] ${surfaceClass} p-6 h-full flex flex-col transition-colors`}>
-      <CardHead title="مقایسه با ماه قبل"
-        note={ready ? `${monthLabel(ym)}${span} در برابر ${monthLabel(pym)}${span}` : 'برای مقایسه به دو ماه متوالی داده نیاز است'}
-        chip={<span className="exec-chip blue">{partial ? 'هم‌بازه' : 'ماه کامل'}</span>} />
-      <div className="flex-1 mt-4">
-        {!c || !b ? <div className="exec-empty">{ready ? 'در حال بارگذاری…' : 'ماه قبلِ این دوره در داده موجود نیست.'}</div>
-          : <CompareBento c={c} b={b} items={items} Delta={Delta} />}
-      </div>
-      {partial && <p className="exec-footnote mt-3">ماه جاری کامل نیست؛ برای انصاف، همان روزهای ابتدای ماه قبل مقایسه می‌شود.</p>}
-    </div>
-  )
-}
-
-/* ---------- محتوای نمای کلی ---------- */
-function PasswordDialog({ onClose }) {
-  const [cur, setCur] = useState('')
-  const [next, setNext] = useState('')
-  const [again, setAgain] = useState('')
-  const [err, setErr] = useState('')
-  const [ok, setOk] = useState(false)
-  const submit = async (e) => {
-    e.preventDefault()
-    setErr('')
-    if (next.length < 8) return setErr('رمز جدید باید حداقل ۸ نویسه باشد')
-    if (next !== again) return setErr('تکرار رمز با رمز جدید یکی نیست')
-    try {
-      await postJson('/admin/me/password', { current_password: cur, new_password: next })
-      setOk(true)
-    } catch (ex) {
-      setErr(ex?.message || 'تغییر رمز انجام نشد')
-    }
-  }
-  return (
-    <div className="exec-modal-backdrop" role="dialog" aria-modal="true" aria-label="تغییر رمز" onClick={onClose}>
-      <form className="exec-modal" onClick={(e) => e.stopPropagation()} onSubmit={submit}>
-        <h3>تغییر رمز</h3>
-        {ok ? (
-          <p>رمز تغییر کرد. نشست‌های دیگر بسته شدند؛ با رمز جدید وارد شوید.</p>
-        ) : (
-          <>
-            <label>رمز فعلی<input type="password" dir="ltr" autoComplete="current-password" value={cur} onChange={(e) => setCur(e.target.value)} required /></label>
-            <label>رمز جدید<input type="password" dir="ltr" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} required /></label>
-            <label>تکرار رمز جدید<input type="password" dir="ltr" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} required /></label>
-            {err && <p className="exec-modal-err" role="alert">{err}</p>}
-            <div className="exec-modal-actions">
-              <button type="button" onClick={onClose}>انصراف</button>
-              <button type="submit" className="primary">ثبت رمز جدید</button>
-            </div>
-          </>
-        )}
-        {ok && <div className="exec-modal-actions"><button type="button" className="primary" onClick={onClose}>بستن</button></div>}
-      </form>
     </div>
   )
 }
