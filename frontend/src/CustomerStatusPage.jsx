@@ -927,7 +927,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
                         <td className="py-3.5 px-4">
                           <div className="font-bold text-slate-100">{row.customer_name}</div>
                           <div className={`text-[10px] mt-0.5 line-clamp-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                            {row.address || (row.route_no ? `مسیر: ${row.route_no}` : '—')}
+                            {row.route_no ? `مسیر: ${row.route_no}` : '—'}
                           </div>
                         </td>
 
@@ -979,9 +979,9 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
                           {row.guild || '—'}
                         </td>
 
-                        {/* Contact */}
+                        {/* Route (PII excluded per ADR-02) */}
                         <td className="py-3.5 px-4 text-slate-400 font-sans text-[11px]">
-                          {row.mobile || row.phone || '—'}
+                          {row.route_no ? `مسیر ${row.route_no}` : '—'}
                         </td>
 
                         {/* Month Sales */}

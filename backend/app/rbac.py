@@ -98,6 +98,13 @@ CREATE TABLE IF NOT EXISTS ticket_messages(
     body TEXT NOT NULL,
     created_at TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS ticket_user ON tickets(user_id, updated_at);
+CREATE TABLE IF NOT EXISTS login_failures(
+    key TEXT PRIMARY KEY,
+    attempts TEXT NOT NULL DEFAULT '[]',
+    updated_at REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS schema_migrations(
+    version INTEGER PRIMARY KEY,
+    applied_at TEXT NOT NULL);
 """
 
 write_lock = threading.Lock()   # admin rules are check-then-write (last admin, role in use): one writer at a time
@@ -137,12 +144,29 @@ def _migrate(con: sqlite3.Connection) -> None:
         con.execute("UPDATE users SET branches=(SELECT branches FROM roles WHERE roles.id=users.role_id) "
                     "WHERE role_id IN (SELECT id FROM roles WHERE scope_mode='branch')")
     try:
-        rows = con.execute("SELECT id, pages FROM roles").fetchall()
-        for rid, p_json in rows:
+        full_roles = ("مدیرعامل", "معاونت فروش")
+        scoped_roles = ("مدیر شعبه", "سرپرست شعبه")
+        scoped_pages = [p for p in PAGES if p not in ("health", "club_b2b", "club_visitor")]
+        rows = con.execute("SELECT id, name, pages FROM roles").fetchall()
+        for rid, rname, p_json in rows:
             p_list = json.loads(p_json or "[]")
+            changed = False
             if ("customer" in p_list or "customer_metrics" in p_list or "inactive" in p_list or "overview" in p_list) and "customer_status" not in p_list:
                 p_list.append("customer_status")
-                con.execute("UPDATE roles SET pages=? WHERE id=?", (json.dumps(p_list), rid))
+                changed = True
+            if rname in full_roles:
+                for p in PAGES:
+                    if p not in p_list:
+                        p_list.append(p)
+                        changed = True
+            elif rname in scoped_roles:
+                for p in scoped_pages:
+                    if p not in p_list:
+                        p_list.append(p)
+                        changed = True
+            if changed:
+                con.execute("UPDATE roles SET pages=?, updated_at=? WHERE id=?", (json.dumps(p_list), now_iso(), rid))
+        con.execute("INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (1, ?)", (now_iso(),))
     except Exception:
         pass
 
@@ -152,6 +176,7 @@ def ensure_store() -> Path:
     if str(path) not in _ready:
         path.parent.mkdir(parents=True, exist_ok=True)
         with closing(sqlite3.connect(path, timeout=10)) as con:
+            con.execute("PRAGMA journal_mode=WAL")
             con.executescript(SCHEMA)   # existing tables are left as they are; _migrate upgrades their columns
             _migrate(con)
             cutoff = (datetime.now() - timedelta(days=14)).isoformat(timespec="seconds")
@@ -347,8 +372,7 @@ def start_session(user: str, device: str, ip: str) -> str:
 
 
 def touch_session(sid: str) -> bool:
-    """Record activity and say whether the session is still open. Store failures keep the session alive: an accounts
-    file problem must not log everyone out."""
+    """Record activity and say whether the session is still open (fail closed on store error)."""
     try:
         with closing(connect()) as con:
             if con is None:
@@ -356,7 +380,7 @@ def touch_session(sid: str) -> bool:
             row = con.execute("UPDATE sessions SET last_seen_at=? WHERE sid=?", (now_iso(), sid))
             return row.rowcount == 1
     except (sqlite3.Error, OSError):
-        return True
+        return False
 
 
 def end_session(sid: str) -> None:

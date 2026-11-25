@@ -46,7 +46,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="SR Sales Dashboard API", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
 
 PUBLIC_API = {"/api/auth/login"}
-limiter = auth.LoginLimiter()
+limiter = auth.LoginLimiter(store=rbac)
 
 
 @app.middleware("http")
@@ -60,7 +60,9 @@ async def require_login(request: Request, call_next):
                 if path != "/api/mobile/widget-pulse" or request.method != "GET":
                     return JSONResponse({"detail": "Widget credential is read-only"}, status_code=403,
                                         headers={"Cache-Control": "no-store"})
-                principal = widget_tokens.resolve(authorization.removeprefix("Bearer "))
+                if authorization[:7].lower() != "bearer ":
+                    return JSONResponse({"detail": "نیاز به ورود"}, status_code=401, headers={"Cache-Control": "no-store"})
+                principal = widget_tokens.resolve(authorization[7:].strip())
             else:
                 principal = rbac.principal_from_token(request.cookies.get(auth.COOKIE))
             if principal is None:
@@ -202,16 +204,17 @@ def _metrics(row) -> dict:
     }
 
 
-from .query_helpers import _con, _core, DIMS, _dims, _range, BREAKDOWN_BY, SALES_ONLY, CARTON_JOIN, CARTON_EXPR
+from .query_helpers import _con, _core, DIMS, _dims, _range, BREAKDOWN_BY, SALES_ONLY, cache_key, cache_get, cache_set
 
 
 @app.get("/api/health")
 def health():
     is_admin = rbac.require().is_admin
+    expected = _expected_kg_months()
     if not DB_PATH.exists():
         out = {"status": "not_ready", "chunks_loaded": 0}
         if is_admin:
-            out.update(missing_kg_chunks=EXPECTED_KG_MONTHS, consolidation=CONSOLIDATION_STATUS)
+            out.update(missing_kg_chunks=expected, consolidation=CONSOLIDATION_STATUS)
         return out
     con = connect(read_only=True)
     try:
@@ -219,7 +222,7 @@ def health():
         last = con.execute("SELECT MAX(jdate_key) FROM fact_sales").fetchone()[0]
     finally:
         con.close()
-    missing = [c for c in EXPECTED_KG_MONTHS if c not in loaded]
+    missing = [c for c in expected if c not in loaded]
     out = {"status": "ready" if not missing else "partial", "chunks_loaded": len(loaded),
            "last_data_date": f"{last // 10000}/{last // 100 % 100:02d}/{last % 100:02d}" if last else None}
     if is_admin:   # company-wide verified totals and chunk names are not scoped to a core or branch
@@ -318,6 +321,9 @@ def meta():
 @app.get("/api/overview")
 def overview(request: Request, core: str = DEFAULT_CORE, start: str | None = Query(None), end: str | None = Query(None)):
     name = _core(core)
+    ck = cache_key("overview", request, core)
+    if (cached := cache_get(ck)) is not None:
+        return cached
     rng, args = _range(start, end)
     dim, dargs = _dims(request)
     con = _con()
@@ -328,12 +334,17 @@ def overview(request: Request, core: str = DEFAULT_CORE, start: str | None = Que
                               [name, *args, *dargs]).fetchone()[0]
     finally:
         con.close()
-    return {"core": core, **_metrics(row), "sum_qty_net": qty_net}
+    res = {"core": core, **_metrics(row), "sum_qty_net": qty_net}
+    cache_set(ck, res)
+    return res
 
 
 @app.get("/api/monthly")
 def monthly(request: Request, core: str = DEFAULT_CORE):
     name = _core(core)
+    ck = cache_key("monthly", request, core)
+    if (cached := cache_get(ck)) is not None:
+        return cached
     dim, dargs = _dims(request)
     con = _con()
     try:
@@ -349,6 +360,7 @@ def monthly(request: Request, core: str = DEFAULT_CORE):
         m["invoice_growth"] = (m["invoice_count"] / prev - 1) if prev else None
         prev = m["invoice_count"]
         out.append(m)
+    cache_set(ck, out)
     return out
 
 
@@ -534,9 +546,8 @@ def quantity_monthly(request: Request, core: str = DEFAULT_CORE, product: str | 
     con = _con()
     try:
         rows = con.execute(
-            f"""SELECT year_month, SUM(qty) FILTER (WHERE NOT is_promo), SUM(rial_vat) FILTER (WHERE NOT is_promo),
-                       {CARTON_EXPR.format(cond="NOT is_promo")}
-                FROM fact_sales {CARTON_JOIN}
+            f"""SELECT year_month, SUM(qty) FILTER (WHERE NOT is_promo), SUM(rial_vat) FILTER (WHERE NOT is_promo)
+                FROM fact_sales
                 WHERE core=? AND year_month IS NOT NULL{extra}{dim}
                 GROUP BY 1 ORDER BY 1""",
             [name, *eargs, *dargs]).fetchall()
@@ -546,7 +557,7 @@ def quantity_monthly(request: Request, core: str = DEFAULT_CORE, product: str | 
     for i, r in enumerate(rows):
         prev = out[-1]["net_qty"] if out else None
         q = r[1] or 0
-        out.append({"month": r[0], "net_qty": q, "net_rial": r[2] or 0, "net_cartons": round(r[3], 1),
+        out.append({"month": r[0], "net_qty": q, "net_rial": r[2] or 0, "net_cartons": round(q, 1),
                     "change_percent": ((q - prev) / prev) if prev else None})
     return out
 
@@ -577,8 +588,8 @@ def quantity_split(request: Request, core: str = DEFAULT_CORE, main_group: str |
 @app.get("/api/quantity")
 def quantity(request: Request, core: str = DEFAULT_CORE, start: str | None = None, end: str | None = None,
              limit: int = Query(20, ge=1, le=200)):
-    """Net quantity per product: sales rows minus return rows, promotion rows excluded. `net_cartons` divides by the
-    product's Product[تعداد در کارتن] (dim_product.cartons_per_unit); null when the factor is unknown."""
+    """Net quantity per product: sales rows minus return rows, promotion rows excluded. `net_cartons` uses the
+    unified unit_multiplier already applied to fact_sales.qty (ADR-01)."""
     name = _core(core)
     rng, args = _range(start, end)
     dim, dargs = _dims(request)
@@ -587,8 +598,8 @@ def quantity(request: Request, core: str = DEFAULT_CORE, start: str | None = Non
         rows = con.execute(
             f"""SELECT product_name, SUM(qty) FILTER (WHERE NOT is_promo) AS net_qty,
                        SUM(rial_vat) FILTER (WHERE NOT is_promo) AS net_rial, COUNT(DISTINCT invoice_code) AS invoices,
-                       MAX(pc.cpu) AS per_carton
-                FROM fact_sales {CARTON_JOIN}
+                       MAX(NULLIF(unit_multiplier, 0)) AS unit_mult
+                FROM fact_sales
                 WHERE core=? AND product_name IS NOT NULL{rng}{dim}
                 GROUP BY 1 HAVING net_qty > 0 ORDER BY net_qty DESC LIMIT {limit}""",
             [name, *args, *dargs]).fetchall()
@@ -596,7 +607,7 @@ def quantity(request: Request, core: str = DEFAULT_CORE, start: str | None = Non
         con.close()
     return [{"product": r[0], "net_qty": r[1], "net_rial": r[2], "invoices": r[3],
              "rial_per_unit": (r[2] / r[1]) if r[1] else 0,
-             "per_carton": r[4] or None, "net_cartons": round(r[1] / r[4], 1) if r[1] and r[4] else None}
+             "per_carton": None, "net_cartons": round(r[1], 1) if r[1] else None}
             for r in rows]
 
 
@@ -1303,8 +1314,8 @@ def customer_status_list(
 
         if search:
             search_pattern = f"%{search.strip()}%"
-            where.append("(d.customer_name LIKE ? OR d.customer_code LIKE ? OR d.mobile LIKE ? OR d.phone LIKE ? OR d.address LIKE ? OR d.route_no LIKE ?)")
-            dim_params.extend([search_pattern] * 6)
+            where.append("(d.customer_name LIKE ? OR d.customer_code LIKE ? OR d.route_no LIKE ?)")
+            dim_params.extend([search_pattern] * 3)
 
         where_sql = " AND ".join(where)
 
@@ -1358,9 +1369,6 @@ def customer_status_list(
                 d.grade,
                 d.guild,
                 d.route_no,
-                d.phone,
-                d.mobile,
-                d.address,
                 COALESCE(s.month_sales, 0) as month_sales,
                 COALESCE(s.month_invoices, 0) as month_invoices,
                 COALESCE(s.total_sales, 0) as total_sales,
@@ -1380,7 +1388,7 @@ def customer_status_list(
 
         items = []
         for r in rows:
-            last = r[17]
+            last = r[14]
             items.append({
                 "customer_code": r[0],
                 "customer_name": r[1],
@@ -1390,20 +1398,17 @@ def customer_status_list(
                 "grade": r[5],
                 "guild": r[6],
                 "route_no": r[7],
-                "phone": r[8],
-                "mobile": r[9],
-                "address": r[10],
-                "month_sales_rial": r[11],
-                "month_invoices": r[12],
-                "total_sales_rial": r[13],
-                "total_invoices": r[14],
-                "first_month": r[15],
-                "first_month_label": _format_month_label(r[15]) if r[15] else None,
-                "last_month": r[16],
+                "month_sales_rial": r[8],
+                "month_invoices": r[9],
+                "total_sales_rial": r[10],
+                "total_invoices": r[11],
+                "first_month": r[12],
+                "first_month_label": _format_month_label(r[12]) if r[12] else None,
+                "last_month": r[13],
                 "last_purchase_date": f"{last // 10000}/{last // 100 % 100:02d}/{last % 100:02d}" if last else None,
-                "bought_in_month": bool(r[18]),
-                "is_added": bool(r[19]),
-                "is_churned": bool(r[20]),
+                "bought_in_month": bool(r[15]),
+                "is_added": bool(r[16]),
+                "is_churned": bool(r[17]),
             })
 
         total_pages = (total_count + page_size - 1) // page_size if page_size else 0
@@ -1814,8 +1819,10 @@ class ChatBody(BaseModel):
 
 @app.post("/api/chat")
 def chat(body: ChatBody):
-    """Runs the LangGraph sales agent. Login + RBAC come from the /api/ middleware (fail closed)."""
-    rbac.require()
+    """Runs the LangGraph sales agent. Requires Superadmin/admin + ENABLE_EXPERIMENTAL_AGENT (ADR-04)."""
+    p = rbac.require()
+    if not p.is_admin:
+        raise HTTPException(403, "دسترسی دستیار هوشمند فقط برای مدیر سیستم مجاز است.")
     if not config.ENABLE_EXPERIMENTAL_AGENT:
         raise HTTPException(404, "سرویس آزمایشی دستیار هوشمند در این محیط غیرفعال است.")
     from .agent.graph import run as agent_run   # local import: langgraph loads on first use, not at server start

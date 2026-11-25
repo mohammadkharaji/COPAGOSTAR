@@ -1,10 +1,48 @@
 from __future__ import annotations
 
+import threading
+from collections import OrderedDict
 from fastapi import HTTPException, Request
 
 from . import config, rbac
 from .config import CORES, DEFAULT_CORE
 from .db import connect
+
+_CACHE_LOCK = threading.Lock()
+_READ_CACHE: OrderedDict[tuple, object] = OrderedDict()
+_MAX_CACHE = 256
+
+
+def db_version() -> tuple[int, int]:
+    """O(1) cache-buster key from sr.duckdb mtime_ns + size (invalidates automatically on atomic swap/ingest)."""
+    try:
+        st = config.DB_PATH.stat()
+        return (st.st_mtime_ns, st.st_size)
+    except OSError:
+        return (0, 0)
+
+
+def cache_key(endpoint: str, request: Request, core: str) -> tuple:
+    p = rbac.require()
+    scope_sig = (p.scope_mode, p.branches, p.supervisors, p.offices)
+    params = tuple(sorted(request.query_params.multi_items()))
+    return (db_version(), endpoint, core, scope_sig, params)
+
+
+def cache_get(key: tuple):
+    with _CACHE_LOCK:
+        val = _READ_CACHE.get(key)
+        if val is not None:
+            _READ_CACHE.move_to_end(key)
+        return val
+
+
+def cache_set(key: tuple, value: object) -> None:
+    with _CACHE_LOCK:
+        _READ_CACHE[key] = value
+        _READ_CACHE.move_to_end(key)
+        while len(_READ_CACHE) > _MAX_CACHE:
+            _READ_CACHE.popitem(last=False)
 
 
 def _con():
@@ -61,11 +99,3 @@ def _range(start: str | None, end: str | None) -> tuple[str, list]:
 
 BREAKDOWN_BY = {**DIMS, "month": "year_month", "day": "jdate_key", "product": "product_name", "customer": "customer_name"}
 SALES_ONLY = "NOT is_promo AND NOT is_return"
-
-# Cartons per product, from Product[تعداد در کارتن] in product.tsv. qty is in base units, so cartons = qty / per-carton.
-# Join on product_code: fact_sales.unique_product_code is empty in the published extracts, while product_code is populated
-# on both sides. dim_product repeats a product_code (11174 rows, 6418 codes), so the factor is grouped to one row per code
-# first; joining it directly would fan out the fact rows and inflate every sum.
-CARTON_JOIN = ("LEFT JOIN (SELECT product_code, MAX(TRY_CAST(cartons_per_unit AS DOUBLE)) AS cpu FROM dim_product"
-               " WHERE product_code IS NOT NULL GROUP BY 1) pc ON pc.product_code = fact_sales.product_code")
-CARTON_EXPR = "COALESCE(SUM(qty / NULLIF(pc.cpu, 0)) FILTER (WHERE {cond}), 0)"

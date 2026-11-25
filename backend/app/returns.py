@@ -38,10 +38,10 @@ def _agg(r) -> dict:
     return {"orders": orders, "returned_orders": returned, "full_orders": full, "partial_orders": partial,
             "order_rial": order_rial, "return_rial": return_rial, "full_return_rial": full_rial,
             "partial_return_rial": part_rial, "returned_customers": customers,
-            "return_percent": (return_rial / order_rial) if order_rial else 0,
-            "returned_order_percent": (returned / orders) if orders else 0,
-            "invoiced_orders": invoiced, "invoiced_order_percent": (invoiced / orders) if orders else 0,
-            "invoiced_order_rial": invoiced_rial, "invoiced_rial_percent": (invoiced_rial / order_rial) if order_rial else 0}
+            "return_percent": (return_rial / order_rial) if order_rial else None,
+            "returned_order_percent": (returned / orders) if orders else None,
+            "invoiced_orders": invoiced, "invoiced_order_percent": (invoiced / orders) if orders else None,
+            "invoiced_order_rial": invoiced_rial, "invoiced_rial_percent": (invoiced_rial / order_rial) if order_rial else None}
 
 
 def _table_exists(con) -> bool:
@@ -141,8 +141,8 @@ def summary(request: Request, core: str = "kg", start: str | None = None, end: s
                  "partial_orders": returned["partial_orders"], "return_rial": returned["return_rial"],
                  "full_return_rial": returned["full_return_rial"], "partial_return_rial": returned["partial_return_rial"],
                  "returned_customers": returned["returned_customers"],
-                 "return_percent": (returned["return_rial"] / all_orders["order_rial"]) if all_orders["order_rial"] else 0,
-                 "returned_order_percent": (returned["returned_orders"] / all_orders["orders"]) if all_orders["orders"] else 0}
+                 "return_percent": (returned["return_rial"] / all_orders["order_rial"]) if all_orders["order_rial"] else None,
+                 "returned_order_percent": (returned["returned_orders"] / all_orders["orders"]) if all_orders["orders"] else None}
         months = [{**{"year_month": r[0], **_agg(r[1:])}, **_returned_slice(con, "year_month", r[0], returned_where, returned_args)}
                   for r in con.execute(
             f"SELECT year_month, {_AGG} FROM fact_returns WHERE {where} GROUP BY 1 ORDER BY 1", args).fetchall()]

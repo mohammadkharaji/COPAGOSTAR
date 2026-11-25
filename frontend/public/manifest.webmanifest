@@ -28,12 +28,6 @@
   ],
   "shortcuts": [
     {
-      "name": "نبض لحظه‌ای (ویجت)",
-      "short_name": "ویجت",
-      "url": "/#widget",
-      "icons": [{ "src": "/logo.jpg", "sizes": "192x192" }]
-    },
-    {
       "name": "داشبورد کلان",
       "short_name": "داشبورد",
       "url": "/#overview",
@@ -44,31 +38,6 @@
       "short_name": "باشگاه",
       "url": "/#club_visitor",
       "icons": [{ "src": "/logo.jpg", "sizes": "192x192" }]
-    }
-  ],
-  "widgets": [
-    {
-      "name": "ویجت نبض فروش",
-      "short_name": "نبض فروش",
-      "description": "ویجت تطبیقی پایش فروش و کارنامه باشگاه",
-      "tag": "sales-pulse-widget",
-      "template": "sales-pulse-template",
-      "ms_ac_template": "/widget-template.json",
-      "data": "/api/mobile/widget-pulse",
-      "type": "application/json",
-      "screenshots": [
-        {
-          "src": "/logo.jpg",
-          "sizes": "512x512",
-          "label": "نمای ویجت هوشمند نبض فروش"
-        }
-      ],
-      "icons": [
-        {
-          "src": "/logo.jpg",
-          "sizes": "192x192"
-        }
-      ]
     }
   ]
 }

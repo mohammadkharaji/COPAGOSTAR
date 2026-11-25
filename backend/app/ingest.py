@@ -87,6 +87,11 @@ def initialize(con) -> None:
     except CatalogException:
         pass
     con.execute(RETURNS_DDL)
+    have_cust = {r[0] for r in con.execute(
+        "SELECT column_name FROM information_schema.columns WHERE table_name='dim_customer'").fetchall()}
+    if have_cust and have_cust != set(CUSTOMER_COLS):
+        con.execute("DROP TABLE dim_customer")
+        con.execute("DELETE FROM ingest_manifest WHERE file_name=?", [CUSTOMER_FILE])
     con.execute(CUSTOMER_DDL)
     have_fs = {r[0] for r in con.execute(
         "SELECT column_name FROM information_schema.columns WHERE table_name='fact_sales'").fetchall()}

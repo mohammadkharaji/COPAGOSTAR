@@ -136,15 +136,29 @@ def verify_token(token: str | None, now: float | None = None) -> str | None:
 
 
 class LoginLimiter:
-    """Blocks a key for `lock` seconds after `limit` failed logins within that window. Storage is capped."""
+    """Blocks a key for `lock` seconds after `limit` failed logins within that window. Storage is capped.
+    When `store` (e.g. app.rbac) is provided, failure timestamps persist in SQLite across restarts (ADR-08)."""
 
     MAX_KEYS = 50_000
 
-    def __init__(self, limit: int = 5, lock: int = 900):
-        self.limit, self.lock = limit, lock
+    def __init__(self, limit: int = 5, lock: int = 900, store=None):
+        self.limit, self.lock, self.store = limit, lock, store
         self.failures: dict[str, list[float]] = {}
 
     def _recent(self, key: str, now: float) -> list[float]:
+        if self.store is not None:
+            from contextlib import closing
+            import json
+            with self.store.write_lock, closing(self.store.connect(create=True)) as con:
+                row = con.execute("SELECT attempts FROM login_failures WHERE key=?", (key,)).fetchone()
+                recent = [t for t in (json.loads(row["attempts"]) if row else []) if now - t < self.lock]
+                if recent:
+                    con.execute("INSERT OR REPLACE INTO login_failures(key, attempts, updated_at) VALUES (?,?,?)",
+                                (key, json.dumps(recent), now))
+                elif row:
+                    con.execute("DELETE FROM login_failures WHERE key=?", (key,))
+                con.commit()
+                return recent
         recent = [t for t in self.failures.get(key, []) if now - t < self.lock]
         if recent:
             self.failures[key] = recent
@@ -153,6 +167,17 @@ class LoginLimiter:
         return recent
 
     def _prune(self, now: float) -> None:
+        if self.store is not None:
+            from contextlib import closing
+            with self.store.write_lock, closing(self.store.connect(create=True)) as con:
+                con.execute("DELETE FROM login_failures WHERE updated_at < ?", (now - self.lock,))
+                count = con.execute("SELECT COUNT(*) FROM login_failures").fetchone()[0]
+                if count > self.MAX_KEYS:
+                    con.execute("DELETE FROM login_failures WHERE key IN "
+                                "(SELECT key FROM login_failures ORDER BY updated_at ASC LIMIT ?)",
+                                (self.MAX_KEYS // 10,))
+                con.commit()
+            return
         if len(self.failures) <= self.MAX_KEYS:
             return
         for k in [k for k, v in self.failures.items() if all(now - t >= self.lock for t in v)]:
@@ -166,12 +191,30 @@ class LoginLimiter:
 
     def fail(self, key: str, now: float | None = None) -> None:
         now = now or time.time()
+        if self.store is not None:
+            from contextlib import closing
+            import json
+            with self.store.write_lock, closing(self.store.connect(create=True)) as con:
+                row = con.execute("SELECT attempts FROM login_failures WHERE key=?", (key,)).fetchone()
+                recent = [t for t in (json.loads(row["attempts"]) if row else []) if now - t < self.lock]
+                recent.append(now)
+                con.execute("INSERT OR REPLACE INTO login_failures(key, attempts, updated_at) VALUES (?,?,?)",
+                            (key, json.dumps(recent), now))
+                con.commit()
+            self._prune(now)
+            return
         recent = self._recent(key, now)
         recent.append(now)
         self.failures[key] = recent
         self._prune(now)
 
     def ok(self, key: str) -> None:
+        if self.store is not None:
+            from contextlib import closing
+            with self.store.write_lock, closing(self.store.connect(create=True)) as con:
+                con.execute("DELETE FROM login_failures WHERE key=?", (key,))
+                con.commit()
+            return
         self.failures.pop(key, None)
 
 

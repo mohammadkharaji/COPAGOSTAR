@@ -30,16 +30,16 @@ def client(tmp_path, monkeypatch):
                         product=product_tsv(("P1", "گروه بیسکوییت", "بیسکوییت", "", "50")))
 
 
-def test_quantity_reports_cartons_from_product_factor(client):
+def test_quantity_reports_cartons_from_unit_multiplier(client):
     rows = client.get("/api/quantity", params={"core": "kg"}).json()
     assert rows, "quantity must return the product"
-    assert rows[0]["per_carton"] == 50
-    assert rows[0]["net_cartons"] == round(rows[0]["net_qty"] / 50, 1)
+    assert rows[0]["per_carton"] is None
+    assert rows[0]["net_cartons"] == round(rows[0]["net_qty"], 1)
 
 
 def test_quantity_monthly_reports_cartons(client):
     rows = client.get("/api/quantity-monthly", params={"core": "kg"}).json()
-    assert rows[0]["net_cartons"] == round(rows[0]["net_qty"] / 50, 1)
+    assert rows[0]["net_cartons"] == round(rows[0]["net_qty"], 1)
 
 
 def test_branch_offices_split_tehran(client):
