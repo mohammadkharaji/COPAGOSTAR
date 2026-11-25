@@ -14,6 +14,7 @@ import ReportCard, { linearRings, ringsFromScorecard } from './club/ReportCard'
 import EgmClubPanel from './club/EgmClubPanel'
 import EgmAdminPanel from './club/EgmAdminPanel'
 import { AdminLeaderboardV4, VisitorScorecardV4 } from './club/ScorecardV4Panel'
+import JalaliDatePicker from './components/JalaliDatePicker'
 
 // One page per club, both backed by the same /api/club/<kind>/... routes. `kind` is 'b2b' or 'visitor'.
 const CLUBS = {
@@ -224,17 +225,13 @@ function PlanForm({ kind, core, onCreated }) {
         </div>
         <div>
           <label className={`block text-xs font-medium mb-1 ${isDark ? 'text-slate-300' : 'text-[#86868B]'}`}>شروع (۱۴۰۵۰۷۰۱)</label>
-          <input className={`w-full border rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/25 ${
-            isDark ? 'bg-white/5 border-white/10 text-slate-100' : 'bg-white border-black/[0.08] text-[#1D1D1F]'
-          }`} dir="ltr" placeholder="14050701" value={start} onChange={(e) => setStart(e.target.value)} required inputMode="numeric" />
-          <span className={`block text-[10px] mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>تاریخ شمسی ۸ رقمی شروع</span>
+          <JalaliDatePicker value={start} onChange={setStart} placeholder="14050701" required defaultMonth={7} />
+          <span className={`block text-[10px] mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>کلیک کنید و تاریخ شروع را انتخاب کنید</span>
         </div>
         <div>
           <label className={`block text-xs font-medium mb-1 ${isDark ? 'text-slate-300' : 'text-[#86868B]'}`}>پایان (۱۴۰۵۰۷۳۰)</label>
-          <input className={`w-full border rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/25 ${
-            isDark ? 'bg-white/5 border-white/10 text-slate-100' : 'bg-white border-black/[0.08] text-[#1D1D1F]'
-          }`} dir="ltr" placeholder="14050930" value={end} onChange={(e) => setEnd(e.target.value)} required inputMode="numeric" />
-          <span className={`block text-[10px] mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>تاریخ شمسی ۸ رقمی پایان</span>
+          <JalaliDatePicker value={end} onChange={setEnd} placeholder="14050930" required defaultMonth={9} />
+          <span className={`block text-[10px] mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>کلیک کنید و تاریخ پایان را انتخاب کنید</span>
         </div>
         {kind === 'visitor' && (
           <div>
