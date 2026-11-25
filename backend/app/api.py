@@ -1097,6 +1097,13 @@ def customer_status_summary(
         editing_pct = (edit / tot * 100.0) if tot else 0.0
         inactive_pct = (inact / tot * 100.0) if tot else 0.0
         coverage_pct = (buy_m / act * 100.0) if act else 0.0
+        total_db_coverage_pct = (buy_m / tot * 100.0) if tot else 0.0
+        year_coverage_pct = (buy_all / act * 100.0) if act else 0.0
+        dormant_active_pct = (dorm_act / act * 100.0) if act else 0.0
+        never_bought = max(0, tot - buy_all)
+        never_bought_pct = (never_bought / tot * 100.0) if tot else 0.0
+        avg_sales_per_buyer = (sales_m / buy_m) if buy_m else 0.0
+        avg_invoices_per_buyer = (invs_m / buy_m) if buy_m else 0.0
         added_pct = (add_m / buy_m * 100.0) if buy_m else 0.0
         churn_pct = (churn_m / (churn_m + buy_m) * 100.0) if (churn_m + buy_m) else 0.0
 
@@ -1214,6 +1221,13 @@ def customer_status_summary(
             "dormant_active": dorm_act,
             "total_buyers_all_time": buy_all,
             "coverage_pct": round(coverage_pct, 1),
+            "total_db_coverage_pct": round(total_db_coverage_pct, 1),
+            "year_coverage_pct": round(year_coverage_pct, 1),
+            "dormant_active_pct": round(dormant_active_pct, 1),
+            "never_bought": never_bought,
+            "never_bought_pct": round(never_bought_pct, 1),
+            "avg_sales_per_buyer": round(avg_sales_per_buyer, 0),
+            "avg_invoices_per_buyer": round(avg_invoices_per_buyer, 2),
             "added_pct": round(added_pct, 1),
             "churn_pct": round(churn_pct, 1),
             "month_sales_rial": sales_m,

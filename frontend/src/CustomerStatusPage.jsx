@@ -33,7 +33,8 @@ import {
   Activity,
   ShieldCheck,
   Database,
-  BarChart3
+  BarChart3,
+  Target
 } from 'lucide-react'
 import {
   BarChart,
@@ -52,7 +53,7 @@ import {
 } from 'recharts'
 import { useApi } from './api'
 import { useAppearance } from './AppearanceContext'
-import { fa, monthName } from './format'
+import { fa, fa2, monthName } from './format'
 import { Status, pct, rial } from './ui'
 
 const STATUS_COLORS = {
@@ -490,6 +491,125 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
               </div>
             </div>
 
+            {/* ── 2.5. Coverage & Penetration Analytics Strip ── */}
+            <div className={`rounded-3xl p-5 sm:p-6 border transition-all ${
+              isDark ? 'bg-[#0F1412] border-emerald-500/15 text-slate-100 shadow-sm' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
+            }`}>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                <div className="flex items-center gap-2">
+                  <Target size={18} className="text-teal-400" />
+                  <h3 className="text-sm sm:text-base font-extrabold tracking-tight">شاخص‌های تخصصی پوشش و ضریب نفوذ پایگاه مشتریان</h3>
+                </div>
+                <span className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                  مبنای پوشش ماه: {data.target_month_label || 'آخرین ماه'} · نسبت خریداران به پایگاه فعال و کل دیتابیس
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                {/* Coverage 1: Monthly Active Coverage */}
+                <div className={`rounded-2xl p-4 border ${
+                  isDark ? 'bg-white/[0.02] border-white/[0.06]' : 'bg-slate-50/70 border-slate-200/80'
+                }`}>
+                  <div className="flex items-center justify-between text-xs font-bold mb-2">
+                    <span className={isDark ? 'text-slate-300' : 'text-slate-700'}>درصد پوشش پایگاه فعال (ماه)</span>
+                    <span className="px-2 py-0.5 rounded-full text-[11px] font-sans bg-teal-500/15 text-teal-400">
+                      {k.coverage_pct}٪
+                    </span>
+                  </div>
+                  <div className="text-2xl font-black font-sans tabular-nums text-teal-400">
+                    {k.coverage_pct}٪
+                  </div>
+                  <div className="h-2 w-full rounded-full bg-white/[0.06] overflow-hidden my-2.5">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-l from-teal-400 to-emerald-500 transition-all duration-500"
+                      style={{ width: `${Math.min(100, Math.max(0, k.coverage_pct || 0))}%` }}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between text-[11px] text-slate-400">
+                    <span>{fa(k.buying_customers)} از {fa(k.active_db)} فعال</span>
+                    <span>از کل دیتابیس: <b className="font-sans text-slate-200">{k.total_db_coverage_pct}٪</b></span>
+                  </div>
+                </div>
+
+                {/* Coverage 2: Cumulative Year Coverage */}
+                <div className={`rounded-2xl p-4 border ${
+                  isDark ? 'bg-white/[0.02] border-white/[0.06]' : 'bg-slate-50/70 border-slate-200/80'
+                }`}>
+                  <div className="flex items-center justify-between text-xs font-bold mb-2">
+                    <span className={isDark ? 'text-slate-300' : 'text-slate-700'}>پوشش تجمعی از ابتدای سال</span>
+                    <span className="px-2 py-0.5 rounded-full text-[11px] font-sans bg-emerald-500/15 text-emerald-400">
+                      {k.year_coverage_pct}٪
+                    </span>
+                  </div>
+                  <div className="text-2xl font-black font-sans tabular-nums text-emerald-400">
+                    {k.year_coverage_pct}٪
+                  </div>
+                  <div className="h-2 w-full rounded-full bg-white/[0.06] overflow-hidden my-2.5">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-l from-emerald-400 to-cyan-500 transition-all duration-500"
+                      style={{ width: `${Math.min(100, Math.max(0, k.year_coverage_pct || 0))}%` }}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between text-[11px] text-slate-400">
+                    <span>{fa(k.total_buyers_all_time)} خریدار سال</span>
+                    <span>بدون خرید سال: <b className="font-sans text-rose-400">{fa(k.never_bought)}</b></span>
+                  </div>
+                </div>
+
+                {/* Coverage 3: Dormant Active (Uncovered Active Opportunity) */}
+                <button
+                  type="button"
+                  onClick={() => { setBuyingStatus('dormant_active'); setPage(1); }}
+                  className={`text-right rounded-2xl p-4 border transition-all cursor-pointer ${
+                    buyingStatus === 'dormant_active'
+                      ? 'border-amber-500/60 bg-amber-500/10'
+                      : isDark
+                        ? 'bg-white/[0.02] border-white/[0.06] hover:border-amber-500/40'
+                        : 'bg-slate-50/70 border-slate-200/80 hover:border-amber-400'
+                  }`}
+                >
+                  <div className="flex items-center justify-between text-xs font-bold mb-2">
+                    <span className={isDark ? 'text-slate-300' : 'text-slate-700'}>فعالِ بدون خرید (پتانسیل پوشش)</span>
+                    <span className="px-2 py-0.5 rounded-full text-[11px] font-sans bg-amber-500/15 text-amber-400">
+                      {k.dormant_active_pct}٪
+                    </span>
+                  </div>
+                  <div className="text-2xl font-black font-sans tabular-nums text-amber-400">
+                    {fa(k.dormant_active)}
+                  </div>
+                  <div className="h-2 w-full rounded-full bg-white/[0.06] overflow-hidden my-2.5">
+                    <div
+                      className="h-full rounded-full bg-amber-400 transition-all duration-500"
+                      style={{ width: `${Math.min(100, Math.max(0, k.dormant_active_pct || 0))}%` }}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between text-[11px] text-slate-400">
+                    <span>فعالِ راکد در {data.target_month_label?.split(' ')[0] || 'ماه'}</span>
+                    <span className="text-amber-400 font-bold">فیلتر در جدول ↓</span>
+                  </div>
+                </button>
+
+                {/* Coverage 4: Depth per Covered Customer */}
+                <div className={`rounded-2xl p-4 border ${
+                  isDark ? 'bg-white/[0.02] border-white/[0.06]' : 'bg-slate-50/70 border-slate-200/80'
+                }`}>
+                  <div className="flex items-center justify-between text-xs font-bold mb-2">
+                    <span className={isDark ? 'text-slate-300' : 'text-slate-700'}>میانگین خرید هر مشتریِ پوشش</span>
+                    <span className="px-2 py-0.5 rounded-full text-[11px] font-sans bg-cyan-500/15 text-cyan-400">
+                      {fa2(k.avg_invoices_per_buyer)} فاکتور
+                    </span>
+                  </div>
+                  <div className="text-xl sm:text-2xl font-black font-sans tabular-nums text-cyan-400">
+                    {rial(k.avg_sales_per_buyer)}
+                  </div>
+                  <div className="text-[11px] text-slate-400 mt-3 pt-2 border-t border-white/[0.06] flex items-center justify-between">
+                    <span>فروش کل دوره: <b className="font-sans text-slate-200">{rial(k.month_sales_rial)}</b></span>
+                    <span>فاکتورها: <b className="font-sans text-cyan-400">{fa(k.month_invoices)}</b></span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
             {/* ── 3. Visual Analytics & Charts ── */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               {/* Chart 1: Monthly Customer Flow (Buyers, Added, Churned) */}
@@ -714,6 +834,84 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
                       </div>
                     )
                   })}
+                </div>
+              </div>
+            </div>
+
+            {/* Coverage by Sales Line & Branch Coverage Ranking */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              {/* Branch Coverage Ranking (%) */}
+              <div className={`rounded-3xl p-6 border transition-all ${
+                isDark ? 'bg-[#0F1412] border-white/[0.06] text-slate-100' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
+              }`}>
+                <div className="flex items-center justify-between mb-4">
+                  <div>
+                    <h3 className="text-sm font-bold flex items-center gap-2">
+                      <Percent className="text-teal-400" size={18} />
+                      رتبه‌بندی درصد پوشش مشتریان در شعب
+                    </h3>
+                    <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                      نسبت مشتریان خریدار دوره به مشتریان فعالِ ثبت‌شده در هر شعبه
+                    </p>
+                  </div>
+                </div>
+                <div className="space-y-3">
+                  {[...(data.breakdowns?.by_branch || [])]
+                    .sort((a, b) => (b.coverage_pct || 0) - (a.coverage_pct || 0))
+                    .slice(0, 10)
+                    .map((b) => (
+                      <div key={b.branch} className="space-y-1">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-bold">{b.branch}</span>
+                          <div className="flex items-center gap-2 text-slate-400">
+                            <span>{fa(b.buying)} از {fa(b.active)} فعال</span>
+                            <b className="font-sans text-teal-400">{b.coverage_pct}٪</b>
+                          </div>
+                        </div>
+                        <div className="h-2 w-full rounded-full bg-white/[0.05] overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-gradient-to-l from-teal-400 to-emerald-500 transition-all duration-500"
+                            style={{ width: `${Math.min(100, Math.max(0, b.coverage_pct || 0))}%` }}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              </div>
+
+              {/* Sales Line Coverage Breakdown */}
+              <div className={`rounded-3xl p-6 border transition-all ${
+                isDark ? 'bg-[#0F1412] border-white/[0.06] text-slate-100' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
+              }`}>
+                <div className="flex items-center justify-between mb-4">
+                  <div>
+                    <h3 className="text-sm font-bold flex items-center gap-2">
+                      <Layers className="text-cyan-400" size={18} />
+                      پوشش مشتریان به تفکیک لاین فروش
+                    </h3>
+                    <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                      ضریب نفوذ و پوشش خریداران در هر لاین فروش
+                    </p>
+                  </div>
+                </div>
+                <div className="space-y-3">
+                  {(data.breakdowns?.by_sales_line || []).map((l) => (
+                    <div key={l.line} className="space-y-1">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-bold truncate max-w-[200px]">{l.line}</span>
+                        <div className="flex items-center gap-2 text-slate-400">
+                          <span>{fa(l.buying)} از {fa(l.total)}</span>
+                          <b className="font-sans text-cyan-400">{l.coverage_pct}٪</b>
+                        </div>
+                      </div>
+                      <div className="h-2 w-full rounded-full bg-white/[0.05] overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-gradient-to-l from-cyan-400 to-blue-500 transition-all duration-500"
+                          style={{ width: `${Math.min(100, Math.max(0, l.coverage_pct || 0))}%` }}
+                        />
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
             </div>
