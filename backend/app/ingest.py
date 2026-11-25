@@ -13,7 +13,7 @@ from duckdb import CatalogException
 from .config import CORES, RAW_DIR
 from .db import connect
 from .normalize import normalize_text
-from .schema import (COLUMN_MAP, NUMERIC, PRODUCT_DIM_COLS, PRODUCT_DIMS, PRODUCT_FILE, PRODUCT_MAP, PRODUCT_OPTIONAL,
+from .schema import (COLUMN_MAP, CUSTOMER_COLS, CUSTOMER_FILE, NUMERIC, PRODUCT_DIM_COLS, PRODUCT_DIMS, PRODUCT_FILE, PRODUCT_MAP, PRODUCT_OPTIONAL,
                      RETURN_COLS, RETURN_GLOB, RETURN_NUMERIC, RETURN_TEXT,
                      SALESUNIT_COLS, SALESUNIT_FILE, SALESUNIT_MAP, TARGET_COLS, TARGET_GLOB, TEXT)
 
@@ -26,6 +26,11 @@ FACT_DDL = (
 PRODUCT_DDL = ("CREATE TABLE IF NOT EXISTS dim_product (unique_product_code VARCHAR, "
                + ", ".join(f"{c} VARCHAR" for c in PRODUCT_DIM_COLS) + ")")
 SALESUNIT_DDL = "CREATE TABLE IF NOT EXISTS dim_sales_unit (unit_name VARCHAR, unit_code VARCHAR, factor DOUBLE)"
+CUSTOMER_DDL = (
+    "CREATE TABLE IF NOT EXISTS dim_customer ("
+    + ", ".join(f"{c} VARCHAR" for c in CUSTOMER_COLS)
+    + ", PRIMARY KEY (customer_code))"
+)
 # One row per visitor x target category for a core and month; chunk_id is the file stem (target_kg_140507).
 # target_coverage is NULL for files written before the coverage target existed.
 TARGET_TEXT = tuple(c for c in TARGET_COLS if c not in ("target_rial", "target_coverage"))
@@ -82,6 +87,7 @@ def initialize(con) -> None:
     except CatalogException:
         pass
     con.execute(RETURNS_DDL)
+    con.execute(CUSTOMER_DDL)
     have_fs = {r[0] for r in con.execute(
         "SELECT column_name FROM information_schema.columns WHERE table_name='fact_sales'").fetchall()}
     if have_fs and "unit_multiplier" not in have_fs:
@@ -394,11 +400,42 @@ def ingest_returns(con, path: Path) -> dict:
     return {"file": path.name, "status": "loaded", "rows": 0, "return_rows": len(out)}
 
 
+def ingest_customer(con, path: Path) -> dict:
+    """Load master customer database (customer.tsv); reloading replaces it."""
+    sha = _sha256(path)
+    prev = con.execute("SELECT sha256 FROM ingest_manifest WHERE file_name=?", [path.name]).fetchone()
+    if prev and prev[0] == sha:
+        return {"file": path.name, "status": "skipped", "rows": 0}
+
+    con.execute(CUSTOMER_DDL)
+    con.execute("BEGIN")
+    try:
+        con.execute("DELETE FROM dim_customer")
+        cols_sql = ", ".join(CUSTOMER_COLS)
+        con.execute(
+            f"INSERT INTO dim_customer ({cols_sql}) "
+            f"SELECT {cols_sql} FROM read_csv(?, header=true, delim='\\t', all_varchar=true)",
+            [str(path)]
+        )
+        count = con.execute("SELECT COUNT(*) FROM dim_customer").fetchone()[0]
+        con.execute("INSERT OR REPLACE INTO ingest_manifest VALUES (?,?,?,?)",
+                    [path.name, sha, count, time.strftime("%Y-%m-%d %H:%M:%S")])
+        con.execute("COMMIT")
+        return {"file": path.name, "status": "loaded", "rows": count}
+    except Exception:
+        con.execute("ROLLBACK")
+        raise
+
+
 def ingest_all(raw_dir: Path = RAW_DIR) -> list[dict]:
     con = connect()
     try:
         initialize(con)
         results = []
+        customer = raw_dir / CUSTOMER_FILE
+        if customer.exists():
+            cust_res = ingest_customer(con, customer)
+            results.append(cust_res)
         salesunit = raw_dir / SALESUNIT_FILE
         salesunit_changed = False
         if salesunit.exists():

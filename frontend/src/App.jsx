@@ -2,7 +2,7 @@ import { Component, lazy, Suspense, useEffect, useMemo, useRef, useState } from 
 import { get, post, postJson, useApi } from './api'
 import { monthLabel, monthRange } from './format'
 import ExecutiveDashboard, { ExecShell, NAV } from './ExecutiveDashboard'
-import { BranchRegionPage, CustomerPage, GrowthPage, HealthPage, InactiveCustomersPage, InvoicePage, MonthlyTrendPage, PotentialCustomersPage, QuantityPage, TicketsPage, ParetoPage, ProductBrandPage, ProfilePage, ReturnsPage, TrendPage, VisitorPage } from './pages'
+import { BranchRegionPage, CustomerPage, CustomerStatusPage, GrowthPage, HealthPage, InactiveCustomersPage, InvoicePage, MonthlyTrendPage, PotentialCustomersPage, QuantityPage, TicketsPage, ParetoPage, ProductBrandPage, ProfilePage, ReturnsPage, TrendPage, VisitorPage } from './pages'
 
 const TargetPage = lazy(() => import('./TargetPage'))
 const CustomerMetricsPage = lazy(() => import('./CustomerMetricsPage'))
@@ -271,6 +271,8 @@ export default function App({ onLogout }) {
       ? 'برای این حساب صفحه‌ای فعال نشده است؛ با مدیر سامانه تماس بگیرید.'
     : page === 'target'
     ? 'پیشرفت فروش نسبت به تارگت ماهانه · مبالغ به ریال و شامل مالیات و عوارض'
+    : page === 'customer_status'
+    ? 'پایش پایگاه داده کامل مشتریان، ضریب نفوذ فروش و شناسایی فرصت‌های راکد'
     : page === 'customer_metrics'
     ? 'سنجش شاخص‌های خرید، ریزش، بازگشت، ارزش طول عمر (CLV) و رفتار سبد فاکتورها'
     : page === 'returns'
@@ -281,7 +283,7 @@ export default function App({ onLogout }) {
     <ExecShell
       page={page} arg={arg} onNavigate={go} core={core} cores={visibleCores} setCore={setCore} title={title} subtitle={subtitle}
       month={month} setMonth={setMonth} filters={options.data ?? {}} dims={dims} onFilterChange={setDim}
-      onReset={() => { setMonth(''); setDims({}) }} showFilters={reports && !['health', 'customer', 'target', 'chat', 'club_b2b', 'club_visitor', 'customer_metrics'].includes(page)} hideMonth={['monthly', 'growth', 'inactive', 'potential', 'customer_metrics', 'chat', 'club_b2b', 'club_visitor', 'target'].includes(page)}
+      onReset={() => { setMonth(''); setDims({}) }} showFilters={reports && !['health', 'customer', 'customer_status', 'target', 'chat', 'club_b2b', 'club_visitor', 'customer_metrics'].includes(page)} hideMonth={['monthly', 'growth', 'customer_status', 'inactive', 'potential', 'customer_metrics', 'chat', 'club_b2b', 'club_visitor', 'target'].includes(page)}
       error={error} partial={partial} lastDataDate={health?.last_data_date} syncState={syncState} syncNotice={syncNotice} syncMessage={biData?.message} syncProgress={biData?.progress} onDismissNotice={() => setSyncNotice('')} onRefresh={startSync} onLogout={onLogout} user={principal.user}
       allowedPages={allowedPages} isAdmin={isAdmin} canSync={isAdmin}
     >
@@ -323,6 +325,7 @@ export default function App({ onLogout }) {
         {page === 'invoice' && <InvoicePage p={p} />}
         {page === 'inactive' && <InactiveCustomersPage p={p} openCustomer={(c) => go('customer', c)} openVisitor={(c) => go('visitor', c)} />}
         {page === 'potential' && <PotentialCustomersPage p={p} openCustomer={(c) => go('customer', c)} openVisitor={(c) => go('visitor', c)} />}
+        {page === 'customer_status' && <CustomerStatusPage p={p} openCustomer={(c) => go('customer', c)} />}
         {page === 'customer_metrics' && <CustomerMetricsPage p={p} core={core} setCore={setCore} openCustomer={(c) => go('customer', c)} />}
         {page === 'customer' && <CustomerPage key={arg} core={core} code={arg} setCode={(c) => go('customer', c)} openReturns={(a) => go('returns', a)} />}
         {page === 'health' && <HealthPage health={health} meta={meta} quality={quality} biSync={biSync} onTriggerBiSync={startSync} isAdmin={isAdmin} />}

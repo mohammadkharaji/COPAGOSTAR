@@ -973,6 +973,297 @@ def customer_profile(code: str, request: Request, core: str = DEFAULT_CORE):
     }
 
 
+@app.get("/api/customer_status/summary")
+def customer_status_summary(
+    request: Request,
+    core: str = DEFAULT_CORE,
+    branch: str | None = None,
+    status: str | None = None,
+    grade: str | None = None,
+    sales_line: str | None = None,
+    buying_status: str | None = None,
+):
+    name = _core(core)
+    scope, sargs = rbac.scope_clause()
+    con = _con()
+    try:
+        has_table = con.execute("SELECT 1 FROM information_schema.tables WHERE table_name='dim_customer'").fetchone()
+        if not has_table:
+            return {"available": False, "reason": "جدول اطلاعات مشتریان هنوز بارگذاری نشده است."}
+
+        where = ["1=1"]
+        params = [name, *sargs]
+        dim_params = []
+
+        if branch:
+            where.append("d.branch = ?")
+            dim_params.append(branch)
+        if status:
+            where.append("d.status = ?")
+            dim_params.append(status)
+        if grade:
+            where.append("d.grade = ?")
+            dim_params.append(grade)
+        if sales_line:
+            where.append("d.sales_line LIKE ?")
+            dim_params.append(f"%{sales_line}%")
+        if buying_status == "bought":
+            where.append("s.customer_code IS NOT NULL")
+        elif buying_status == "never_bought":
+            where.append("s.customer_code IS NULL")
+
+        where_sql = " AND ".join(where)
+
+        sales_cte = f"""
+            WITH sales_summary AS (
+                SELECT customer_code, SUM(rial_vat) as total_sales, COUNT(DISTINCT invoice_code) as invoices
+                FROM fact_sales WHERE core=? AND {SALES_ONLY}{scope} GROUP BY customer_code
+            )
+        """
+
+        kpi_row = con.execute(f"""
+            {sales_cte}
+            SELECT
+                COUNT(*) as total_customers,
+                COUNT(CASE WHEN d.status = 'فعال' THEN 1 END) as active_db,
+                COUNT(CASE WHEN d.status IN ('غیرفعال', 'غيرفعال') THEN 1 END) as inactive_db,
+                COUNT(CASE WHEN d.status = 'ثبت موقت' THEN 1 END) as temp_registered,
+                COUNT(CASE WHEN s.customer_code IS NOT NULL THEN 1 END) as buying_customers,
+                COUNT(CASE WHEN d.status = 'فعال' AND s.customer_code IS NULL THEN 1 END) as dormant_active,
+                COALESCE(SUM(s.total_sales), 0) as total_sales,
+                COALESCE(SUM(s.invoices), 0) as total_invoices
+            FROM dim_customer d
+            LEFT JOIN sales_summary s ON d.customer_code = s.customer_code
+            WHERE {where_sql}
+        """, [*params, *dim_params]).fetchone()
+
+        tot, act, inact, temp, buy, dorm, sales_r, invs = kpi_row
+        coverage = (buy / act) if act else 0.0
+
+        by_status = con.execute(f"""
+            SELECT d.status, COUNT(*) as cnt
+            FROM dim_customer d
+            WHERE d.status IS NOT NULL AND d.status != ''
+            GROUP BY 1 ORDER BY 2 DESC
+        """).fetchall()
+
+        by_branch = con.execute(f"""
+            {sales_cte}
+            SELECT
+                d.branch,
+                COUNT(*) as total_customers,
+                COUNT(CASE WHEN d.status = 'فعال' THEN 1 END) as active_customers,
+                COUNT(CASE WHEN s.customer_code IS NOT NULL THEN 1 END) as buying_customers,
+                COALESCE(SUM(s.total_sales), 0) as branch_sales
+            FROM dim_customer d
+            LEFT JOIN sales_summary s ON d.customer_code = s.customer_code
+            WHERE d.branch IS NOT NULL AND d.branch != ''
+            GROUP BY 1 ORDER BY total_customers DESC LIMIT 15
+        """, [*params]).fetchall()
+
+        by_grade = con.execute(f"""
+            {sales_cte}
+            SELECT
+                COALESCE(NULLIF(d.grade, ''), 'بدون گرید') as gr,
+                COUNT(*) as total_customers,
+                COUNT(CASE WHEN s.customer_code IS NOT NULL THEN 1 END) as buying_customers
+            FROM dim_customer d
+            LEFT JOIN sales_summary s ON d.customer_code = s.customer_code
+            GROUP BY 1 ORDER BY 2 DESC
+        """, [*params]).fetchall()
+
+        by_line = con.execute(f"""
+            {sales_cte}
+            SELECT
+                d.sales_line,
+                COUNT(*) as total_customers,
+                COUNT(CASE WHEN s.customer_code IS NOT NULL THEN 1 END) as buying_customers
+            FROM dim_customer d
+            LEFT JOIN sales_summary s ON d.customer_code = s.customer_code
+            WHERE d.sales_line IS NOT NULL AND d.sales_line != ''
+            GROUP BY 1 ORDER BY 2 DESC LIMIT 10
+        """, [*params]).fetchall()
+
+        by_guild = con.execute(f"""
+            SELECT
+                COALESCE(NULLIF(d.guild, ''), 'نامشخص') as g,
+                COUNT(*) as total_customers
+            FROM dim_customer d
+            GROUP BY 1 ORDER BY 2 DESC LIMIT 10
+        """).fetchall()
+
+        branches = [r[0] for r in con.execute("SELECT DISTINCT branch FROM dim_customer WHERE branch IS NOT NULL AND branch != '' ORDER BY 1").fetchall()]
+        statuses = [r[0] for r in con.execute("SELECT DISTINCT status FROM dim_customer WHERE status IS NOT NULL AND status != '' ORDER BY 1").fetchall()]
+        grades = [r[0] for r in con.execute("SELECT DISTINCT grade FROM dim_customer WHERE grade IS NOT NULL AND grade != '' ORDER BY 1").fetchall()]
+        sales_lines = [r[0] for r in con.execute("SELECT DISTINCT sales_line FROM dim_customer WHERE sales_line IS NOT NULL AND sales_line != '' ORDER BY 1").fetchall()]
+
+    finally:
+        con.close()
+
+    return {
+        "available": True,
+        "kpis": {
+            "total_customers": tot,
+            "active_db": act,
+            "inactive_db": inact,
+            "temp_registered": temp,
+            "buying_customers": buy,
+            "dormant_active": dorm,
+            "coverage_pct": coverage,
+            "total_sales_rial": sales_r,
+            "total_invoices": invs,
+        },
+        "breakdowns": {
+            "by_status": [{"status": s, "count": c} for s, c in by_status],
+            "by_branch": [{"branch": b, "total": t, "active": a, "buying": by, "coverage_pct": (by / a) if a else 0.0, "sales_rial": sr} for b, t, a, by, sr in by_branch],
+            "by_grade": [{"grade": g, "total": t, "buying": by, "coverage_pct": (by / t) if t else 0.0} for g, t, by in by_grade],
+            "by_sales_line": [{"line": l, "total": t, "buying": by, "coverage_pct": (by / t) if t else 0.0} for l, t, by in by_line],
+            "by_guild": [{"guild": g, "count": c} for g, c in by_guild],
+        },
+        "filter_options": {
+            "branches": branches,
+            "statuses": statuses,
+            "grades": grades,
+            "sales_lines": sales_lines,
+        }
+    }
+
+
+@app.get("/api/customer_status/list")
+def customer_status_list(
+    request: Request,
+    core: str = DEFAULT_CORE,
+    branch: str | None = None,
+    status: str | None = None,
+    grade: str | None = None,
+    sales_line: str | None = None,
+    buying_status: str | None = None,
+    search: str | None = None,
+    page: int = 1,
+    page_size: int = 50,
+    sort_by: str = "sales",
+    sort_dir: str = "desc",
+):
+    name = _core(core)
+    scope, sargs = rbac.scope_clause()
+    con = _con()
+    try:
+        has_table = con.execute("SELECT 1 FROM information_schema.tables WHERE table_name='dim_customer'").fetchone()
+        if not has_table:
+            return {"items": [], "total_count": 0, "page": page, "page_size": page_size, "total_pages": 0}
+
+        where = ["1=1"]
+        params = [name, *sargs]
+        dim_params = []
+
+        if branch:
+            where.append("d.branch = ?")
+            dim_params.append(branch)
+        if status:
+            where.append("d.status = ?")
+            dim_params.append(status)
+        if grade:
+            where.append("d.grade = ?")
+            dim_params.append(grade)
+        if sales_line:
+            where.append("d.sales_line LIKE ?")
+            dim_params.append(f"%{sales_line}%")
+        if buying_status == "bought":
+            where.append("s.customer_code IS NOT NULL")
+        elif buying_status == "never_bought":
+            where.append("s.customer_code IS NULL")
+        if search:
+            search_pattern = f"%{search.strip()}%"
+            where.append("(d.customer_name LIKE ? OR d.customer_code LIKE ? OR d.mobile LIKE ? OR d.phone LIKE ? OR d.address LIKE ? OR d.route_no LIKE ?)")
+            dim_params.extend([search_pattern] * 6)
+
+        where_sql = " AND ".join(where)
+
+        sales_cte = f"""
+            WITH sales_summary AS (
+                SELECT customer_code, SUM(rial_vat) as total_sales, COUNT(DISTINCT invoice_code) as invoices, MAX(jdate_key) as last_jdate
+                FROM fact_sales WHERE core=? AND {SALES_ONLY}{scope} GROUP BY customer_code
+            )
+        """
+
+        total_count = con.execute(f"""
+            {sales_cte}
+            SELECT COUNT(*) FROM dim_customer d
+            LEFT JOIN sales_summary s ON d.customer_code = s.customer_code
+            WHERE {where_sql}
+        """, [*params, *dim_params]).fetchone()[0]
+
+        order_dir = "DESC" if sort_dir.lower() == "desc" else "ASC"
+        order_cols = {
+            "sales": "COALESCE(s.total_sales, 0)",
+            "invoices": "COALESCE(s.invoices, 0)",
+            "name": "d.customer_name",
+            "code": "d.customer_code",
+            "status": "d.status",
+            "grade": "d.grade",
+            "branch": "d.branch",
+            "last_purchase": "s.last_jdate",
+        }
+        order_expr = f"{order_cols.get(sort_by, 'COALESCE(s.total_sales, 0)')} {order_dir}"
+
+        offset = max(0, (page - 1) * page_size)
+        rows = con.execute(f"""
+            {sales_cte}
+            SELECT
+                d.customer_code,
+                d.customer_name,
+                d.branch,
+                d.sales_line,
+                d.status,
+                d.grade,
+                d.guild,
+                d.route_no,
+                d.phone,
+                d.mobile,
+                d.address,
+                COALESCE(s.total_sales, 0) as sales_rial,
+                COALESCE(s.invoices, 0) as invoice_count,
+                s.last_jdate
+            FROM dim_customer d
+            LEFT JOIN sales_summary s ON d.customer_code = s.customer_code
+            WHERE {where_sql}
+            ORDER BY {order_expr}
+            LIMIT ? OFFSET ?
+        """, [*params, *dim_params, page_size, offset]).fetchall()
+
+        items = []
+        for r in rows:
+            last = r[13]
+            items.append({
+                "customer_code": r[0],
+                "customer_name": r[1],
+                "branch": r[2],
+                "sales_line": r[3],
+                "status": r[4],
+                "grade": r[5],
+                "guild": r[6],
+                "route_no": r[7],
+                "phone": r[8],
+                "mobile": r[9],
+                "address": r[10],
+                "sales_rial": r[11],
+                "invoice_count": r[12],
+                "last_purchase_date": f"{last // 10000}/{last // 100 % 100:02d}/{last % 100:02d}" if last else None,
+                "has_bought": (r[11] > 0 or r[12] > 0),
+            })
+
+        total_pages = (total_count + page_size - 1) // page_size if page_size else 0
+        return {
+            "items": items,
+            "total_count": total_count,
+            "page": page,
+            "page_size": page_size,
+            "total_pages": total_pages,
+        }
+    finally:
+        con.close()
+
+
 INACTIVE_DAYS = 60
 
 

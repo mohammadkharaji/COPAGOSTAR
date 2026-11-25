@@ -42,6 +42,15 @@ TARGET_GLOB = "target_*_*.tsv"
 TARGET_COLS = ("month", "branch", "line", "target_category", "product_group", "visitor_code", "visitor_name",
                "supervisor", "manager", "target_rial", "target_coverage")  # target_coverage is optional in the file
 
+# Customer dimension (customer.tsv, converted from master 'اطلاعات کامل مشتریان.xlsx') -> dim_customer.
+CUSTOMER_FILE = "customer.tsv"
+CUSTOMER_COLS = (
+    "customer_code", "customer_name", "customer_id", "sales_line", "status",
+    "grade", "account_class", "branch", "route_step", "route_no", "region",
+    "guild", "phone", "mobile", "address", "address_title", "longitude",
+    "latitude", "national_code", "exceptional", "introducer"
+)
+
 # Distribution-order returns (one row per dispatch order, written by tools/returns/convert_returns.py):
 #   ret_<core>_<YYYYMMDD>_<HHMM>.tsv, \x1f/\x1e delimited. Each file holds only the new or changed orders since the
 #   last publish; rows are upserted by (core, branch, dispatch_no). Names sort in publish order, which is the load order.
