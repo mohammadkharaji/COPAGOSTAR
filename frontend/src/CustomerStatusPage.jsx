@@ -163,7 +163,135 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
 
   return (
     <div className="w-full max-w-[1600px] mx-auto space-y-6" dir="rtl">
-      {/* ── 1. Top 8 Balanced Executive KPI Cards ── */}
+      {/* ── 1. Advanced Interactive Filter Toolbar ── */}
+      <div className={`rounded-3xl p-6 border transition-all ${
+        isDark ? 'bg-[#0F1412] border-white/[0.06] text-slate-100' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
+      }`}>
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4">
+          <div className="flex items-center gap-2">
+            <Filter size={18} className="text-emerald-400" />
+            <h2 className="text-base font-extrabold tracking-tight">فیلترهای پیشرفته پایگاه داده مشتریان</h2>
+          </div>
+          {(selectedMonth || selectedBranch || selectedStatus || selectedGrade || selectedLine || buyingStatus || searchQuery) && (
+            <button
+              onClick={handleResetFilters}
+              className="flex items-center gap-1.5 text-xs font-bold text-rose-400 hover:text-rose-300 transition-colors cursor-pointer self-start md:self-auto"
+            >
+              <RotateCcw size={14} />
+              <span>بازنشانی تمام فیلترها</span>
+            </button>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          {/* Filter: Status (وضعیت سیستم) */}
+          <div className="space-y-1.5">
+            <label className={`text-[11px] font-bold ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+              وضعیت در سیستم:
+            </label>
+            <select
+              value={selectedStatus}
+              onChange={(e) => { setSelectedStatus(e.target.value); setPage(1); }}
+              className={`w-full p-2.5 rounded-xl text-xs font-semibold border outline-none cursor-pointer transition-all ${
+                isDark ? 'bg-[#151D19] border-white/10 text-slate-100 hover:border-emerald-500/50' : 'bg-slate-50 border-slate-200 text-slate-800'
+              }`}
+            >
+              <option value="">همه وضعیت‌ها</option>
+              <option value="فعال">فعال</option>
+              <option value="ثبت موقت">ثبت موقت</option>
+              <option value="غیرفعال">غیرفعال</option>
+              <option value="درحال ویرایش">درحال ویرایش</option>
+            </select>
+          </div>
+
+          {/* Filter: Buying Status (وضعیت خرید در ماه) */}
+          <div className="space-y-1.5">
+            <label className={`text-[11px] font-bold ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+              وضعیت خرید در دوره:
+            </label>
+            <select
+              value={buyingStatus}
+              onChange={(e) => { setBuyingStatus(e.target.value); setPage(1); }}
+              className={`w-full p-2.5 rounded-xl text-xs font-semibold border outline-none cursor-pointer transition-all ${
+                isDark ? 'bg-[#151D19] border-white/10 text-slate-100 hover:border-emerald-500/50' : 'bg-slate-50 border-slate-200 text-slate-800'
+              }`}
+            >
+              <option value="">همه مشتریان</option>
+              <option value="bought">خریدار در ماه</option>
+              <option value="added">مشتری اضافه شده (جذب جدید)</option>
+              <option value="churned">غیرفعال‌شده (ریزش در ماه)</option>
+              <option value="dormant_active">فعال بدون خرید (راکد)</option>
+              <option value="never_bought">بدون هیچ خرید در سال</option>
+            </select>
+          </div>
+
+          {/* Filter: Grade (گرید) */}
+          <div className="space-y-1.5">
+            <label className={`text-[11px] font-bold ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+              گرید مشتری:
+            </label>
+            <select
+              value={selectedGrade}
+              onChange={(e) => { setSelectedGrade(e.target.value); setPage(1); }}
+              className={`w-full p-2.5 rounded-xl text-xs font-semibold border outline-none cursor-pointer transition-all ${
+                isDark ? 'bg-[#151D19] border-white/10 text-slate-100 hover:border-emerald-500/50' : 'bg-slate-50 border-slate-200 text-slate-800'
+              }`}
+            >
+              <option value="">همه گریدها</option>
+              {(summary.data?.filter_options?.grades || []).map((g) => (
+                <option key={g} value={g}>{g || 'بدون گرید'}</option>
+              ))}
+            </select>
+          </div>
+
+          {/* Filter: Sales Line (لاین فروش) */}
+          <div className="space-y-1.5">
+            <label className={`text-[11px] font-bold ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+              لاین فروش:
+            </label>
+            <select
+              value={selectedLine}
+              onChange={(e) => { setSelectedLine(e.target.value); setPage(1); }}
+              className={`w-full p-2.5 rounded-xl text-xs font-semibold border outline-none cursor-pointer transition-all ${
+                isDark ? 'bg-[#151D19] border-white/10 text-slate-100 hover:border-emerald-500/50' : 'bg-slate-50 border-slate-200 text-slate-800'
+              }`}
+            >
+              <option value="">همه لاین‌ها</option>
+              {(summary.data?.filter_options?.sales_lines || []).map((l) => (
+                <option key={l} value={l}>{l}</option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {/* Search Box */}
+        <div className="mt-4 pt-4 border-t border-white/[0.06]">
+          <div className="relative">
+            <input
+              type="text"
+              placeholder="جستجوی پیشرفته بر اساس نام مشتری، کد مشتری، شماره تلفن، موبایل، مسیر یا آدرس..."
+              value={searchQuery}
+              onChange={(e) => { setSearchQuery(e.target.value); setPage(1); }}
+              className={`w-full pr-10 pl-4 py-3 rounded-2xl text-xs font-medium border outline-none transition-all ${
+                isDark
+                  ? 'bg-[#121A16] border-white/10 text-slate-100 placeholder-slate-500 focus:border-emerald-500/60'
+                  : 'bg-slate-50 border-slate-200 text-slate-900 placeholder-slate-400 focus:border-emerald-600'
+              }`}
+            />
+            <Search className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            {searchQuery && (
+              <button
+                onClick={() => setSearchQuery('')}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-slate-200"
+              >
+                پاک کردن
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* ── 2. Top 8 Balanced Executive KPI Cards ── */}
       <Status state={summary}>{(data) => {
         const k = data.kpis || {}
         return (
@@ -592,134 +720,6 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
           </>
         )
       }}</Status>
-
-      {/* ── 4. Advanced Interactive Filter Toolbar ── */}
-      <div className={`rounded-3xl p-6 border transition-all ${
-        isDark ? 'bg-[#0F1412] border-white/[0.06] text-slate-100' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
-      }`}>
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4">
-          <div className="flex items-center gap-2">
-            <Filter size={18} className="text-emerald-400" />
-            <h2 className="text-base font-extrabold tracking-tight">فیلترهای پیشرفته پایگاه داده مشتریان</h2>
-          </div>
-          {(selectedMonth || selectedBranch || selectedStatus || selectedGrade || selectedLine || buyingStatus || searchQuery) && (
-            <button
-              onClick={handleResetFilters}
-              className="flex items-center gap-1.5 text-xs font-bold text-rose-400 hover:text-rose-300 transition-colors cursor-pointer self-start md:self-auto"
-            >
-              <RotateCcw size={14} />
-              <span>بازنشانی تمام فیلترها</span>
-            </button>
-          )}
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          {/* Filter: Status (وضعیت سیستم) */}
-          <div className="space-y-1.5">
-            <label className={`text-[11px] font-bold ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
-              وضعیت در سیستم:
-            </label>
-            <select
-              value={selectedStatus}
-              onChange={(e) => { setSelectedStatus(e.target.value); setPage(1); }}
-              className={`w-full p-2.5 rounded-xl text-xs font-semibold border outline-none cursor-pointer transition-all ${
-                isDark ? 'bg-[#151D19] border-white/10 text-slate-100 hover:border-emerald-500/50' : 'bg-slate-50 border-slate-200 text-slate-800'
-              }`}
-            >
-              <option value="">همه وضعیت‌ها</option>
-              <option value="فعال">فعال</option>
-              <option value="ثبت موقت">ثبت موقت</option>
-              <option value="غیرفعال">غیرفعال</option>
-              <option value="درحال ویرایش">درحال ویرایش</option>
-            </select>
-          </div>
-
-          {/* Filter: Buying Status (وضعیت خرید در ماه) */}
-          <div className="space-y-1.5">
-            <label className={`text-[11px] font-bold ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
-              وضعیت خرید در دوره:
-            </label>
-            <select
-              value={buyingStatus}
-              onChange={(e) => { setBuyingStatus(e.target.value); setPage(1); }}
-              className={`w-full p-2.5 rounded-xl text-xs font-semibold border outline-none cursor-pointer transition-all ${
-                isDark ? 'bg-[#151D19] border-white/10 text-slate-100 hover:border-emerald-500/50' : 'bg-slate-50 border-slate-200 text-slate-800'
-              }`}
-            >
-              <option value="">همه مشتریان</option>
-              <option value="bought">خریدار در ماه</option>
-              <option value="added">مشتری اضافه شده (جذب جدید)</option>
-              <option value="churned">غیرفعال‌شده (ریزش در ماه)</option>
-              <option value="dormant_active">فعال بدون خرید (راکد)</option>
-              <option value="never_bought">بدون هیچ خرید در سال</option>
-            </select>
-          </div>
-
-          {/* Filter: Grade (گرید) */}
-          <div className="space-y-1.5">
-            <label className={`text-[11px] font-bold ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
-              گرید مشتری:
-            </label>
-            <select
-              value={selectedGrade}
-              onChange={(e) => { setSelectedGrade(e.target.value); setPage(1); }}
-              className={`w-full p-2.5 rounded-xl text-xs font-semibold border outline-none cursor-pointer transition-all ${
-                isDark ? 'bg-[#151D19] border-white/10 text-slate-100 hover:border-emerald-500/50' : 'bg-slate-50 border-slate-200 text-slate-800'
-              }`}
-            >
-              <option value="">همه گریدها</option>
-              {(summary.data?.filter_options?.grades || []).map((g) => (
-                <option key={g} value={g}>{g || 'بدون گرید'}</option>
-              ))}
-            </select>
-          </div>
-
-          {/* Filter: Sales Line (لاین فروش) */}
-          <div className="space-y-1.5">
-            <label className={`text-[11px] font-bold ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
-              لاین فروش:
-            </label>
-            <select
-              value={selectedLine}
-              onChange={(e) => { setSelectedLine(e.target.value); setPage(1); }}
-              className={`w-full p-2.5 rounded-xl text-xs font-semibold border outline-none cursor-pointer transition-all ${
-                isDark ? 'bg-[#151D19] border-white/10 text-slate-100 hover:border-emerald-500/50' : 'bg-slate-50 border-slate-200 text-slate-800'
-              }`}
-            >
-              <option value="">همه لاین‌ها</option>
-              {(summary.data?.filter_options?.sales_lines || []).map((l) => (
-                <option key={l} value={l}>{l}</option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        {/* Search Box */}
-        <div className="mt-4 pt-4 border-t border-white/[0.06]">
-          <div className="relative">
-            <input
-              type="text"
-              placeholder="جستجوی پیشرفته بر اساس نام مشتری، کد مشتری، شماره تلفن، موبایل، مسیر یا آدرس..."
-              value={searchQuery}
-              onChange={(e) => { setSearchQuery(e.target.value); setPage(1); }}
-              className={`w-full pr-10 pl-4 py-3 rounded-2xl text-xs font-medium border outline-none transition-all ${
-                isDark
-                  ? 'bg-[#121A16] border-white/10 text-slate-100 placeholder-slate-500 focus:border-emerald-500/60'
-                  : 'bg-slate-50 border-slate-200 text-slate-900 placeholder-slate-400 focus:border-emerald-600'
-              }`}
-            />
-            <Search className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            {searchQuery && (
-              <button
-                onClick={() => setSearchQuery('')}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-slate-200"
-              >
-                پاک کردن
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
 
       {/* ── 5. Detailed Searchable & Sortable Table ── */}
       <div className={`rounded-3xl border overflow-hidden transition-all ${
