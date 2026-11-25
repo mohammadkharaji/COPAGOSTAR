@@ -88,12 +88,23 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
   const [sortBy, setSortBy] = useState('sales')
   const [sortDir, setSortDir] = useState('desc')
 
-  // Sync with propMonth if it changes from global bar
+  // Sync with global header filters (month, branch, sales_line)
   useEffect(() => {
     if (propMonth !== undefined) {
       setSelectedMonth(propMonth)
+      setPage(1)
     }
   }, [propMonth])
+
+  useEffect(() => {
+    setSelectedBranch(p.branch || '')
+    setPage(1)
+  }, [p.branch])
+
+  useEffect(() => {
+    setSelectedLine(p.sales_line || '')
+    setPage(1)
+  }, [p.sales_line])
 
   const handleMonthChange = (m) => {
     setSelectedMonth(m)
@@ -152,59 +163,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
 
   return (
     <div className="w-full max-w-[1600px] mx-auto space-y-6" dir="rtl">
-      {/* ── 1. Page Header & Intro ── */}
-      <div className={`rounded-3xl p-6 sm:p-7 border transition-all ${
-        isDark
-          ? 'bg-gradient-to-br from-[#0F1412] via-[#121A16] to-[#0A0E0C] border-emerald-500/20 text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
-          : 'bg-gradient-to-br from-white via-emerald-50/20 to-slate-50 border-slate-200/90 text-slate-900 shadow-sm'
-      }`}>
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5">
-            <span className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 border ${
-              isDark ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-400' : 'bg-emerald-100 border-emerald-200 text-emerald-800'
-            }`}>
-              <Database size={24} />
-            </span>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-xl sm:text-2xl font-black tracking-tight">تحلیل وضعیت مشتریان دیتابیس</h1>
-                <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
-                  isDark ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400' : 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                }`}>
-                  پایگاه داده جامع (Master Database)
-                </span>
-              </div>
-              <p className={`text-xs mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                پایش جامع کل مشتریان دیتابیس، مشتریان اضافه شده، غیرفعال‌شده، ثبت موقت، در حال ویرایش، ضریب نفوذ و نرخ ریزش
-              </p>
-            </div>
-          </div>
-
-          {/* Quick Context Strip */}
-          {summary.data?.kpis && (
-            <div className={`flex items-center gap-4 px-4 py-2 rounded-2xl border text-xs font-semibold self-start md:self-auto flex-wrap ${
-              isDark ? 'bg-white/[0.03] border-white/10 text-slate-300' : 'bg-white border-slate-200 text-slate-700 shadow-xs'
-            }`}>
-              <div className="flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                <span>کل دیتابیس: <b className="font-sans text-emerald-400">{fa(summary.data.kpis.total_customers)}</b></span>
-              </div>
-              <div className="h-4 w-px bg-white/10" />
-              <div className="flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-cyan-400" />
-                <span>فعال در سیستم: <b className="font-sans text-cyan-400">{fa(summary.data.kpis.active_db)}</b> ({summary.data.kpis.active_pct}٪)</span>
-              </div>
-              <div className="h-4 w-px bg-white/10" />
-              <div className="flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-teal-400" />
-                <span>نرخ نفوذ خرید: <b className="font-sans text-teal-400">{summary.data.kpis.coverage_pct}٪</b></span>
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* ── 2. Top 8 Balanced Executive KPI Cards ── */}
+      {/* ── 1. Top 8 Balanced Executive KPI Cards ── */}
       <Status state={summary}>{(data) => {
         const k = data.kpis || {}
         return (
@@ -654,45 +613,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
           )}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-          {/* Filter: Month (ماه) */}
-          <div className="space-y-1.5">
-            <label className={`text-[11px] font-bold ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
-              ماه مقایسه / فاکتور:
-            </label>
-            <select
-              value={selectedMonth}
-              onChange={(e) => handleMonthChange(e.target.value)}
-              className={`w-full p-2.5 rounded-xl text-xs font-semibold border outline-none cursor-pointer transition-all ${
-                isDark ? 'bg-[#151D19] border-white/10 text-slate-100 hover:border-emerald-500/50' : 'bg-slate-50 border-slate-200 text-slate-800'
-              }`}
-            >
-              <option value="">آخرین ماه (آبان ۱۴۰۵)</option>
-              {(summary.data?.filter_options?.months || []).map((m) => (
-                <option key={m.value} value={m.value}>{m.label}</option>
-              ))}
-            </select>
-          </div>
-
-          {/* Filter: Branch (شعبه) */}
-          <div className="space-y-1.5">
-            <label className={`text-[11px] font-bold ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
-              مرکز فروش / شعبه:
-            </label>
-            <select
-              value={selectedBranch}
-              onChange={(e) => { setSelectedBranch(e.target.value); setPage(1); }}
-              className={`w-full p-2.5 rounded-xl text-xs font-semibold border outline-none cursor-pointer transition-all ${
-                isDark ? 'bg-[#151D19] border-white/10 text-slate-100 hover:border-emerald-500/50' : 'bg-slate-50 border-slate-200 text-slate-800'
-              }`}
-            >
-              <option value="">همه شعب</option>
-              {(summary.data?.filter_options?.branches || []).map((b) => (
-                <option key={b} value={b}>{b}</option>
-              ))}
-            </select>
-          </div>
-
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {/* Filter: Status (وضعیت سیستم) */}
           <div className="space-y-1.5">
             <label className={`text-[11px] font-bold ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
