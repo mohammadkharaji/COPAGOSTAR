@@ -308,7 +308,7 @@ def test_visitor_profile_metrics_filters_and_errors(client):
     assert j["avg_invoice_rial"] == 1000 and j["avg_customer_rial"] == 1000 and j["avg_active_day_rial"] == 1000
     assert j["rank"] == 1 and j["visitor_count"] == 2 and abs(j["share"] - 1000 / 1500) < 1e-9
     assert (j["first_sale"], j["last_sale"]) == ("1405/07/18", "1405/07/18")
-    assert j["months"] == [{"year_month": "140507", "sales_rial": 1000, "invoices": 1, "customers": 1}]
+    assert j["months"] == [{"year_month": "140507", "sales_rial": 1000, "invoices": 1, "customers": 1, "sum_qty": 10.0}]
     assert j["days"][0]["date"] == "1405/07/18" and j["branches"][0]["sales_rial"] == 1000
     assert j["customers"][0]["code"] == "A" and j["customers"][0]["sales_rial"] == 1000
     assert client.get("/api/visitor/12").json()["rank"] == 2

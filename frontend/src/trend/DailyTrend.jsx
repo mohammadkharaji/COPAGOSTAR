@@ -309,7 +309,7 @@ function DailyShareDonut({ p, defaultBy = 'branch' }) {
  * TrendPage (روند روزانه فروش) - Redesigned Executive Dark Theme
  * ─────────────────────────────────────────────────────────────
  */
-export default function TrendPage({ p }) {
+export default function TrendPage({ p, branch = '', branches = [], onBranchChange }) {
   const { isDark } = useAppearance()
   const t = useApi('/trend', p)
   const [activeTab, setActiveTab] = useState('sales') // 'sales' | 'customers' | 'qty'
@@ -498,10 +498,28 @@ export default function TrendPage({ p }) {
                   </p>
                 </div>
 
-                {/* View Mode Pills */}
-                <div className={`flex items-center gap-1 p-1 rounded-xl border ${
-                  isDark ? 'bg-white/[0.04] border-white/[0.06]' : 'bg-slate-100 border-slate-200'
-                }`}>
+                {/* View Mode Pills + Branch Filter */}
+                <div className="flex items-center gap-2 flex-wrap">
+                  {onBranchChange && branches.length > 0 && (
+                    <select
+                      aria-label="فیلتر شعبه"
+                      value={branch || ''}
+                      onChange={(e) => onBranchChange(e.target.value)}
+                      className={`text-xs font-semibold px-3 py-1.5 rounded-xl border outline-none cursor-pointer transition-all ${
+                        branch
+                          ? (isDark ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300' : 'bg-emerald-50 border-emerald-300 text-emerald-800')
+                          : (isDark ? 'bg-white/[0.04] border-white/[0.08] text-slate-200' : 'bg-slate-100 border-slate-200 text-slate-700')
+                      }`}
+                    >
+                      <option value="" className={isDark ? 'bg-[#0F1412] text-slate-200' : 'bg-white text-slate-800'}>همه شعب</option>
+                      {branches.map((b) => (
+                        <option key={b} value={b} className={isDark ? 'bg-[#0F1412] text-slate-200' : 'bg-white text-slate-800'}>{b}</option>
+                      ))}
+                    </select>
+                  )}
+                  <div className={`flex items-center gap-1 p-1 rounded-xl border ${
+                    isDark ? 'bg-white/[0.04] border-white/[0.06]' : 'bg-slate-100 border-slate-200'
+                  }`}>
                   <button
                     type="button"
                     onClick={() => setActiveTab('sales')}
@@ -541,6 +559,7 @@ export default function TrendPage({ p }) {
                   >
                     تعداد مشتری
                   </button>
+                  </div>
                 </div>
               </div>
 

@@ -397,7 +397,7 @@ TEHRAN_EXCLUDED_GEO = {
 }
 # Option lists narrowed by other selected filters: geography by branch and each other; sub group only by its main group.
 NARROWED_BY = {**{k: ("branch", *(g for g in GEO_KEYS if g != k)) for k in GEO_KEYS},
-               "office": ("branch",),
+               "office": ("branch",), "supervisor": ("branch",),
                "main_group": ("brand",), "sub_group": ("brand", "main_group"), "product": ("brand", "main_group", "sub_group")}
 
 
@@ -467,6 +467,37 @@ def filters(request: Request, core: str = DEFAULT_CORE):
         if current not in months:
             months = sorted([*months, current])
         out["month"] = months
+        mgr_vals = [v for v in request.query_params.getlist("manager") if v]
+        mgr_where, mgr_args = "", []
+        b_vals = [v for v in branches_param if v]
+        if b_vals:
+            mgr_where += f" AND branch IN ({','.join('?' * len(b_vals))})"
+            mgr_args += b_vals
+        try:
+            out["manager"] = [r[0] for r in con.execute(
+                f"SELECT DISTINCT manager FROM fact_target WHERE core=? AND manager IS NOT NULL AND manager <> ''{mgr_where}{scope} ORDER BY 1",
+                [name, *mgr_args, *sargs]).fetchall()]
+            mgr_branch_rows = con.execute(
+                f"SELECT DISTINCT manager, branch FROM fact_target WHERE core=? AND manager IS NOT NULL AND manager <> '' AND branch IS NOT NULL{scope} ORDER BY 1",
+                [name, *sargs]).fetchall()
+            out["manager_branches"] = {m: b for m, b in mgr_branch_rows}
+            if mgr_vals:
+                sup_rows = con.execute(
+                    f"SELECT DISTINCT supervisor FROM fact_target WHERE core=? AND manager IN ({','.join('?' * len(mgr_vals))}) AND supervisor IS NOT NULL AND supervisor <> ''{mgr_where}{scope} ORDER BY 1",
+                    [name, *mgr_vals, *mgr_args, *sargs]).fetchall()
+                allowed_sups = {r[0] for r in sup_rows}
+                if allowed_sups:
+                    out["supervisor"] = [s for s in out.get("supervisor", []) if s in allowed_sups]
+        except Exception:
+            out["manager"] = []
+            out["manager_branches"] = {}
+        sup_branch_rows = con.execute(
+            f"SELECT DISTINCT supervisor, branch FROM fact_sales WHERE core=? AND supervisor IS NOT NULL AND supervisor <> '' AND branch IS NOT NULL{scope} ORDER BY 1, 2",
+            [name, *sargs]).fetchall()
+        sup_branches: dict[str, list[str]] = {}
+        for s, b in sup_branch_rows:
+            sup_branches.setdefault(s, []).append(b)
+        out["supervisor_branches"] = sup_branches
     finally:
         con.close()
     return out
@@ -742,11 +773,11 @@ def visitor_profile(code: str, request: Request, core: str = DEFAULT_CORE, start
                 WHERE core=? AND {VISITOR_SALES} AND visitor_code IS NOT NULL{rng}{dim} GROUP BY 1""",
             [name, *args, *dargs]).fetchall()
         months = con.execute(
-            f"""SELECT year_month, SUM(rial_vat), COUNT(DISTINCT invoice_code), COUNT(DISTINCT customer_code)
+            f"""SELECT year_month, SUM(rial_vat), COUNT(DISTINCT invoice_code), COUNT(DISTINCT customer_code), COALESCE(SUM(qty), 0)
                 FROM fact_sales WHERE core=? AND visitor_code=? AND {VISITOR_SALES} AND year_month IS NOT NULL{dim}
                 GROUP BY 1 ORDER BY 1""", [name, code, *dargs]).fetchall()
         days = con.execute(
-            f"""SELECT jdate_key, SUM(rial_vat), COUNT(DISTINCT customer_code) FROM fact_sales
+            f"""SELECT jdate_key, SUM(rial_vat), COUNT(DISTINCT customer_code), COALESCE(SUM(qty), 0) FROM fact_sales
                 WHERE {base} AND {VISITOR_SALES} AND jdate_key IS NOT NULL GROUP BY 1 ORDER BY 1""", bargs).fetchall()
         splits = {}
         for key, col in (("branches", "branch"), ("brands", "brand"), ("grades", "grade"), ("sales_types", "sales_type")):
@@ -781,8 +812,8 @@ def visitor_profile(code: str, request: Request, core: str = DEFAULT_CORE, start
         discount_percent=(m["promison_rial"] / sales) if sales else 0,
         rank=(1 + sum(1 for v in positives if v > mine)) if mine > 0 else None, visitor_count=len(positives),
         share=(mine / total_sales) if total_sales and mine > 0 else 0,
-        months=[{"year_month": ym, "sales_rial": s or 0, "invoices": i, "customers": c} for ym, s, i, c in months],
-        days=[{"date": _jdate(k), "sales_rial": s or 0, "customers": c} for k, s, c in days],
+        months=[{"year_month": ym, "sales_rial": s or 0, "invoices": i, "customers": c, "sum_qty": q or 0} for ym, s, i, c, q in months],
+        days=[{"date": _jdate(k), "sales_rial": s or 0, "customers": c, "sum_qty": q or 0} for k, s, c, q in days],
         products=[{"name": n, "sales_rial": s, "qty": q} for n, s, q in products],
         customers=[{"code": c, "name": n, "sales_rial": s, "invoices": i} for c, n, s, i in customers],
         dispatch_returns=dispatch_returns,
@@ -896,57 +927,62 @@ def dimension_profile(by: str, key: str, request: Request, core: str = DEFAULT_C
                        COUNT(DISTINCT customer_code) FILTER (WHERE {SALES_ONLY}),
                        COUNT(DISTINCT jdate_key) FILTER (WHERE {SALES_ONLY}),
                        MIN(jdate_key) FILTER (WHERE {SALES_ONLY}), MAX(jdate_key) FILTER (WHERE {SALES_ONLY}),
-                       COUNT(*) FILTER (WHERE {SALES_ONLY} AND invoice_code IS NOT NULL)
+                       COUNT(*) FILTER (WHERE {SALES_ONLY} AND invoice_code IS NOT NULL),
+                       COALESCE(SUM(qty) FILTER (WHERE {SALES_ONLY}), 0)
                 FROM fact_sales WHERE {base}""", [*PROMO_KALA_SOURCES, *bargs]).fetchone()
-        total_sales = con.execute(
-            f"SELECT COALESCE(SUM(rial_vat), 0) FROM fact_sales WHERE core=? AND {SALES_ONLY}{rng}{dim}",
-            [name, *args, *dargs]).fetchone()[0]
+        total_sales, total_cartons = con.execute(
+            f"SELECT COALESCE(SUM(rial_vat), 0), COALESCE(SUM(qty), 0) FROM fact_sales WHERE core=? AND {SALES_ONLY}{rng}{dim}",
+            [name, *args, *dargs]).fetchone()
         months = con.execute(
-            f"""SELECT year_month, {METRICS_SQL}, COALESCE(SUM(rial_vat) FILTER (WHERE {SALES_ONLY}), 0)
+            f"""SELECT year_month, {METRICS_SQL}, COALESCE(SUM(rial_vat) FILTER (WHERE {SALES_ONLY}), 0),
+                       COALESCE(SUM(qty) FILTER (WHERE {SALES_ONLY}), 0)
                 FROM fact_sales WHERE core=? AND {col}=? AND year_month IS NOT NULL{dim} GROUP BY 1 ORDER BY 1""",
             [*PROMO_KALA_SOURCES, name, key, *dargs]).fetchall()
         days = con.execute(
-            f"""SELECT jdate_key, SUM(rial_vat), COUNT(DISTINCT customer_code) FROM fact_sales
+            f"""SELECT jdate_key, SUM(rial_vat), COUNT(DISTINCT customer_code), COALESCE(SUM(qty), 0) FROM fact_sales
                 WHERE {base} AND {SALES_ONLY} AND jdate_key IS NOT NULL GROUP BY 1 ORDER BY 1""", bargs).fetchall()
         splits = {}
         for sk, scol in PROFILE_SPLITS.items():
             if sk == by:
                 continue
-            splits[sk] = [{"name": n, "sales_rial": v} for n, v in con.execute(
-                f"""SELECT {scol}, SUM(rial_vat) FROM fact_sales WHERE {base} AND {SALES_ONLY} AND {scol} IS NOT NULL
+            splits[sk] = [{"name": n, "sales_rial": v, "sum_qty": q or 0} for n, v, q in con.execute(
+                f"""SELECT {scol}, SUM(rial_vat), COALESCE(SUM(qty), 0) FROM fact_sales WHERE {base} AND {SALES_ONLY} AND {scol} IS NOT NULL
                     GROUP BY 1 HAVING SUM(rial_vat) > 0 ORDER BY 2 DESC LIMIT 30""", bargs).fetchall()]
         products = [] if by == "product" else con.execute(
             f"""SELECT product_name, SUM(rial_vat), SUM(qty) FROM fact_sales
                 WHERE {base} AND {SALES_ONLY} AND product_name IS NOT NULL
                 GROUP BY 1 HAVING SUM(rial_vat) > 0 ORDER BY 2 DESC LIMIT 15""", bargs).fetchall()
         customers = con.execute(
-            f"""SELECT customer_code, ANY_VALUE(customer_name), SUM(rial_vat), COUNT(DISTINCT invoice_code)
+            f"""SELECT customer_code, ANY_VALUE(customer_name), SUM(rial_vat), COUNT(DISTINCT invoice_code), COALESCE(SUM(qty), 0)
                 FROM fact_sales WHERE {base} AND {SALES_ONLY} AND customer_code IS NOT NULL
                 GROUP BY 1 HAVING SUM(rial_vat) > 0 ORDER BY 3 DESC LIMIT 20""", bargs).fetchall()
         visitors = con.execute(
-            f"""SELECT visitor_code, MODE(visitor), SUM(rial_vat), COUNT(DISTINCT customer_code)
+            f"""SELECT visitor_code, MODE(visitor), SUM(rial_vat), COUNT(DISTINCT customer_code), COALESCE(SUM(qty), 0)
                 FROM fact_sales WHERE {base} AND {SALES_ONLY} AND visitor_code IS NOT NULL
                 GROUP BY 1 HAVING SUM(rial_vat) > 0 ORDER BY 3 DESC LIMIT 15""", bargs).fetchall()
     finally:
         con.close()
     m = _metrics(row[:9])
-    sales, invoices, buyers, active_days, first, last_sale, lines = row[9:]
+    sales, invoices, buyers, active_days, first, last_sale, lines, sales_cartons = row[9:]
     month_end = lambda ym: int(ym) * 100 + days_in_jalali_month(int(ym) // 100, int(ym) % 100)
     m.update(
-        by=by, key=key, sales_rial=sales, sales_invoices=invoices, buying_customers=buyers, active_days=active_days,
+        by=by, key=key, sales_rial=sales, sales_cartons=sales_cartons, sales_invoices=invoices, buying_customers=buyers, active_days=active_days,
         sales_lines=lines, avg_lines_per_invoice=(lines / invoices) if invoices else None,
         first_sale=_jdate(first), last_sale=_jdate(last_sale), core_last_date=_jdate(last),
         share=(sales / total_sales) if total_sales > 0 and sales > 0 else 0,
+        carton_share=(sales_cartons / total_cartons) if total_cartons > 0 and sales_cartons > 0 else 0,
         avg_invoice_rial=(sales / invoices) if invoices else None,
+        avg_invoice_cartons=(sales_cartons / invoices) if invoices else None,
         avg_customer_rial=(sales / buyers) if buyers else None,
+        avg_customer_cartons=(sales_cartons / buyers) if buyers else None,
         return_percent=(-m["returns_rial"] / sales) if sales and m["returns_rial"] else 0,
         discount_percent=(m["promison_rial"] / sales) if sales else 0,
-        months=[{**_metrics(r[1:10]), "year_month": r[0], "sales_rial": r[10], "complete": month_end(r[0]) <= (last or 0)}
+        months=[{**_metrics(r[1:10]), "year_month": r[0], "sales_rial": r[10], "sales_cartons": r[11] or 0, "complete": month_end(r[0]) <= (last or 0)}
                 for r in months],
-        days=[{"date": _jdate(k), "sales_rial": s or 0, "customers": c} for k, s, c in days],
+        days=[{"date": _jdate(k), "sales_rial": s or 0, "customers": c, "sum_qty": q or 0} for k, s, c, q in days],
         products=[{"name": n, "sales_rial": s, "qty": q} for n, s, q in products],
-        customers=[{"code": c, "name": n, "sales_rial": s, "invoices": i} for c, n, s, i in customers],
-        visitors=[{"code": c, "name": n, "sales_rial": s, "customers": u} for c, n, s, u in visitors],
+        customers=[{"code": c, "name": n, "sales_rial": s, "invoices": i, "sum_qty": q or 0} for c, n, s, i, q in customers],
+        visitors=[{"code": c, "name": n, "sales_rial": s, "customers": u, "sum_qty": q or 0} for c, n, s, u, q in visitors],
         **{f"split_{k}": v for k, v in splits.items()})
     return m
 
@@ -1652,22 +1688,24 @@ def invoice_bands(request: Request, core: str = DEFAULT_CORE, start: str | None 
     con = _con()
     try:
         rows = con.execute(
-            f"""WITH inv AS (SELECT invoice_code, SUM(rial_vat) v FROM fact_sales
+            f"""WITH inv AS (SELECT invoice_code, SUM(rial_vat) v, COALESCE(SUM(qty), 0) q FROM fact_sales
                     WHERE core=? AND {SALES_ONLY} AND invoice_code IS NOT NULL{rng}{dim} GROUP BY 1 HAVING SUM(rial_vat) > 0)
-                SELECT CAST(FLOOR(v / ?) AS BIGINT) b, COUNT(*), SUM(v) FROM inv GROUP BY 1 ORDER BY 1""",
+                SELECT CAST(FLOOR(v / ?) AS BIGINT) b, COUNT(*), SUM(v), SUM(q) FROM inv GROUP BY 1 ORDER BY 1""",
             [name, *args, *dargs, step]).fetchall()
     finally:
         con.close()
-    total_n, total_v = sum(r[1] for r in rows), sum(r[2] for r in rows)
+    total_n, total_v, total_q = sum(r[1] for r in rows), sum(r[2] for r in rows), sum(r[3] or 0 for r in rows)
     cum_n = cum_v = 0.0
     out = []
-    for b, n, v in rows:
+    for b, n, v, q in rows:
         cum_n += n
         cum_v += v
+        q_val = q or 0
         out.append({"from_rial": b * step, "to_rial": (b + 1) * step, "invoices": n, "sales_rial": v,
+                    "cartons": q_val, "carton_share": (q_val / total_q) if total_q else 0,
                     "invoice_share": n / total_n, "sales_share": v / total_v,
                     "cum_invoice_share": cum_n / total_n, "cum_sales_share": cum_v / total_v})
-    return {"step_rial": step, "total_invoices": total_n, "total_rial": total_v, "bands": out}
+    return {"step_rial": step, "total_invoices": total_n, "total_rial": total_v, "total_cartons": total_q, "bands": out}
 
 
 @app.get("/api/invoice-compare")
@@ -1692,11 +1730,13 @@ def invoice_compare(request: Request, core: str = DEFAULT_CORE, day: str | None 
         cur_start, prev_start = y * 10000 + m * 100 + 1, py * 10000 + pm * 100 + 1
 
         def agg(start: int, end: int) -> dict:
-            n, v = con.execute(
-                f"""SELECT COUNT(DISTINCT invoice_code), COALESCE(SUM(rial_vat), 0) FROM fact_sales
+            n, v, q = con.execute(
+                f"""SELECT COUNT(DISTINCT invoice_code), COALESCE(SUM(rial_vat), 0), COALESCE(SUM(qty), 0) FROM fact_sales
                     WHERE core=? AND {SALES_ONLY} AND invoice_code IS NOT NULL AND jdate_key BETWEEN ? AND ?{dim}""",
                 [name, start, end, *dargs]).fetchone()
-            return {"invoices": n, "sales_rial": v, "avg_invoice_rial": (v / n) if n else 0}
+            return {"invoices": n, "sales_rial": v, "cartons": q,
+                    "avg_invoice_rial": (v / n) if n else 0,
+                    "avg_invoice_cartons": (q / n) if n else 0}
 
         cur, prev = agg(cur_start, cur_end), agg(prev_start, prev_end)
     finally:
@@ -1707,7 +1747,7 @@ def invoice_compare(request: Request, core: str = DEFAULT_CORE, day: str | None 
 
     return {"available": True, "day": day, "current": {"from": cur_start, "to": cur_end, **cur},
             "previous": {"from": prev_start, "to": prev_end, **prev},
-            "change": {k: change(cur[k], prev[k]) for k in ("invoices", "sales_rial", "avg_invoice_rial")}}
+            "change": {k: change(cur[k], prev[k]) for k in ("invoices", "sales_rial", "cartons", "avg_invoice_rial", "avg_invoice_cartons")}}
 
 
 LINE_BUCKET_MAX = 10
@@ -1727,25 +1767,28 @@ def invoice_lines(request: Request, core: str = DEFAULT_CORE, start: str | None 
                 SELECT LEAST(n, {LINE_BUCKET_MAX}) b, COUNT(*), SUM(n) FROM inv GROUP BY 1 ORDER BY 1""",
             [name, *args, *dargs]).fetchall()
         months = con.execute(
-            f"""SELECT year_month, COUNT(*), COUNT(DISTINCT invoice_code), COALESCE(SUM(rial_vat), 0) FROM fact_sales
+            f"""SELECT year_month, COUNT(*), COUNT(DISTINCT invoice_code), COALESCE(SUM(rial_vat), 0), COALESCE(SUM(qty), 0) FROM fact_sales
                 WHERE {where} AND year_month IS NOT NULL GROUP BY 1 ORDER BY 1""",
             [name, *args, *dargs]).fetchall()
     finally:
         con.close()
     invoices, lines = sum(r[1] for r in buckets), sum(r[2] for r in buckets)
     sales = sum(r[3] for r in months)
+    cartons = sum(r[4] for r in months)
     cum, out = 0.0, []
     for b, n, ln in buckets:
         cum += n
         out.append({"lines": b, "open_ended": b == LINE_BUCKET_MAX, "invoices": n, "line_count": ln,
                     "invoice_share": n / invoices, "cum_invoice_share": cum / invoices})
     return {
-        "total_invoices": invoices, "total_lines": lines, "sales_rial": sales,
+        "total_invoices": invoices, "total_lines": lines, "sales_rial": sales, "total_cartons": cartons,
         "avg_lines_per_invoice": (lines / invoices) if invoices else None,
         "avg_rial_per_line": (sales / lines) if lines else None,
+        "avg_cartons_per_invoice": (cartons / invoices) if invoices else None,
+        "avg_cartons_per_line": (cartons / lines) if lines else None,
         "buckets": out,
-        "months": [{"year_month": ym, "lines": ln, "invoices": inv, "sales_rial": v,
-                    "avg_lines_per_invoice": (ln / inv) if inv else None} for ym, ln, inv, v in months],
+        "months": [{"year_month": ym, "lines": ln, "invoices": inv, "sales_rial": v, "cartons": q,
+                    "avg_lines_per_invoice": (ln / inv) if inv else None} for ym, ln, inv, v, q in months],
     }
 
 
