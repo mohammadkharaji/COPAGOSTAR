@@ -22,7 +22,7 @@ from .query_helpers import BREAKDOWN_BY, DIMS, SALES_ONLY, _con, _core, _dims, _
 router = APIRouter(prefix="/api/meetings")
 
 # Dimensions supported by fact_returns (returns.py); all other DIMS are flagged as ignored_filters.
-_RETURNS_DIMS = {"branch": "branch", "visitor": "visitor", "office": "account_class"}
+_RETURNS_DIMS = {"branch": "branch", "visitor": "visitor"}
 
 
 def _is_working(jy: int, jm: int, d: int) -> bool:
@@ -287,7 +287,7 @@ def meeting_report(
         elif not target_ym or not _table_exists(con, "fact_target"):
             target_summary["reason"] = "برای بازه انتخابی جدول تارگت در دسترس نیست."
         else:
-            t_where = "core=? AND year_month=?"
+            t_where = "core=? AND month=?"
             t_args: list = [name, target_ym]
             branches = [v for v in request.query_params.getlist("branch") if v]
             if branches:
@@ -354,7 +354,7 @@ def meeting_report(
                 r_where += f" AND branch IN ({','.join('?' * len(principal.branches))})"
                 r_args += list(principal.branches)
             rr = con.execute(
-                f"SELECT COUNT(DISTINCT delivery_code), COALESCE(SUM(return_rial), 0) FROM fact_returns WHERE {r_where}",
+                f"SELECT COUNT(*) FILTER (WHERE return_status <> 'none'), COALESCE(SUM(return_rial), 0) FROM fact_returns WHERE {r_where}",
                 r_args,
             ).fetchone()
             returns_summary = {

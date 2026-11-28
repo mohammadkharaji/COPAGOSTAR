@@ -67,21 +67,20 @@ def _setup_test_env(tmp_path: Path, monkeypatch):
         CREATE TABLE fact_returns (
             core VARCHAR,
             jdate_key INTEGER,
-            delivery_code VARCHAR,
+            return_status VARCHAR,
             branch VARCHAR,
             visitor VARCHAR,
-            account_class VARCHAR,
             return_rial DOUBLE
         )
     """)
     con.execute("""
         INSERT INTO fact_returns VALUES
-        (?, 14050801, 'DEL-1', 'شعبه تهران', 'V1', 'دفتر ۱', 25000000)
+        (?, 14050801, 'full', 'شعبه تهران', 'V1', 25000000)
     """, [config.CORES["kg"]])
     con.execute("""
         CREATE TABLE fact_target (
             core VARCHAR,
-            year_month VARCHAR,
+            month VARCHAR,
             branch VARCHAR,
             visitor_name VARCHAR,
             target_rial DOUBLE
