@@ -42,7 +42,9 @@ def _prev_month(ym: str) -> str:
 
 def _parse_jslash(s: str):
     parts = s.replace("-", "/").split("/")
-    return jalali_to_gregorian(int(parts[0]), int(parts[1]), int(parts[2]))
+    jy, jm, jd = int(parts[0]), int(parts[1]), int(parts[2])
+    jd = min(jd, days_in_jalali_month(jy, jm))
+    return jalali_to_gregorian(jy, jm, jd)
 
 
 def _fmt_jdate_obj(gdate) -> str:
