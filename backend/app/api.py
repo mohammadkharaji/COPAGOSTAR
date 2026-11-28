@@ -1836,13 +1836,19 @@ def calendar(on: str | None = Query(None, description="تاریخ شمسی، م�
 
 
 @app.get("/api/pace")
-def pace(request: Request, core: str = DEFAULT_CORE):
+def pace(request: Request, core: str = DEFAULT_CORE, month: str | None = None):
     name = _core(core)
     dim, dargs = _dims(request)
     scope, sargs = rbac.scope_clause()
     con = _con()
     try:
-        last = con.execute(f"SELECT MAX(jdate_key) FROM fact_sales WHERE core=?{scope}", [name, *sargs]).fetchone()[0]
+        if month and month.isdigit() and len(month) == 6:
+            last = con.execute(
+                f"SELECT MAX(jdate_key) FROM fact_sales WHERE core=? AND year_month=?{scope}",
+                [name, month, *sargs],
+            ).fetchone()[0]
+        else:
+            last = con.execute(f"SELECT MAX(jdate_key) FROM fact_sales WHERE core=?{scope}", [name, *sargs]).fetchone()[0]
         if not last:
             return {"available": False}
         row = con.execute(

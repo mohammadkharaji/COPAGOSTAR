@@ -85,7 +85,7 @@ export default function SalesOverview({
   const growth = useApi('/growth', { ...activeDims, kind: 'month' })
   const monthly = useApi('/monthly', { ...activeDims })
   const trend = useApi('/trend', p)
-  const pace = useApi('/pace', activeDims)
+  const pace = useApi('/pace', { ...activeDims, ...(month ? { month } : {}) })
   const target = useApi('/target', { core: p.core, ...(month ? { month } : {}) })
   const ret = useApi('/returns/summary', p)
 
