@@ -259,7 +259,7 @@ export default function MeetingReportPage({ p, core, month, dims, openCustomer, 
 
       {error && (
         <div className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-300">
-          خطا در دریافت گزارش: {error.message || 'خطای نامشخص'}
+          خطا در دریافت گزارش: {typeof error === 'string' ? error : error?.message || 'خطای نامشخص'}
         </div>
       )}
 
