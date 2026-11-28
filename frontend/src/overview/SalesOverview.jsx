@@ -11,6 +11,9 @@ import {
   Target,
   Undo2,
   PackageX,
+  Boxes,
+  Gift,
+  Scale,
 } from 'lucide-react'
 import { useApi } from '../api'
 import { fa, fa2, billions1, monthLabel, monthName } from '../format'
@@ -30,6 +33,8 @@ export {
   CalendarStatusBar,
   HeroSalesCard,
   ForecastCard,
+  CartonHeroCard,
+  CartonForecastCard,
   KpiGrid12,
   RealKpiStrip,
 } from './OverviewKPICards'
@@ -43,7 +48,14 @@ export {
 } from './OverviewCharts'
 
 import { OverviewHeader } from './OverviewHeader'
-import { CalendarStatusBar, HeroSalesCard, ForecastCard, KpiGrid12 } from './OverviewKPICards'
+import {
+  CalendarStatusBar,
+  HeroSalesCard,
+  ForecastCard,
+  CartonHeroCard,
+  CartonForecastCard,
+  KpiGrid12,
+} from './OverviewKPICards'
 import { MonthlySalesChart, SalesShareCard, MonthCompareCard, DailyTrendCard } from './OverviewCharts'
 
 const pct = (v) => (v == null ? '—' : `${new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 1 }).format(v * 100)}٪`)
@@ -87,15 +99,21 @@ export default function SalesOverview({
   const selectedPeriod = growth.data?.periods?.find((r) => r.key === month)
   const invoiceGrowth = (month ? selectedPeriod : lastPeriod)?.compare?.growth?.invoice_count
   const netGrowth = (month ? selectedPeriod : lastPeriod)?.compare?.growth?.net_rial
+  const cartonGrowth = (month ? selectedPeriod : lastPeriod)?.compare?.growth?.sum_qty_net
   const growthLabel = (month ? selectedPeriod : lastPeriod)?.label
 
   // Target achievement
   const targetAchieved = target.data?.summary?.achieved_pct ?? null
   const targetTotal = target.data?.summary?.target_rial ?? null
 
-  // AOV & ARPU calculations
+  // AOV, ARPU & Carton KPIs
   const aov = (o && o.invoice_count) ? Math.round(o.net_rial / o.invoice_count) : null
   const arpu = (o && o.active_customers) ? Math.round(o.net_rial / o.active_customers) : null
+  const netCartons = o?.sum_qty_net ?? null
+  const avgCartonsPerInvoice = (o && o.invoice_count && netCartons != null) ? (netCartons / o.invoice_count) : null
+  const avgCartonsPerCustomer = (o && o.active_customers && netCartons != null) ? (netCartons / o.active_customers) : null
+  const avgRialPerCarton = (o && netCartons > 0 && o.net_rial != null) ? Math.round(o.net_rial / netCartons) : null
+  const promoCartons = o?.promo_qty ?? null
 
   const toggle = (ym) => setMonth(ym === month ? '' : ym)
 
@@ -109,18 +127,20 @@ export default function SalesOverview({
       unit: 'ریال · میانگین هر مشتری یکتا',
     },
     {
-      icon: PackageSearch,
+      icon: Boxes,
       tone: 'violet',
-      label: 'تعداد کالا',
-      value: o ? fa(o.sum_qty) : '—',
-      unit: 'عدد',
+      label: 'فروش کل کارتنی',
+      value: o ? fa(Math.round(o.sum_qty)) : '—',
+      unit: 'کارتن · شامل فروش و پروموشن',
+      onClick: onNavigate ? () => onNavigate('quantity') : undefined,
     },
     {
       icon: PackageSearch,
       tone: 'violet',
-      label: 'تعداد کالا خالص',
-      value: o ? fa(o.sum_qty_net) : '—',
-      unit: 'عدد · منهای مرجوعی',
+      label: 'فروش خالص کارتنی',
+      value: o ? fa(Math.round(o.sum_qty_net)) : '—',
+      unit: 'کارتن · منهای مرجوعی و پروموشن',
+      onClick: onNavigate ? () => onNavigate('quantity') : undefined,
     },
     {
       icon: FileText,
@@ -190,6 +210,39 @@ export default function SalesOverview({
     },
   ]
 
+  const cartonKpiItems = [
+    {
+      icon: Boxes,
+      tone: 'violet',
+      label: 'میانگین کارتن هر فاکتور',
+      value: avgCartonsPerInvoice != null ? fa2(avgCartonsPerInvoice) : '—',
+      unit: 'کارتن در هر فاکتور',
+      onClick: onNavigate ? () => onNavigate('quantity') : undefined,
+    },
+    {
+      icon: Users,
+      tone: 'indigo',
+      label: 'میانگین کارتن هر مشتری',
+      value: avgCartonsPerCustomer != null ? fa2(avgCartonsPerCustomer) : '—',
+      unit: 'کارتن به ازای هر مشتری یکتا',
+      onClick: onNavigate ? () => onNavigate('quantity') : undefined,
+    },
+    {
+      icon: Scale,
+      tone: 'emerald',
+      label: 'میانگین ارزش هر کارتن',
+      value: avgRialPerCarton != null ? fa(avgRialPerCarton) : '—',
+      unit: 'ریال · میانگین هر کارتن خالص',
+    },
+    {
+      icon: Gift,
+      tone: 'amber',
+      label: 'کارتن پروموشن / اشانتیون',
+      value: promoCartons != null ? fa(Math.round(promoCartons)) : '—',
+      unit: 'کارتن · اقلام پروموشن دوره',
+    },
+  ]
+
   const contextualSubtitle = useMemo(() => {
     return `دوره: ${month ? monthLabel(month) : 'همه ماه‌ها'} · مبالغ به ریال و شامل مالیات و عوارض`
   }, [month])
@@ -225,6 +278,46 @@ export default function SalesOverview({
       </div>
 
       <KpiGrid12 items={kpiItems} />
+
+      <section aria-label="آمار فروش کارتنی" className="my-5">
+        <div className="flex items-center justify-between gap-2 mb-3 px-1">
+          <div className="flex items-center gap-2">
+            <Boxes size={18} className={isDark ? 'text-violet-400' : 'text-violet-600'} />
+            <h2 className={`text-base font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>آمار فروش کارتنی</h2>
+            <span className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${
+              isDark ? 'text-violet-300 bg-violet-500/10 border-violet-500/20' : 'text-violet-700 bg-violet-50 border-violet-200'
+            }`}>
+              ضریب رسمی کارتن
+            </span>
+          </div>
+          {onNavigate && (
+            <button
+              type="button"
+              onClick={() => onNavigate('quantity')}
+              className={`text-xs font-semibold px-3 py-1 rounded-xl border transition-colors ${
+                isDark
+                  ? 'text-violet-300 bg-white/[0.04] border-white/[0.08] hover:bg-violet-500/15'
+                  : 'text-violet-700 bg-violet-50 border-violet-200 hover:bg-violet-100'
+              }`}
+            >
+              تحلیل تعدادی کالا ←
+            </button>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch mb-5">
+          <CartonHeroCard
+            rows={rows}
+            period={month ? monthLabel(month) : 'همه ماه‌ها'}
+            o={o}
+            growth={cartonGrowth}
+            growthLabel={growthLabel}
+          />
+          <CartonForecastCard pace={pace} />
+        </div>
+
+        <KpiGrid12 items={cartonKpiItems} />
+      </section>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch mb-5">
         <div className="lg:col-span-8">
@@ -278,6 +371,7 @@ export default function SalesOverview({
               { label: 'ماه', render: (r) => monthName(r.year_month), value: (r) => r.year_month },
               { label: 'فروش ناخالص', render: (r) => fa(r.sum_rial_vat), value: (r) => r.sum_rial_vat },
               { label: 'ریال خالص', render: (r) => fa(r.net_rial), value: (r) => r.net_rial },
+              { label: 'کارتن خالص', render: (r) => fa(Math.round(r.sum_qty_net ?? r.sum_qty ?? 0)), value: (r) => r.sum_qty_net ?? r.sum_qty ?? 0 },
               { label: 'فاکتور', render: (r) => fa(r.invoice_count), value: (r) => r.invoice_count },
               { label: 'پروموشن', render: (r) => pct(r.promo_percent), value: (r) => r.promo_percent * 100, unit: '٪' },
             ]}

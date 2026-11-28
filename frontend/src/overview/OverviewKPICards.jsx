@@ -1,10 +1,33 @@
 import { useMemo } from 'react'
-import { Calendar } from 'lucide-react'
+import { Calendar, Boxes } from 'lucide-react'
 import { motion } from 'motion/react'
 import { useAppearance } from '../AppearanceContext'
-import { fa, billions1, monthLabel } from '../format'
+import { fa, fa2, billions1, monthLabel } from '../format'
 
 const pct = (v) => (v == null ? '—' : `${new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 1 }).format(v * 100)}٪`)
+
+function buildSparklinePath(raw) {
+  const min = Math.min(...raw)
+  const max = Math.max(...raw)
+  const range = max - min || 1
+  const width = 300
+  const height = 70
+  const padding = 6
+  const step = (width - padding * 2) / (raw.length - 1)
+
+  const coords = raw.map((val, idx) => {
+    const x = padding + idx * step
+    const y = height - padding - ((val - min) / range) * (height - padding * 2)
+    return { x, y }
+  })
+
+  const linePath = coords.reduce((acc, pt, i) => `${acc} ${i === 0 ? 'M' : 'L'} ${pt.x.toFixed(1)},${pt.y.toFixed(1)}`, '')
+  const lastX = coords[coords.length - 1].x.toFixed(1)
+  const firstX = coords[0].x.toFixed(1)
+  const fillPath = `${linePath} L ${lastX},${height} L ${firstX},${height} Z`
+
+  return { linePath, fillPath }
+}
 
 export function CalendarStatusBar({ cal }) {
   const { isDark } = useAppearance()
@@ -59,26 +82,7 @@ export function HeroSalesCard({ rows = [], period, o, growth, growthLabel }) {
     const raw = (rows && rows.length >= 2)
       ? rows.map((r) => Number(r.net_rial ?? r.sum_rial_vat ?? 0))
       : [32, 45, 38, 58, 52, 68, 75, 92]
-    const min = Math.min(...raw)
-    const max = Math.max(...raw)
-    const range = max - min || 1
-    const width = 300
-    const height = 70
-    const padding = 6
-    const step = (width - padding * 2) / (raw.length - 1)
-
-    const coords = raw.map((val, idx) => {
-      const x = padding + idx * step
-      const y = height - padding - ((val - min) / range) * (height - padding * 2)
-      return { x, y }
-    })
-
-    const linePath = coords.reduce((acc, pt, i) => `${acc} ${i === 0 ? 'M' : 'L'} ${pt.x.toFixed(1)},${pt.y.toFixed(1)}`, '')
-    const lastX = coords[coords.length - 1].x.toFixed(1)
-    const firstX = coords[0].x.toFixed(1)
-    const fillPath = `${linePath} L ${lastX},${height} L ${firstX},${height} Z`
-
-    return { linePath, fillPath }
+    return buildSparklinePath(raw)
   }, [rows])
 
   return (
@@ -342,6 +346,215 @@ export function KpiGrid12({ items = [] }) {
           </motion.div>
         )
       })}
+    </div>
+  )
+}
+
+export function CartonHeroCard({ rows = [], period, o, growth, growthLabel }) {
+  const { isDark } = useAppearance()
+
+  const sparklineData = useMemo(() => {
+    const raw = (rows && rows.length >= 2)
+      ? rows.map((r) => Number(r.sum_qty_net ?? r.sum_qty ?? 0))
+      : [28, 36, 33, 48, 44, 57, 63, 74]
+    return buildSparklinePath(raw)
+  }, [rows])
+
+  const netCartons = o?.sum_qty_net ?? o?.sum_qty ?? null
+  const grossCartons = o?.sales_qty ?? null
+  const returnCartons = o?.return_qty != null ? Math.abs(o.return_qty) : null
+  const returnRate = (grossCartons && grossCartons > 0 && returnCartons != null)
+    ? (returnCartons / grossCartons)
+    : null
+
+  return (
+    <div className={`lg:col-span-8 flex flex-col justify-between relative overflow-hidden rounded-[24px] sm:rounded-[28px] p-5 sm:p-7 min-h-[260px] transition-colors border ${
+      isDark
+        ? 'bg-[#0F1412] border-white/[0.06] shadow-[0_8px_32px_rgba(0,0,0,0.4)] text-slate-100'
+        : 'bg-white border-slate-200/90 shadow-[0_4px_24px_rgba(15,23,42,0.05)] text-slate-900'
+    }`}>
+      <div className={`absolute -top-12 -right-12 w-48 h-48 rounded-full blur-3xl pointer-events-none ${
+        isDark ? 'bg-violet-500/10' : 'bg-violet-500/15'
+      }`} />
+      <div className={`absolute -bottom-12 -left-12 w-48 h-48 rounded-full blur-3xl pointer-events-none ${
+        isDark ? 'bg-indigo-500/10' : 'bg-indigo-500/15'
+      }`} />
+
+      <div className={`absolute inset-x-0 bottom-0 h-24 sm:h-28 pointer-events-none z-0 ${isDark ? 'opacity-50' : 'opacity-35'}`}>
+        <svg className="w-full h-full" viewBox="0 0 300 70" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="cartonSparklineGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#8B5CF6" stopOpacity="0.4" />
+              <stop offset="100%" stopColor="#8B5CF6" stopOpacity="0.0" />
+            </linearGradient>
+          </defs>
+          <path d={sparklineData.fillPath} fill="url(#cartonSparklineGrad)" className="opacity-25" />
+          <path d={sparklineData.linePath} fill="none" stroke="#8B5CF6" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </div>
+
+      <div className="relative z-10 flex items-center justify-between flex-wrap gap-2">
+        <span className={`inline-flex items-center gap-1.5 font-bold px-3.5 py-1 rounded-full text-xs border ${
+          isDark
+            ? 'backdrop-blur-md bg-white/[0.06] border-white/[0.08] text-violet-400'
+            : 'bg-violet-50 border-violet-200 text-violet-800'
+        }`}>
+          <Boxes size={14} />
+          فروش خالص کارتنی (بدون پروموشن و پس از کسر مرجوعی) · {period}
+        </span>
+        {growth != null && (
+          <span className={`px-2.5 py-1 rounded-full text-xs font-bold tabular-nums border ${
+            growth >= 0
+              ? (isDark ? 'bg-violet-500/20 text-violet-300 border-violet-500/30' : 'bg-violet-50 text-violet-800 border-violet-300')
+              : (isDark ? 'bg-red-500/20 text-red-400 border-red-500/30' : 'bg-rose-50 text-rose-800 border-rose-300')
+          }`}>
+            {growth >= 0 ? '▲' : '▼'} {pct(Math.abs(growth))} {growthLabel ?? ''}
+          </span>
+        )}
+      </div>
+
+      <div className="relative z-10 my-4 sm:my-6">
+        <div
+          title={netCartons != null ? `${fa2(netCartons)} کارتن خالص` : undefined}
+          className={`text-2xl sm:text-4xl lg:text-5xl font-black tracking-tight tabular-nums whitespace-nowrap overflow-hidden font-sans py-0.5 ${
+            isDark ? 'text-slate-100' : 'text-slate-900'
+          }`}
+        >
+          {netCartons != null ? fa(Math.round(netCartons)) : '—'} <span className={`text-xs sm:text-base font-bold mr-1 sm:mr-2 ${
+            isDark ? 'text-violet-400' : 'text-violet-600'
+          }`}>کارتن</span>
+        </div>
+      </div>
+
+      <div className="relative z-10 grid grid-cols-3 gap-2 sm:gap-3 w-full">
+        <div className={`rounded-2xl p-2.5 sm:px-4 sm:py-3 min-w-0 transition-all border ${
+          isDark
+            ? 'bg-white/[0.04] backdrop-blur-xl border-white/[0.06] hover:bg-white/[0.07]'
+            : 'bg-slate-50/90 border-slate-200/90 hover:bg-slate-100 shadow-xs'
+        }`}>
+          <span className={`text-[10px] sm:text-xs font-medium block truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>فروش ناخالص کارتنی</span>
+          <div className={`text-xs sm:text-sm font-bold tabular-nums font-sans mt-0.5 truncate ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
+            {grossCartons != null ? `${fa(Math.round(grossCartons))} کارتن` : '—'}
+          </div>
+        </div>
+
+        <div className={`rounded-2xl p-2.5 sm:px-4 sm:py-3 min-w-0 transition-all border ${
+          isDark
+            ? 'bg-white/[0.04] backdrop-blur-xl border-white/[0.06] hover:bg-white/[0.07]'
+            : 'bg-slate-50/90 border-slate-200/90 hover:bg-slate-100 shadow-xs'
+        }`}>
+          <span className={`text-[10px] sm:text-xs font-medium block truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>مرجوعی کارتنی</span>
+          <div className={`text-xs sm:text-sm font-bold tabular-nums font-sans mt-0.5 truncate ${isDark ? 'text-rose-400' : 'text-rose-700'}`}>
+            {returnCartons != null ? `${fa(Math.round(returnCartons))} کارتن` : '—'}
+          </div>
+        </div>
+
+        <div className={`rounded-2xl p-2.5 sm:px-4 sm:py-3 min-w-0 transition-all border ${
+          isDark
+            ? 'bg-white/[0.04] backdrop-blur-xl border-white/[0.06] hover:bg-white/[0.07]'
+            : 'bg-slate-50/90 border-slate-200/90 hover:bg-slate-100 shadow-xs'
+        }`}>
+          <span className={`text-[10px] sm:text-xs font-medium block truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>نرخ مرجوعی کارتنی</span>
+          <div className={`text-xs sm:text-sm font-bold tabular-nums font-sans mt-0.5 truncate ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
+            {returnRate != null ? pct(returnRate) : '—'}
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export function CartonForecastCard({ pace }) {
+  const { isDark } = useAppearance()
+  const d = pace.data?.available ? pace.data : null
+
+  if (!d) {
+    return (
+      <div className={`lg:col-span-4 flex flex-col items-center justify-center rounded-[24px] sm:rounded-[28px] p-6 min-h-[260px] border ${
+        isDark ? 'bg-[#0F1412] border-white/[0.06] text-slate-400' : 'bg-white border-slate-200/90 text-slate-500'
+      }`}>
+        <p className="text-sm">{pace.loading ? 'در حال بارگذاری…' : 'داده‌ای برای برآورد کارتنی وجود ندارد.'}</p>
+      </div>
+    )
+  }
+
+  const done = d.remaining_working_days === 0
+  const actualCartons = d.sum_qty_net ?? d.sum_qty ?? 0
+  const projected = done ? actualCartons : (d.projected_sum_qty_net ?? d.projected_sum_qty)
+  const daysPassed = d.elapsed_working_days || 0
+  const totalDays = d.working_days || 1
+  const daysRatio = Math.min(Math.max(daysPassed / totalDays, 0), 1)
+  const dailyRate = daysPassed > 0 ? actualCartons / daysPassed : null
+
+  return (
+    <div className={`lg:col-span-4 flex flex-col justify-between rounded-[24px] sm:rounded-[28px] p-5 sm:p-6 min-h-[260px] transition-colors border ${
+      isDark
+        ? 'bg-[#0F1412] border-white/[0.06] shadow-[0_8px_32px_rgba(0,0,0,0.4)] text-slate-100'
+        : 'bg-white border-slate-200/90 shadow-[0_4px_24px_rgba(15,23,42,0.05)] text-slate-900'
+    }`}>
+      <div>
+        <h2 className={`text-base font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>پیش‌بینی کارتنی پایان {monthLabel(d.year_month)}</h2>
+      </div>
+
+      <div className="flex items-center gap-4 sm:gap-5 my-4">
+        <div className="relative w-24 h-24 sm:w-28 sm:h-28 shrink-0 flex items-center justify-center">
+          <svg className="w-full h-full -rotate-90" viewBox="0 0 100 100">
+            <circle cx="50" cy="50" r="40" stroke={isDark ? '#1E293B' : '#E2E8F0'} strokeWidth="10" fill="none" />
+            <motion.circle
+              cx="50"
+              cy="50"
+              r="40"
+              stroke="#8B5CF6"
+              strokeWidth="10"
+              strokeLinecap="round"
+              fill="none"
+              strokeDasharray="251.2"
+              initial={{ strokeDashoffset: 251.2 }}
+              animate={{ strokeDashoffset: 251.2 * (1 - daysRatio) }}
+              transition={{ duration: 1.2, ease: [0.23, 1, 0.32, 1] }}
+            />
+          </svg>
+          <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+            <span className={`text-xs sm:text-sm font-extrabold tabular-nums font-sans ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
+              {fa(daysPassed)} از {fa(totalDays)}
+            </span>
+            <span className={`text-[10px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>روز کاری</span>
+          </div>
+        </div>
+
+        <div className="space-y-1.5 flex-1 min-w-0">
+          <p className={`text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>کارتن خالص برآوردی پایان ماه</p>
+          <div className="flex items-baseline gap-1.5 mt-0.5">
+            <span className={`text-base sm:text-lg xl:text-xl font-extrabold tabular-nums whitespace-nowrap font-sans ${
+              isDark ? 'text-violet-400' : 'text-violet-700'
+            }`}>
+              {projected != null ? fa(Math.round(projected)) : '—'}
+            </span>
+            <span className={`text-[11px] sm:text-xs font-semibold whitespace-nowrap ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+              کارتن
+            </span>
+          </div>
+
+          <div className={`pt-2 mt-2 space-y-1.5 border-t text-xs ${isDark ? 'border-white/[0.08]' : 'border-slate-100'}`}>
+            <div className="flex justify-between items-center">
+              <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>کارتن خالص واقعی:</span>
+              <span className={`tabular-nums font-bold whitespace-nowrap text-xs sm:text-sm font-sans ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
+                {fa(Math.round(actualCartons))} <span className="text-[10px] font-normal text-slate-400">کارتن</span>
+              </span>
+            </div>
+            <div className="flex justify-between items-center">
+              <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>نرخ روزانه:</span>
+              <strong className={`tabular-nums whitespace-nowrap font-sans ${isDark ? 'text-violet-400' : 'text-violet-700 font-bold'}`}>
+                {dailyRate != null ? `${fa(Math.round(dailyRate))} کارتن` : '—'}
+              </strong>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <p className={`text-[10px] leading-relaxed ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+        بر مبنای میانگین کارتن خالص هر روز کاری تا آخرین روز دارای داده.
+      </p>
     </div>
   )
 }

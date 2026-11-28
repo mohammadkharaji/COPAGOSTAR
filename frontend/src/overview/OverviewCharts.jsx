@@ -249,11 +249,11 @@ export function MonthCompareCard({ dims, month, pace, months = [] }) {
   const b = ready ? prev.data : null
   const span = partial ? ` (۱ تا ${fa(lastDay)})` : ''
   const items = [
-    ['ریال خالص', 'net_rial'],
-    ['فروش ناخالص', 'sum_rial_vat'],
-    ['تعداد کالا', 'sum_qty'],
-    ['تعداد فاکتور', 'invoice_count'],
-    ['مشتری فعال', 'active_customers'],
+    ['ریال خالص', 'net_rial', false],
+    ['فروش ناخالص', 'sum_rial_vat', false],
+    ['فروش خالص کارتنی', 'sum_qty_net', true],
+    ['تعداد فاکتور', 'invoice_count', false],
+    ['مشتری فعال', 'active_customers', false],
   ]
 
   return (
@@ -283,16 +283,20 @@ export function MonthCompareCard({ dims, month, pace, months = [] }) {
           </div>
         ) : (
           <div className={`divide-y ${isDark ? 'divide-white/[0.05]' : 'divide-slate-100'}`}>
-            {items.map(([label, key]) => (
-              <div key={key} className="py-2.5 flex items-center justify-between text-xs">
-                <span className={`font-medium ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>{label}</span>
-                <div className="flex items-center gap-4">
-                  <span className={`font-bold tabular-nums font-sans ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>{fa(c[key])}</span>
-                  <span className={`tabular-nums font-sans text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{fa(b[key])}</span>
-                  <DeltaBadge cur={c[key]} prev={b[key]} />
+            {items.map(([label, key, roundInt]) => {
+              const curVal = roundInt && c[key] != null ? Math.round(c[key]) : c[key]
+              const prevVal = roundInt && b[key] != null ? Math.round(b[key]) : b[key]
+              return (
+                <div key={key} className="py-2.5 flex items-center justify-between text-xs">
+                  <span className={`font-medium ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>{label}</span>
+                  <div className="flex items-center gap-4">
+                    <span className={`font-bold tabular-nums font-sans ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>{fa(curVal)}</span>
+                    <span className={`tabular-nums font-sans text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{fa(prevVal)}</span>
+                    <DeltaBadge cur={c[key]} prev={b[key]} />
+                  </div>
                 </div>
-              </div>
-            ))}
+              )
+            })}
           </div>
         )}
       </div>

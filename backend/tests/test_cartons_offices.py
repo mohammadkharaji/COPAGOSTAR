@@ -59,3 +59,23 @@ def test_branch_offices_allows_a_non_admin_with_the_branch_page(client):
     c2 = TestClient(client.app, base_url="https://testserver")
     assert c2.post("/api/auth/login", json={"username": "branch.reader", "password": "test-password-123"}).status_code == 200
     assert c2.get("/api/branch-offices", params={"core": "kg"}).status_code == 200
+
+
+def test_overview_monthly_pace_and_growth_include_carton_fields(client):
+    ov = client.get("/api/overview", params={"core": "kg"}).json()
+    assert ov["sum_qty_net"] == pytest.approx(600.0)
+    assert ov["sales_qty"] == pytest.approx(600.0)
+    assert ov["return_qty"] == pytest.approx(0.0)
+    assert ov["promo_qty"] == pytest.approx(0.0)
+
+    monthly = client.get("/api/monthly", params={"core": "kg"}).json()
+    assert monthly[0]["sum_qty_net"] == pytest.approx(600.0)
+    assert monthly[0]["sales_qty"] == pytest.approx(600.0)
+
+    pace = client.get("/api/pace", params={"core": "kg"}).json()
+    assert pace["available"] is True
+    assert pace["sum_qty_net"] == pytest.approx(600.0)
+    assert pace["projected_sum_qty_net"] > 0
+
+    growth = client.get("/api/growth", params={"core": "kg", "kind": "month"}).json()
+    assert growth["periods"][0]["sum_qty_net"] == pytest.approx(600.0)
