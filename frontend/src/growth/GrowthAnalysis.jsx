@@ -158,8 +158,7 @@ export default function GrowthPage({ p, branch = '', branches = [], onBranchChan
   const { isDark } = useAppearance()
   const [kind, setKind] = useState('month')
   const [chartMetric, setChartMetric] = useState('sales')
-  const { month: _month, start: _start, end: _end, ...query } = p
-  const r = useApi('/growth', { ...query, kind })
+  const r = useApi('/growth', { ...p, kind })
 
   return (
     <div className="w-full max-w-[1600px] mx-auto space-y-5 sm:space-y-6">

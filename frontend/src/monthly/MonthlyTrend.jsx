@@ -336,9 +336,7 @@ function MonthlyShareDonut({ p, defaultBy = 'month' }) {
  */
 export default function MonthlyTrendPage({ p, branch = '', branches = [], onBranchChange }) {
   const { isDark } = useAppearance()
-  // Monthly overview strips the specific month/date filter so user sees full seasonal curve:
-  const { month: _m, start: _s, end: _e, ...q } = p
-  const m = useApi('/monthly', q)
+  const m = useApi('/monthly', p)
   const [chartMetric, setChartMetric] = useState('amount') // 'amount' | 'qty'
 
   return (

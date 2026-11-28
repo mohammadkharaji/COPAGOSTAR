@@ -336,11 +336,12 @@ def overview(request: Request, core: str = DEFAULT_CORE, start: str | None = Que
 
 
 @app.get("/api/monthly")
-def monthly(request: Request, core: str = DEFAULT_CORE):
+def monthly(request: Request, core: str = DEFAULT_CORE, start: str | None = None, end: str | None = None):
     name = _core(core)
     ck = cache_key("monthly", request, core)
     if (cached := cache_get(ck)) is not None:
         return cached
+    rng, args = _range(start, end)
     dim, dargs = _dims(request)
     con = _con()
     try:
@@ -348,8 +349,8 @@ def monthly(request: Request, core: str = DEFAULT_CORE):
             f"SELECT year_month, {METRICS_SQL}, "
             "COALESCE(SUM(qty) FILTER (WHERE NOT is_promo), 0), "
             "COALESCE(SUM(qty) FILTER (WHERE NOT is_promo AND NOT is_return), 0) "
-            f"FROM fact_sales WHERE core=? AND year_month IS NOT NULL{dim} "
-            "GROUP BY 1 ORDER BY 1", [*PROMO_KALA_SOURCES, name, *dargs]).fetchall()
+            f"FROM fact_sales WHERE core=? AND year_month IS NOT NULL{rng}{dim} "
+            "GROUP BY 1 ORDER BY 1", [*PROMO_KALA_SOURCES, name, *args, *dargs]).fetchall()
     finally:
         con.close()
     out, prev = [], None
@@ -849,10 +850,12 @@ def _period_label(kind: str, a: int) -> str:
 
 
 @app.get("/api/growth")
-def growth(request: Request, kind: str = "month", core: str = DEFAULT_CORE):
+def growth(request: Request, kind: str = "month", core: str = DEFAULT_CORE, start: str | None = None, end: str | None = None):
     """Period-over-period growth. An unfinished period is compared with the same elapsed span of the previous period."""
     if kind not in GROWTH_KINDS:
         raise HTTPException(400, "نوع دوره نامعتبر است")
+    if start or end:
+        _range(start, end)
     length = GROWTH_KINDS[kind]
     name = _core(core)
     dim, dargs = _dims(request)
@@ -893,6 +896,11 @@ def growth(request: Request, kind: str = "month", core: str = DEFAULT_CORE):
             periods.append(item)
     finally:
         con.close()
+    if start or end:
+        periods = [
+            it for it in periods
+            if (not start or it["end"] >= start) and (not end or it["start"] <= end)
+        ]
     return {"kind": kind, "last_date": _jdate(last), "periods": periods}
 
 
