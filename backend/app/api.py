@@ -856,6 +856,7 @@ def growth(request: Request, kind: str = "month", core: str = DEFAULT_CORE, star
         raise HTTPException(400, "نوع دوره نامعتبر است")
     if start or end:
         _range(start, end)
+    filter_start, filter_end = start, end
     length = GROWTH_KINDS[kind]
     name = _core(core)
     dim, dargs = _dims(request)
@@ -896,10 +897,10 @@ def growth(request: Request, kind: str = "month", core: str = DEFAULT_CORE, star
             periods.append(item)
     finally:
         con.close()
-    if start or end:
+    if filter_start or filter_end:
         periods = [
             it for it in periods
-            if (not start or it["end"] >= start) and (not end or it["start"] <= end)
+            if (not filter_start or it["end"] >= filter_start) and (not filter_end or it["start"] <= filter_end)
         ]
     return {"kind": kind, "last_date": _jdate(last), "periods": periods}
 
