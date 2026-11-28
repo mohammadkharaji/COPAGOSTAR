@@ -717,15 +717,15 @@ export default function MonthlyTrendPage({ p, branch = '', branches = [], onBran
                 <span className={`w-2.5 h-2.5 rounded-full ${isDark ? 'bg-cyan-400 shadow-[0_0_10px_#06B6D4]' : 'bg-cyan-500'}`} />
                 <div>
                   <h2 className={`text-base font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
-                    روند ماهانه تعداد فاکتور و مشتریان فعال
+                    روند ماهانه تعداد فاکتور، مشتریان فعال و تعداد کالا
                   </h2>
                   <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                    شمار فاکتورهای قطعی صادرشده در برابر تعداد خریداران یکتا در هر ماه
+                    مقایسه ماهانه شمار فاکتورهای قطعی، خریداران یکتا و تعداد کالای فروخته‌شده
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-center gap-4 text-xs font-semibold">
+              <div className="flex items-center gap-4 text-xs font-semibold flex-wrap">
                 <span className="flex items-center gap-1.5 text-amber-400">
                   <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
                   <span>تعداد فاکتور</span>
@@ -734,12 +734,16 @@ export default function MonthlyTrendPage({ p, branch = '', branches = [], onBran
                   <span className="w-2.5 h-2.5 rounded-full bg-cyan-400" />
                   <span>مشتری فعال</span>
                 </span>
+                <span className="flex items-center gap-1.5 text-violet-400">
+                  <span className="w-2.5 h-2.5 rounded-full bg-violet-500" />
+                  <span>تعداد کالا (کارتن)</span>
+                </span>
               </div>
             </div>
 
             <div className="h-60 sm:h-68 w-full mt-2" dir="ltr">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={d} margin={{ top: 8, right: 12, left: 0, bottom: 0 }} barGap={6}>
+                <BarChart data={d} margin={{ top: 8, right: 12, left: 12, bottom: 0 }} barGap={5}>
                   <defs>
                     <linearGradient id="amberMonthlyInvoice" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="0%" stopColor="#F59E0B" />
@@ -748,6 +752,10 @@ export default function MonthlyTrendPage({ p, branch = '', branches = [], onBran
                     <linearGradient id="cyanMonthlyCust" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="0%" stopColor="#06B6D4" />
                       <stop offset="100%" stopColor="#0891B2" />
+                    </linearGradient>
+                    <linearGradient id="violetMonthlyQtyBar" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#8B5CF6" />
+                      <stop offset="100%" stopColor="#6D28D9" />
                     </linearGradient>
                   </defs>
                   <CartesianGrid
@@ -764,6 +772,7 @@ export default function MonthlyTrendPage({ p, branch = '', branches = [], onBran
                     tick={{ fill: isDark ? '#94A3B8' : '#64748B', fontSize: 12, fontFamily: 'Vazirmatn' }}
                   />
                   <YAxis
+                    yAxisId="right"
                     orientation="right"
                     tickFormatter={(v) => fa(v)}
                     tickLine={false}
@@ -771,23 +780,42 @@ export default function MonthlyTrendPage({ p, branch = '', branches = [], onBran
                     width={52}
                     tick={{ fill: isDark ? '#94A3B8' : '#64748B', fontSize: 11, fontFamily: 'Vazirmatn' }}
                   />
+                  <YAxis
+                    yAxisId="left"
+                    orientation="left"
+                    tickFormatter={(v) => fa(Math.round(v))}
+                    tickLine={false}
+                    axisLine={false}
+                    width={58}
+                    tick={{ fill: isDark ? '#A78BFA' : '#7C3AED', fontSize: 11, fontFamily: 'Vazirmatn' }}
+                  />
                   <Tooltip
                     content={<MonthlyChartTooltip isDark={isDark} />}
                     cursor={{ fill: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)', radius: 8 }}
                   />
                   <Bar
+                    yAxisId="right"
                     dataKey="invoiceCount"
                     name="تعداد فاکتور"
                     fill="url(#amberMonthlyInvoice)"
                     radius={[8, 8, 2, 2]}
-                    maxBarSize={28}
+                    maxBarSize={24}
                   />
                   <Bar
+                    yAxisId="right"
                     dataKey="activeCust"
                     name="مشتری فعال"
                     fill="url(#cyanMonthlyCust)"
                     radius={[8, 8, 2, 2]}
-                    maxBarSize={28}
+                    maxBarSize={24}
+                  />
+                  <Bar
+                    yAxisId="left"
+                    dataKey="sumQty"
+                    name="تعداد کالا"
+                    fill="url(#violetMonthlyQtyBar)"
+                    radius={[8, 8, 2, 2]}
+                    maxBarSize={24}
                   />
                 </BarChart>
               </ResponsiveContainer>
