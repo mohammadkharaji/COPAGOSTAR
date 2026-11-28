@@ -277,8 +277,6 @@ export default function SalesOverview({
         <ForecastCard pace={pace} />
       </div>
 
-      <KpiGrid12 items={kpiItems} />
-
       <section aria-label="آمار فروش کارتنی" className="my-5">
         <div className="flex items-center justify-between gap-2 mb-3 px-1">
           <div className="flex items-center gap-2">
@@ -318,6 +316,8 @@ export default function SalesOverview({
 
         <KpiGrid12 items={cartonKpiItems} />
       </section>
+
+      <KpiGrid12 items={kpiItems} />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch mb-5">
         <div className="lg:col-span-8">
