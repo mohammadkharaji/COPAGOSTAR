@@ -7,7 +7,7 @@ import mimetypes
 import subprocess
 import sys
 import time
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 import os
 
@@ -312,11 +312,25 @@ def overview(request: Request, core: str = DEFAULT_CORE, start: str | None = Que
     try:
         row = con.execute(f"SELECT {METRICS_SQL} FROM fact_sales WHERE core=?{rng}{dim}",
                           [*PROMO_KALA_SOURCES, name, *args, *dargs]).fetchone()
-        qty_net = con.execute(f"SELECT COALESCE(SUM(qty), 0) FROM fact_sales WHERE core=? AND NOT is_promo{rng}{dim}",
-                              [name, *args, *dargs]).fetchone()[0]
+        qrow = con.execute(
+            f"""SELECT COALESCE(SUM(qty) FILTER (WHERE NOT is_promo), 0),
+                       COALESCE(SUM(qty) FILTER (WHERE NOT is_promo AND NOT is_return), 0),
+                       COALESCE(SUM(qty) FILTER (WHERE is_return), 0),
+                       COALESCE(SUM(qty) FILTER (WHERE is_promo), 0)
+                FROM fact_sales WHERE core=?{rng}{dim}""",
+            [name, *args, *dargs],
+        ).fetchone()
     finally:
         con.close()
-    res = {"core": core, **_metrics(row), "sum_qty_net": qty_net}
+    qty_net, sales_qty, return_qty, promo_qty = qrow
+    res = {
+        "core": core,
+        **_metrics(row),
+        "sum_qty_net": qty_net,
+        "sales_qty": sales_qty,
+        "return_qty": return_qty,
+        "promo_qty": promo_qty,
+    }
     cache_set(ck, res)
     return res
 
@@ -331,13 +345,18 @@ def monthly(request: Request, core: str = DEFAULT_CORE):
     con = _con()
     try:
         rows = con.execute(
-            f"SELECT year_month, {METRICS_SQL} FROM fact_sales WHERE core=? AND year_month IS NOT NULL{dim} "
+            f"SELECT year_month, {METRICS_SQL}, "
+            "COALESCE(SUM(qty) FILTER (WHERE NOT is_promo), 0), "
+            "COALESCE(SUM(qty) FILTER (WHERE NOT is_promo AND NOT is_return), 0) "
+            f"FROM fact_sales WHERE core=? AND year_month IS NOT NULL{dim} "
             "GROUP BY 1 ORDER BY 1", [*PROMO_KALA_SOURCES, name, *dargs]).fetchall()
     finally:
         con.close()
     out, prev = [], None
     for r in rows:
-        m = _metrics(r[1:])
+        m = _metrics(r[1:10])
+        m["sum_qty_net"] = r[10]
+        m["sales_qty"] = r[11]
         m["year_month"] = r[0]
         m["invoice_growth"] = (m["invoice_count"] / prev - 1) if prev else None
         prev = m["invoice_count"]
@@ -772,7 +791,7 @@ def visitor_profile(code: str, request: Request, core: str = DEFAULT_CORE, start
 
 
 GROWTH_KINDS = {"month": 1, "season": 3, "half": 6}
-GROWTH_FIELDS = ("sum_rial_vat", "net_rial", "sales_rial", "invoice_count", "active_customers")
+GROWTH_FIELDS = ("sum_rial_vat", "net_rial", "sales_rial", "invoice_count", "active_customers", "sum_qty", "sum_qty_net")
 SEASONS = ("بهار", "تابستان", "پاییز", "زمستان")
 
 
@@ -780,11 +799,12 @@ def _span_metrics(con, name, dim, dargs, s, e) -> dict:
     row = con.execute(
         f"""SELECT {METRICS_SQL},
                    COALESCE(SUM(rial_vat) FILTER (WHERE {SALES_ONLY}), 0),
-                   COUNT(DISTINCT jdate_key) FILTER (WHERE {SALES_ONLY})
+                   COUNT(DISTINCT jdate_key) FILTER (WHERE {SALES_ONLY}),
+                   COALESCE(SUM(qty) FILTER (WHERE NOT is_promo), 0)
             FROM fact_sales WHERE core=? AND jdate_key>=? AND jdate_key<=?{dim}""",
         [*PROMO_KALA_SOURCES, name, s, e, *dargs]).fetchone()
     m = _metrics(row[:9])
-    m.update(sales_rial=row[9], sales_days=row[10])
+    m.update(sales_rial=row[9], sales_days=row[10], sum_qty_net=row[11])
     return m
 
 
@@ -1777,6 +1797,10 @@ def pace(request: Request, core: str = DEFAULT_CORE):
         row = con.execute(
             f"SELECT {METRICS_SQL} FROM fact_sales WHERE core=? AND jdate_key>=? AND jdate_key<=?{dim}",
             [*PROMO_KALA_SOURCES, name, last // 100 * 100 + 1, last, *dargs]).fetchone()
+        qty_net = con.execute(
+            f"SELECT COALESCE(SUM(qty) FILTER (WHERE NOT is_promo), 0) FROM fact_sales WHERE core=? AND jdate_key>=? AND jdate_key<=?{dim}",
+            [name, last // 100 * 100 + 1, last, *dargs],
+        ).fetchone()[0]
     finally:
         con.close()
     jy, jm, jd = last // 10000, last // 100 % 100, last % 100
@@ -1793,8 +1817,107 @@ def pace(request: Request, core: str = DEFAULT_CORE):
         "month_days": days_in_jalali_month(jy, jm), "working_days": working, "elapsed_working_days": elapsed, "remaining_working_days": working - elapsed,
         "sum_rial_vat": m["sum_rial_vat"], "net_rial": m["net_rial"],
         "projected_sum_rial_vat": project(m["sum_rial_vat"]), "projected_net_rial": project(m["net_rial"]),
+        "sum_qty": m["sum_qty"], "sum_qty_net": qty_net,
+        "projected_sum_qty": project(m["sum_qty"]), "projected_sum_qty_net": project(qty_net),
         "method": "میانگین فروش هر روز کاری تا آخرین روز دارای داده، ضرب در کل روزهای کاری ماه",
     }
+
+
+def _classify_manual_file(name: str) -> tuple[str, str]:
+    if name == "customer.tsv":
+        return ("customers", "اطلاعات مشتریان")
+    if name == "product.tsv":
+        return ("products", "اطلاعات کالاها")
+    if name == "salesunit.tsv":
+        return ("salesunit", "واحدهای فروش")
+    if name.startswith("ret_") and name.endswith(".tsv"):
+        return ("returns", "فایل مرجوعی")
+    if name.startswith("target_") and name.endswith(".tsv"):
+        return ("targets", "تارگت ماهانه")
+    return ("other", "سایر")
+
+
+def _parse_manifest_ts(ts_str: str | None) -> tuple[str | None, float | None]:
+    if not ts_str:
+        return None, None
+    try:
+        dt = datetime.strptime(ts_str, "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
+        return dt.isoformat(), dt.timestamp()
+    except ValueError:
+        try:
+            dt = datetime.fromisoformat(ts_str)
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=timezone.utc)
+            return dt.isoformat(), dt.timestamp()
+        except ValueError:
+            return ts_str, None
+
+
+def _manual_uploads_status(con) -> list[dict]:
+    manifest_rows = []
+    has_manifest = con.execute(
+        "SELECT 1 FROM information_schema.tables WHERE table_name='ingest_manifest'"
+    ).fetchone()
+    if has_manifest:
+        manifest_rows = con.execute(
+            "SELECT file_name, row_count, loaded_at FROM ingest_manifest ORDER BY loaded_at DESC"
+        ).fetchall()
+
+    items: dict[str, dict] = {}
+    for file_name, row_count, loaded_at in manifest_rows:
+        if file_name.startswith("sr_") and file_name.endswith(".tsv"):
+            continue
+        cat, label = _classify_manual_file(file_name)
+        loaded_iso, loaded_epoch = _parse_manifest_ts(loaded_at)
+        disk_path = RAW_DIR / file_name
+        file_exists = disk_path.is_file()
+        file_size = None
+        file_mtime = None
+        status = "loaded"
+        if file_exists:
+            st = disk_path.stat()
+            file_size = st.st_size
+            file_mtime = datetime.fromtimestamp(st.st_mtime, tz=timezone.utc).isoformat()
+            if loaded_epoch is not None and st.st_mtime > loaded_epoch + 2:
+                status = "pending"
+        items[file_name] = {
+            "file_name": file_name,
+            "category": cat,
+            "label": label,
+            "row_count": int(row_count) if row_count is not None else None,
+            "loaded_at": loaded_iso,
+            "file_exists": file_exists,
+            "file_size": file_size,
+            "file_mtime": file_mtime,
+            "status": status,
+            "_sort": loaded_epoch or 0.0,
+        }
+
+    if RAW_DIR.is_dir():
+        patterns = ("customer.tsv", "product.tsv", "salesunit.tsv", "ret_*.tsv", "target_*.tsv")
+        for pat in patterns:
+            for p in RAW_DIR.glob(pat):
+                if not p.is_file() or p.name in items:
+                    continue
+                cat, label = _classify_manual_file(p.name)
+                st = p.stat()
+                items[p.name] = {
+                    "file_name": p.name,
+                    "category": cat,
+                    "label": label,
+                    "row_count": None,
+                    "loaded_at": None,
+                    "file_exists": True,
+                    "file_size": st.st_size,
+                    "file_mtime": datetime.fromtimestamp(st.st_mtime, tz=timezone.utc).isoformat(),
+                    "status": "pending",
+                    "_sort": st.st_mtime,
+                }
+
+    ordered = sorted(items.values(), key=lambda x: x["_sort"], reverse=True)
+    for it in ordered:
+        it.pop("_sort", None)
+    return ordered
 
 
 @app.get("/api/data-health")
@@ -1812,6 +1935,7 @@ def data_health():
             "negative_rows_non_return": q(" AND rial_vat<0 AND NOT is_return"),
             "limitations": LIMITATIONS,
             "consolidation": CONSOLIDATION_STATUS,
+            "manual_uploads": _manual_uploads_status(con),
         }
     finally:
         con.close()
@@ -1840,6 +1964,8 @@ from . import widget as _widget  # noqa: E402  (mobile widget & PWA pulse endpoi
 app.include_router(_widget.router)
 from . import analytics_metrics as _analytics_metrics  # noqa: E402  (customer and product metrics)
 app.include_router(_analytics_metrics.router)
+from . import meetings as _meetings  # noqa: E402  (meeting analytical report)
+app.include_router(_meetings.router)
 customer_metrics = _analytics_metrics.customer_metrics
 product_metrics = _analytics_metrics.product_metrics
 

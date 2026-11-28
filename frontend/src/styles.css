@@ -1600,6 +1600,7 @@ button.spot { padding: 0; text-align: right; }
   .lg\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
   .lg\:grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
   .lg\:grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+  .lg\:grid-cols-5 { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; }
   .lg\:grid-cols-12 { grid-template-columns: repeat(12, minmax(0, 1fr)) !important; }
   .lg\:col-span-8 { grid-column: span 8 / span 8 !important; }
   .lg\:col-span-4 { grid-column: span 4 / span 4 !important; }
@@ -1860,3 +1861,26 @@ html:not(.dark) .exec-hover-scrollbar:hover::-webkit-scrollbar-thumb:hover {
 
 
 
+
+
+/* Meeting Report Light-Paper Print Stylesheet */
+@media print {
+  aside, header, nav, .no-print {
+    display: none !important;
+  }
+  body, .meeting-report-root {
+    background: #ffffff !important;
+    color: #111827 !important;
+  }
+  .meeting-report-root * {
+    color: #111827 !important;
+    border-color: #d1d5db !important;
+    box-shadow: none !important;
+  }
+  .meeting-report-root table {
+    page-break-inside: auto;
+  }
+  .meeting-report-root tr {
+    page-break-inside: avoid;
+  }
+}

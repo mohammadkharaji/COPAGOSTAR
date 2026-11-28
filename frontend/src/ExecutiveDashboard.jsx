@@ -22,6 +22,7 @@ import {
   Menu,
   PackageSearch,
   Percent,
+  Presentation,
   Printer,
   Receipt,
   RefreshCw,
@@ -83,7 +84,7 @@ const TEHRAN_EXCLUDED_GEO = new Set([
 ])
 
 export const NAV = [
-  ['overview', 'نمای کلی', LayoutDashboard], ['trend', 'روند روزانه', Activity], ['monthly', 'روند ماهانه', BarChart3],
+  ['overview', 'نمای کلی', LayoutDashboard], ['meeting_report', 'گزارش تحلیلی جلسات', Presentation], ['trend', 'روند روزانه', Activity], ['monthly', 'روند ماهانه', BarChart3],
   ['growth', 'آنالیز رشد و افت', Percent], ['target', 'تارگت', Target],
   ['branch', 'شعب و مناطق', MapPin], ['product', 'کالا و برند', ShoppingBag], ['profile', 'تحلیل شعبه و برند', Building2],
   ['pareto', 'تحلیل پارتو', TrendingUp], ['customer_status', 'تحلیل وضعیت مشتریان دیتابیس', UserCheck], ['customer_metrics', 'آنالیز شاخصهای خرید مشتریان', Users], ['inactive', 'مشتریان غیرفعال', UserX], ['potential', 'مشتریان بالقوه', UserPlus], ['returns', 'برگشتی حواله', Undo2],
@@ -111,6 +112,7 @@ export const MODULAR_PILLARS = [
         icon: TrendingUp,
         items: [
           { id: 'overview', label: 'نمای کلی', icon: LayoutDashboard },
+          { id: 'meeting_report', label: 'گزارش تحلیلی جلسات', icon: Presentation },
           { id: 'trend', label: 'روند روزانه', icon: Activity },
           { id: 'monthly', label: 'روند ماهانه', icon: BarChart3 },
           { id: 'growth', label: 'آنالیز رشد و افت', icon: Percent },
@@ -155,8 +157,6 @@ export const MODULAR_PILLARS = [
     icon: Store,
     items: [
       { id: 'club_b2b', arg: 'dashboard', label: 'داشبورد Customer Club', icon: Store },
-      { id: 'club_b2b', arg: 'tiers', label: 'سطوح وفاداری (برنزی، نقره‌ای، طلایی)', icon: Medal },
-      { id: 'club_b2b', arg: 'points', label: 'امتیازات و جوایز', icon: Sparkles },
     ],
   },
   {
@@ -168,8 +168,6 @@ export const MODULAR_PILLARS = [
     icon: Medal,
     items: [
       { id: 'club_visitor', arg: 'dashboard', label: 'داشبورد Sales Power Club', icon: Medal },
-      { id: 'club_visitor', arg: 'targets', label: 'تحقق تارگت و پورسانت', icon: Target },
-      { id: 'club_visitor', arg: 'rankings', label: 'رتبه‌بندی و چالش‌ها', icon: TrendingUp },
     ],
   },
 ]
@@ -1004,8 +1002,8 @@ export function ExecShell({
           page={page}
         />
 
-        {/* Unified Apple-style header with filters for all pages */}
-        {page !== 'overview' && (
+        {/* Unified Apple-style header with filters for analytical pages */}
+        {page !== 'overview' && page !== 'club_b2b' && page !== 'club_visitor' && page !== 'health' && (
           <div className="w-full max-w-[1600px] mx-auto px-2 sm:px-6">
             <OverviewHeader
               title={title}
