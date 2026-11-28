@@ -1,17 +1,86 @@
-import { Server, RefreshCw, CheckCircle2, Layers, Users, Calendar, Activity } from 'lucide-react'
+import { useState } from 'react'
+import { Server, RefreshCw, CheckCircle2, Layers, Users, Calendar, Activity, FileSpreadsheet, Download, Copy, Terminal, AlertTriangle, Check } from 'lucide-react'
 import { useAppearance } from './AppearanceContext'
+import { get } from './api'
 import { fa } from './format'
 import { AppleCard, AppleKpiCard, rial } from './ui'
 
 const faDate = (k) => (/^\d{8}$/.test(String(k)) ? `${String(k).slice(0, 4)}/${String(k).slice(4, 6)}/${String(k).slice(6)}` : k)
+const faDateTime = (iso) => (iso ? new Date(iso).toLocaleString('fa-IR') : '—')
+const formatSize = (bytes) => {
+  if (bytes == null) return '—'
+  if (bytes >= 1024 * 1024) return `${fa((bytes / (1024 * 1024)).toFixed(1))} مگابایت`
+  if (bytes >= 1024) return `${fa(Math.round(bytes / 1024))} کیلوبایت`
+  return `${fa(bytes)} بایت`
+}
+
+const UPLOAD_CATEGORIES = [
+  { id: 'all', label: 'همه' },
+  { id: 'customers', label: 'مشتریان' },
+  { id: 'products', label: 'کالاها' },
+  { id: 'salesunit', label: 'واحد فروش' },
+  { id: 'returns', label: 'مرجوعی' },
+  { id: 'targets', label: 'تارگت ماهانه' },
+]
 
 export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isAdmin }) {
   const { isDark } = useAppearance()
+  const [uploadCat, setUploadCat] = useState('all')
+  const [diag, setDiag] = useState(null)
+  const [diagLoading, setDiagLoading] = useState(false)
+  const [diagError, setDiagError] = useState('')
+  const [copied, setCopied] = useState(false)
+  const [showRawLogs, setShowRawLogs] = useState(false)
+
+  const loadDiagnostics = async () => {
+    setDiagLoading(true)
+    setDiagError('')
+    try {
+      const data = await get('/admin/diagnostics/logs', { lines: 150 })
+      setDiag(data)
+      return data
+    } catch (e) {
+      setDiagError(e?.message || 'خطا در دریافت لاگ‌های سیستم')
+      return null
+    } finally {
+      setDiagLoading(false)
+    }
+  }
+
+  const downloadDiagnostics = (format) => {
+    const a = document.createElement('a')
+    a.href = `/api/admin/diagnostics/logs/download?format=${format}&lines=250`
+    a.download = `sr-diagnostics.${format}`
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+  }
+
+  const copyDiagnostics = async () => {
+    const data = diag || (await loadDiagnostics())
+    if (!data?.text_report || !navigator.clipboard?.writeText) return
+    await navigator.clipboard.writeText(data.text_report)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2000)
+  }
   const isReady = health?.status === 'ready'
   const biData = biSync?.data
   const isRunning = biData?.state === 'running' || biData?.state === 'staging'
   const lastSyncTime = biData?.last_successful_sync ? new Date(biData.last_successful_sync).toLocaleString('fa-IR') : '—'
   const logs = biData?.recent_logs || []
+  const manualUploads = quality?.manual_uploads || []
+
+  const latestByCategory = UPLOAD_CATEGORIES
+    .filter((c) => c.id !== 'all')
+    .map((c) => {
+      const match = manualUploads.find((u) => u.category === c.id)
+      return { ...c, item: match || null }
+    })
+    .filter((c) => c.item !== null)
+
+  const filteredUploads = uploadCat === 'all'
+    ? manualUploads
+    : manualUploads.filter((u) => u.category === uploadCat)
 
   return (
     <div className="w-full max-w-[1600px] mx-auto space-y-5">
@@ -199,6 +268,113 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
         />
       </div>
 
+      {/* Manual Uploaded Files Status */}
+      {isAdmin && quality && (
+        <AppleCard
+          title="وضعیت فایل‌های بارگزاری‌شده دستی"
+          subtitle="آخرین تاریخ بارگزاری و اعمال فایل‌های مشتریان، کالاها، واحد فروش، مرجوعی و تارگت در پایگاه داده"
+          badge={`${fa(manualUploads.length)} فایل`}
+        >
+          {manualUploads.length === 0 ? (
+            <div className={`text-center py-6 text-xs ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
+              هیچ فایل دستی در گزارش بارگزاری ثبت نشده است.
+            </div>
+          ) : (
+            <div className="space-y-4 mt-2">
+              {/* Latest per category summary */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+                {latestByCategory.map(({ id, label, item }) => (
+                  <div
+                    key={id}
+                    className={`p-3 rounded-xl border ${
+                      isDark ? 'bg-black/25 border-white/[0.06]' : 'bg-slate-50/80 border-slate-200/80'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2 mb-1.5">
+                      <span className={`text-[11px] font-bold flex items-center gap-1.5 ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
+                        <FileSpreadsheet size={13} className="text-emerald-500 shrink-0" />
+                        {label}
+                      </span>
+                      <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                        item.status === 'pending'
+                          ? isDark ? 'bg-amber-500/15 text-amber-400' : 'bg-amber-50 text-amber-700'
+                          : isDark ? 'bg-emerald-500/15 text-emerald-400' : 'bg-emerald-50 text-emerald-700'
+                      }`}>
+                        {item.status === 'pending' ? 'در انتظار اعمال' : 'به‌روز'}
+                      </span>
+                    </div>
+                    <div className={`text-xs font-extrabold tabular-nums ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
+                      {faDateTime(item.loaded_at || item.file_mtime)}
+                    </div>
+                    <div className={`text-[10px] mt-1 truncate font-mono ${isDark ? 'text-slate-400' : 'text-slate-500'}`} title={item.file_name}>
+                      {item.file_name}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Category filter pills */}
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {UPLOAD_CATEGORIES.map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => setUploadCat(c.id)}
+                    className={`px-3 py-1 rounded-lg text-[11px] font-bold transition-colors ${
+                      uploadCat === c.id
+                        ? 'bg-emerald-600 text-white'
+                        : isDark
+                          ? 'bg-white/[0.04] text-slate-300 hover:bg-white/[0.08]'
+                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    }`}
+                  >
+                    {c.label}
+                  </button>
+                ))}
+              </div>
+
+              {/* Detailed file table */}
+              <div className="overflow-x-auto max-h-80 overflow-y-auto">
+                <table className="w-full text-right text-xs">
+                  <thead>
+                    <tr className={`border-b font-bold ${isDark ? 'border-white/[0.06] text-slate-400' : 'border-slate-200 text-slate-500'}`}>
+                      <th className="py-2.5 px-3">نام فایل</th>
+                      <th className="py-2.5 px-3">دسته</th>
+                      <th className="py-2.5 px-3">وضعیت</th>
+                      <th className="py-2.5 px-3">تعداد ردیف</th>
+                      <th className="py-2.5 px-3">حجم فایل</th>
+                      <th className="py-2.5 px-3">آخرین زمان اعمال در دیتابیس</th>
+                      <th className="py-2.5 px-3">تاریخ فایل روی سرور</th>
+                    </tr>
+                  </thead>
+                  <tbody className={`divide-y ${isDark ? 'divide-white/[0.04]' : 'divide-slate-100'}`}>
+                    {filteredUploads.map((f) => (
+                      <tr key={f.file_name} className={`transition-colors font-medium ${isDark ? 'hover:bg-white/[0.02]' : 'hover:bg-slate-50/50'}`}>
+                        <td className={`py-2.5 px-3 font-mono text-[11px] ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>{f.file_name}</td>
+                        <td className={`py-2.5 px-3 ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>{f.label}</td>
+                        <td className="py-2.5 px-3">
+                          <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                            f.status === 'pending'
+                              ? isDark ? 'bg-amber-500/15 text-amber-400 border border-amber-500/25' : 'bg-amber-50 text-amber-700'
+                              : isDark ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/25' : 'bg-emerald-50 text-emerald-700'
+                          }`}>
+                            {f.status === 'pending' ? 'در انتظار اعمال' : 'اعمال‌شده'}
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-3 tabular-nums">{f.row_count != null ? fa(f.row_count) : '—'}</td>
+                        <td className={`py-2.5 px-3 tabular-nums ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{formatSize(f.file_size)}</td>
+                        <td className={`py-2.5 px-3 tabular-nums ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>{faDateTime(f.loaded_at)}</td>
+                        <td className={`py-2.5 px-3 tabular-nums ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{faDateTime(f.file_mtime)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </AppleCard>
+      )}
+
       {/* Recent BI Sync Audit Logs Table */}
       {logs.length > 0 && (
         <AppleCard
@@ -245,6 +421,144 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
                 ))}
               </tbody>
             </table>
+          </div>
+        </AppleCard>
+      )}
+
+      {/* Diagnostics & Log Export (Admin Only) */}
+      {isAdmin && (
+        <AppleCard
+          title="گزارش‌گیری و خروجی لاگ‌های عیب‌یابی سیستم"
+          subtitle="دریافت سریع وضعیت هسته‌های داده، سرویس‌های سرور (sr-api / sr-sync) و خطاهای اخیر برای عیب‌یابی فوری"
+          badge={diag ? (diag.issues?.length ? `${fa(diag.issues.length)} هشدار` : 'سالم') : 'آماده خروجی'}
+        >
+          <div className="space-y-4 mt-2">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={loadDiagnostics}
+                disabled={diagLoading}
+                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                  isDark
+                    ? 'bg-white/[0.06] hover:bg-white/[0.1] text-slate-100 border border-white/10'
+                    : 'bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200'
+                }`}
+              >
+                <Terminal size={14} className={diagLoading ? 'animate-spin' : ''} />
+                {diagLoading ? 'در حال بررسی لاگ‌ها...' : 'بررسی زنده وضعیت و لاگ‌ها'}
+              </button>
+              <button
+                type="button"
+                onClick={() => downloadDiagnostics('txt')}
+                className="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition-all cursor-pointer shadow-xs"
+              >
+                <Download size={14} />
+                دانلود گزارش کامل (.txt)
+              </button>
+              <button
+                type="button"
+                onClick={() => downloadDiagnostics('json')}
+                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                  isDark
+                    ? 'bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/25'
+                    : 'bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200'
+                }`}
+              >
+                <Download size={14} />
+                دانلود خروجی (.json)
+              </button>
+              <button
+                type="button"
+                onClick={copyDiagnostics}
+                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                  isDark
+                    ? 'bg-white/[0.04] hover:bg-white/[0.08] text-slate-300 border border-white/10'
+                    : 'bg-white hover:bg-slate-50 text-slate-700 border border-slate-200'
+                }`}
+              >
+                {copied ? <Check size={14} className="text-emerald-500" /> : <Copy size={14} />}
+                {copied ? 'کپی شد' : 'کپی گزارش متنی'}
+              </button>
+            </div>
+
+            {diagError && (
+              <div className={`p-3 rounded-xl border text-xs ${isDark ? 'bg-rose-500/10 border-rose-500/25 text-rose-300' : 'bg-rose-50 border-rose-200 text-rose-700'}`}>
+                {diagError}
+              </div>
+            )}
+
+            {diag && (
+              <div className="space-y-3">
+                {/* Detected Issues */}
+                {diag.issues?.length > 0 ? (
+                  <div className="space-y-1.5">
+                    {diag.issues.map((issue, i) => (
+                      <div
+                        key={i}
+                        className={`p-2.5 rounded-xl border text-xs flex items-center gap-2 ${
+                          isDark ? 'bg-amber-500/10 border-amber-500/25 text-amber-300' : 'bg-amber-50 border-amber-200 text-amber-800'
+                        }`}
+                      >
+                        <AlertTriangle size={14} className="shrink-0" />
+                        <span>{issue}</span>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className={`p-2.5 rounded-xl border text-xs flex items-center gap-2 ${
+                    isDark ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-300' : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                  }`}>
+                    <CheckCircle2 size={14} className="shrink-0" />
+                    <span>هیچ خطا یا نقصی در هسته‌های داده و سرویس‌ها مشاهده نشد.</span>
+                  </div>
+                )}
+
+                {/* Core row counts & Service states */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div className={`p-3 rounded-xl border text-xs space-y-1.5 ${isDark ? 'bg-black/25 border-white/[0.06]' : 'bg-slate-50 border-slate-200'}`}>
+                    <div className={`font-bold ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>وضعیت هسته‌های فروش (fact_sales)</div>
+                    {(diag.db_summary?.fact_sales_by_core || []).map((c) => (
+                      <div key={c.core} className="flex items-center justify-between tabular-nums">
+                        <span className={isDark ? 'text-slate-200' : 'text-slate-800'}>{c.core}</span>
+                        <span className="text-emerald-500 font-bold">{fa(c.rows)} ردیف ({faDate(c.min_date)} تا {faDate(c.max_date)})</span>
+                      </div>
+                    ))}
+                  </div>
+                  <div className={`p-3 rounded-xl border text-xs space-y-1.5 ${isDark ? 'bg-black/25 border-white/[0.06]' : 'bg-slate-50 border-slate-200'}`}>
+                    <div className={`font-bold ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>وضعیت سرویس‌های سیستم</div>
+                    {Object.entries(diag.services || {}).map(([name, svc]) => (
+                      <div key={name} className="flex items-center justify-between">
+                        <span className="font-mono">{name}</span>
+                        <span className={`font-bold ${svc.state === 'active' ? 'text-emerald-500' : 'text-amber-500'}`}>
+                          {svc.state} ({fa(svc.error_lines?.length || 0)} خطای اخیر)
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Expandable raw report preview */}
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => setShowRawLogs((v) => !v)}
+                    className={`text-xs font-bold underline cursor-pointer ${isDark ? 'text-slate-400 hover:text-slate-200' : 'text-slate-600 hover:text-slate-900'}`}
+                  >
+                    {showRawLogs ? 'بستن پیش‌نمایش متن گزارش' : 'نمایش پیش‌نمایش متن گزارش و لاگ‌ها'}
+                  </button>
+                  {showRawLogs && (
+                    <pre
+                      dir="ltr"
+                      className={`mt-2 p-3 rounded-xl border text-[11px] font-mono overflow-x-auto max-h-72 overflow-y-auto ${
+                        isDark ? 'bg-black/50 border-white/10 text-slate-300' : 'bg-slate-900 border-slate-700 text-slate-100'
+                      }`}
+                    >
+                      {diag.text_report}
+                    </pre>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
         </AppleCard>
       )}

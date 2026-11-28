@@ -11,10 +11,10 @@ import sqlite3
 from contextlib import closing
 from datetime import datetime, timedelta
 
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
 
-from . import auth, rbac, widget_tokens
+from . import auth, diagnostics, rbac, widget_tokens
 from .config import CORES, DB_PATH
 from .db import connect as connect_sales
 
@@ -517,3 +517,37 @@ def audit_log(limit: int = Query(100, ge=1, le=500), offset: int = Query(0, ge=0
             "rows": [{"id": r["id"], "ts": r["ts"], "actor": r["actor"], "action": r["action"],
                       "target_type": r["target_type"], "target": r["target"], "detail": json.loads(r["detail"]),
                       "ip": r["ip"]} for r in rows]}
+
+
+# ---------- diagnostics & log export ----------
+
+@router.get("/diagnostics/logs")
+def diagnostics_logs(request: Request, lines: int = Query(120, ge=20, le=500)):
+    """Collect system diagnostics, DuckDB core summary, sync status, and service logs (admin-only)."""
+    rbac.audit(_actor(), "diagnostics.view", ip=_ip(request))
+    return diagnostics.collect_diagnostics(log_lines=lines)
+
+
+@router.get("/diagnostics/logs/download")
+def diagnostics_logs_download(
+    request: Request,
+    format: str = Query("txt", pattern="^(txt|json)$"),
+    lines: int = Query(200, ge=20, le=500),
+):
+    """Download diagnostic report as a .txt or .json attachment (admin-only)."""
+    rbac.audit(_actor(), "diagnostics.export", detail={"format": format}, ip=_ip(request))
+    payload = diagnostics.collect_diagnostics(log_lines=lines)
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    if format == "json":
+        body = json.dumps(payload, ensure_ascii=False, indent=2)
+        media_type = "application/json; charset=utf-8"
+        filename = f"sr-diagnostics-{stamp}.json"
+    else:
+        body = payload["text_report"]
+        media_type = "text/plain; charset=utf-8"
+        filename = f"sr-diagnostics-{stamp}.txt"
+    return Response(
+        content=body,
+        media_type=media_type,
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )

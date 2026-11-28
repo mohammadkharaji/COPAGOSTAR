@@ -15,4 +15,49 @@ describe('historical reconciliation', () => {
     expect(screen.getByText(health.consolidation.badge_text)).toBeInTheDocument()
     expect(screen.queryByText(/تطابق زنده/)).not.toBeInTheDocument()
   })
+
+  it('renders manual uploaded files section with latest dates per file', () => {
+    const quality = {
+      rows: 100,
+      null_customer_code: 0,
+      null_invoice_date: 0,
+      negative_rows_non_return: 0,
+      manual_uploads: [
+        {
+          file_name: 'customer.tsv',
+          category: 'customers',
+          label: 'اطلاعات مشتریان',
+          row_count: 85619,
+          loaded_at: '2026-11-28T05:11:08+00:00',
+          file_exists: true,
+          file_size: 38495845,
+          file_mtime: '2026-11-28T05:11:00+00:00',
+          status: 'loaded',
+        },
+        {
+          file_name: 'ret_kg_14050904_0920.tsv',
+          category: 'returns',
+          label: 'فایل مرجوعی',
+          row_count: 6875,
+          loaded_at: '2026-11-25T05:50:36+00:00',
+          file_exists: true,
+          file_size: 2087213,
+          file_mtime: '2026-11-25T05:50:30+00:00',
+          status: 'loaded',
+        },
+      ],
+    }
+    render(<AppearanceProvider><HealthPage health={health} quality={quality} isAdmin /></AppearanceProvider>)
+    expect(screen.getByText('وضعیت فایل‌های بارگزاری‌شده دستی')).toBeInTheDocument()
+    expect(screen.getAllByText('customer.tsv').length).toBeGreaterThanOrEqual(1)
+    expect(screen.getAllByText('ret_kg_14050904_0920.tsv').length).toBeGreaterThanOrEqual(1)
+    expect(screen.getAllByText('اعمال‌شده').length).toBe(2)
+  })
+
+  it('renders diagnostic log export actions for admin users', () => {
+    render(<AppearanceProvider><HealthPage health={health} isAdmin /></AppearanceProvider>)
+    expect(screen.getByText('گزارش‌گیری و خروجی لاگ‌های عیب‌یابی سیستم')).toBeInTheDocument()
+    expect(screen.getByText('دانلود گزارش کامل (.txt)')).toBeInTheDocument()
+    expect(screen.getByText('دانلود خروجی (.json)')).toBeInTheDocument()
+  })
 })
