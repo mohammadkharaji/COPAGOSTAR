@@ -13,6 +13,8 @@ import { fa, monthLabel } from '../format'
 
 export const ADVANCED_FILTER_KEYS = [
   { key: 'office', label: 'دفتر' },
+  { key: 'manager', label: 'مدیر شعبه' },
+  { key: 'supervisor', label: 'سرپرست' },
   { key: 'brand', label: 'برند' },
   { key: 'main_group', label: 'گروه کالای اصلی' },
   { key: 'product', label: 'کالا' },

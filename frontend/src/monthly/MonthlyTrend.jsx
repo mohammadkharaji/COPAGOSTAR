@@ -334,7 +334,7 @@ function MonthlyShareDonut({ p, defaultBy = 'month' }) {
  * MonthlyTrendPage (روند ماهانه فروش) - Redesigned Executive Dark Theme
  * ─────────────────────────────────────────────────────────────
  */
-export default function MonthlyTrendPage({ p }) {
+export default function MonthlyTrendPage({ p, branch = '', branches = [], onBranchChange }) {
   const { isDark } = useAppearance()
   // Monthly overview strips the specific month/date filter so user sees full seasonal curve:
   const { month: _m, start: _s, end: _e, ...q } = p
@@ -537,6 +537,23 @@ export default function MonthlyTrendPage({ p }) {
                 </div>
 
                 <div className="flex items-center gap-3 flex-wrap">
+                  {onBranchChange && branches.length > 0 && (
+                    <select
+                      aria-label="فیلتر شعبه"
+                      value={branch || ''}
+                      onChange={(e) => onBranchChange(e.target.value)}
+                      className={`text-xs font-semibold px-3 py-1.5 rounded-xl border outline-none cursor-pointer transition-all ${
+                        branch
+                          ? (isDark ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300' : 'bg-emerald-50 border-emerald-300 text-emerald-800')
+                          : (isDark ? 'bg-white/[0.04] border-white/[0.08] text-slate-200' : 'bg-slate-100 border-slate-200 text-slate-700')
+                      }`}
+                    >
+                      <option value="" className={isDark ? 'bg-[#0F1412] text-slate-200' : 'bg-white text-slate-800'}>همه شعب</option>
+                      {branches.map((b) => (
+                        <option key={b} value={b} className={isDark ? 'bg-[#0F1412] text-slate-200' : 'bg-white text-slate-800'}>{b}</option>
+                      ))}
+                    </select>
+                  )}
                   {/* View Mode Switcher: Amount vs Qty */}
                   <div className={`flex items-center gap-1 p-1 rounded-xl border ${
                     isDark ? 'bg-white/[0.04] border-white/[0.06]' : 'bg-slate-100 border-slate-200'
