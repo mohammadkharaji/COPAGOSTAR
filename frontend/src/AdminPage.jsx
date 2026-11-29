@@ -45,6 +45,7 @@ const PERMISSION_GROUPS = [
     items: [
       { id: 'customer_status', label: 'تحلیل وضعیت مشتریان دیتابیس' },
       { id: 'customer_metrics', label: 'آنالیز شاخصهای خرید مشتریان' },
+      { id: 'vip_customers', label: 'مشتریان VIP' },
       { id: 'inactive', label: 'مشتریان غیرفعال' },
       { id: 'potential', label: 'مشتریان بالقوه' },
       { id: 'invoice', label: 'تحلیل فاکتور' },
@@ -233,7 +234,7 @@ function ScopePicker({ mode, options, branches, supervisors, offices, onBranches
 }
 
 /* ---------- کاربران ---------- */
-const NEW_USER = { id: null, username: '', display_name: '', password: '', role_id: '', is_active: true, branches: [], supervisors: [], offices: [] }
+const NEW_USER = { id: null, username: '', display_name: '', password: '', role_id: '', is_active: true, branches: [], supervisors: [], offices: [], trade_supervisors: [] }
 
 function UsersTab({ options, roles, ver, bump }) {
   const { isDark } = useAppearance()
@@ -265,7 +266,7 @@ function UsersTab({ options, roles, ver, bump }) {
   }
   const open = (u) => {
     act.setMsg(null)
-    setForm(u ? { id: u.id, username: u.username, display_name: u.display_name ?? '', password: '', role_id: String(u.role_id), is_active: u.is_active, branches: u.branches ?? [], supervisors: u.supervisors ?? [], offices: u.offices ?? [] } : { ...NEW_USER })
+    setForm(u ? { id: u.id, username: u.username, display_name: u.display_name ?? '', password: '', role_id: String(u.role_id), is_active: u.is_active, branches: u.branches ?? [], supervisors: u.supervisors ?? [], offices: u.offices ?? [], trade_supervisors: u.trade_supervisors ?? [] } : { ...NEW_USER })
   }
   const submit = async (e) => {
     e.preventDefault()
@@ -274,6 +275,7 @@ function UsersTab({ options, roles, ver, bump }) {
       display_name: f.display_name.trim(), role_id: Number(f.role_id), is_active: f.is_active,
       branches: mode === 'branch' ? f.branches : [], supervisors: mode === 'supervisor' ? f.supervisors : [],
       offices: mode === 'office' ? f.offices : [],
+      trade_supervisors: f.trade_supervisors ?? [],
     }
     const ok = await act.run(async () => {
       if (f.id == null) {
@@ -417,6 +419,21 @@ function UsersTab({ options, roles, ver, bump }) {
               onOffices={(v) => set({ offices: v })}
             />
           </div>
+
+          {(options.trade_supervisors ?? []).length > 0 && (
+            <div className={`p-4 rounded-xl border space-y-2 ${
+              isDark ? 'bg-white/[0.02] border-white/10' : 'bg-white border-black/[0.05]'
+            }`}>
+              <span className={`text-xs font-bold block ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`}>محدودیت سرپرست ترید (فقط منوی مشتریان VIP)</span>
+              <p className="text-[11px] text-slate-400">در صورت خالی بودن، کاربر همهٔ سرپرستان ترید مجاز در شعبه خود را می‌بیند.</p>
+              <Checks
+                items={(options.trade_supervisors ?? []).map((t) => [t, t])}
+                value={form.trade_supervisors ?? []}
+                onChange={(v) => set({ trade_supervisors: v })}
+                label="سرپرستان ترید"
+              />
+            </div>
+          )}
 
           <div className="flex items-center gap-2 pt-2">
             <button
