@@ -80,17 +80,21 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
 
   // State Filters
   const [selectedMonth, setSelectedMonth] = useState(propMonth || '')
-  const [selectedBranch, setSelectedBranch] = useState('')
+  const [selectedBranch, setSelectedBranch] = useState(p.branch || '')
+  const [selectedOffice, setSelectedOffice] = useState(p.office || '')
+  const [selectedRegion, setSelectedRegion] = useState(p.region || '')
+  const [selectedState, setSelectedState] = useState(p.state || '')
+  const [selectedCity, setSelectedCity] = useState(p.city || '')
   const [selectedStatus, setSelectedStatus] = useState('')
-  const [selectedGrade, setSelectedGrade] = useState('')
-  const [selectedLine, setSelectedLine] = useState('')
+  const [selectedGrade, setSelectedGrade] = useState(p.grade || '')
+  const [selectedLine, setSelectedLine] = useState(p.sales_line || '')
   const [buyingStatus, setBuyingStatus] = useState('') // '' | 'bought' | 'added' | 'churned' | 'dormant_active' | 'never_bought'
   const [searchQuery, setSearchQuery] = useState('')
   const [page, setPage] = useState(1)
   const [sortBy, setSortBy] = useState('sales')
   const [sortDir, setSortDir] = useState('desc')
 
-  // Sync with global header filters (month, branch, sales_line)
+  // Sync with global header filters (month, branch, office, region, state, city, grade, sales_line)
   useEffect(() => {
     if (propMonth !== undefined) {
       setSelectedMonth(propMonth)
@@ -102,6 +106,31 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
     setSelectedBranch(p.branch || '')
     setPage(1)
   }, [p.branch])
+
+  useEffect(() => {
+    setSelectedOffice(p.office || '')
+    setPage(1)
+  }, [p.office])
+
+  useEffect(() => {
+    setSelectedRegion(p.region || '')
+    setPage(1)
+  }, [p.region])
+
+  useEffect(() => {
+    setSelectedState(p.state || '')
+    setPage(1)
+  }, [p.state])
+
+  useEffect(() => {
+    setSelectedCity(p.city || '')
+    setPage(1)
+  }, [p.city])
+
+  useEffect(() => {
+    setSelectedGrade(p.grade || '')
+    setPage(1)
+  }, [p.grade])
 
   useEffect(() => {
     setSelectedLine(p.sales_line || '')
@@ -119,12 +148,16 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
     const q = { core: p.core }
     if (selectedMonth) q.month = selectedMonth
     if (selectedBranch) q.branch = selectedBranch
+    if (selectedOffice) q.office = selectedOffice
+    if (selectedRegion) q.region = selectedRegion
+    if (selectedState) q.state = selectedState
+    if (selectedCity) q.city = selectedCity
     if (selectedStatus) q.status = selectedStatus
     if (selectedGrade) q.grade = selectedGrade
     if (selectedLine) q.sales_line = selectedLine
     if (buyingStatus) q.buying_status = buyingStatus
     return q
-  }, [p.core, selectedMonth, selectedBranch, selectedStatus, selectedGrade, selectedLine, buyingStatus])
+  }, [p.core, selectedMonth, selectedBranch, selectedOffice, selectedRegion, selectedState, selectedCity, selectedStatus, selectedGrade, selectedLine, buyingStatus])
 
   // Query parameters for List API
   const listParams = useMemo(() => {
@@ -145,6 +178,10 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
     setSelectedMonth('')
     if (setPropMonth) setPropMonth('')
     setSelectedBranch('')
+    setSelectedOffice('')
+    setSelectedRegion('')
+    setSelectedState('')
+    setSelectedCity('')
     setSelectedStatus('')
     setSelectedGrade('')
     setSelectedLine('')
@@ -174,7 +211,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
             <Filter size={18} className="text-emerald-400" />
             <h2 className="text-base font-extrabold tracking-tight">فیلترهای پیشرفته پایگاه داده مشتریان</h2>
           </div>
-          {(selectedMonth || selectedBranch || selectedStatus || selectedGrade || selectedLine || buyingStatus || searchQuery) && (
+          {(selectedMonth || selectedBranch || selectedOffice || selectedRegion || selectedState || selectedCity || selectedStatus || selectedGrade || selectedLine || buyingStatus || searchQuery) && (
             <button
               onClick={handleResetFilters}
               className="flex items-center gap-1.5 text-xs font-bold text-rose-400 hover:text-rose-300 transition-colors cursor-pointer self-start md:self-auto"
