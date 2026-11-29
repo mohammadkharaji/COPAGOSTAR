@@ -1842,6 +1842,7 @@ from . import analytics_metrics as _analytics_metrics  # noqa: E402  (customer a
 app.include_router(_analytics_metrics.router)
 from . import vip as _vip  # noqa: E402  (VIP customer sales, coverage & returns; rbac.PREFIX gates them)
 app.include_router(_vip.router)
+app.include_router(_vip.admin_router)
 customer_metrics = _analytics_metrics.customer_metrics
 product_metrics = _analytics_metrics.product_metrics
 

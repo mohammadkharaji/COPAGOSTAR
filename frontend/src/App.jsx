@@ -334,7 +334,7 @@ export default function App({ onLogout }) {
         {page === 'potential' && <PotentialCustomersPage p={p} openCustomer={(c) => go('customer', c)} openVisitor={(c) => go('visitor', c)} />}
         {page === 'customer_status' && <CustomerStatusPage p={p} month={month} setMonth={setMonth} openCustomer={(c) => go('customer', c)} />}
         {page === 'customer_metrics' && <CustomerMetricsPage p={p} core={core} setCore={setCore} openCustomer={(c) => go('customer', c)} />}
-        {page === 'vip_customers' && <VipCustomersPage core={core} openCustomer={(c) => go('customer', c)} />}
+        {page === 'vip_customers' && <VipCustomersPage core={core} isAdmin={isAdmin} openCustomer={(c) => go('customer', c)} />}
         {page === 'customer' && <CustomerPage key={arg} core={core} code={arg} setCode={(c) => go('customer', c)} openReturns={(a) => go('returns', a)} />}
         {page === 'health' && <HealthPage health={health} meta={meta} quality={quality} biSync={biSync} onTriggerBiSync={startSync} isAdmin={isAdmin} />}
         {page === 'tickets' && <TicketsPage isAdmin={!!me.data?.is_admin} />}

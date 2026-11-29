@@ -6,18 +6,23 @@ gross sales, returns (`is_return`), and net sales/cartons.
 """
 from __future__ import annotations
 
+import io
 import os
+import time
+import zipfile
 from datetime import datetime
 from pathlib import Path
+from xml.sax.saxutils import escape
 
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, HTTPException, Query, Request, Response
 
 from . import config, rbac
 from .config import DEFAULT_CORE
 from .db import connect
-from .query_helpers import _con, _core, _range, cache_get, cache_key, cache_set
+from .query_helpers import _CACHE_LOCK, _READ_CACHE, _con, _core, _range, cache_get, cache_key, cache_set
 
 router = APIRouter(prefix="/api/vip", tags=["vip"])
+admin_router = APIRouter(prefix="/api/admin/vip", tags=["vip-admin"])
 
 VIP_PRODUCT_GROUPS = (
     "آدامس",
@@ -60,32 +65,20 @@ def _norm_str(val: object) -> str:
     return " ".join(str(val).strip().split())
 
 
-def load_vip_excel(excel_path: Path, db_path: Path | None = None) -> int:
-    """Load/refresh `dim_vip_customer` from the `data` sheet of the VIP Excel workbook."""
-    from python_calamine import CalamineWorkbook
-
-    if not excel_path.exists():
-        raise FileNotFoundError(f"VIP Excel file not found: {excel_path}")
-
-    wb = CalamineWorkbook.from_path(str(excel_path))
-    sheet_name = "data" if "data" in wb.sheet_names else wb.sheet_names[0]
-    rows = wb.get_sheet_by_name(sheet_name).to_python()
+def _parse_vip_rows(rows: list[list]) -> dict[str, tuple[str, str, str, str, str]]:
     if not rows:
-        return 0
-
+        return {}
     hdr = [_norm_str(c) for c in rows[0]]
     col_idx = {name: i for i, name in enumerate(hdr)}
     required = ("VIP/VIP+", "شعبه", "نام فروشگاه", "کد مشتری", "سرپرست ترید", "سرپرست فروش")
     missing = [c for c in required if c not in col_idx]
     if missing:
-        raise ValueError(f"Missing required columns in sheet '{sheet_name}': {missing}")
+        raise ValueError(f"ستون‌های الزامی در فایل یافت نشد: {', '.join(missing)}")
 
     roster: dict[str, tuple[str, str, str, str, str]] = {}
     for row in rows[1:]:
         code = _norm_code(row[col_idx["کد مشتری"]])
-        if not code:
-            continue
-        if code in roster:
+        if not code or code in roster:
             continue
         tier = _norm_str(row[col_idx["VIP/VIP+"]]) or "VIP"
         branch = _norm_str(row[col_idx["شعبه"]])
@@ -93,21 +86,120 @@ def load_vip_excel(excel_path: Path, db_path: Path | None = None) -> int:
         trade_sup = _norm_str(row[col_idx["سرپرست ترید"]])
         sales_sup = _norm_str(row[col_idx["سرپرست فروش"]])
         roster[code] = (tier, branch, name, trade_sup, sales_sup)
+    return roster
 
+
+def _write_vip_roster(roster: dict[str, tuple[str, str, str, str, str]], db_path: Path | None = None) -> int:
+    if not roster:
+        raise ValueError("هیچ ردیف معتبری با کد مشتری در فایل یافت نشد")
     target_db = db_path or config.DB_PATH
     now = datetime.now().isoformat(timespec="seconds")
-    con = connect(read_only=False) if target_db == config.DB_PATH else __import__("duckdb").connect(str(target_db))
-    try:
-        con.execute(VIP_DDL)
-        con.execute("DELETE FROM dim_vip_customer")
-        con.executemany(
-            "INSERT INTO dim_vip_customer (customer_code, vip_tier, branch, customer_name, trade_supervisor, sales_supervisor, updated_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?)",
-            [(code, t, b, n, ts, ss, now) for code, (t, b, n, ts, ss) in roster.items()],
-        )
-        return len(roster)
-    finally:
-        con.close()
+    last_err: Exception | None = None
+    for _ in range(5):
+        con = None
+        try:
+            con = connect(read_only=False) if target_db == config.DB_PATH else __import__("duckdb").connect(str(target_db))
+            con.execute(VIP_DDL)
+            con.execute("DELETE FROM dim_vip_customer")
+            con.executemany(
+                "INSERT INTO dim_vip_customer (customer_code, vip_tier, branch, customer_name, trade_supervisor, sales_supervisor, updated_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                [(code, t, b, n, ts, ss, now) for code, (t, b, n, ts, ss) in roster.items()],
+            )
+            with _CACHE_LOCK:
+                _READ_CACHE.clear()
+            return len(roster)
+        except Exception as exc:
+            last_err = exc
+            time.sleep(0.2)
+        finally:
+            if con is not None:
+                con.close()
+    raise last_err  # type: ignore[misc]
+
+
+def load_vip_from_bytes(data: bytes, db_path: Path | None = None) -> int:
+    """Load/refresh `dim_vip_customer` from uploaded .xlsx bytes."""
+    from python_calamine import CalamineWorkbook
+
+    wb = CalamineWorkbook.from_filelike(io.BytesIO(data))
+    sheet_name = "data" if "data" in wb.sheet_names else wb.sheet_names[0]
+    rows = wb.get_sheet_by_name(sheet_name).to_python()
+    roster = _parse_vip_rows(rows)
+    return _write_vip_roster(roster, db_path=db_path)
+
+
+def load_vip_excel(excel_path: Path, db_path: Path | None = None) -> int:
+    """Load/refresh `dim_vip_customer` from the `data` sheet of the VIP Excel workbook."""
+    if not excel_path.exists():
+        raise FileNotFoundError(f"VIP Excel file not found: {excel_path}")
+    return load_vip_from_bytes(excel_path.read_bytes(), db_path=db_path)
+
+
+def build_vip_template_xlsx() -> bytes:
+    """Build a minimal valid .xlsx template with the 6 required VIP columns and 2 sample rows."""
+    headers = ["VIP/VIP+", "شعبه", "نام فروشگاه", "کد مشتری", "سرپرست ترید", "سرپرست فروش"]
+    sample_rows = [
+        headers,
+        ["VIP+", "تهران", "فروشگاه نمونه ۱", "2141263943", "حمید نوری", "رضا زندی"],
+        ["VIP", "اصفهان", "فروشگاه نمونه ۲", "425979", "پیمان حیدرزاده", "احمدرضا سبحانی"],
+    ]
+
+    def _col_ref(idx: int) -> str:
+        return chr(ord("A") + idx)
+
+    row_xml = []
+    for r_i, row in enumerate(sample_rows, start=1):
+        cells = []
+        for c_i, val in enumerate(row):
+            ref = f"{_col_ref(c_i)}{r_i}"
+            cells.append(f'<c r="{ref}" t="inlineStr"><is><t>{escape(str(val))}</t></is></c>')
+        row_xml.append(f'<row r="{r_i}">{"".join(cells)}</row>')
+
+    sheet_xml = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+        '<sheetViews><sheetView rightToLeft="1" workbookViewId="0"/></sheetViews>'
+        f'<sheetData>{"".join(row_xml)}</sheetData>'
+        '</worksheet>'
+    )
+    workbook_xml = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
+        'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+        '<sheets><sheet name="data" sheetId="1" r:id="rId1"/></sheets>'
+        '</workbook>'
+    )
+    wb_rels = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
+        '</Relationships>'
+    )
+    root_rels = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>'
+        '</Relationships>'
+    )
+    content_types = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+        '<Default Extension="rels" ContentType="application/vnd.openxmlformats-officedocument.relationships+xml"/>'
+        '<Default Extension="xml" ContentType="application/xml"/>'
+        '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
+        '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+        '</Types>'
+    )
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("[Content_Types].xml", content_types)
+        zf.writestr("_rels/.rels", root_rels)
+        zf.writestr("xl/workbook.xml", workbook_xml)
+        zf.writestr("xl/_rels/workbook.xml.rels", wb_rels)
+        zf.writestr("xl/worksheets/sheet1.xml", sheet_xml)
+    return buf.getvalue()
 
 
 def _has_vip_table(con) -> bool:
@@ -686,6 +778,35 @@ def vip_customers(
     out = {"total": total_count, "items": items}
     cache_set(key, out)
     return out
+
+
+@admin_router.get("/template")
+def download_vip_template():
+    data = build_vip_template_xlsx()
+    return Response(
+        content=data,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": 'attachment; filename="vip_template.xlsx"'},
+    )
+
+
+@admin_router.post("/upload")
+async def upload_vip_excel(request: Request):
+    p = rbac.require()
+    data = await request.body()
+    if not data or len(data) < 100:
+        raise HTTPException(400, "فایل اکسل خالی یا نامعتبر است")
+    if len(data) > 25 * 1024 * 1024:
+        raise HTTPException(400, "حجم فایل نباید بیشتر از ۲۵ مگابایت باشد")
+    try:
+        count = load_vip_from_bytes(data)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(400, f"خطا در خواندن فایل اکسل: {exc}") from exc
+    ip = request.client.host if request.client else ""
+    rbac.audit(p.user, "vip.upload", "dim_vip_customer", "excel", {"count": count}, ip=ip)
+    return {"ok": True, "count": count}
 
 
 if __name__ == "__main__":

@@ -94,3 +94,11 @@ def test_vip_rbac_prefix_and_trade_scope(vip_env):
         assert {c["customer_code"] for c in cust_res["items"]} == {"1001", "1003"}
     finally:
         rbac.CURRENT.reset(token)
+
+
+def test_vip_template_and_upload_roundtrip(vip_env):
+    assert rbac.access_for("GET", "/api/admin/vip/template") == ("admin", ())
+    assert rbac.access_for("POST", "/api/admin/vip/upload") == ("admin", ())
+    xlsx_bytes = vip.build_vip_template_xlsx()
+    count = vip.load_vip_from_bytes(xlsx_bytes)
+    assert count == 2
