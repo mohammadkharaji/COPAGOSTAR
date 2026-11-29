@@ -2,38 +2,31 @@ import { useState, useMemo, useEffect } from 'react'
 import {
   LineChart,
   Line,
-  Area,
   ResponsiveContainer,
   XAxis,
   YAxis,
   CartesianGrid,
   Tooltip,
-  Legend,
 } from 'recharts'
-import { motion, AnimatePresence } from 'framer-motion'
 import {
   Target,
   TrendingUp,
-  TrendingDown,
   Calendar,
   CheckCircle2,
   Award,
-  CircleDollarSign,
-  Filter,
-  Layers,
   Clock,
   AlertTriangle,
   ArrowUpRight,
+  ArrowUpDown,
   Sparkles,
   Search,
   RotateCcw,
   ShieldCheck,
-  ChevronDown,
 } from 'lucide-react'
 import { useApi } from './api'
 import { useAppearance } from './AppearanceContext'
 import { billions1, dayLabel, fa, monthLabel } from './format'
-import { pct, rial } from './ui'
+import { pct } from './ui'
 
 const BY = [
   ['branch', 'شعبه'],
@@ -55,11 +48,68 @@ const FILTERS = [
   ['visitor', 'ویزیتور'],
 ]
 
+const DRILL_NEXT = {
+  branch: 'supervisor',
+  manager: 'supervisor',
+  supervisor: 'visitor',
+  line: 'branch',
+  group: 'category',
+  category: 'visitor',
+}
+
 const STATUS = {
   ahead: ['در مسیر یا جلوتر', 'ahead'],
   near: ['کمی عقب‌تر', 'near'],
   behind: ['عقب‌تر از مسیر', 'behind'],
 }
+
+const STATUS_CAPSULES = [
+  {
+    key: 'ahead',
+    title: 'در مسیر یا جلوتر',
+    desc: '۱۰۰٪ یا بیشتر از برنامه تا امروز',
+    activeDark: 'bg-emerald-500/20 border-emerald-500/50 shadow-[0_0_16px_rgba(16,185,129,0.2)]',
+    activeLight: 'bg-emerald-100 border-emerald-400 shadow-sm',
+    idleDark: 'bg-emerald-500/10 border-emerald-500/20 hover:bg-emerald-500/15',
+    idleLight: 'bg-emerald-50/80 border-emerald-200 hover:bg-emerald-100/60',
+    titleDark: 'text-emerald-300',
+    titleLight: 'text-emerald-900',
+    subDark: 'text-emerald-400/80',
+    subLight: 'text-emerald-700',
+    numDark: 'text-emerald-300',
+    numLight: 'text-emerald-800',
+  },
+  {
+    key: 'near',
+    title: 'کمی عقب‌تر',
+    desc: '۹۰٪ تا ۱۰۰٪ برنامه تا امروز',
+    activeDark: 'bg-amber-500/20 border-amber-500/50 shadow-[0_0_16px_rgba(245,158,11,0.2)]',
+    activeLight: 'bg-amber-100 border-amber-400 shadow-sm',
+    idleDark: 'bg-amber-500/10 border-amber-500/20 hover:bg-amber-500/15',
+    idleLight: 'bg-amber-50/80 border-amber-200 hover:bg-amber-100/60',
+    titleDark: 'text-amber-300',
+    titleLight: 'text-amber-900',
+    subDark: 'text-amber-400/80',
+    subLight: 'text-amber-700',
+    numDark: 'text-amber-300',
+    numLight: 'text-amber-800',
+  },
+  {
+    key: 'behind',
+    title: 'عقب‌تر از مسیر',
+    desc: 'کمتر از ۹۰٪ برنامه تا امروز',
+    activeDark: 'bg-rose-500/20 border-rose-500/50 shadow-[0_0_16px_rgba(244,63,94,0.2)]',
+    activeLight: 'bg-rose-100 border-rose-400 shadow-sm',
+    idleDark: 'bg-rose-500/10 border-rose-500/20 hover:bg-rose-500/15',
+    idleLight: 'bg-rose-50/80 border-rose-200 hover:bg-rose-100/60',
+    titleDark: 'text-rose-300',
+    titleLight: 'text-rose-900',
+    subDark: 'text-rose-400/80',
+    subLight: 'text-rose-700',
+    numDark: 'text-rose-300',
+    numLight: 'text-rose-800',
+  },
+]
 
 const bn = (v) => (v == null ? '—' : billions1(v))
 const optLabel = (o) => (typeof o === 'string' ? o : o.label)
@@ -76,7 +126,7 @@ function TrajectoryTooltip({ active, payload, label, isDark }) {
 
   const actual = row.actual != null ? row.actual : null
   const expected = row.expected != null ? row.expected : null
-  const delta = (actual != null && expected != null) ? (actual - expected) : null
+  const delta = actual != null && expected != null ? actual - expected : null
 
   return (
     <div
@@ -87,16 +137,20 @@ function TrajectoryTooltip({ active, payload, label, isDark }) {
           : 'bg-white/95 border-slate-200 text-slate-900 shadow-xl'
       }`}
     >
-      <div className={`flex items-center justify-between pb-2 mb-2 border-b text-xs font-bold ${
-        isDark ? 'border-white/[0.08] text-slate-300' : 'border-slate-100 text-slate-700'
-      }`}>
+      <div
+        className={`flex items-center justify-between pb-2 mb-2 border-b text-xs font-bold ${
+          isDark ? 'border-white/[0.08] text-slate-300' : 'border-slate-100 text-slate-700'
+        }`}
+      >
         <span className="flex items-center gap-1.5">
           <Calendar size={13} className="text-emerald-400" />
           <span>{dayLabel(label)}</span>
         </span>
-        <span className={`text-[10px] font-mono px-2 py-0.5 rounded-full ${
-          isDark ? 'bg-white/[0.06] text-slate-400' : 'bg-slate-100 text-slate-600'
-        }`}>
+        <span
+          className={`text-[10px] font-mono px-2 py-0.5 rounded-full ${
+            isDark ? 'bg-white/[0.06] text-slate-400' : 'bg-slate-100 text-slate-600'
+          }`}
+        >
           {label}
         </span>
       </div>
@@ -123,16 +177,25 @@ function TrajectoryTooltip({ active, payload, label, isDark }) {
         </div>
 
         {delta != null && (
-          <div className={`flex items-center justify-between gap-3 pt-1.5 border-t text-[11px] ${
-            isDark ? 'border-white/[0.06]' : 'border-slate-100'
-          }`}>
+          <div
+            className={`flex items-center justify-between gap-3 pt-1.5 border-t text-[11px] ${
+              isDark ? 'border-white/[0.06]' : 'border-slate-100'
+            }`}
+          >
             <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>اختلاف تجمعی:</span>
-            <span className={`font-sans font-bold tabular-nums ${
-              delta >= 0
-                ? isDark ? 'text-emerald-400' : 'text-emerald-700'
-                : isDark ? 'text-rose-400' : 'text-rose-700'
-            }`}>
-              {delta >= 0 ? '+' : ''}{fa(Number(delta.toFixed(2)))} میلیارد ریال
+            <span
+              className={`font-sans font-bold tabular-nums ${
+                delta >= 0
+                  ? isDark
+                    ? 'text-emerald-400'
+                    : 'text-emerald-700'
+                  : isDark
+                  ? 'text-rose-400'
+                  : 'text-rose-700'
+              }`}
+            >
+              {delta >= 0 ? '+' : ''}
+              {fa(Number(delta.toFixed(2)))} میلیارد ریال
             </span>
           </div>
         )}
@@ -142,29 +205,31 @@ function TrajectoryTooltip({ active, payload, label, isDark }) {
 }
 
 /**
- * Status Badge Component with Neon Glow
+ * Status Badge Component
  */
 function StatusBadge({ status, isDark }) {
-  if (!status) return <span className="text-xs text-slate-500">—</span>
+  if (!status) return <span className={`text-xs ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>—</span>
 
   const isAhead = status === 'ahead'
   const isNear = status === 'near'
   const [text] = STATUS[status] ?? ['—', '']
 
   return (
-    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
-      isAhead
-        ? isDark
-          ? 'bg-emerald-500/15 border border-emerald-500/30 text-emerald-400'
-          : 'bg-emerald-50 border border-emerald-200 text-emerald-800'
-        : isNear
-        ? isDark
-          ? 'bg-amber-500/15 border border-amber-500/30 text-amber-400'
-          : 'bg-amber-50 border border-amber-200 text-amber-800'
-        : isDark
-        ? 'bg-rose-500/15 border border-rose-500/30 text-rose-400'
-        : 'bg-rose-50 border border-rose-200 text-rose-800'
-    }`}>
+    <span
+      className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+        isAhead
+          ? isDark
+            ? 'bg-emerald-500/15 border border-emerald-500/30 text-emerald-400'
+            : 'bg-emerald-50 border border-emerald-200 text-emerald-800'
+          : isNear
+          ? isDark
+            ? 'bg-amber-500/15 border border-amber-500/30 text-amber-400'
+            : 'bg-amber-50 border border-amber-200 text-amber-800'
+          : isDark
+          ? 'bg-rose-500/15 border border-rose-500/30 text-rose-400'
+          : 'bg-rose-50 border border-rose-200 text-rose-800'
+      }`}
+    >
       {text}
     </span>
   )
@@ -174,28 +239,38 @@ function StatusBadge({ status, isDark }) {
  * Target Progress Mini-Bar with Expected Pace Marker
  */
 function TargetProgressBar({ value, expected, isDark }) {
-  const w = Math.min((value ?? 0) / 1.2, 1) * 100
+  if (value == null) {
+    return <span className={`text-xs font-sans tabular-nums ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>—</span>
+  }
+
+  const w = Math.min(value / 1.2, 1) * 100
   const expW = Math.min((expected ?? 0) / 1.2, 1) * 100
 
-  const isAhead = (value ?? 0) >= (expected ?? 0)
-  const isNear = (value ?? 0) >= (expected ?? 0) * 0.9
+  const isAhead = value >= (expected ?? 0)
+  const isNear = value >= (expected ?? 0) * 0.9
 
   return (
     <div className="flex items-center gap-2">
-      <span className={`text-xs font-bold tabular-nums font-sans min-w-[42px] ${
-        isAhead
-          ? isDark ? 'text-emerald-400' : 'text-emerald-700'
-          : isNear
-          ? isDark ? 'text-amber-400' : 'text-amber-700'
-          : isDark ? 'text-rose-400' : 'text-rose-700'
-      }`}>
+      <span
+        className={`text-xs font-bold tabular-nums font-sans min-w-[42px] ${
+          isAhead
+            ? isDark
+              ? 'text-emerald-400'
+              : 'text-emerald-700'
+            : isNear
+            ? isDark
+              ? 'text-amber-400'
+              : 'text-amber-700'
+            : isDark
+            ? 'text-rose-400'
+            : 'text-rose-700'
+        }`}
+      >
         {pct(value)}
       </span>
       <div
-        className={`relative w-24 h-2 rounded-full overflow-hidden shrink-0 ${
-          isDark ? 'bg-white/10' : 'bg-slate-200'
-        }`}
-        title={`تحقق: ${pct(value)} · انتظار: ${pct(expected)}`}
+        className={`relative w-24 h-2 rounded-full overflow-hidden shrink-0 ${isDark ? 'bg-white/10' : 'bg-slate-200'}`}
+        title={`تحقق: ${pct(value)} · انتظار تا امروز: ${pct(expected)}`}
       >
         <div
           className={`h-full rounded-full transition-all duration-500 ${
@@ -207,11 +282,8 @@ function TargetProgressBar({ value, expected, isDark }) {
           }`}
           style={{ width: `${w}%` }}
         />
-        {/* Expected vertical marker */}
         <div
-          className={`absolute top-0 bottom-0 w-0.5 z-10 ${
-            isDark ? 'bg-white shadow-[0_0_4px_#FFF]' : 'bg-slate-900'
-          }`}
+          className={`absolute top-0 bottom-0 w-0.5 z-10 ${isDark ? 'bg-white shadow-[0_0_4px_#FFF]' : 'bg-slate-900'}`}
           style={{ right: `${expW}%` }}
         />
       </div>
@@ -220,11 +292,9 @@ function TargetProgressBar({ value, expected, isDark }) {
 }
 
 /**
- * ─────────────────────────────────────────────────────────────
- * TargetPage (تحقق تارگت و بودجه) - Executive Dark Bento Redesign
- * ─────────────────────────────────────────────────────────────
+ * TargetPage (تحقق تارگت و بودجه)
  */
-export default function TargetPage({ core, onUnavailable, selectedMonth, onMonthChange, selectedFilters, onFiltersChange }) {
+export default function TargetPage({ core, selectedMonth, onMonthChange, selectedFilters, onFiltersChange }) {
   const { isDark } = useAppearance()
   const [targetMonth, setTargetMonth] = useState(selectedMonth || '')
   const [hasFallback, setHasFallback] = useState(false)
@@ -238,28 +308,43 @@ export default function TargetPage({ core, onUnavailable, selectedMonth, onMonth
   }
   const [statusFilter, setStatusFilter] = useState(null) // null | 'ahead' | 'near' | 'behind'
   const [searchQuery, setSearchQuery] = useState('')
+  const [sortBy, setSortBy] = useState({ key: null, dir: 'desc' })
 
-  // Sync if selectedMonth prop changes externally
+  // Sync if selectedMonth prop changes externally (including external reset to '')
   useEffect(() => {
-    if (selectedMonth && selectedMonth !== targetMonth) {
-      setTargetMonth(selectedMonth)
-      setHasFallback(false)
-    }
+    setTargetMonth(selectedMonth || '')
+    setHasFallback(false)
   }, [selectedMonth])
 
   const activeMonth = hasFallback ? '' : targetMonth
   const params = { core, by, ...(activeMonth && { month: activeMonth }), ...sel }
   const r = useApi('/target', params)
 
+  // Only fallback locally on 404 (missing month in target DB), without mutating global App month
   useEffect(() => {
-    if (r.error && activeMonth && !hasFallback) {
-      // Requested month (e.g. 140509) does not exist in target database (404);
-      // automatically fallback to latest available month.
+    if (r.error && r.errorStatus === 404 && activeMonth && !hasFallback) {
       setHasFallback(true)
       setTargetMonth('')
-      if (onMonthChange) onMonthChange('')
     }
-  }, [r.error, activeMonth, hasFallback, onMonthChange])
+  }, [r.error, r.errorStatus, activeMonth, hasFallback])
+
+  // Prune any active filter value that no longer exists in cascading options
+  useEffect(() => {
+    const opts = r.data?.options
+    if (!opts) return
+    const staleKeys = Object.keys(sel).filter((k) => {
+      const allowed = opts[k]
+      return Array.isArray(allowed) && !allowed.some((o) => optValue(o) === sel[k])
+    })
+    if (staleKeys.length > 0) {
+      setSel((prev) => {
+        const next = { ...prev }
+        staleKeys.forEach((k) => delete next[k])
+        return next
+      })
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [r.data?.options])
 
   const setMonth = (m) => {
     setHasFallback(false)
@@ -275,8 +360,47 @@ export default function TargetPage({ core, onUnavailable, selectedMonth, onMonth
       return n
     })
 
-  if (r.error) {
-    if (activeMonth && !hasFallback) {
+  const toggleSort = (key) => {
+    setSortBy((prev) =>
+      prev.key === key
+        ? { key, dir: prev.dir === 'desc' ? 'asc' : 'desc' }
+        : { key, dir: key === 'gap_rial' ? 'asc' : 'desc' },
+    )
+  }
+
+  const handleDrillDown = (row) => {
+    if (row.synthetic || !DRILL_NEXT[by]) return
+    const filterKey = by
+    const filterVal = row.key
+    if (!filterVal) return
+    setFilter(filterKey, filterVal)
+    setBy(DRILL_NEXT[by])
+    setStatusFilter(null)
+    setSearchQuery('')
+  }
+
+  const d = r.data
+  const filteredRows = useMemo(() => {
+    const rows = (d?.rows ?? []).filter((row) => {
+      if (statusFilter && row.status !== statusFilter) return false
+      if (searchQuery.trim() && !row.label?.toLowerCase().includes(searchQuery.toLowerCase())) return false
+      return true
+    })
+    if (!sortBy.key) return rows
+    const k = sortBy.key
+    const mult = sortBy.dir === 'asc' ? 1 : -1
+    return [...rows].sort((a, b) => {
+      const av = a[k]
+      const bv = b[k]
+      if (av == null && bv == null) return 0
+      if (av == null) return 1
+      if (bv == null) return -1
+      return (av - bv) * mult
+    })
+  }, [d?.rows, statusFilter, searchQuery, sortBy])
+
+  if (r.error && !r.data) {
+    if (r.errorStatus === 404 && activeMonth && !hasFallback) {
       return (
         <div className="flex items-center justify-center p-16 text-xs text-slate-400 gap-2">
           <Sparkles size={16} className="animate-spin text-emerald-400" />
@@ -286,9 +410,12 @@ export default function TargetPage({ core, onUnavailable, selectedMonth, onMonth
     }
     return (
       <div className="w-full max-w-[1600px] mx-auto p-4 sm:p-6">
-        <div className={`p-6 rounded-2xl border text-xs font-bold text-center ${
-          isDark ? 'bg-rose-500/10 border-rose-500/30 text-rose-400' : 'bg-rose-50 border-rose-200 text-rose-800'
-        }`} role="alert">
+        <div
+          className={`p-6 rounded-2xl border text-xs font-bold text-center ${
+            isDark ? 'bg-rose-500/10 border-rose-500/30 text-rose-400' : 'bg-rose-50 border-rose-200 text-rose-800'
+          }`}
+          role="alert"
+        >
           <p>دریافت داده‌های تارگت با خطا مواجه شد. لطفاً دوباره تلاش فرمایید.</p>
           <div className="mt-3 flex items-center justify-center gap-2">
             <button
@@ -313,17 +440,18 @@ export default function TargetPage({ core, onUnavailable, selectedMonth, onMonth
     )
   }
 
-  if (!r.data) return null
+  if (!d) return null
 
-  const d = r.data
   if (!d.available) {
     return (
       <div className="w-full max-w-[1600px] mx-auto p-4 sm:p-6">
-        <div className={`rounded-[28px] p-8 text-center space-y-3 border ${
-          isDark
-            ? 'bg-[#0F1412] border-white/[0.06] text-slate-400 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
-            : 'bg-white border-slate-200 text-slate-600 shadow-sm'
-        }`}>
+        <div
+          className={`rounded-[28px] p-8 text-center space-y-3 border ${
+            isDark
+              ? 'bg-[#0F1412] border-white/[0.06] text-slate-400 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
+              : 'bg-white border-slate-200 text-slate-600 shadow-sm'
+          }`}
+        >
           <AlertTriangle className="mx-auto text-amber-500" size={36} />
           <h3 className={`text-base font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
             داده تارگت برای این دوره در دسترس نیست
@@ -338,13 +466,7 @@ export default function TargetPage({ core, onUnavailable, selectedMonth, onMonth
   const exp = d.expected_pct
   const counts = d.status_counts ?? {}
   const q = d.quality ?? {}
-
-  // Filter rows based on search and status filter
-  const filteredRows = (d.rows ?? []).filter((row) => {
-    if (statusFilter && row.status !== statusFilter) return false
-    if (searchQuery.trim() && !row.label?.toLowerCase().includes(searchQuery.toLowerCase())) return false
-    return true
-  })
+  const activeMonthMeta = d.months?.find((m) => m.month === d.month)
 
   const lineChartData = (d.daily ?? []).map((x) => ({
     ...x,
@@ -354,17 +476,42 @@ export default function TargetPage({ core, onUnavailable, selectedMonth, onMonth
 
   const isTargetAhead = s.status === 'ahead'
   const isTargetNear = s.status === 'near'
+  const cardBorder = isDark ? 'border-white/[0.06]' : 'border-slate-200/80'
+  const cardSurface = isDark
+    ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_4px_20px_rgba(0,0,0,0.25)]'
+    : 'bg-white border-slate-200/90 text-slate-900 shadow-sm'
+  const canDrill = Boolean(DRILL_NEXT[by])
+  const currentByLabel = BY.find(([k]) => k === by)?.[1]
 
   return (
-    <div className="w-full max-w-[1600px] mx-auto space-y-5 sm:space-y-6">
+    <div className={`w-full max-w-[1600px] mx-auto space-y-5 sm:space-y-6 transition-opacity ${r.loading ? 'opacity-70' : ''}`}>
+      {r.error && (
+        <div
+          className={`p-3 rounded-2xl border text-xs font-bold flex items-center justify-between gap-2 ${
+            isDark ? 'bg-rose-500/10 border-rose-500/30 text-rose-300' : 'bg-rose-50 border-rose-200 text-rose-800'
+          }`}
+          role="alert"
+        >
+          <span>بروزرسانی با خطا مواجه شد: {r.error}</span>
+          <button
+            type="button"
+            onClick={() => setSel({})}
+            className="px-3 py-1 rounded-lg bg-rose-600 text-white text-[11px] cursor-pointer"
+          >
+            پاک‌سازی فیلترها
+          </button>
+        </div>
+      )}
+
       {/* ── 1. Floating Filter Strip ── */}
-      <div className={`rounded-2xl sm:rounded-3xl p-3.5 sm:p-4 flex flex-col gap-3 transition-colors border ${
-        isDark
-          ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
-          : 'bg-white border-slate-200/90 text-slate-900 shadow-sm'
-      }`}>
+      <div
+        className={`rounded-2xl sm:rounded-3xl p-3.5 sm:p-4 flex flex-col gap-3 transition-colors border ${
+          isDark
+            ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
+            : 'bg-white border-slate-200/90 text-slate-900 shadow-sm'
+        }`}
+      >
         <div className="flex items-center justify-between gap-3 flex-wrap">
-          {/* Month & Dimension Selectors */}
           <div className="flex items-center gap-4 flex-wrap">
             <div className="flex items-center gap-2">
               <span className={`text-xs font-bold shrink-0 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
@@ -383,7 +530,11 @@ export default function TargetPage({ core, onUnavailable, selectedMonth, onMonth
                 }`}
               >
                 {d.months.map((m) => (
-                  <option key={m.month} value={m.month} className={isDark ? 'bg-[#0F1412] text-slate-100' : 'bg-white text-slate-900'}>
+                  <option
+                    key={m.month}
+                    value={m.month}
+                    className={isDark ? 'bg-[#0F1412] text-slate-100' : 'bg-white text-slate-900'}
+                  >
                     {monthLabel(m.month)}
                   </option>
                 ))}
@@ -404,21 +555,38 @@ export default function TargetPage({ core, onUnavailable, selectedMonth, onMonth
                 }`}
               >
                 {BY.map(([k, label]) => (
-                  <option key={k} value={k} className={isDark ? 'bg-[#0F1412] text-slate-100' : 'bg-white text-slate-900'}>
+                  <option
+                    key={k}
+                    value={k}
+                    className={isDark ? 'bg-[#0F1412] text-slate-100' : 'bg-white text-slate-900'}
+                  >
                     {label}
                   </option>
                 ))}
               </select>
             </div>
           </div>
+
+          <div className="flex items-center gap-2 text-[11px]">
+            {r.loading && (
+              <span className="flex items-center gap-1 text-emerald-400 font-medium">
+                <Sparkles size={13} className="animate-spin" />
+                <span>در حال بروزرسانی…</span>
+              </span>
+            )}
+            {activeMonthMeta?.loaded_at && (
+              <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>
+                بارگذاری تارگت: {String(activeMonthMeta.loaded_at).slice(0, 10)}
+              </span>
+            )}
+          </div>
         </div>
 
-        {/* Dimension Secondary Selects */}
-        <div className={`pt-2.5 border-t grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-2 w-full items-center ${
-          isDark ? 'border-white/[0.06]' : 'border-slate-100'
-        }`}>
+        <div
+          className={`pt-2.5 border-t grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-2 w-full items-center ${cardBorder}`}
+        >
           {FILTERS.map(([k, label]) => {
-            const val = d.filters?.[k]?.[0] ?? ''
+            const val = sel[k] ?? d.filters?.[k]?.[0] ?? ''
             const hasVal = Boolean(val)
             return (
               <select
@@ -464,27 +632,30 @@ export default function TargetPage({ core, onUnavailable, selectedMonth, onMonth
         </div>
       </div>
 
-      {/* ── 2. Top 5-Card Unified Executive KPI Strip (Strictly Single Row) ── */}
-      <div className="grid grid-cols-5 gap-2 sm:gap-2.5 w-full">
+      {/* ── 2. Top 5-Card Unified Executive KPI Strip ── */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 sm:gap-2.5 w-full">
         {/* Card 1: Target Month */}
-        <div className={`rounded-xl sm:rounded-2xl p-2.5 sm:p-3 flex flex-col justify-between transition-all border ${
-          isDark
-            ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_4px_20px_rgba(0,0,0,0.25)]'
-            : 'bg-white border-slate-200/90 text-slate-900 shadow-sm'
-        }`}>
+        <div className={`rounded-xl sm:rounded-2xl p-2.5 sm:p-3 flex flex-col justify-between transition-all border ${cardSurface}`}>
           <div className="flex items-center justify-between text-[11px] font-semibold">
             <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>هدف کل ماه</span>
-            <span className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${
-              isDark ? 'bg-emerald-500/15 text-emerald-400' : 'bg-emerald-50 text-emerald-700'
-            }`}>
+            <span
+              className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${
+                isDark ? 'bg-emerald-500/15 text-emerald-400' : 'bg-emerald-50 text-emerald-700'
+              }`}
+            >
               <Target size={13} />
             </span>
           </div>
           <div className="my-1">
-            <div className={`text-base sm:text-lg font-black tabular-nums font-sans tracking-tight truncate ${
-              isDark ? 'text-slate-100' : 'text-slate-900'
-            }`}>
-              {bn(s.target_rial)} <span className={`text-[10px] font-bold ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>م. ریال</span>
+            <div
+              className={`text-base sm:text-lg font-black tabular-nums font-sans tracking-tight truncate ${
+                isDark ? 'text-slate-100' : 'text-slate-900'
+              }`}
+            >
+              {bn(s.target_rial)}{' '}
+              <span className={`text-[10px] font-bold ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>
+                میلیارد ریال
+              </span>
             </div>
             <div
               title={`${fa(s.target_rial)} ریال`}
@@ -496,156 +667,215 @@ export default function TargetPage({ core, onUnavailable, selectedMonth, onMonth
               <span>{fa(s.target_rial)}</span> <span className="text-[10px] font-normal opacity-75">ریال</span>
             </div>
           </div>
-          <div className="flex items-center gap-1 text-[10px] text-emerald-400 font-medium pt-1.5 border-t border-white/[0.06] truncate">
+          <div
+            className={`flex items-center gap-1 text-[10px] font-medium pt-1.5 border-t truncate ${cardBorder} ${
+              isDark ? 'text-emerald-400' : 'text-emerald-700'
+            }`}
+          >
             <CheckCircle2 size={11} className="shrink-0" />
             <span className="truncate">بودجه مصوب دوره</span>
           </div>
         </div>
 
         {/* Card 2: Actual Realized */}
-        <div className={`rounded-xl sm:rounded-2xl p-2.5 sm:p-3 flex flex-col justify-between transition-all border ${
-          isDark
-            ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_4px_20px_rgba(0,0,0,0.25)]'
-            : 'bg-white border-slate-200/90 text-slate-900 shadow-sm'
-        }`}>
+        <div className={`rounded-xl sm:rounded-2xl p-2.5 sm:p-3 flex flex-col justify-between transition-all border ${cardSurface}`}>
           <div className="flex items-center justify-between text-[11px] font-semibold">
             <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>تحقق تا امروز</span>
-            <span className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${
-              isDark ? 'bg-teal-500/15 text-teal-400' : 'bg-teal-50 text-teal-700'
-            }`}>
+            <span
+              className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${
+                isDark ? 'bg-teal-500/15 text-teal-400' : 'bg-teal-50 text-teal-700'
+              }`}
+            >
               <TrendingUp size={13} />
             </span>
           </div>
           <div className="my-1">
-            <div className={`text-base sm:text-lg font-black tabular-nums font-sans tracking-tight truncate ${
-              isDark ? 'text-slate-100' : 'text-slate-900'
-            }`}>
-              {bn(s.actual_rial)} <span className={`text-[10px] font-bold ${isDark ? 'text-teal-400' : 'text-teal-700'}`}>م. ریال</span>
+            <div
+              className={`text-base sm:text-lg font-black tabular-nums font-sans tracking-tight truncate ${
+                isDark ? 'text-slate-100' : 'text-slate-900'
+              }`}
+            >
+              {bn(s.actual_rial)}{' '}
+              <span className={`text-[10px] font-bold ${isDark ? 'text-teal-400' : 'text-teal-700'}`}>
+                میلیارد ریال
+              </span>
             </div>
             <div className={`text-[11px] font-sans font-medium truncate ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
               {d.as_of ? `تا تاریخ ${dayLabel(d.as_of)}` : 'در جریان'}
             </div>
           </div>
-          <div className="flex items-center gap-1 text-[10px] text-teal-400 font-medium pt-1.5 border-t border-white/[0.06] truncate">
+          <div
+            className={`flex items-center gap-1 text-[10px] font-medium pt-1.5 border-t truncate ${cardBorder} ${
+              isDark ? 'text-teal-400' : 'text-teal-700'
+            }`}
+          >
             <Sparkles size={11} className="shrink-0" />
-            <span className="truncate">فروش واقعی ثبت‌شده</span>
+            <span className="truncate">
+              {s.targeted_actual_rial != null && s.targeted_actual_rial !== s.actual_rial
+                ? `سبد تارگتی: ${bn(s.targeted_actual_rial)} میلیارد`
+                : 'فروش واقعی ثبت‌شده'}
+            </span>
           </div>
         </div>
 
         {/* Card 3: Achieved vs. Expected Pace */}
-        <div className={`rounded-xl sm:rounded-2xl p-2.5 sm:p-3 flex flex-col justify-between transition-all border ${
-          isDark
-            ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_4px_20px_rgba(0,0,0,0.25)]'
-            : 'bg-white border-slate-200/90 text-slate-900 shadow-sm'
-        }`}>
+        <div className={`rounded-xl sm:rounded-2xl p-2.5 sm:p-3 flex flex-col justify-between transition-all border ${cardSurface}`}>
           <div className="flex items-center justify-between text-[11px] font-semibold">
             <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>درصد تحقق هدف</span>
-            <span className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${
-              isTargetAhead
-                ? isDark ? 'bg-emerald-500/15 text-emerald-400' : 'bg-emerald-50 text-emerald-700'
-                : isTargetNear
-                ? isDark ? 'bg-amber-500/15 text-amber-400' : 'bg-amber-50 text-amber-700'
-                : isDark ? 'bg-rose-500/15 text-rose-400' : 'bg-rose-50 text-rose-700'
-            }`}>
+            <span
+              className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${
+                isTargetAhead
+                  ? isDark
+                    ? 'bg-emerald-500/15 text-emerald-400'
+                    : 'bg-emerald-50 text-emerald-700'
+                  : isTargetNear
+                  ? isDark
+                    ? 'bg-amber-500/15 text-amber-400'
+                    : 'bg-amber-50 text-amber-700'
+                  : isDark
+                  ? 'bg-rose-500/15 text-rose-400'
+                  : 'bg-rose-50 text-rose-700'
+              }`}
+            >
               {isTargetAhead ? <ArrowUpRight size={13} /> : <Clock size={13} />}
             </span>
           </div>
           <div className="my-1">
-            <div className={`text-base sm:text-lg font-black tabular-nums font-sans tracking-tight ${
-              isTargetAhead
-                ? isDark ? 'text-emerald-400' : 'text-emerald-700'
-                : isTargetNear
-                ? isDark ? 'text-amber-400' : 'text-amber-700'
-                : isDark ? 'text-rose-400' : 'text-rose-700'
-            }`}>
+            <div
+              className={`text-base sm:text-lg font-black tabular-nums font-sans tracking-tight ${
+                isTargetAhead
+                  ? isDark
+                    ? 'text-emerald-400'
+                    : 'text-emerald-700'
+                  : isTargetNear
+                  ? isDark
+                    ? 'text-amber-400'
+                    : 'text-amber-700'
+                  : isDark
+                  ? 'text-rose-400'
+                  : 'text-rose-700'
+              }`}
+            >
               {pct(s.achieved_pct)}
             </div>
             <div className={`text-[11px] font-sans font-medium truncate ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
-              انتظار: <b>{pct(exp)}</b> ({fa(d.elapsed_working_days)}/{fa(d.working_days)} روز)
+              انتظار تا امروز: <b>{pct(exp)}</b> ({fa(d.elapsed_working_days)}/{fa(d.working_days)} روز)
             </div>
           </div>
-          <div className={`flex items-center gap-1 text-[10px] font-medium pt-1.5 border-t border-white/[0.06] truncate ${
-            isTargetAhead ? 'text-emerald-400' : isTargetNear ? 'text-amber-400' : 'text-rose-400'
-          }`}>
-            <span className="truncate">{isTargetAhead ? 'جلوتر از خط هدف' : isTargetNear ? 'نزدیک خط هدف' : 'عقب‌تر از خط هدف'}</span>
+          <div
+            className={`flex items-center gap-1 text-[10px] font-medium pt-1.5 border-t truncate ${cardBorder} ${
+              isTargetAhead
+                ? isDark
+                  ? 'text-emerald-400'
+                  : 'text-emerald-700'
+                : isTargetNear
+                ? isDark
+                  ? 'text-amber-400'
+                  : 'text-amber-700'
+                : isDark
+                ? 'text-rose-400'
+                : 'text-rose-700'
+            }`}
+          >
+            <span className="truncate">
+              {isTargetAhead ? 'جلوتر از برنامه تا امروز' : isTargetNear ? 'نزدیک برنامه تا امروز' : 'عقب‌تر از برنامه تا امروز'}
+            </span>
           </div>
         </div>
 
-        {/* Card 4: Required Run-Rate */}
-        <div className={`rounded-xl sm:rounded-2xl p-2.5 sm:p-3 flex flex-col justify-between transition-all border ${
-          isDark
-            ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_4px_20px_rgba(0,0,0,0.25)]'
-            : 'bg-white border-slate-200/90 text-slate-900 shadow-sm'
-        }`}>
+        {/* Card 4: Required Daily Sales Run-Rate */}
+        <div className={`rounded-xl sm:rounded-2xl p-2.5 sm:p-3 flex flex-col justify-between transition-all border ${cardSurface}`}>
           <div className="flex items-center justify-between text-[11px] font-semibold">
-            <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>لازم در هر روز کاری</span>
-            <span className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${
-              isDark ? 'bg-cyan-500/15 text-cyan-400' : 'bg-cyan-50 text-cyan-700'
-            }`}>
+            <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>فروش روزانه لازم</span>
+            <span
+              className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${
+                isDark ? 'bg-cyan-500/15 text-cyan-400' : 'bg-cyan-50 text-cyan-700'
+              }`}
+            >
               <Calendar size={13} />
             </span>
           </div>
           <div className="my-1">
-            <div className={`text-base sm:text-lg font-black tabular-nums font-sans tracking-tight truncate ${
-              isDark ? 'text-slate-100' : 'text-slate-900'
-            }`}>
-              {bn(s.needed_per_day_rial)} <span className={`text-[10px] font-bold ${isDark ? 'text-cyan-400' : 'text-cyan-700'}`}>م. ریال</span>
+            <div
+              className={`text-base sm:text-lg font-black tabular-nums font-sans tracking-tight truncate ${
+                isDark ? 'text-slate-100' : 'text-slate-900'
+              }`}
+            >
+              {bn(s.needed_per_day_rial)}{' '}
+              <span className={`text-[10px] font-bold ${isDark ? 'text-cyan-400' : 'text-cyan-700'}`}>
+                میلیارد ریال
+              </span>
             </div>
             <div className={`text-[11px] font-sans font-medium truncate ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
-              {fa(d.remaining_working_days)} روز کاری مانده
+              میانگین فعلی: <b>{bn(s.actual_per_day_rial)}</b> · {fa(d.remaining_working_days)} روز مانده
             </div>
           </div>
-          <div className="flex items-center gap-1 text-[10px] text-cyan-400 font-medium pt-1.5 border-t border-white/[0.06] truncate">
+          <div
+            className={`flex items-center gap-1 text-[10px] font-medium pt-1.5 border-t truncate ${cardBorder} ${
+              isDark ? 'text-cyan-400' : 'text-cyan-700'
+            }`}
+          >
             <Clock size={11} className="shrink-0" />
-            <span className="truncate">نرخ وصول روزانه</span>
+            <span className="truncate">فروش روزانه مورد نیاز تا پایان ماه</span>
           </div>
         </div>
 
         {/* Card 5: Month-End Projection */}
-        <div className={`rounded-xl sm:rounded-2xl p-2.5 sm:p-3 flex flex-col justify-between transition-all border ${
-          isDark
-            ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_4px_20px_rgba(0,0,0,0.25)]'
-            : 'bg-white border-slate-200/90 text-slate-900 shadow-sm'
-        }`}>
+        <div className={`rounded-xl sm:rounded-2xl p-2.5 sm:p-3 flex flex-col justify-between transition-all border col-span-2 sm:col-span-1 ${cardSurface}`}>
           <div className="flex items-center justify-between text-[11px] font-semibold">
             <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>پیش‌بینی پایان ماه</span>
-            <span className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${
-              isDark ? 'bg-purple-500/15 text-purple-400' : 'bg-purple-50 text-purple-700'
-            }`}>
+            <span
+              className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${
+                isDark ? 'bg-purple-500/15 text-purple-400' : 'bg-purple-50 text-purple-700'
+              }`}
+            >
               <Award size={13} />
             </span>
           </div>
           <div className="my-1">
-            <div className={`text-base sm:text-lg font-black tabular-nums font-sans tracking-tight ${
-              isDark ? 'text-purple-400' : 'text-purple-700'
-            }`}>
+            <div
+              className={`text-base sm:text-lg font-black tabular-nums font-sans tracking-tight ${
+                isDark ? 'text-purple-400' : 'text-purple-700'
+              }`}
+            >
               {pct(s.projected_pct)}
             </div>
-            <div className={`text-[11px] font-sans font-medium tabular-nums truncate ${
-              isDark ? 'text-slate-300' : 'text-slate-600'
-            }`}>
-              تخمین: {bn(s.projected_rial)} م. ریال
+            <div
+              className={`text-[11px] font-sans font-medium tabular-nums truncate ${
+                isDark ? 'text-slate-300' : 'text-slate-600'
+              }`}
+            >
+              تخمین: {bn(s.projected_rial)} میلیارد ریال
             </div>
           </div>
-          <div className="flex items-center gap-1 text-[10px] text-purple-400 font-medium pt-1.5 border-t border-white/[0.06] truncate">
+          <div
+            className={`flex items-center gap-1 text-[10px] font-medium pt-1.5 border-t truncate ${cardBorder} ${
+              isDark ? 'text-purple-400' : 'text-purple-700'
+            }`}
+          >
             <Sparkles size={11} className="shrink-0" />
-            <span className="truncate">برآورد روند ماه</span>
+            <span className="truncate">برآورد بر اساس روند فعلی ماه</span>
           </div>
         </div>
       </div>
 
-      {/* ── 3. Middle Grid: Trajectory Glow Chart (8 Cols) + Status Distribution (4 Cols) ── */}
+      {/* ── 3. Middle Grid: Trajectory Chart + Status Distribution ── */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch w-full">
-        {/* Left/Main Chart: Cumulative Trajectory Line Chart */}
-        <div className={`lg:col-span-8 rounded-[24px] sm:rounded-[28px] p-5 sm:p-7 flex flex-col justify-between transition-colors border ${
-          isDark
-            ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
-            : 'bg-white border-slate-200/90 text-slate-900 shadow-[0_4px_24px_rgba(15,23,42,0.05)]'
-        }`}>
+        <div
+          className={`lg:col-span-8 rounded-[24px] sm:rounded-[28px] p-5 sm:p-7 flex flex-col justify-between transition-colors border ${
+            isDark
+              ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
+              : 'bg-white border-slate-200/90 text-slate-900 shadow-[0_4px_24px_rgba(15,23,42,0.05)]'
+          }`}
+        >
           <div className="flex items-center justify-between flex-wrap gap-3 mb-4">
             <div>
               <div className="flex items-center gap-2">
-                <span className={`w-2.5 h-2.5 rounded-full ${isDark ? 'bg-emerald-400 shadow-[0_0_10px_#10B981]' : 'bg-emerald-500'}`} />
+                <span
+                  className={`w-2.5 h-2.5 rounded-full ${
+                    isDark ? 'bg-emerald-400 shadow-[0_0_10px_#10B981]' : 'bg-emerald-500'
+                  }`}
+                />
                 <h2 className={`text-base sm:text-lg font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
                   مسیر تجمعی تحقق در برابر خط انتظار
                 </h2>
@@ -656,11 +886,11 @@ export default function TargetPage({ core, onUnavailable, selectedMonth, onMonth
             </div>
 
             <div className="flex items-center gap-4 text-xs font-semibold">
-              <span className="flex items-center gap-1.5 text-emerald-400">
+              <span className={`flex items-center gap-1.5 ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
                 <span>تحقق تجمعی</span>
               </span>
-              <span className="flex items-center gap-1.5 text-slate-400">
+              <span className={`flex items-center gap-1.5 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
                 <span className="w-3 h-0.5 bg-slate-400" />
                 <span>مسیر مورد انتظار</span>
               </span>
@@ -725,125 +955,74 @@ export default function TargetPage({ core, onUnavailable, selectedMonth, onMonth
           </div>
         </div>
 
-        {/* Right/Distribution Card: Status Breakdown */}
-        <div className={`lg:col-span-4 rounded-[24px] sm:rounded-[28px] p-5 sm:p-7 flex flex-col justify-between transition-colors border ${
-          isDark
-            ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
-            : 'bg-white border-slate-200/90 text-slate-900 shadow-[0_4px_24px_rgba(15,23,42,0.05)]'
-        }`}>
+        {/* Status Distribution */}
+        <div
+          className={`lg:col-span-4 rounded-[24px] sm:rounded-[28px] p-5 sm:p-7 flex flex-col justify-between transition-colors border ${
+            isDark
+              ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
+              : 'bg-white border-slate-200/90 text-slate-900 shadow-[0_4px_24px_rgba(15,23,42,0.05)]'
+          }`}
+        >
           <div>
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
-                <span className={`w-2 h-2 rounded-full ${isDark ? 'bg-cyan-400 shadow-[0_0_8px_#06B6D4]' : 'bg-cyan-500'}`} />
+                <span
+                  className={`w-2 h-2 rounded-full ${
+                    isDark ? 'bg-cyan-400 shadow-[0_0_8px_#06B6D4]' : 'bg-cyan-500'
+                  }`}
+                />
                 <h3 className={`text-base font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
                   وضعیت واحدهای تحت پوشش
                 </h3>
               </div>
               <span className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                بر اساس {BY.find(([k]) => k === by)?.[1]}
+                بر اساس {currentByLabel}
               </span>
             </div>
 
             <div className="space-y-3">
-              {/* Ahead Capsule */}
-              <button
-                type="button"
-                onClick={() => setStatusFilter((cur) => (cur === 'ahead' ? null : 'ahead'))}
-                className={`w-full p-4 rounded-2xl flex items-center justify-between transition-all cursor-pointer text-right border ${
-                  statusFilter === 'ahead'
-                    ? isDark
-                      ? 'bg-emerald-500/20 border-emerald-500/50 shadow-[0_0_16px_rgba(16,185,129,0.2)]'
-                      : 'bg-emerald-100 border-emerald-400 shadow-sm'
-                    : isDark
-                    ? 'bg-emerald-500/10 border-emerald-500/20 hover:bg-emerald-500/15'
-                    : 'bg-emerald-50/80 border-emerald-200 hover:bg-emerald-100/60'
-                }`}
-              >
-                <div>
-                  <span className={`text-xs font-bold block ${isDark ? 'text-emerald-300' : 'text-emerald-900'}`}>
-                    در مسیر یا جلوتر
-                  </span>
-                  <span className={`text-[11px] ${isDark ? 'text-emerald-400/80' : 'text-emerald-700'}`}>
-                    تحقق بیش از ۱۰۰٪ برنامه
-                  </span>
-                </div>
-                <div className="flex items-baseline gap-1">
-                  <b className={`text-2xl font-black font-sans tabular-nums ${isDark ? 'text-emerald-300' : 'text-emerald-800'}`}>
-                    {fa(counts.ahead ?? 0)}
-                  </b>
-                  <span className={`text-xs ${isDark ? 'text-emerald-400/70' : 'text-emerald-700'}`}>واحد</span>
-                </div>
-              </button>
-
-              {/* Near Capsule */}
-              <button
-                type="button"
-                onClick={() => setStatusFilter((cur) => (cur === 'near' ? null : 'near'))}
-                className={`w-full p-4 rounded-2xl flex items-center justify-between transition-all cursor-pointer text-right border ${
-                  statusFilter === 'near'
-                    ? isDark
-                      ? 'bg-amber-500/20 border-amber-500/50 shadow-[0_0_16px_rgba(245,158,11,0.2)]'
-                      : 'bg-amber-100 border-amber-400 shadow-sm'
-                    : isDark
-                    ? 'bg-amber-500/10 border-amber-500/20 hover:bg-amber-500/15'
-                    : 'bg-amber-50/80 border-amber-200 hover:bg-amber-100/60'
-                }`}
-              >
-                <div>
-                  <span className={`text-xs font-bold block ${isDark ? 'text-amber-300' : 'text-amber-900'}`}>
-                    کمی عقب‌تر
-                  </span>
-                  <span className={`text-[11px] ${isDark ? 'text-amber-400/80' : 'text-amber-700'}`}>
-                    تحقق بین ۹۰٪ تا ۱۰۰٪
-                  </span>
-                </div>
-                <div className="flex items-baseline gap-1">
-                  <b className={`text-2xl font-black font-sans tabular-nums ${isDark ? 'text-amber-300' : 'text-amber-800'}`}>
-                    {fa(counts.near ?? 0)}
-                  </b>
-                  <span className={`text-xs ${isDark ? 'text-amber-400/70' : 'text-amber-700'}`}>واحد</span>
-                </div>
-              </button>
-
-              {/* Behind Capsule */}
-              <button
-                type="button"
-                onClick={() => setStatusFilter((cur) => (cur === 'behind' ? null : 'behind'))}
-                className={`w-full p-4 rounded-2xl flex items-center justify-between transition-all cursor-pointer text-right border ${
-                  statusFilter === 'behind'
-                    ? isDark
-                      ? 'bg-rose-500/20 border-rose-500/50 shadow-[0_0_16px_rgba(244,63,94,0.2)]'
-                      : 'bg-rose-100 border-rose-400 shadow-sm'
-                    : isDark
-                    ? 'bg-rose-500/10 border-rose-500/20 hover:bg-rose-500/15'
-                    : 'bg-rose-50/80 border-rose-200 hover:bg-rose-100/60'
-                }`}
-              >
-                <div>
-                  <span className={`text-xs font-bold block ${isDark ? 'text-rose-300' : 'text-rose-900'}`}>
-                    عقب‌تر از مسیر
-                  </span>
-                  <span className={`text-[11px] ${isDark ? 'text-rose-400/80' : 'text-rose-700'}`}>
-                    تحقق کمتر از ۹۰٪ برنامه
-                  </span>
-                </div>
-                <div className="flex items-baseline gap-1">
-                  <b className={`text-2xl font-black font-sans tabular-nums ${isDark ? 'text-rose-300' : 'text-rose-800'}`}>
-                    {fa(counts.behind ?? 0)}
-                  </b>
-                  <span className={`text-xs ${isDark ? 'text-rose-400/70' : 'text-rose-700'}`}>واحد</span>
-                </div>
-              </button>
+              {STATUS_CAPSULES.map((c) => {
+                const active = statusFilter === c.key
+                return (
+                  <button
+                    key={c.key}
+                    type="button"
+                    onClick={() => setStatusFilter((cur) => (cur === c.key ? null : c.key))}
+                    className={`w-full p-4 rounded-2xl flex items-center justify-between transition-all cursor-pointer text-right border ${
+                      active
+                        ? isDark
+                          ? c.activeDark
+                          : c.activeLight
+                        : isDark
+                        ? c.idleDark
+                        : c.idleLight
+                    }`}
+                  >
+                    <div>
+                      <span className={`text-xs font-bold block ${isDark ? c.titleDark : c.titleLight}`}>
+                        {c.title}
+                      </span>
+                      <span className={`text-[11px] ${isDark ? c.subDark : c.subLight}`}>{c.desc}</span>
+                    </div>
+                    <div className="flex items-baseline gap-1">
+                      <b className={`text-2xl font-black font-sans tabular-nums ${isDark ? c.numDark : c.numLight}`}>
+                        {fa(counts[c.key] ?? 0)}
+                      </b>
+                      <span className={`text-xs ${isDark ? c.subDark : c.subLight}`}>واحد</span>
+                    </div>
+                  </button>
+                )
+              })}
             </div>
           </div>
 
           {statusFilter && (
-            <div className="pt-3 mt-3 border-t border-white/[0.06] flex items-center justify-between text-xs">
-              <span className="text-slate-400">فیلتر جدول فعال است</span>
+            <div className={`pt-3 mt-3 border-t flex items-center justify-between text-xs ${cardBorder}`}>
+              <span className={isDark ? 'text-slate-400' : 'text-slate-600'}>فیلتر وضعیت جدول فعال است</span>
               <button
                 type="button"
                 onClick={() => setStatusFilter(null)}
-                className="text-xs font-bold text-rose-400 hover:text-rose-300 cursor-pointer"
+                className="text-xs font-bold text-rose-500 hover:text-rose-400 cursor-pointer"
               >
                 نمایش همه واحدها
               </button>
@@ -853,133 +1032,197 @@ export default function TargetPage({ core, onUnavailable, selectedMonth, onMonth
       </div>
 
       {/* ── 4. Main Target Ledger Table ── */}
-      <div className={`rounded-[24px] sm:rounded-[28px] p-5 sm:p-7 overflow-hidden transition-colors border ${
-        isDark
-          ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
-          : 'bg-white border-slate-200/90 text-slate-900 shadow-[0_4px_24px_rgba(15,23,42,0.05)]'
-      }`}>
-        {/* Table Header & Search */}
+      <div
+        className={`rounded-[24px] sm:rounded-[28px] p-5 sm:p-7 overflow-hidden transition-colors border ${
+          isDark
+            ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
+            : 'bg-white border-slate-200/90 text-slate-900 shadow-[0_4px_24px_rgba(15,23,42,0.05)]'
+        }`}
+      >
         <div className="flex items-center justify-between mb-4 flex-wrap gap-3">
           <div>
             <h3 className={`text-base font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
-              جدول تحقق تارگت به تفکیک {BY.find(([k]) => k === by)?.[1]}
+              جدول تحقق تارگت به تفکیک {currentByLabel}
             </h3>
             <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-              خط عمودی سفید داخل نوار پیشرفت، سهم مورد انتظار تا امروز را نشان می‌دهد
+              خط عمودی داخل نوار پیشرفت، سهم مورد انتظار تا امروز را نشان می‌دهد
+              {canDrill ? ' · برای ریز شدن در هر ردیف کلیک کنید' : ''}
             </p>
           </div>
 
           <div className="flex items-center gap-3">
-            {/* Search Input */}
-            <div className={`relative flex items-center rounded-xl border ${
-              isDark ? 'bg-white/[0.04] border-white/[0.08]' : 'bg-slate-50 border-slate-200'
-            }`}>
+            <div
+              className={`relative flex items-center rounded-xl border ${
+                isDark ? 'bg-white/[0.04] border-white/[0.08]' : 'bg-slate-50 border-slate-200'
+              }`}
+            >
               <Search size={14} className="mr-3 text-slate-400" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={`جستجو در ${BY.find(([k]) => k === by)?.[1]}‌ها…`}
+                placeholder={`جستجو در ${currentByLabel}‌ها…`}
                 className="bg-transparent px-2.5 py-1.5 text-xs outline-none w-36 sm:w-48 text-right font-medium"
               />
             </div>
 
-            <span className={`px-3 py-1 rounded-full text-xs font-bold border ${
-              isDark
-                ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400'
-                : 'bg-emerald-50 border-emerald-200 text-emerald-800'
-            }`}>
+            <span
+              className={`px-3 py-1 rounded-full text-xs font-bold border ${
+                isDark
+                  ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400'
+                  : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+              }`}
+            >
               {fa(filteredRows.length)} مورد
             </span>
           </div>
         </div>
 
-        {/* Table Content */}
         <div className="w-full overflow-x-auto exec-hover-scrollbar">
           <table className="w-full text-right text-xs">
             <thead>
-              <tr className={`border-b ${isDark ? 'border-white/[0.08] text-slate-400' : 'border-slate-200 text-slate-500'}`}>
-                <th className="py-3 px-3 font-bold">{BY.find(([k]) => k === by)?.[1]}</th>
-                <th className="py-3 px-3 font-bold">هدف ماه (م. ریال)</th>
-                <th className="py-3 px-3 font-bold">تحقق تا امروز (م. ریال)</th>
-                <th className="py-3 px-3 font-bold">درصد تحقق</th>
-                <th className="py-3 px-3 font-bold">اختلاف تا امروز</th>
-                <th className="py-3 px-3 font-bold">لازم در هر روز باقی‌مانده</th>
-                <th className="py-3 px-3 font-bold">پیش‌بینی پایان ماه</th>
+              <tr className={`border-b ${isDark ? 'border-white/[0.08] text-slate-400' : 'border-slate-200 text-slate-600'}`}>
+                <th className="py-3 px-3 font-bold">{currentByLabel}</th>
+                {[
+                  ['target_rial', 'هدف ماه (میلیارد ریال)'],
+                  ['actual_rial', 'تحقق تا امروز (میلیارد ریال)'],
+                  ['achieved_pct', 'درصد تحقق'],
+                  ['gap_rial', 'اختلاف تا امروز'],
+                  ['needed_per_day_rial', 'لازم در هر روز باقی‌مانده'],
+                  ['projected_pct', 'پیش‌بینی پایان ماه'],
+                ].map(([colKey, colLabel]) => (
+                  <th key={colKey} className="py-3 px-3 font-bold">
+                    <button
+                      type="button"
+                      onClick={() => toggleSort(colKey)}
+                      className="inline-flex items-center gap-1 cursor-pointer hover:text-emerald-500 transition-colors"
+                    >
+                      <span>{colLabel}</span>
+                      <ArrowUpDown
+                        size={11}
+                        className={sortBy.key === colKey ? 'text-emerald-500' : 'opacity-40'}
+                      />
+                    </button>
+                  </th>
+                ))}
                 <th className="py-3 px-3 font-bold">وضعیت</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/[0.04]">
-              {filteredRows.map((x, idx) => {
-                const gap = x.gap_rial
-                const isPositiveGap = gap >= 0
+            <tbody className={`divide-y ${isDark ? 'divide-white/[0.04]' : 'divide-slate-100'}`}>
+              {filteredRows.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="py-10 text-center">
+                    <p className={`text-xs mb-3 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                      موردی مطابق با فیلتر یا جستجوی فعلی یافت نشد.
+                    </p>
+                    {(statusFilter || searchQuery) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setStatusFilter(null)
+                          setSearchQuery('')
+                        }}
+                        className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer"
+                      >
+                        نمایش همه ردیف‌ها
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ) : (
+                filteredRows.map((x, idx) => {
+                  const gap = x.gap_rial
+                  const isPositiveGap = gap >= 0
+                  const rowClickable = canDrill && !x.synthetic
 
-                return (
-                  <tr
-                    key={x.label || idx}
-                    className={`transition-colors ${
-                      isDark ? 'hover:bg-white/[0.03]' : 'hover:bg-slate-50'
-                    }`}
-                  >
-                    <td className="py-3 px-3 font-bold">
-                      {x.label}
-                    </td>
-                    <td className="py-3 px-3 font-sans font-medium tabular-nums text-slate-300">
-                      {bn(x.target_rial)}
-                    </td>
-                    <td className="py-3 px-3 font-sans font-bold tabular-nums text-emerald-400">
-                      {bn(x.actual_rial)}
-                    </td>
-                    <td className="py-3 px-3 font-sans tabular-nums">
-                      <TargetProgressBar value={x.achieved_pct} expected={exp} isDark={isDark} />
-                    </td>
-                    <td className="py-3 px-3 font-sans tabular-nums" dir="ltr">
-                      {x.synthetic && !x.target_rial ? (
-                        <span className="text-slate-500">—</span>
-                      ) : (
-                        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold ${
-                          isPositiveGap
-                            ? isDark
-                              ? 'bg-emerald-500/15 text-emerald-400'
-                              : 'bg-emerald-50 text-emerald-800'
-                            : isDark
-                            ? 'bg-rose-500/15 text-rose-400'
-                            : 'bg-rose-50 text-rose-800'
-                        }`}>
-                          {isPositiveGap ? '+' : ''}{bn(gap)}
+                  return (
+                    <tr
+                      key={x.key || x.label || idx}
+                      onClick={rowClickable ? () => handleDrillDown(x) : undefined}
+                      className={`transition-colors ${rowClickable ? 'cursor-pointer' : ''} ${
+                        isDark ? 'hover:bg-white/[0.03]' : 'hover:bg-slate-50'
+                      }`}
+                    >
+                      <td className="py-3 px-3 font-bold">
+                        <div>{x.label}</div>
+                        {by === 'visitor' && (x.branch || x.supervisor) && (
+                          <div className={`text-[10px] font-normal mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                            {[x.branch, x.supervisor].filter(Boolean).join(' · ')}
+                          </div>
+                        )}
+                      </td>
+                      <td className={`py-3 px-3 font-sans font-medium tabular-nums ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
+                        {bn(x.target_rial)}
+                      </td>
+                      <td className={`py-3 px-3 font-sans font-bold tabular-nums ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>
+                        {bn(x.actual_rial)}
+                      </td>
+                      <td className="py-3 px-3 font-sans tabular-nums">
+                        <TargetProgressBar value={x.achieved_pct} expected={exp} isDark={isDark} />
+                      </td>
+                      <td className="py-3 px-3 font-sans tabular-nums" dir="ltr">
+                        {x.synthetic && !x.target_rial ? (
+                          <span className={isDark ? 'text-slate-500' : 'text-slate-400'}>—</span>
+                        ) : (
+                          <span
+                            className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                              isPositiveGap
+                                ? isDark
+                                  ? 'bg-emerald-500/15 text-emerald-400'
+                                  : 'bg-emerald-50 text-emerald-800'
+                                : isDark
+                                ? 'bg-rose-500/15 text-rose-400'
+                                : 'bg-rose-50 text-rose-800'
+                            }`}
+                          >
+                            {isPositiveGap ? '+' : ''}
+                            {bn(gap)}
+                          </span>
+                        )}
+                      </td>
+                      <td className={`py-3 px-3 font-sans font-medium tabular-nums ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+                        {bn(x.needed_per_day_rial)}
+                      </td>
+                      <td className="py-3 px-3 font-sans font-bold tabular-nums">
+                        <span
+                          className={
+                            x.projected_pct >= 1
+                              ? isDark
+                                ? 'text-emerald-400'
+                                : 'text-emerald-700'
+                              : isDark
+                              ? 'text-slate-300'
+                              : 'text-slate-700'
+                          }
+                        >
+                          {pct(x.projected_pct)}
                         </span>
-                      )}
-                    </td>
-                    <td className="py-3 px-3 font-sans font-medium tabular-nums text-slate-400">
-                      {bn(x.needed_per_day_rial)}
-                    </td>
-                    <td className="py-3 px-3 font-sans font-bold tabular-nums">
-                      <span className={x.projected_pct >= 1 ? 'text-emerald-400' : 'text-slate-300'}>
-                        {pct(x.projected_pct)}
-                      </span>
-                    </td>
-                    <td className="py-3 px-3">
-                      <StatusBadge status={x.status} isDark={isDark} />
-                    </td>
-                  </tr>
-                )
-              })}
+                      </td>
+                      <td className="py-3 px-3">
+                        <StatusBadge status={x.status} isDark={isDark} />
+                      </td>
+                    </tr>
+                  )
+                })
+              )}
             </tbody>
           </table>
         </div>
       </div>
 
-      {/* ── 5. Data Governance & Quality Control ── */}
-      <div className={`rounded-[24px] sm:rounded-[28px] p-5 sm:p-7 transition-colors border ${
-        isDark
-          ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
-          : 'bg-white border-slate-200/90 text-slate-900 shadow-[0_4px_24px_rgba(15,23,42,0.05)]'
-      }`}>
-        <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
+      {/* ── 5. Compact Data Governance & Quality Control ── */}
+      <div
+        className={`rounded-[24px] sm:rounded-[28px] p-4 sm:p-6 transition-colors border ${
+          isDark
+            ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
+            : 'bg-white border-slate-200/90 text-slate-900 shadow-[0_4px_24px_rgba(15,23,42,0.05)]'
+        }`}
+      >
+        <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
           <div className="flex items-center gap-2">
-            <ShieldCheck size={18} className="text-teal-400" />
+            <ShieldCheck size={18} className={isDark ? 'text-teal-400' : 'text-teal-600'} />
             <div>
-              <h3 className={`text-base font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
+              <h3 className={`text-sm sm:text-base font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
                 کنترل کیفیت و حاکمیت داده تارگت
               </h3>
               <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
@@ -987,17 +1230,17 @@ export default function TargetPage({ core, onUnavailable, selectedMonth, onMonth
               </p>
             </div>
           </div>
-          <span className={`px-3 py-1 rounded-full text-xs font-bold ${
-            isDark ? 'bg-teal-500/10 text-teal-400 border border-teal-500/20' : 'bg-teal-50 text-teal-800'
-          }`}>
-            سلامت فایل داده
+          <span
+            className={`px-3 py-1 rounded-full text-xs font-bold ${
+              isDark ? 'bg-teal-500/10 text-teal-400 border border-teal-500/20' : 'bg-teal-50 text-teal-800'
+            }`}
+          >
+            سلامت فایل کل ماه
           </span>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1">
-          <div className={`p-4 rounded-2xl border ${
-            isDark ? 'bg-white/[0.03] border-white/[0.06]' : 'bg-slate-50 border-slate-200'
-          }`}>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
+          <div className={`p-3.5 rounded-2xl border ${isDark ? 'bg-white/[0.03] border-white/[0.06]' : 'bg-slate-50 border-slate-200'}`}>
             <span className={`text-xs block mb-1 font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
               ویزیتورهای فایل تارگت
             </span>
@@ -1005,13 +1248,11 @@ export default function TargetPage({ core, onUnavailable, selectedMonth, onMonth
               {fa(q.visitors_in_target)} نفر
             </b>
             <span className={`text-[11px] mt-1 block ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-              بدون کد سیستمی: {fa(q.visitors_without_code)} نفر ({billions1(q.target_rial_without_code)} م. ریال)
+              بدون کد سیستمی: {fa(q.visitors_without_code)} نفر ({billions1(q.target_rial_without_code)} میلیارد ریال)
             </span>
           </div>
 
-          <div className={`p-4 rounded-2xl border ${
-            isDark ? 'bg-white/[0.03] border-white/[0.06]' : 'bg-slate-50 border-slate-200'
-          }`}>
+          <div className={`p-3.5 rounded-2xl border ${isDark ? 'bg-white/[0.03] border-white/[0.06]' : 'bg-slate-50 border-slate-200'}`}>
             <span className={`text-xs block mb-1 font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
               فروش خارج از دسته‌های تارگتی
             </span>
@@ -1023,9 +1264,7 @@ export default function TargetPage({ core, onUnavailable, selectedMonth, onMonth
             </span>
           </div>
 
-          <div className={`p-4 rounded-2xl border ${
-            isDark ? 'bg-white/[0.03] border-white/[0.06]' : 'bg-slate-50 border-slate-200'
-          }`}>
+          <div className={`p-3.5 rounded-2xl border ${isDark ? 'bg-white/[0.03] border-white/[0.06]' : 'bg-slate-50 border-slate-200'}`}>
             <span className={`text-xs block mb-1 font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
               دسته‌های کالایی تحت بودجه
             </span>

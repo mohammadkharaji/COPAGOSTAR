@@ -183,3 +183,41 @@ def test_coverage_column_is_loaded_when_present(client, tmp_path):
         assert con.execute("SELECT target_coverage FROM fact_target WHERE month='140509'").fetchone() == (25.0,)
     finally:
         con.close()
+
+
+def test_summary_exposes_targeted_actual_and_daily_run_rate(client):
+    j = get(client)
+    s = j["summary"]
+    # actual_rial = 1720 (includes 70 outside target categories); targeted_actual_rial = 1650
+    assert s["targeted_actual_rial"] == 1650
+    assert s["targeted_achieved_pct"] == pytest.approx(1650 / 4000)
+    assert s["actual_per_day_rial"] == pytest.approx(1720 / j["elapsed_working_days"])
+
+
+def test_invalid_jalali_month_rejected_in_api_and_ingest(client, tmp_path):
+    assert client.get("/api/target", params={"month": "140513"}).status_code == 400
+    assert client.get("/api/target", params={"month": "140500"}).status_code == 400
+    bad = tmp_path / "raw" / "target_kg_140513.tsv"
+    bad.write_text(target_tsv(trow("شعبه تهران", "دسته A", 100, "11", "علی رضایی", month="140513")), encoding="utf-8")
+    from app import ingest
+    with pytest.raises(ValueError, match="invalid Jalali month"):
+        ingest.ingest_all()
+
+
+def test_office_rbac_scope_does_not_crash_on_fact_target(client, monkeypatch):
+    from app import rbac
+    p = rbac.Principal(
+        user="off",
+        role="office",
+        is_admin=False,
+        pages=("target", "overview"),
+        cores=("kg",),
+        scope_mode="office",
+        offices=("شعبه تهران|خواربار",),
+    )
+    monkeypatch.setattr(rbac, "require", lambda: p)
+    j = get(client)
+    assert j["summary"]["target_rial"] == 3400
+    # In test_api.make_row, account_class defaults to '' so office='خواربار' matches 0 sales rows, without crashing!
+    assert j["summary"]["actual_rial"] == 0
+

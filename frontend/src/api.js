@@ -14,11 +14,11 @@ const reject = async (res) => {
  * @param {Record<string, string | number | boolean | Array<string | number> | null | undefined>} [params]
  * @returns {Promise<T>}
  */
-export async function get(path, params = {}) {
+export async function get(path, params = {}, signal) {
   // array values become repeated query parameters (?visitor=a&visitor=b)
   const pairs = Object.entries(params).filter(([, v]) => v !== '' && v != null).flatMap(([k, v]) => (Array.isArray(v) ? v.map((x) => [k, x]) : [[k, v]]))
   const qs = new URLSearchParams(pairs).toString()
-  const res = await fetch(`/api${path}${qs ? `?${qs}` : ''}`)
+  const res = await fetch(`/api${path}${qs ? `?${qs}` : ''}`, signal ? { signal } : undefined)
   if (!res.ok) await reject(res)
   return res.json()
 }
@@ -64,16 +64,19 @@ export const logout = () => fetch('/api/auth/logout', { method: 'POST' }).catch(
  * @returns {{ data: T | null, error: Error | null, loading: boolean }}
  */
 export function useApi(path, params, enabled = true) {
-  const [state, setState] = useState({ data: null, error: null, loading: true })
+  const [state, setState] = useState({ data: null, error: null, errorStatus: null, loading: true })
   const key = path + JSON.stringify(params)
   useEffect(() => {
     if (!enabled) return undefined
-    let live = true
+    const controller = new AbortController()
     setState((s) => ({ ...s, loading: true }))
-    get(path, params)
-      .then((data) => live && setState({ data, error: null, loading: false }))
-      .catch((e) => live && setState({ data: null, error: e.message, loading: false }))
-    return () => { live = false }
+    get(path, params, controller.signal)
+      .then((data) => !controller.signal.aborted && setState({ data, error: null, errorStatus: null, loading: false }))
+      .catch((e) => {
+        if (controller.signal.aborted || e?.name === 'AbortError') return
+        setState((s) => ({ data: s.data, error: e.message, errorStatus: e.status ?? null, loading: false }))
+      })
+    return () => controller.abort()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, enabled])
   return state

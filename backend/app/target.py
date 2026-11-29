@@ -15,7 +15,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from . import rbac, target_sales
 from .config import CORES, DB_PATH, HOLIDAYS
 from .db import connect
-from .jalali import days_in_jalali_month, format_jdate, jalali_to_gregorian, jalali_weekday
+from .jalali import days_in_jalali_month, format_jdate, is_working_day
 
 router = APIRouter(prefix="/api/target")
 
@@ -38,7 +38,19 @@ def _table_exists(con, name: str) -> bool:
 
 
 def _is_working(jy: int, jm: int, d: int) -> bool:
-    return jalali_weekday(jalali_to_gregorian(jy, jm, d)) != 6 and format_jdate(jy, jm, d) not in HOLIDAYS
+    return is_working_day(jy, jm, d, HOLIDAYS)
+
+
+def _target_scope_clause(alias: str = "") -> tuple[str, list]:
+    """Scope clause for fact_target (which has branch & supervisor, but no account_class)."""
+    p = rbac.require()
+    if p.scope_mode == "office":
+        prefix = f"{alias}." if alias else ""
+        branches = sorted({o.split("|", 1)[0] for o in p.offices if "|" in o})
+        if branches:
+            return f" AND {prefix}branch IN ({','.join('?' * len(branches))})", branches
+        return " AND 1=0", []
+    return rbac.scope_clause(alias)
 
 
 def _status(achieved: float, expected: float) -> str | None:
@@ -63,13 +75,14 @@ def target_report(request: Request, core: str = "kg", month: str | None = Query(
 
 
 def build_report(core: str, month: str | None = None, by: str = "branch",
-                 filters: dict[str, set[str]] | None = None):
+                 filters: dict[str, set[str]] | None = None,
+                 include_customers: bool = False):
     """Single source of truth for target-page and widget metrics, selection and RBAC."""
     if core not in CORES:
         raise HTTPException(400, "هسته فروش نامعتبر است")
     if by not in BY:
         raise HTTPException(400, "بعد گزارش نامعتبر است")
-    if month is not None and not re.fullmatch(r"\d{6}", month):
+    if month is not None and (not re.fullmatch(r"\d{6}", month) or not 1 <= int(month[4:]) <= 12):
         raise HTTPException(400, "ماه باید به شکل 140507 باشد")
     rbac.check_core(core)
     if core not in TARGET_CORES:
@@ -82,7 +95,7 @@ def build_report(core: str, month: str | None = None, by: str = "branch",
     try:
         if not _table_exists(con, "fact_target"):
             return {"available": False, "core": core, "months": [], "reason": "هنوز هیچ تارگتی بارگذاری نشده است."}
-        t_scope, t_sargs = rbac.scope_clause("t")
+        t_scope, t_sargs = _target_scope_clause("t")
         months = [{"month": m, "rows": n, "target_rial": s, "loaded_at": at} for m, n, s, at in con.execute(
             f"""SELECT t.month, COUNT(*), SUM(t.target_rial), MAX(m.loaded_at) FROM fact_target t
                LEFT JOIN ingest_manifest m ON m.file_name = t.chunk_id || '.tsv'
@@ -92,20 +105,29 @@ def build_report(core: str, month: str | None = None, by: str = "branch",
         ym = month or months[0]["month"]
         if ym not in {m["month"] for m in months}:
             raise HTTPException(404, "تارگت این ماه بارگذاری نشده است")
-        b_scope, b_sargs = rbac.scope_clause()
+        if not 1 <= int(ym[4:]) <= 12:
+            raise HTTPException(400, "ماه تارگت نامعتبر است")
+        b_scope, b_sargs = _target_scope_clause()
         trows = [T(*r) for r in con.execute(
             f"""SELECT branch, line, target_category, product_group, visitor_code, visitor_name, supervisor, manager, target_rial
                FROM fact_target WHERE core=? AND month=?{b_scope}""", [name, ym, *b_sargs]).fetchall()]
-        by_name = target_sales.visitor_codes_by_name(con, name)
         s_scope, s_sargs = rbac.scope_clause("s")
-        sales = target_sales.month_sales(con, name, ym, s_scope, s_sargs, include_customer=True)
-        last = con.execute(f"SELECT MAX(jdate_key) FROM fact_sales WHERE core=?{b_scope}", [name, *b_sargs]).fetchone()[0]
+        plain_s_scope, plain_s_args = rbac.scope_clause()
+        by_name = target_sales.visitor_codes_by_name(con, name, plain_s_scope, plain_s_args)
+        sales = target_sales.month_sales(con, name, ym, s_scope, s_sargs, include_customer=include_customers)
+        last = con.execute(
+            f"SELECT MAX(jdate_key) FROM fact_sales WHERE core=?{plain_s_scope}", [name, *plain_s_args]
+        ).fetchone()[0]
     finally:
         con.close()
 
     trows = [t._replace(code=target_sales.resolve_code(t.code, t.name, by_name)) for t in trows]
     cats = {t.category for t in trows}
-    manager_of = {(t.branch, t.line): t.manager for t in trows}
+    mgr_sets: dict[tuple[str, str], set[str]] = defaultdict(set)
+    for t in trows:
+        if t.manager:
+            mgr_sets[(t.branch, t.line)].add(t.manager)
+    manager_of = {k: next(iter(v)) for k, v in mgr_sets.items() if len(v) == 1}
     group_of = {t.category: t.group for t in trows}
     codes: dict[str, dict] = {}
     for t in trows:
@@ -113,7 +135,8 @@ def build_report(core: str, month: str | None = None, by: str = "branch",
             c = codes.setdefault(t.code, {"name": t.name, "supervisor": t.supervisor, "branch": t.branch, "rial": 0.0})
             c["rial"] += t.rial
     outside = sum(r[5] or 0 for r in sales if r[3] not in cats)
-    arows = [A(r[0], r[1], r[2], r[3] if r[3] in cats else NO_TARGET, r[4], r[5] or 0.0, r[6]) for r in sales]
+    arows = [A(r[0], r[1], r[2], r[3] if r[3] in cats else NO_TARGET, r[4], r[5] or 0.0, r[6] if include_customers else None)
+             for r in sales]
 
     def t_attrs(t):
         return {"branch": t.branch, "line": t.line, "manager": t.manager, "supervisor": t.supervisor,
@@ -127,19 +150,20 @@ def build_report(core: str, month: str | None = None, by: str = "branch",
     def keep(attrs, skip=None):
         return all(attrs[k] in v for k, v in filters.items() if k != skip)
 
+    t_with_attrs = [(t, t_attrs(t)) for t in trows]
     options = {}
     for k in FILTERS:
-        vals = {t_attrs(t)[k] for t in trows if keep(t_attrs(t), skip=k) and t_attrs(t)[k]}
+        vals = {at[k] for _, at in t_with_attrs if keep(at, skip=k) and at[k]}
         options[k] = ([{"value": c, "label": codes[c]["name"]} for c in sorted(vals, key=lambda c: codes[c]["name"])]
                       if k == "visitor" else sorted(vals))
-    tsel = [(t, t_attrs(t)) for t in trows]
-    tsel = [t for t, at in tsel if keep(at)]
+    tsel = [t for t, at in t_with_attrs if keep(at)]
     asel = [(a, at) for a, at in ((a, a_attrs(a)) for a in arows) if keep(at)]
 
     jy, jm = int(ym[:4]), int(ym[4:])
     month_days = days_in_jalali_month(jy, jm)
     last_ym, last_day = (last // 100, last % 100) if last else (0, 0)
-    as_of_day = last_day if int(ym) == last_ym else month_days if int(ym) < last_ym else 0
+    raw_as_of = last_day if int(ym) == last_ym else month_days if int(ym) < last_ym else 0
+    as_of_day = max(0, min(raw_as_of, month_days))
     elapsed_to = [0] * (month_days + 1)
     for d in range(1, month_days + 1):
         elapsed_to[d] = elapsed_to[d - 1] + _is_working(jy, jm, d)
@@ -173,6 +197,7 @@ def build_report(core: str, month: str | None = None, by: str = "branch",
         return {
             "target_rial": target, "actual_rial": actual, "achieved_pct": actual / target if target else None,
             "expected_rial": expected, "gap_rial": actual - expected,
+            "actual_per_day_rial": (actual / elapsed) if elapsed else None,
             "needed_per_day_rial": (max(target - actual, 0) / remaining) if remaining > 0 and target else None,
             "projected_rial": actual / elapsed * working if elapsed else None,
             "projected_pct": (actual / elapsed * working / target) if elapsed and target else None,
@@ -191,6 +216,12 @@ def build_report(core: str, month: str | None = None, by: str = "branch",
 
     total_target = sum(t.rial for t in tsel)
     total_actual = sum(a.amount for a, _ in asel)
+    targeted_actual = sum(a.amount for a, _ in asel if a.category != NO_TARGET)
+    summary = {
+        **metrics(total_target, total_actual),
+        "targeted_actual_rial": targeted_actual,
+        "targeted_achieved_pct": (targeted_actual / total_target) if total_target else None,
+    }
     by_day: dict[int, float] = defaultdict(float)
     for a, _ in asel:
         if a.day:
@@ -212,8 +243,8 @@ def build_report(core: str, month: str | None = None, by: str = "branch",
         "available": True, "core": core, "month": ym, "jalali_month": f"{jy}/{jm:02d}", "by": by, "months": months,
         "as_of": format_jdate(jy, jm, as_of_day) if as_of_day else None, "month_days": month_days,
         "working_days": working, "elapsed_working_days": elapsed, "remaining_working_days": remaining, "expected_pct": exp_pct,
-        "summary": metrics(total_target, total_actual), "status_counts": dict(counts), "rows": rows, "daily": daily,
-        "active_customers_count": len({a.customer for a, _ in asel if a.customer is not None}),
+        "summary": summary, "status_counts": dict(counts), "rows": rows, "daily": daily,
+        "active_customers_count": len({a.customer for a, _ in asel if a.customer is not None}) if include_customers else None,
         "options": options, "filters": {k: sorted(v) for k, v in filters.items()},
         "quality": {
             "visitors_in_target": len({t.name for t in trows}), "visitors_without_code": len(no_code),

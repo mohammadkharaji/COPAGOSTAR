@@ -198,7 +198,7 @@ def _pulse(request: Request | None = None, core: str | None = None, month: str |
     from . import target
     selected_core = core or next((c for c in target.TARGET_CORES if c in p.cores), next(iter(p.cores), "kg"))
     flt = target._filters(request) if request else {}
-    report = target.build_report(selected_core, month, filters=flt)
+    report = target.build_report(selected_core, month, filters=flt, include_customers=True)
     if not report.get("available"):
         return {**report, "role_view": "executive"}
     summary = report["summary"]

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 def month_sales(con, core_name: str, ym: str, scope: str = "", scope_args: list | None = None,
                 include_customer: bool = False) -> list[tuple]:
-    """(branch, group_name, visitor_code, target_category, day, rial) rows of one month.
+    """(branch, group_name, visitor_code, target_category, day, rial[, customer_code]) rows of one month.
 
     `scope` must be a fragment produced by `rbac.scope_clause`, never user input."""
     return con.execute(
@@ -29,11 +29,12 @@ def month_sales(con, core_name: str, ym: str, scope: str = "", scope_args: list 
             GROUP BY 1, 2, 3, 4, 5{', 7' if include_customer else ''}""", [core_name, ym, *(scope_args or [])]).fetchall()
 
 
-def visitor_codes_by_name(con, core_name: str) -> dict[str, tuple[str, int]]:
+def visitor_codes_by_name(con, core_name: str, scope: str = "", scope_args: list | None = None) -> dict[str, tuple[str, int]]:
     """visitor name -> (any one of its codes, how many distinct codes it has)."""
     return {n: (c, k) for n, c, k in con.execute(
-        """SELECT visitor, ANY_VALUE(visitor_code), COUNT(DISTINCT visitor_code) FROM fact_sales
-           WHERE core=? AND visitor IS NOT NULL AND visitor_code IS NOT NULL GROUP BY 1""", [core_name]).fetchall()}
+        f"""SELECT visitor, ANY_VALUE(visitor_code), COUNT(DISTINCT visitor_code) FROM fact_sales
+           WHERE core=? AND visitor IS NOT NULL AND visitor_code IS NOT NULL{scope} GROUP BY 1""",
+        [core_name, *(scope_args or [])]).fetchall()}
 
 
 def resolve_code(code: str | None, name: str, by_name: dict) -> str | None:

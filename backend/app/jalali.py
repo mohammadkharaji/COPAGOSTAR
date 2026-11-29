@@ -40,5 +40,10 @@ def parse_jdate(text):
 def format_jdate(y,m,d): return f'{y:04d}/{m:02d}/{d:02d}'
 def jalali_weekday(g): return (g.weekday()+2)%7
 
+
+def is_working_day(y: int, m: int, d: int, holidays=()) -> bool:
+    return jalali_weekday(jalali_to_gregorian(y, m, d)) != 6 and format_jdate(y, m, d) not in holidays
+
+
 JALALI_MONTHS = ("فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند")
 JALALI_WEEKDAYS = ("شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه")

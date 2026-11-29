@@ -285,6 +285,8 @@ def ingest_target(con, path: Path) -> dict:
     if not m or m.group(1) not in CORES:
         raise ValueError(f"{path.name}: unexpected target file name (expected target_<core>_<YYYYMM>.tsv)")
     core, ym = CORES[m.group(1)], m.group(2)
+    if not 1 <= int(ym[4:]) <= 12:
+        raise ValueError(f"{path.name}: invalid Jalali month {ym!r}")
     sha = _sha256(path)
     prev = con.execute("SELECT sha256 FROM ingest_manifest WHERE file_name=?", [path.name]).fetchone()
     if prev and prev[0] == sha:
