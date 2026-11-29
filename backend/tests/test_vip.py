@@ -99,6 +99,5 @@ def test_vip_rbac_prefix_and_trade_scope(vip_env):
 def test_vip_template_and_upload_roundtrip(vip_env):
     assert rbac.access_for("GET", "/api/admin/vip/template") == ("admin", ())
     assert rbac.access_for("POST", "/api/admin/vip/upload") == ("admin", ())
-    xlsx_bytes = vip.build_vip_template_xlsx()
-    count = vip.load_vip_from_bytes(xlsx_bytes)
-    assert count == 2
+    assert vip.load_vip_from_bytes(vip.build_vip_template_xlsx(include_current=True)) == 3
+    assert vip.load_vip_from_bytes(vip.build_vip_template_xlsx(include_current=False)) == 2

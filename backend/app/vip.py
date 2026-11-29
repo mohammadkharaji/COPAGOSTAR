@@ -9,10 +9,8 @@ from __future__ import annotations
 import io
 import os
 import time
-import zipfile
 from datetime import datetime
 from pathlib import Path
-from xml.sax.saxutils import escape
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 
@@ -20,6 +18,7 @@ from . import config, rbac
 from .config import DEFAULT_CORE
 from .db import connect
 from .query_helpers import _CACHE_LOCK, _READ_CACHE, _con, _core, _range, cache_get, cache_key, cache_set
+from .xlsx import build_xlsx
 
 router = APIRouter(prefix="/api/vip", tags=["vip"])
 admin_router = APIRouter(prefix="/api/admin/vip", tags=["vip-admin"])
@@ -136,70 +135,44 @@ def load_vip_excel(excel_path: Path, db_path: Path | None = None) -> int:
     return load_vip_from_bytes(excel_path.read_bytes(), db_path=db_path)
 
 
-def build_vip_template_xlsx() -> bytes:
-    """Build a minimal valid .xlsx template with the 6 required VIP columns and 2 sample rows."""
+def build_vip_template_xlsx(include_current: bool = True) -> bytes:
+    """Build a styled RTL .xlsx template (and current VIP roster if loaded) using app.xlsx.build_xlsx."""
     headers = ["VIP/VIP+", "شعبه", "نام فروشگاه", "کد مشتری", "سرپرست ترید", "سرپرست فروش"]
-    sample_rows = [
-        headers,
-        ["VIP+", "تهران", "فروشگاه نمونه ۱", "2141263943", "حمید نوری", "رضا زندی"],
-        ["VIP", "اصفهان", "فروشگاه نمونه ۲", "425979", "پیمان حیدرزاده", "احمدرضا سبحانی"],
+    rows: list[list] = []
+    if include_current and config.DB_PATH.exists():
+        try:
+            with _con() as con:
+                if _has_vip_table(con):
+                    rows = [
+                        list(r)
+                        for r in con.execute(
+                            "SELECT vip_tier, branch, customer_name, customer_code, trade_supervisor, sales_supervisor "
+                            "FROM dim_vip_customer ORDER BY vip_tier DESC, branch, customer_name"
+                        ).fetchall()
+                    ]
+        except Exception:
+            rows = []
+
+    if not rows:
+        rows = [
+            ["VIP+", "تهران", "فروشگاه نمونه ۱", "2141263943", "حمید نوری", "رضا زندی"],
+            ["VIP", "اصفهان", "فروشگاه نمونه ۲", "425979", "پیمان حیدرزاده", "احمدرضا سبحانی"],
+        ]
+
+    guide_headers = ["نام ستون", "الزامی", "توضیح و مقادیر مجاز", "مثال"]
+    guide_rows = [
+        ["VIP/VIP+", "بله", "سطح مشتری در باشگاه VIP: فقط VIP یا VIP+", "VIP+"],
+        ["شعبه", "بله", "نام شعبه توزیع (مطابق نام شعب سیستم)", "تهران"],
+        ["نام فروشگاه", "بله", "نام کامل فروشگاه یا مشتری", "فروشگاه نمونه ۱"],
+        ["کد مشتری", "بله", "کد یکتای مشتری در سیستم (بدون تکرار)", "2141263943"],
+        ["سرپرست ترید", "بله", "نام سرپرست ترید (فقط برای منوی VIP و فیلتر دسترسی)", "حمید نوری"],
+        ["سرپرست فروش", "بله", "نام سرپرست فروش شعبه", "رضا زندی"],
     ]
 
-    def _col_ref(idx: int) -> str:
-        return chr(ord("A") + idx)
-
-    row_xml = []
-    for r_i, row in enumerate(sample_rows, start=1):
-        cells = []
-        for c_i, val in enumerate(row):
-            ref = f"{_col_ref(c_i)}{r_i}"
-            cells.append(f'<c r="{ref}" t="inlineStr"><is><t>{escape(str(val))}</t></is></c>')
-        row_xml.append(f'<row r="{r_i}">{"".join(cells)}</row>')
-
-    sheet_xml = (
-        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-        '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-        '<sheetViews><sheetView rightToLeft="1" workbookViewId="0"/></sheetViews>'
-        f'<sheetData>{"".join(row_xml)}</sheetData>'
-        '</worksheet>'
-    )
-    workbook_xml = (
-        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-        '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
-        'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
-        '<sheets><sheet name="data" sheetId="1" r:id="rId1"/></sheets>'
-        '</workbook>'
-    )
-    wb_rels = (
-        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
-        '</Relationships>'
-    )
-    root_rels = (
-        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>'
-        '</Relationships>'
-    )
-    content_types = (
-        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-        '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
-        '<Default Extension="rels" ContentType="application/vnd.openxmlformats-officedocument.relationships+xml"/>'
-        '<Default Extension="xml" ContentType="application/xml"/>'
-        '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
-        '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
-        '</Types>'
-    )
-
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-        zf.writestr("[Content_Types].xml", content_types)
-        zf.writestr("_rels/.rels", root_rels)
-        zf.writestr("xl/workbook.xml", workbook_xml)
-        zf.writestr("xl/_rels/workbook.xml.rels", wb_rels)
-        zf.writestr("xl/worksheets/sheet1.xml", sheet_xml)
-    return buf.getvalue()
+    return build_xlsx([
+        ("data", headers, rows, [14, 16, 44, 18, 22, 24]),
+        ("راهنما", guide_headers, guide_rows, [18, 10, 52, 22]),
+    ])
 
 
 def _has_vip_table(con) -> bool:
