@@ -268,11 +268,12 @@
 2. **بیلد پروژه فرانت‌اند:**
    * اجرای بیلد بدون خطا:
      `npm --prefix D:\sr\frontend run build`
-3. **انتقال به سرور عملیاتی (`178.252.136.184:2222`):**
-   * انتقال کدهای بک‌اند:
-     `scp -i ~/.ssh/sr_deploy -P 2222 -r D:\sr\backend\app\* root@178.252.136.184:/opt/sr/backend/app/`
-   * انتقال بیلد فرانت‌اند:
-     `scp -i ~/.ssh/sr_deploy -P 2222 -r D:\sr\frontend\dist\* root@178.252.136.184:/opt/sr/frontend/dist/`
+3. **انتقال ایمن به سرور عملیاتی (`178.252.136.184:2222` بدون بازنویسی کار ایجنت‌های دیگر):**
+   * پیش از انتقال، فایل‌های اخیر سرور (`ssh -o ConnectTimeout=8 -o BatchMode=yes -i ~/.ssh/sr_deploy -p 2222 root@178.252.136.184 "ls -lt /opt/sr/backend/app/ | head"`) و `git worktree list` را بررسی کنید.
+   * انتقال کدهای بک‌اند (فقط فایل‌های تغییریافته همان تسک؛ فایل‌های مشترک `api.py`/`rbac.py` در صورت تغییر همزمان ابتدا ادغام شوند):
+     `scp -o ConnectTimeout=8 -o BatchMode=yes -i ~/.ssh/sr_deploy -P 2222 <فایل‌های_تغییریافته> root@178.252.136.184:/opt/sr/backend/app/`
+   * انتقال بیلد فرانت‌اند (از بیلد یکپارچه شامل تغییرات همزمان روی سرور):
+     `scp -o ConnectTimeout=8 -o BatchMode=yes -i ~/.ssh/sr_deploy -P 2222 -r D:\sr\frontend\dist\* root@178.252.136.184:/opt/sr/frontend/dist/`
 4. **اعمال تغییرات و ری‌استارت سرویس:**
    * دستور سرور:
      `ssh -i ~/.ssh/sr_deploy -p 2222 root@178.252.136.184 "systemctl restart sr-api"`
