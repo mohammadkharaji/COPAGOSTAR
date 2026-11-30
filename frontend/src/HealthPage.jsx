@@ -1,9 +1,68 @@
 import { useState } from 'react'
-import { Server, RefreshCw, CheckCircle2, Layers, Users, Calendar, Activity, FileSpreadsheet, Download, Copy, Terminal, AlertTriangle, Check } from 'lucide-react'
+import { motion } from 'motion/react'
+import {
+  Activity,
+  AlertTriangle,
+  BarChart3,
+  Calendar,
+  Check,
+  CheckCircle2,
+  Copy,
+  Database,
+  Download,
+  FileSpreadsheet,
+  Layers,
+  LayoutGrid,
+  Package,
+  RefreshCw,
+  Server,
+  ShieldCheck,
+  Terminal,
+  Users,
+} from 'lucide-react'
 import { useAppearance } from './AppearanceContext'
 import { get } from './api'
-import { fa } from './format'
-import { AppleCard, AppleKpiCard, rial } from './ui'
+import { billions1, fa } from './format'
+import { AppleKpiCard, rial } from './ui'
+
+function HealthCard({ title, subtitle, badge, accent = 'emerald', children, className = '' }) {
+  const { isDark } = useAppearance()
+  const topLine = {
+    emerald: 'via-emerald-400/75',
+    sky: 'via-sky-400/75',
+    amber: 'via-amber-400/75',
+  }[accent] || 'via-emerald-400/75'
+  const badgeCls = {
+    emerald: isDark ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' : 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    sky: isDark ? 'bg-sky-500/15 text-sky-300 border-sky-500/30' : 'bg-sky-50 text-sky-700 border-sky-200',
+    amber: isDark ? 'bg-amber-500/15 text-amber-300 border-amber-500/30' : 'bg-amber-50 text-amber-700 border-amber-200',
+  }[accent]
+  return (
+    <section
+      className={`relative rounded-2xl sm:rounded-3xl border p-4 sm:p-6 w-full ${
+        isDark
+          ? 'bg-[#0A0F0D] border-white/[0.08] text-slate-100 shadow-[0_12px_36px_rgba(0,0,0,0.45)]'
+          : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
+      } ${className}`}
+    >
+      <div className={`absolute top-0 inset-x-6 h-[1.5px] bg-gradient-to-l from-transparent ${topLine} to-transparent pointer-events-none`} />
+      {(title || subtitle || badge) && (
+        <div className="flex items-center justify-between gap-3 flex-wrap mb-4">
+          <div>
+            {title && <h2 className={`text-sm sm:text-base font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{title}</h2>}
+            {subtitle && <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{subtitle}</p>}
+          </div>
+          {badge && (
+            <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold border ${badgeCls}`}>
+              {badge}
+            </span>
+          )}
+        </div>
+      )}
+      {children}
+    </section>
+  )
+}
 
 const faDate = (k) => (/^\d{8}$/.test(String(k)) ? `${String(k).slice(0, 4)}/${String(k).slice(4, 6)}/${String(k).slice(6)}` : k)
 const faDateTime = (iso) => (iso ? new Date(iso).toLocaleString('fa-IR') : '—')
@@ -23,8 +82,16 @@ const UPLOAD_CATEGORIES = [
   { id: 'targets', label: 'تارگت ماهانه' },
 ]
 
+const HEALTH_TABS = [
+  { id: 'all', label: 'نمای جامع', icon: LayoutGrid },
+  { id: 'bi', label: 'پایپ‌لاین BI و سوابق', icon: Server },
+  { id: 'uploads', label: 'فایل‌های دستی', icon: FileSpreadsheet },
+  { id: 'diag', label: 'عیب‌یابی و لاگ‌ها', icon: Terminal },
+]
+
 export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isAdmin }) {
   const { isDark } = useAppearance()
+  const [activeTab, setActiveTab] = useState('all')
   const [uploadCat, setUploadCat] = useState('all')
   const [diag, setDiag] = useState(null)
   const [diagLoading, setDiagLoading] = useState(false)
@@ -63,6 +130,7 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
     setCopied(true)
     setTimeout(() => setCopied(false), 2000)
   }
+
   const isReady = health?.status === 'ready'
   const biData = biSync?.data
   const isRunning = biData?.state === 'running' || biData?.state === 'staging'
@@ -82,195 +150,277 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
     ? manualUploads
     : manualUploads.filter((u) => u.category === uploadCat)
 
+  const showSection = (id) => activeTab === 'all' || activeTab === id
+
   return (
-    <div className="w-full max-w-[1600px] mx-auto space-y-5">
-      {/* Top Header Card */}
-      <div className={`rounded-2xl backdrop-blur-xl border p-4 sm:p-5 flex items-center justify-between flex-wrap gap-4 ${
-        isDark
-          ? 'bg-[#0B100E]/80 border-emerald-500/15 shadow-[0_8px_30px_rgba(0,0,0,0.45)]'
-          : 'bg-white/90 border-slate-200/80 shadow-xs'
-      }`}>
-        <div className="flex items-center gap-3 sm:gap-4">
-          <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-500 flex items-center justify-center text-white font-black text-xl shadow-sm shadow-emerald-900/30">
-            ✓
+    <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 space-y-5" dir="rtl">
+      {/* Executive Observatory Header Bento */}
+      <div
+        className={`relative overflow-hidden rounded-2xl sm:rounded-3xl backdrop-blur-2xl border p-4 sm:p-6 flex items-center justify-between flex-wrap gap-4 ${
+          isDark
+            ? 'bg-[#0A0F0D]/88 border-white/[0.08] text-slate-100 shadow-[0_16px_48px_rgba(0,0,0,0.55)]'
+            : 'bg-white/92 border-slate-200/80 text-slate-900 shadow-[0_8px_30px_rgb(0,0,0,0.04)]'
+        }`}
+      >
+        <div className="absolute top-0 inset-x-6 h-[2px] bg-gradient-to-l from-emerald-500/0 via-emerald-400/85 to-teal-400/60 pointer-events-none" />
+
+        <div className="flex items-center gap-3.5">
+          <div
+            className={`w-11 h-11 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center text-white shadow-md shrink-0 ${
+              isReady
+                ? 'bg-gradient-to-tr from-emerald-600 to-teal-400 shadow-emerald-500/25'
+                : 'bg-gradient-to-tr from-amber-500 to-orange-500 shadow-amber-500/25'
+            }`}
+          >
+            <ShieldCheck size={24} />
           </div>
           <div>
-            <div className="flex items-center gap-2">
-              <h1 className={`text-lg sm:text-xl font-extrabold tracking-tight ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>وضعیت سلامت و کیفیت داده‌ها</h1>
-              <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
-                isReady
-                  ? isDark ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/25' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                  : isDark ? 'bg-amber-500/15 text-amber-400 border border-amber-500/25' : 'bg-amber-50 text-amber-700 border border-amber-200'
-              }`}>
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <h1 className={`text-base sm:text-xl font-black tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                وضعیت سلامت و کیفیت داده‌ها
+              </h1>
+              <span
+                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
+                  isReady
+                    ? isDark
+                      ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                      : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : isDark
+                    ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                    : 'bg-amber-50 text-amber-700 border-amber-200'
+                }`}
+              >
+                <span className={`w-1.5 h-1.5 rounded-full ${isReady ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`} />
                 {isReady ? 'سامانه پایدار و آماده' : 'داده در حال بارگذاری یا ناقص'}
               </span>
             </div>
             <p className={`text-xs mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-              بررسی پیوستگی، صحت ردیف‌های فروش و مرجوعی، و سازگاری ساختار پایگاه داده
+              بررسی پیوستگی، صحت ردیف‌های فروش و مرجوعی، پایپ‌لاین BI و سازگاری ساختار پایگاه داده
             </p>
           </div>
         </div>
+
+        {/* Section Filter Tabs */}
+        <div
+          className={`flex items-center gap-1 p-1 rounded-2xl border flex-wrap ${
+            isDark ? 'bg-white/[0.04] border-white/[0.08]' : 'bg-slate-100/90 border-slate-200/80'
+          }`}
+        >
+          {HEALTH_TABS.filter((t) => isAdmin || (t.id !== 'uploads' && t.id !== 'diag')).map((tab) => {
+            const Icon = tab.icon
+            const active = activeTab === tab.id
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                  active
+                    ? 'bg-gradient-to-l from-emerald-600 to-teal-500 text-white shadow-sm shadow-emerald-500/25'
+                    : isDark
+                    ? 'text-slate-400 hover:text-slate-100 hover:bg-white/[0.04]'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-white/70'
+                }`}
+              >
+                <Icon size={13} />
+                <span>{tab.label}</span>
+              </button>
+            )
+          })}
+        </div>
       </div>
+
+      {/* KPI Cards Row (Always visible on All or BI tab) */}
+      {showSection('bi') && (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 w-full">
+          <AppleKpiCard
+            label="کل ردیف‌های تحلیلی"
+            value={quality ? fa(quality.rows) : '—'}
+            unit="سطر تراکنش معتبر"
+            icon={Layers}
+            tone="teal"
+          />
+          <AppleKpiCard
+            label="بدون کد مشتری"
+            value={quality ? fa(quality.null_customer_code) : '—'}
+            unit="تراکنش‌های بدون شناسه"
+            icon={Users}
+            tone={quality?.null_customer_code > 0 ? 'amber' : 'green'}
+          />
+          <AppleKpiCard
+            label="بدون تاریخ فاکتور"
+            value={quality ? fa(quality.null_invoice_date) : '—'}
+            unit="تراکنش‌های بدون زمان"
+            icon={Calendar}
+            tone={quality?.null_invoice_date > 0 ? 'amber' : 'green'}
+          />
+          <AppleKpiCard
+            label="منفی غیرمرجوعی"
+            value={quality ? fa(quality.negative_rows_non_return) : '—'}
+            unit="موارد نامتعارف دیتابیس"
+            icon={Activity}
+            tone={quality?.negative_rows_non_return > 0 ? 'red' : 'green'}
+          />
+        </div>
+      )}
 
       {/* Live BI Sync Pipeline Status & Actions */}
-      <div className={`rounded-2xl backdrop-blur-xl border p-4 sm:p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 ${
-        isDark
-          ? 'bg-[#0B100E]/75 border-emerald-500/15 shadow-[0_4px_20px_rgba(0,0,0,0.35)]'
-          : 'bg-white/90 border-slate-200/80 shadow-xs'
-      }`}>
-        <div className="flex items-center gap-3.5">
-          <div className={`w-11 h-11 rounded-xl flex items-center justify-center text-white font-bold shadow-md ${
-            isRunning ? 'bg-amber-500 shadow-amber-500/25 animate-pulse' : 'bg-emerald-600 shadow-emerald-900/30'
-          }`}>
-            <Server size={20} />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h2 className={`text-sm sm:text-base font-extrabold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>پایپ‌لاین خودکار همگام‌سازی سرور مرکزی BI</h2>
-              <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${
+      {showSection('bi') && (
+        <motion.div
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          className={`relative overflow-hidden rounded-2xl sm:rounded-3xl backdrop-blur-xl border p-4 sm:p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 ${
+            isDark
+              ? 'bg-[#0A0F0D]/85 border-white/[0.08] shadow-[0_8px_30px_rgba(0,0,0,0.4)]'
+              : 'bg-white/92 border-slate-200/80 shadow-xs'
+          }`}
+        >
+          <div className="flex items-start sm:items-center gap-3.5 w-full md:w-auto">
+            <div
+              className={`w-11 h-11 rounded-2xl flex items-center justify-center text-white font-bold shadow-md shrink-0 ${
                 isRunning
-                  ? isDark ? 'bg-amber-500/15 text-amber-400 border border-amber-500/25 animate-pulse' : 'bg-amber-50 text-amber-700 animate-pulse'
-                  : isDark ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/25' : 'bg-emerald-50 text-emerald-700'
-              }`}>
-                {isRunning ? (biData?.message || 'در حال استخراج مستقیم از BI...') : 'متصل و فعال (زمان‌بندی خودکار ۰۰:۳۰ و ساعتی)'}
-              </span>
-            </div>
-            {isRunning && (
-              <div className="w-full bg-black/20 rounded-full h-1.5 overflow-hidden mt-2">
-                <div
-                  className="bg-gradient-to-r from-amber-500 to-emerald-500 h-full rounded-full transition-all duration-300"
-                  style={{ width: `${biData?.progress || 25}%` }}
-                />
-              </div>
-            )}
-            <div className={`flex items-center gap-3 text-xs mt-1 flex-wrap ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-              <span>سرور: <code className="font-mono text-[11px] text-emerald-500">185.119.242.128:1433</code></span>
-              <span>•</span>
-              <span>آخرین همگام‌سازی موفق: <b className={isDark ? 'text-slate-200' : 'text-slate-800'}>{lastSyncTime}</b></span>
-              {biData?.max_invoice_date && (
-                <>
-                  <span>•</span>
-                  <span>حداکثر تاریخ فاکتور: <b className={isDark ? 'text-slate-200' : 'text-slate-800'}>{faDate(biData.max_invoice_date)}</b></span>
-                </>
-              )}
-            </div>
-          </div>
-        </div>
-        <div className="flex items-center gap-2 self-end md:self-center">
-          {isAdmin ? (
-            <button
-              onClick={onTriggerBiSync}
-              disabled={isRunning}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all shadow-xs ${
-                isRunning
-                  ? 'bg-amber-500/20 text-amber-400 cursor-not-allowed opacity-80'
-                  : 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white active:scale-95'
+                  ? 'bg-gradient-to-tr from-amber-500 to-orange-500 shadow-amber-500/25 animate-pulse'
+                  : 'bg-gradient-to-tr from-emerald-600 to-teal-500 shadow-emerald-500/25'
               }`}
             >
-              <RefreshCw size={15} className={isRunning ? 'animate-spin' : ''} />
-              {isRunning ? (biData?.message || 'در حال همگام‌سازی...') : 'همگام‌سازی فوری از سرور BI'}
-            </button>
-          ) : (
-            <div className={`text-xs px-3 py-1.5 rounded-xl ${isDark ? 'bg-black/30 text-slate-400' : 'bg-slate-100 text-slate-600'}`}>
-              همگام‌سازی خودکار هر شب ۰۰:۳۰
+              <Server size={20} />
             </div>
-          )}
-        </div>
-      </div>
-
-      {/* Historical reconciliation, not a verification of the current database. */}
-      {isAdmin && health?.consolidation && <div className={`rounded-2xl backdrop-blur-xl border p-4 sm:p-5 space-y-4 ${
-        isDark
-          ? 'bg-[#0B100E]/75 border-emerald-500/20 shadow-[0_4px_20px_rgba(0,0,0,0.35)]'
-          : 'bg-gradient-to-br from-emerald-500/[0.05] via-white/90 to-teal-500/[0.03] border-emerald-500/20 shadow-xs'
-      }`}>
-        <div className="flex items-center justify-between flex-wrap gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-bold shadow-md shadow-emerald-900/30">
-              <CheckCircle2 size={22} />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className={`text-sm sm:text-base font-extrabold tracking-tight ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
-                  گزارش تاریخی تطبیق فرمول تجمیع BI با اکسل مرجع
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h2 className={`text-sm sm:text-base font-extrabold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
+                  پایپ‌لاین خودکار همگام‌سازی سرور مرکزی BI
                 </h2>
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-black bg-emerald-600 text-white shadow-xs">
-                  مرجع تاریخی؛ نه تأیید زنده
+                <span
+                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
+                    isRunning
+                      ? isDark
+                        ? 'bg-amber-500/15 text-amber-300 border-amber-500/25 animate-pulse'
+                        : 'bg-amber-50 text-amber-700 border-amber-200 animate-pulse'
+                      : isDark
+                      ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/25'
+                      : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                  }`}
+                >
+                  {isRunning ? (biData?.message || 'در حال استخراج مستقیم از BI...') : 'متصل و فعال (زمان‌بندی خودکار ۰۰:۳۰ و ساعتی)'}
                 </span>
               </div>
-              <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                {health.consolidation.badge_text}
-              </p>
+              {isRunning && (
+                <div className="w-full bg-black/20 rounded-full h-1.5 overflow-hidden mt-2.5">
+                  <div
+                    className="bg-gradient-to-l from-amber-400 to-emerald-500 h-full rounded-full transition-all duration-300"
+                    style={{ width: `${biData?.progress || 25}%` }}
+                  />
+                </div>
+              )}
+              <div className={`flex items-center gap-3 text-xs mt-1.5 flex-wrap ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                <span>
+                  سرور: <code className="font-mono text-[11px] text-emerald-400">185.119.242.128:1433</code>
+                </span>
+                <span>•</span>
+                <span>
+                  آخرین همگام‌سازی موفق: <b className={isDark ? 'text-slate-200' : 'text-slate-800'}>{lastSyncTime}</b>
+                </span>
+                {biData?.max_invoice_date && (
+                  <>
+                    <span>•</span>
+                    <span>
+                      حداکثر تاریخ فاکتور: <b className={isDark ? 'text-slate-200' : 'text-slate-800'}>{faDate(biData.max_invoice_date)}</b>
+                    </span>
+                  </>
+                )}
+              </div>
             </div>
           </div>
-          <div className="flex items-center gap-2">
-            <span className={`text-xs font-bold px-3 py-1 rounded-full border ${
-              isDark ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/25' : 'bg-emerald-50 text-emerald-800 border-emerald-200'
-            }`}>
+
+          <div className="flex items-center gap-2 self-end md:self-center shrink-0">
+            {isAdmin ? (
+              <button
+                type="button"
+                onClick={onTriggerBiSync}
+                disabled={isRunning}
+                className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer ${
+                  isRunning
+                    ? 'bg-amber-500/20 text-amber-400 cursor-not-allowed opacity-80'
+                    : 'bg-gradient-to-l from-emerald-600 via-emerald-500 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white shadow-md shadow-emerald-500/20 active:scale-95'
+                }`}
+              >
+                <RefreshCw size={15} className={isRunning ? 'animate-spin' : ''} />
+                <span>{isRunning ? (biData?.message || 'در حال همگام‌سازی...') : 'همگام‌سازی فوری از سرور BI'}</span>
+              </button>
+            ) : (
+              <div className={`text-xs px-3 py-1.5 rounded-xl border ${isDark ? 'bg-white/[0.04] border-white/[0.08] text-slate-300' : 'bg-slate-100 border-slate-200 text-slate-600'}`}>
+                همگام‌سازی خودکار هر شب ۰۰:۳۰
+              </div>
+            )}
+          </div>
+        </motion.div>
+      )}
+
+      {/* Historical reconciliation, not a verification of the current database. */}
+      {showSection('bi') && isAdmin && health?.consolidation && (
+        <div
+          className={`relative overflow-hidden rounded-2xl sm:rounded-3xl backdrop-blur-xl border p-4 sm:p-5 space-y-4 ${
+            isDark
+              ? 'bg-[#0A0F0D]/85 border-emerald-500/20 shadow-[0_8px_30px_rgba(0,0,0,0.4)]'
+              : 'bg-gradient-to-br from-emerald-500/[0.04] via-white to-teal-500/[0.03] border-emerald-500/20 shadow-xs'
+          }`}
+        >
+          <div className="flex items-center justify-between flex-wrap gap-3">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-bold shadow-md shadow-emerald-900/30 shrink-0">
+                <CheckCircle2 size={20} />
+              </div>
+              <div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h2 className={`text-sm sm:text-base font-extrabold tracking-tight ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
+                    گزارش تاریخی تطبیق فرمول تجمیع BI با اکسل مرجع
+                  </h2>
+                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-emerald-600 text-white shadow-xs">
+                    مرجع تاریخی؛ نه تأیید زنده
+                  </span>
+                </div>
+                <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                  {health.consolidation.badge_text}
+                </p>
+              </div>
+            </div>
+            <span
+              className={`text-xs font-bold px-3 py-1 rounded-full border ${
+                isDark ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/25' : 'bg-emerald-50 text-emerald-800 border-emerald-200'
+              }`}
+            >
               تاریخ مرجع: {health.consolidation.last_cutoff}
             </span>
           </div>
-        </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
-          <div className={`p-3 rounded-xl border ${isDark ? 'bg-black/25 border-white/5' : 'bg-white border-slate-200/80 shadow-xs'}`}>
-            <div className={`text-[11px] font-bold mb-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>(+) فروش با مالیات (SRSales)</div>
-            <div className={`text-sm font-black tabular-nums ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>{fa(health.consolidation.sales_vat_rial)} ریال</div>
-            <div className="text-[10px] text-emerald-500 mt-1 font-semibold">مبلغ ثبت‌شده در گزارش تاریخی</div>
-          </div>
-          <div className={`p-3 rounded-xl border ${isDark ? 'bg-black/25 border-white/5' : 'bg-white border-slate-200/80 shadow-xs'}`}>
-            <div className={`text-[11px] font-bold mb-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>(+) پروموشن فعال (SRPromotions)</div>
-            <div className={`text-sm font-black tabular-nums ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>{fa(health.consolidation.promo_rial)} ریال</div>
-            <div className="text-[10px] text-amber-500 mt-1 font-semibold">مبلغ ثبت‌شده در گزارش تاریخی</div>
-          </div>
-          <div className={`p-3 rounded-xl border ${isDark ? 'bg-black/25 border-white/5' : 'bg-white border-slate-200/80 shadow-xs'}`}>
-            <div className={`text-[11px] font-bold mb-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>(-) مرجوعی با مالیات (SRDatedReturn)</div>
-            <div className="text-sm font-black text-rose-500 tabular-nums">{fa(health.consolidation.returns_vat_rial)} ریال</div>
-            <div className="text-[10px] text-rose-400 mt-1 font-semibold">مبلغ کسرشده در گزارش تاریخی</div>
-          </div>
-          <div className={`p-3 rounded-xl border ${isDark ? 'bg-emerald-950/30 border-emerald-500/30' : 'bg-emerald-50 border-emerald-200 shadow-xs'}`}>
-            <div className={`text-[11px] font-bold mb-1 ${isDark ? 'text-emerald-400' : 'text-emerald-800'}`}>(=) مجموع خالص تجمیعی DuckDB</div>
-            <div className={`text-sm font-black tabular-nums ${isDark ? 'text-emerald-300' : 'text-emerald-700'}`}>{fa(health.consolidation.verified_net_rial)} ریال</div>
-            <div className={`text-[10px] mt-1 font-bold ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>{fa(health.consolidation.verified_invoices)} فاکتور در گزارش تاریخی</div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
+            <div className={`p-3.5 rounded-2xl border ${isDark ? 'bg-white/[0.03] border-white/[0.07]' : 'bg-white border-slate-200/80 shadow-xs'}`}>
+              <div className={`text-[11px] font-bold mb-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>(+) فروش با مالیات (SRSales)</div>
+              <div className={`text-sm font-black tabular-nums ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>{fa(health.consolidation.sales_vat_rial)} ریال</div>
+              <div className="text-[10.5px] text-emerald-500 mt-1 font-semibold">{billions1(health.consolidation.sales_vat_rial)}</div>
+            </div>
+            <div className={`p-3.5 rounded-2xl border ${isDark ? 'bg-white/[0.03] border-white/[0.07]' : 'bg-white border-slate-200/80 shadow-xs'}`}>
+              <div className={`text-[11px] font-bold mb-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>(+) پروموشن فعال (SRPromotions)</div>
+              <div className={`text-sm font-black tabular-nums ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>{fa(health.consolidation.promo_rial)} ریال</div>
+              <div className="text-[10.5px] text-amber-500 mt-1 font-semibold">{billions1(health.consolidation.promo_rial)}</div>
+            </div>
+            <div className={`p-3.5 rounded-2xl border ${isDark ? 'bg-white/[0.03] border-white/[0.07]' : 'bg-white border-slate-200/80 shadow-xs'}`}>
+              <div className={`text-[11px] font-bold mb-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>(-) مرجوعی با مالیات (SRDatedReturn)</div>
+              <div className="text-sm font-black text-rose-500 tabular-nums">{fa(health.consolidation.returns_vat_rial)} ریال</div>
+              <div className="text-[10.5px] text-rose-400 mt-1 font-semibold">{billions1(health.consolidation.returns_vat_rial)}</div>
+            </div>
+            <div className={`p-3.5 rounded-2xl border ${isDark ? 'bg-emerald-950/35 border-emerald-500/30' : 'bg-emerald-50 border-emerald-200 shadow-xs'}`}>
+              <div className={`text-[11px] font-bold mb-1 ${isDark ? 'text-emerald-400' : 'text-emerald-800'}`}>(=) مجموع خالص تجمیعی DuckDB</div>
+              <div className={`text-sm font-black tabular-nums ${isDark ? 'text-emerald-300' : 'text-emerald-700'}`}>{fa(health.consolidation.verified_net_rial)} ریال</div>
+              <div className={`text-[10.5px] mt-1 font-bold ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>{fa(health.consolidation.verified_invoices)} فاکتور در گزارش تاریخی</div>
+            </div>
           </div>
         </div>
-      </div>}
-
-      {/* KPI Cards Row */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3 w-full">
-        <AppleKpiCard
-          label="کل ردیف‌های تحلیلی"
-          value={quality ? fa(quality.rows) : '—'}
-          unit="سطر تراکنش معتبر"
-          icon={Layers}
-          tone="teal"
-        />
-        <AppleKpiCard
-          label="بدون کد مشتری"
-          value={quality ? fa(quality.null_customer_code) : '—'}
-          unit="تراکنش‌های بدون شناسه"
-          icon={Users}
-          tone={quality?.null_customer_code > 0 ? 'amber' : 'green'}
-        />
-        <AppleKpiCard
-          label="بدون تاریخ فاکتور"
-          value={quality ? fa(quality.null_invoice_date) : '—'}
-          unit="تراکنش‌های بدون زمان"
-          icon={Calendar}
-          tone={quality?.null_invoice_date > 0 ? 'amber' : 'green'}
-        />
-        <AppleKpiCard
-          label="منفی غیرمرجوعی"
-          value={quality ? fa(quality.negative_rows_non_return) : '—'}
-          unit="موارد نامتعارف دیتابیس"
-          icon={Activity}
-          tone={quality?.negative_rows_non_return > 0 ? 'red' : 'green'}
-        />
-      </div>
+      )}
 
       {/* Manual Uploaded Files Status */}
-      {isAdmin && quality && (
-        <AppleCard
+      {showSection('uploads') && isAdmin && quality && (
+        <HealthCard
           title="وضعیت فایل‌های بارگزاری‌شده دستی"
           subtitle="آخرین تاریخ بارگزاری و اعمال فایل‌های مشتریان، کالاها، واحد فروش، مرجوعی و تارگت در پایگاه داده"
           badge={`${fa(manualUploads.length)} فایل`}
@@ -281,13 +431,12 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
             </div>
           ) : (
             <div className="space-y-4 mt-2">
-              {/* Latest per category summary */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
                 {latestByCategory.map(({ id, label, item }) => (
                   <div
                     key={id}
-                    className={`p-3 rounded-xl border ${
-                      isDark ? 'bg-black/25 border-white/[0.06]' : 'bg-slate-50/80 border-slate-200/80'
+                    className={`p-3 rounded-2xl border transition-all ${
+                      isDark ? 'bg-white/[0.025] border-white/[0.07] hover:border-emerald-500/25' : 'bg-slate-50/80 border-slate-200/80 hover:border-emerald-300'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2 mb-1.5">
@@ -295,11 +444,17 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
                         <FileSpreadsheet size={13} className="text-emerald-500 shrink-0" />
                         {label}
                       </span>
-                      <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
-                        item.status === 'pending'
-                          ? isDark ? 'bg-amber-500/15 text-amber-400' : 'bg-amber-50 text-amber-700'
-                          : isDark ? 'bg-emerald-500/15 text-emerald-400' : 'bg-emerald-50 text-emerald-700'
-                      }`}>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          item.status === 'pending'
+                            ? isDark
+                              ? 'bg-amber-500/15 text-amber-400'
+                              : 'bg-amber-50 text-amber-700'
+                            : isDark
+                            ? 'bg-emerald-500/15 text-emerald-400'
+                            : 'bg-emerald-50 text-emerald-700'
+                        }`}
+                      >
                         {item.status === 'pending' ? 'در انتظار اعمال' : 'به‌روز'}
                       </span>
                     </div>
@@ -313,19 +468,18 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
                 ))}
               </div>
 
-              {/* Category filter pills */}
               <div className="flex items-center gap-1.5 flex-wrap">
                 {UPLOAD_CATEGORIES.map((c) => (
                   <button
                     key={c.id}
                     type="button"
                     onClick={() => setUploadCat(c.id)}
-                    className={`px-3 py-1 rounded-lg text-[11px] font-bold transition-colors ${
+                    className={`px-3 py-1 rounded-xl text-[11px] font-bold transition-colors cursor-pointer ${
                       uploadCat === c.id
-                        ? 'bg-emerald-600 text-white'
+                        ? 'bg-emerald-600 text-white shadow-xs'
                         : isDark
-                          ? 'bg-white/[0.04] text-slate-300 hover:bg-white/[0.08]'
-                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                        ? 'bg-white/[0.04] text-slate-300 hover:bg-white/[0.08]'
+                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                     }`}
                   >
                     {c.label}
@@ -333,11 +487,10 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
                 ))}
               </div>
 
-              {/* Detailed file table */}
-              <div className="overflow-x-auto max-h-80 overflow-y-auto">
+              <div className="overflow-x-auto max-h-80 overflow-y-auto rounded-2xl border border-white/[0.05]">
                 <table className="w-full text-right text-xs">
                   <thead>
-                    <tr className={`border-b font-bold ${isDark ? 'border-white/[0.06] text-slate-400' : 'border-slate-200 text-slate-500'}`}>
+                    <tr className={`border-b font-bold ${isDark ? 'border-white/[0.06] text-slate-400 bg-white/[0.02]' : 'border-slate-200 text-slate-500 bg-slate-50'}`}>
                       <th className="py-2.5 px-3">نام فایل</th>
                       <th className="py-2.5 px-3">دسته</th>
                       <th className="py-2.5 px-3">وضعیت</th>
@@ -353,11 +506,17 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
                         <td className={`py-2.5 px-3 font-mono text-[11px] ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>{f.file_name}</td>
                         <td className={`py-2.5 px-3 ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>{f.label}</td>
                         <td className="py-2.5 px-3">
-                          <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
-                            f.status === 'pending'
-                              ? isDark ? 'bg-amber-500/15 text-amber-400 border border-amber-500/25' : 'bg-amber-50 text-amber-700'
-                              : isDark ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/25' : 'bg-emerald-50 text-emerald-700'
-                          }`}>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                              f.status === 'pending'
+                                ? isDark
+                                  ? 'bg-amber-500/15 text-amber-400 border border-amber-500/25'
+                                  : 'bg-amber-50 text-amber-700'
+                                : isDark
+                                ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/25'
+                                : 'bg-emerald-50 text-emerald-700'
+                            }`}
+                          >
                             {f.status === 'pending' ? 'در انتظار اعمال' : 'اعمال‌شده'}
                           </span>
                         </td>
@@ -372,20 +531,20 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
               </div>
             </div>
           )}
-        </AppleCard>
+        </HealthCard>
       )}
 
       {/* Recent BI Sync Audit Logs Table */}
-      {logs.length > 0 && (
-        <AppleCard
+      {showSection('bi') && logs.length > 0 && (
+        <HealthCard
           title="سوابق اجرای پایپ‌لاین همگام‌سازی مستقیم BI (DuckDB Atomic Swap Logs)"
           subtitle="ردگیری سوابق تراکنش‌ها، تعداد فاکتورها، مدت زمان اجرا و وضعیت جایگزینی بدون وقفه دیتابیس"
           badge={`${fa(logs.length)} عملیات اخیر`}
         >
-          <div className="overflow-x-auto mt-2">
+          <div className="overflow-x-auto mt-2 rounded-2xl border border-white/[0.05]">
             <table className="w-full text-right text-xs">
               <thead>
-                <tr className={`border-b font-bold ${isDark ? 'border-white/[0.06] text-slate-400' : 'border-slate-200 text-slate-500'}`}>
+                <tr className={`border-b font-bold ${isDark ? 'border-white/[0.06] text-slate-400 bg-white/[0.02]' : 'border-slate-200 text-slate-500 bg-slate-50'}`}>
                   <th className="py-2.5 px-3">شناسه</th>
                   <th className="py-2.5 px-3">زمان شروع</th>
                   <th className="py-2.5 px-3">وضعیت</th>
@@ -403,11 +562,17 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
                     <td className="py-2.5 px-3 font-mono text-[11px] text-slate-400">#{log.id}</td>
                     <td className={`py-2.5 px-3 ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>{log.sync_started_at ? new Date(log.sync_started_at).toLocaleString('fa-IR') : '—'}</td>
                     <td className="py-2.5 px-3">
-                      <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
-                        String(log.status).toLowerCase() === 'success'
-                          ? isDark ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/25' : 'bg-emerald-50 text-emerald-700'
-                          : isDark ? 'bg-rose-500/15 text-rose-400 border border-rose-500/25' : 'bg-rose-50 text-rose-700'
-                      }`}>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                          String(log.status).toLowerCase() === 'success'
+                            ? isDark
+                              ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/25'
+                              : 'bg-emerald-50 text-emerald-700'
+                            : isDark
+                            ? 'bg-rose-500/15 text-rose-400 border border-rose-500/25'
+                            : 'bg-rose-50 text-rose-700'
+                        }`}
+                      >
                         {log.status === 'success' ? 'موفق (Atomic Swap)' : 'ناموفق'}
                       </span>
                     </td>
@@ -422,12 +587,12 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
               </tbody>
             </table>
           </div>
-        </AppleCard>
+        </HealthCard>
       )}
 
       {/* Diagnostics & Log Export (Admin Only) */}
-      {isAdmin && (
-        <AppleCard
+      {showSection('diag') && isAdmin && (
+        <HealthCard
           title="گزارش‌گیری و خروجی لاگ‌های عیب‌یابی سیستم"
           subtitle="دریافت سریع وضعیت هسته‌های داده، سرویس‌های سرور (sr-api / sr-sync) و خطاهای اخیر برای عیب‌یابی فوری"
           badge={diag ? (diag.issues?.length ? `${fa(diag.issues.length)} هشدار` : 'سالم') : 'آماده خروجی'}
@@ -445,39 +610,39 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
                 }`}
               >
                 <Terminal size={14} className={diagLoading ? 'animate-spin' : ''} />
-                {diagLoading ? 'در حال بررسی لاگ‌ها...' : 'بررسی زنده وضعیت و لاگ‌ها'}
+                <span>{diagLoading ? 'در حال بررسی لاگ‌ها...' : 'بررسی زنده وضعیت و لاگ‌ها'}</span>
               </button>
               <button
                 type="button"
                 onClick={() => downloadDiagnostics('txt')}
-                className="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition-all cursor-pointer shadow-xs"
+                className="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold bg-gradient-to-l from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white transition-all cursor-pointer shadow-xs"
               >
                 <Download size={14} />
-                دانلود گزارش کامل (.txt)
+                <span>دانلود گزارش کامل (.txt)</span>
               </button>
               <button
                 type="button"
                 onClick={() => downloadDiagnostics('json')}
-                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer border ${
                   isDark
-                    ? 'bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/25'
-                    : 'bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200'
+                    ? 'bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border-sky-500/25'
+                    : 'bg-sky-50 hover:bg-sky-100 text-sky-700 border-sky-200'
                 }`}
               >
                 <Download size={14} />
-                دانلود خروجی (.json)
+                <span>دانلود خروجی (.json)</span>
               </button>
               <button
                 type="button"
                 onClick={copyDiagnostics}
-                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer border ${
                   isDark
-                    ? 'bg-white/[0.04] hover:bg-white/[0.08] text-slate-300 border border-white/10'
-                    : 'bg-white hover:bg-slate-50 text-slate-700 border border-slate-200'
+                    ? 'bg-white/[0.04] hover:bg-white/[0.08] text-slate-300 border-white/10'
+                    : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200'
                 }`}
               >
                 {copied ? <Check size={14} className="text-emerald-500" /> : <Copy size={14} />}
-                {copied ? 'کپی شد' : 'کپی گزارش متنی'}
+                <span>{copied ? 'کپی شد' : 'کپی گزارش متنی'}</span>
               </button>
             </div>
 
@@ -489,7 +654,6 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
 
             {diag && (
               <div className="space-y-3">
-                {/* Detected Issues */}
                 {diag.issues?.length > 0 ? (
                   <div className="space-y-1.5">
                     {diag.issues.map((issue, i) => (
@@ -505,18 +669,22 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
                     ))}
                   </div>
                 ) : (
-                  <div className={`p-2.5 rounded-xl border text-xs flex items-center gap-2 ${
-                    isDark ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-300' : 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                  }`}>
+                  <div
+                    className={`p-2.5 rounded-xl border text-xs flex items-center gap-2 ${
+                      isDark ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-300' : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                    }`}
+                  >
                     <CheckCircle2 size={14} className="shrink-0" />
                     <span>هیچ خطا یا نقصی در هسته‌های داده و سرویس‌ها مشاهده نشد.</span>
                   </div>
                 )}
 
-                {/* Core row counts & Service states */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  <div className={`p-3 rounded-xl border text-xs space-y-1.5 ${isDark ? 'bg-black/25 border-white/[0.06]' : 'bg-slate-50 border-slate-200'}`}>
-                    <div className={`font-bold ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>وضعیت هسته‌های فروش (fact_sales)</div>
+                  <div className={`p-3.5 rounded-2xl border text-xs space-y-2 ${isDark ? 'bg-white/[0.025] border-white/[0.07]' : 'bg-slate-50 border-slate-200'}`}>
+                    <div className={`font-bold flex items-center gap-1.5 ${isDark ? 'text-slate-200' : 'text-slate-700'}`}>
+                      <Database size={13} className="text-emerald-500" />
+                      <span>وضعیت هسته‌های فروش (fact_sales)</span>
+                    </div>
                     {(diag.db_summary?.fact_sales_by_core || []).map((c) => (
                       <div key={c.core} className="flex items-center justify-between tabular-nums">
                         <span className={isDark ? 'text-slate-200' : 'text-slate-800'}>{c.core}</span>
@@ -524,8 +692,11 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
                       </div>
                     ))}
                   </div>
-                  <div className={`p-3 rounded-xl border text-xs space-y-1.5 ${isDark ? 'bg-black/25 border-white/[0.06]' : 'bg-slate-50 border-slate-200'}`}>
-                    <div className={`font-bold ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>وضعیت سرویس‌های سیستم</div>
+                  <div className={`p-3.5 rounded-2xl border text-xs space-y-2 ${isDark ? 'bg-white/[0.025] border-white/[0.07]' : 'bg-slate-50 border-slate-200'}`}>
+                    <div className={`font-bold flex items-center gap-1.5 ${isDark ? 'text-slate-200' : 'text-slate-700'}`}>
+                      <Server size={13} className="text-sky-400" />
+                      <span>وضعیت سرویس‌های سیستم</span>
+                    </div>
                     {Object.entries(diag.services || {}).map(([name, svc]) => (
                       <div key={name} className="flex items-center justify-between">
                         <span className="font-mono">{name}</span>
@@ -537,7 +708,6 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
                   </div>
                 </div>
 
-                {/* Expandable raw report preview */}
                 <div>
                   <button
                     type="button"
@@ -549,8 +719,8 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
                   {showRawLogs && (
                     <pre
                       dir="ltr"
-                      className={`mt-2 p-3 rounded-xl border text-[11px] font-mono overflow-x-auto max-h-72 overflow-y-auto ${
-                        isDark ? 'bg-black/50 border-white/10 text-slate-300' : 'bg-slate-900 border-slate-700 text-slate-100'
+                      className={`mt-2 p-3.5 rounded-2xl border text-[11px] font-mono overflow-x-auto max-h-72 overflow-y-auto ${
+                        isDark ? 'bg-black/60 border-white/10 text-emerald-300/90' : 'bg-slate-900 border-slate-700 text-slate-100'
                       }`}
                     >
                       {diag.text_report}
@@ -560,64 +730,76 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
               </div>
             )}
           </div>
-        </AppleCard>
+        </HealthCard>
       )}
 
       {/* Limitations & Future Roadmap Row */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 w-full items-start">
-        <AppleCard
-          title="محدودیت‌های شناخته‌شده داده"
-          subtitle="قوانین سیستمی و اعتبارسنجی منابع ورودی"
-          badge={`${meta?.limitations?.length ?? 0} مورد`}
-        >
-          {!(meta?.limitations?.length) ? (
-            <div className={`text-center py-8 text-xs ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>محدودیت خاصی ثبت نشده است.</div>
-          ) : (
-            <div className="space-y-2.5 mt-2">
-              {(meta?.limitations ?? []).map((l) => (
-                <div
-                  key={l.code}
-                  className={`p-3.5 rounded-xl border text-xs leading-relaxed flex items-start gap-2.5 ${
-                    l.severity === 'err' || l.severity === 'blocked'
-                      ? isDark ? 'bg-rose-500/10 border-rose-500/20 text-rose-400' : 'bg-rose-50 border-rose-200 text-rose-800'
-                      : l.severity === 'warning'
-                      ? isDark ? 'bg-amber-500/10 border-amber-500/20 text-amber-400' : 'bg-amber-50 border-amber-200 text-amber-800'
-                      : isDark ? 'bg-black/25 border-white/5 text-slate-300' : 'bg-slate-50 border-slate-200 text-slate-800'
-                  }`}
-                >
-                  <span className="font-bold shrink-0">⚠️</span>
-                  <span>{l.label}</span>
-                </div>
-              ))}
-            </div>
-          )}
-        </AppleCard>
+      {showSection('diag') && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 w-full items-start">
+          <HealthCard
+            title="محدودیت‌های شناخته‌شده داده"
+            subtitle="قوانین سیستمی و اعتبارسنجی منابع ورودی"
+            badge={`${meta?.limitations?.length ?? 0} مورد`}
+          >
+            {!(meta?.limitations?.length) ? (
+              <div className={`text-center py-8 text-xs ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>محدودیت خاصی ثبت نشده است.</div>
+            ) : (
+              <div className="space-y-2.5 mt-2">
+                {(meta?.limitations ?? []).map((l) => (
+                  <div
+                    key={l.code}
+                    className={`p-3.5 rounded-2xl border text-xs leading-relaxed flex items-start gap-2.5 ${
+                      l.severity === 'err' || l.severity === 'blocked'
+                        ? isDark
+                          ? 'bg-rose-500/10 border-rose-500/20 text-rose-300'
+                          : 'bg-rose-50 border-rose-200 text-rose-800'
+                        : l.severity === 'warning'
+                        ? isDark
+                          ? 'bg-amber-500/10 border-amber-500/20 text-amber-300'
+                          : 'bg-amber-50 border-amber-200 text-amber-800'
+                        : isDark
+                        ? 'bg-white/[0.03] border-white/[0.06] text-slate-300'
+                        : 'bg-slate-50 border-slate-200 text-slate-800'
+                    }`}
+                  >
+                    <AlertTriangle size={15} className="shrink-0 mt-0.5" />
+                    <span>{l.label}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </HealthCard>
 
-        <AppleCard
-          title="گزارش‌های توسعهٔ آینده"
-          subtitle="ماژول‌های وابسته به متغیرهای جدید کسب‌وکار"
-          badge="نقشه راه"
-        >
-          <div className="space-y-2.5 mt-2">
-            <div className={`p-3.5 rounded-xl border text-xs leading-relaxed flex items-start gap-2.5 ${
-              isDark ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-300' : 'bg-emerald-50 border-emerald-200 text-emerald-800'
-            }`}>
-              <span className="font-bold shrink-0">📦</span>
-              <div>
-                <b>واحد کارتن:</b> فعال شد — ضریب «تعداد در کارتن» از فایل کالا خوانده می‌شود و حجم کارتنی در تحلیل تعداد کالا و روند ماهانه نمایش داده می‌شود. برای کالاهایی که ضریب ندارند، فقط «واحد اصلی» گزارش می‌شود.
+          <HealthCard
+            title="گزارش‌های توسعهٔ آینده"
+            subtitle="ماژول‌های وابسته به متغیرهای جدید کسب‌وکار"
+            badge="نقشه راه"
+          >
+            <div className="space-y-2.5 mt-2">
+              <div
+                className={`p-3.5 rounded-2xl border text-xs leading-relaxed flex items-start gap-2.5 ${
+                  isDark ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-300' : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                }`}
+              >
+                <Package size={16} className="shrink-0 mt-0.5 text-emerald-400" />
+                <div>
+                  <b>واحد کارتن:</b> فعال شد — ضریب «تعداد در کارتن» از فایل کالا خوانده می‌شود و حجم کارتنی در تحلیل تعداد کالا و روند ماهانه نمایش داده می‌شود. برای کالاهایی که ضریب ندارند، فقط «واحد اصلی» گزارش می‌شود.
+                </div>
+              </div>
+              <div
+                className={`p-3.5 rounded-2xl border text-xs leading-relaxed flex items-start gap-2.5 ${
+                  isDark ? 'bg-sky-500/10 border-sky-500/20 text-sky-300' : 'bg-sky-50 border-sky-200 text-sky-800'
+                }`}
+              >
+                <BarChart3 size={16} className="shrink-0 mt-0.5 text-sky-400" />
+                <div>
+                  <b>شاخص‌های ریزش و ارزش دوره عمر (CLV):</b> فعال شد — نرخ ریزش، ماتریس کوهورت و ماندگاری و ارزش خرید مشتری در صفحهٔ «متریک مشتری» محاسبه و نمایش داده می‌شود.
+                </div>
               </div>
             </div>
-            <div className={`p-3.5 rounded-xl border text-xs leading-relaxed flex items-start gap-2.5 ${
-              isDark ? 'bg-sky-500/10 border-sky-500/20 text-sky-300' : 'bg-sky-50 border-sky-200 text-sky-800'
-            }`}>
-              <span className="font-bold shrink-0">📊</span>
-              <div>
-                <b>شاخص‌های ریزش و ارزش دوره عمر (CLV):</b> فعال شد — نرخ ریزش، ماتریس کوهورت و ماندگاری و ارزش خرید مشتری در صفحهٔ «متریک مشتری» محاسبه و نمایش داده می‌شود.
-              </div>
-            </div>
-          </div>
-        </AppleCard>
-      </div>
+          </HealthCard>
+        </div>
+      )}
     </div>
   )
 }

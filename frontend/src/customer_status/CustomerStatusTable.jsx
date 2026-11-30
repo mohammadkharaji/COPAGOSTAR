@@ -25,7 +25,9 @@ export default function CustomerStatusTable({ isDark, list, page, setPage, handl
     <div className={`rounded-3xl border overflow-hidden transition-all ${
       isDark ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-sm' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
     }`}>
-      <div className="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/[0.06]">
+      <div className={`p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b ${
+        isDark ? 'border-white/[0.06]' : 'border-slate-200/80'
+      }`}>
         <div>
           <h2 className="text-base font-extrabold tracking-tight flex items-center gap-2">
             <span>فهرست جامع مشتریان</span>
@@ -107,16 +109,16 @@ export default function CustomerStatusTable({ isDark, list, page, setPage, handl
                   <th className="py-3.5 px-4 text-center">اقدام</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/[0.04]">
+              <tbody className={`divide-y ${isDark ? 'divide-white/[0.04]' : 'divide-slate-100'}`}>
                 {items.map((row) => {
                   const statusColor = STATUS_COLORS[row.status] || '#64748B'
                   const gradeColor = GRADE_COLORS[row.grade] || '#64748B'
 
                   return (
                     <tr key={row.customer_code} className={`transition-colors ${isDark ? 'hover:bg-white/[0.02]' : 'hover:bg-slate-50/80'}`}>
-                      <td className="py-3.5 px-4 font-sans font-bold text-slate-300">{row.customer_code}</td>
+                      <td className={`py-3.5 px-4 font-sans font-bold ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>{row.customer_code}</td>
                       <td className="py-3.5 px-4">
-                        <div className="font-bold text-slate-100">{row.customer_name}</div>
+                        <div className={`font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>{row.customer_name}</div>
                         <div className={`text-[10px] mt-0.5 line-clamp-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                           {row.route_no ? `مسیر: ${row.route_no}` : '—'}
                         </div>
@@ -130,8 +132,8 @@ export default function CustomerStatusTable({ isDark, list, page, setPage, handl
                           {row.status || 'نامشخص'}
                         </span>
                       </td>
-                      <td className="py-3.5 px-4 font-medium text-slate-300">{row.branch || '—'}</td>
-                      <td className="py-3.5 px-4 text-[11px] text-slate-400">{row.sales_line || '—'}</td>
+                      <td className={`py-3.5 px-4 font-medium ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>{row.branch || '—'}</td>
+                      <td className={`py-3.5 px-4 text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>{row.sales_line || '—'}</td>
                       <td className="py-3.5 px-4">
                         {row.grade ? (
                           <span
@@ -144,10 +146,10 @@ export default function CustomerStatusTable({ isDark, list, page, setPage, handl
                           <span className="text-slate-500 text-[10px]">—</span>
                         )}
                       </td>
-                      <td className="py-3.5 px-4 text-slate-400 text-[11px]">{row.guild || '—'}</td>
-                      <td className="py-3.5 px-4 text-slate-400 font-sans text-[11px]">{row.route_no ? `مسیر ${row.route_no}` : '—'}</td>
+                      <td className={`py-3.5 px-4 text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>{row.guild || '—'}</td>
+                      <td className={`py-3.5 px-4 font-sans text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>{row.route_no ? `مسیر ${row.route_no}` : '—'}</td>
                       <td className="py-3.5 px-4 text-left font-sans tabular-nums font-bold">
-                        {row.month_sales_rial > 0 ? <span className="text-emerald-400">{rial(row.month_sales_rial)}</span> : <span className="text-slate-500">—</span>}
+                        {row.month_sales_rial > 0 ? <span className={isDark ? 'text-emerald-400' : 'text-emerald-700'}>{rial(row.month_sales_rial)}</span> : <span className="text-slate-500">—</span>}
                       </td>
                       <td className="py-3.5 px-4 text-center">
                         {row.is_added ? (
@@ -187,7 +189,9 @@ export default function CustomerStatusTable({ isDark, list, page, setPage, handl
       }}</Status>
 
       {list.data?.total_pages > 1 && (
-        <div className="p-4 sm:p-5 border-t border-white/[0.06] flex items-center justify-between text-xs">
+        <div className={`p-4 sm:p-5 border-t flex items-center justify-between text-xs ${
+          isDark ? 'border-white/[0.06]' : 'border-slate-200/80'
+        }`}>
           <span className={isDark ? 'text-slate-400' : 'text-slate-600'}>
             نمایش ردیف {fa((page - 1) * 40 + 1)} تا {fa(Math.min(page * 40, list.data.total_count))} از مجموع {fa(list.data.total_count)} مشتری
           </span>
@@ -210,7 +214,7 @@ export default function CustomerStatusTable({ isDark, list, page, setPage, handl
             >
               قبلی
             </button>
-            <span className="font-sans font-bold px-3 text-slate-200">{fa(page)} / {fa(list.data.total_pages)}</span>
+            <span className={`font-sans font-bold px-3 ${isDark ? 'text-slate-200' : 'text-slate-700'}`}>{fa(page)} / {fa(list.data.total_pages)}</span>
             <button
               disabled={page >= list.data.total_pages}
               onClick={() => setPage((p) => p + 1)}

@@ -5,7 +5,6 @@ import ExecutiveDashboard, { ExecShell, NAV } from './ExecutiveDashboard'
 import { BranchRegionPage, CustomerPage, CustomerStatusPage, GrowthPage, HealthPage, InactiveCustomersPage, InvoicePage, MonthlyTrendPage, PotentialCustomersPage, QuantityPage, TicketsPage, ParetoPage, ProductBrandPage, ProfilePage, ReturnsPage, TrendPage, VisitorPage } from './pages'
 
 const TargetPage = lazy(() => import('./TargetPage'))
-const MeetingReportPage = lazy(() => import('./MeetingReportPage'))
 const CustomerMetricsPage = lazy(() => import('./CustomerMetricsPage'))
 const AdminPage = lazy(() => import('./AdminPage'))
 const ChatPage = lazy(() => import('./ChatPage'))
@@ -314,16 +313,6 @@ export default function App({ onLogout }) {
             onOpenReturns={() => go('returns')}
             onOpenTickets={() => go('tickets')}
             onNavigate={go}
-          />
-        )}
-        {page === 'meeting_report' && (
-          <MeetingReportPage
-            p={p}
-            core={core}
-            month={month}
-            dims={dims}
-            openCustomer={(c) => go('customer', c)}
-            openVisitor={(v) => go('visitor', v)}
           />
         )}
         {page === 'trend' && <TrendPage p={p} />}

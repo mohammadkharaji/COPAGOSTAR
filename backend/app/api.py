@@ -187,6 +187,7 @@ CONSOLIDATION_STATUS = {
 
 from .queries import METRICS_SQL, metrics_dict as _metrics, distinct_months as _distinct_months
 from .query_helpers import _con, _core, DIMS, _dims, _range, BREAKDOWN_BY, SALES_ONLY, cache_key, cache_get, cache_set
+from .carton_units import overview_cartons as _overview_cartons, grouped_cartons as _grouped_cartons
 
 
 @app.get("/api/health")
@@ -312,20 +313,15 @@ def overview(request: Request, core: str = DEFAULT_CORE, start: str | None = Que
     try:
         row = con.execute(f"SELECT {METRICS_SQL} FROM fact_sales WHERE core=?{rng}{dim}",
                           [*PROMO_KALA_SOURCES, name, *args, *dargs]).fetchone()
-        qrow = con.execute(
-            f"""SELECT COALESCE(SUM(qty) FILTER (WHERE NOT is_promo), 0),
-                       COALESCE(SUM(qty) FILTER (WHERE NOT is_promo AND NOT is_return), 0),
-                       COALESCE(SUM(qty) FILTER (WHERE is_return), 0),
-                       COALESCE(SUM(qty) FILTER (WHERE is_promo), 0)
-                FROM fact_sales WHERE core=?{rng}{dim}""",
-            [name, *args, *dargs],
-        ).fetchone()
+        qty_all, qty_net, sales_qty, return_qty, promo_qty = _overview_cartons(
+            con, f"core=?{rng}{dim}", [name, *args, *dargs],
+        )
     finally:
         con.close()
-    qty_net, sales_qty, return_qty, promo_qty = qrow
     res = {
         "core": core,
         **_metrics(row),
+        "sum_qty": qty_all,
         "sum_qty_net": qty_net,
         "sales_qty": sales_qty,
         "return_qty": return_qty,
@@ -345,18 +341,21 @@ def monthly(request: Request, core: str = DEFAULT_CORE):
     con = _con()
     try:
         rows = con.execute(
-            f"SELECT year_month, {METRICS_SQL}, "
-            "COALESCE(SUM(qty) FILTER (WHERE NOT is_promo), 0), "
-            "COALESCE(SUM(qty) FILTER (WHERE NOT is_promo AND NOT is_return), 0) "
+            f"SELECT year_month, {METRICS_SQL} "
             f"FROM fact_sales WHERE core=? AND year_month IS NOT NULL{dim} "
             "GROUP BY 1 ORDER BY 1", [*PROMO_KALA_SOURCES, name, *dargs]).fetchall()
+        cartons_by_month = _grouped_cartons(
+            con, "year_month", f"core=? AND year_month IS NOT NULL{dim}", [name, *dargs],
+        )
     finally:
         con.close()
     out, prev = [], None
     for r in rows:
         m = _metrics(r[1:10])
-        m["sum_qty_net"] = r[10]
-        m["sales_qty"] = r[11]
+        c_all, c_net, c_sales = cartons_by_month.get(r[0], (0.0, 0.0, 0.0))
+        m["sum_qty"] = c_all
+        m["sum_qty_net"] = c_net
+        m["sales_qty"] = c_sales
         m["year_month"] = r[0]
         m["invoice_growth"] = (m["invoice_count"] / prev - 1) if prev else None
         prev = m["invoice_count"]
@@ -799,12 +798,14 @@ def _span_metrics(con, name, dim, dargs, s, e) -> dict:
     row = con.execute(
         f"""SELECT {METRICS_SQL},
                    COALESCE(SUM(rial_vat) FILTER (WHERE {SALES_ONLY}), 0),
-                   COUNT(DISTINCT jdate_key) FILTER (WHERE {SALES_ONLY}),
-                   COALESCE(SUM(qty) FILTER (WHERE NOT is_promo), 0)
+                   COUNT(DISTINCT jdate_key) FILTER (WHERE {SALES_ONLY})
             FROM fact_sales WHERE core=? AND jdate_key>=? AND jdate_key<=?{dim}""",
         [*PROMO_KALA_SOURCES, name, s, e, *dargs]).fetchone()
+    c_all, c_net, _, _, _ = _overview_cartons(
+        con, f"core=? AND jdate_key>=? AND jdate_key<=?{dim}", [name, s, e, *dargs],
+    )
     m = _metrics(row[:9])
-    m.update(sales_rial=row[9], sales_days=row[10], sum_qty_net=row[11])
+    m.update(sales_rial=row[9], sales_days=row[10], sum_qty=c_all, sum_qty_net=c_net)
     return m
 
 
@@ -1797,10 +1798,9 @@ def pace(request: Request, core: str = DEFAULT_CORE):
         row = con.execute(
             f"SELECT {METRICS_SQL} FROM fact_sales WHERE core=? AND jdate_key>=? AND jdate_key<=?{dim}",
             [*PROMO_KALA_SOURCES, name, last // 100 * 100 + 1, last, *dargs]).fetchone()
-        qty_net = con.execute(
-            f"SELECT COALESCE(SUM(qty) FILTER (WHERE NOT is_promo), 0) FROM fact_sales WHERE core=? AND jdate_key>=? AND jdate_key<=?{dim}",
-            [name, last // 100 * 100 + 1, last, *dargs],
-        ).fetchone()[0]
+        qty_all, qty_net, _, _, _ = _overview_cartons(
+            con, f"core=? AND jdate_key>=? AND jdate_key<=?{dim}", [name, last // 100 * 100 + 1, last, *dargs],
+        )
     finally:
         con.close()
     jy, jm, jd = last // 10000, last // 100 % 100, last % 100
@@ -1817,8 +1817,8 @@ def pace(request: Request, core: str = DEFAULT_CORE):
         "month_days": days_in_jalali_month(jy, jm), "working_days": working, "elapsed_working_days": elapsed, "remaining_working_days": working - elapsed,
         "sum_rial_vat": m["sum_rial_vat"], "net_rial": m["net_rial"],
         "projected_sum_rial_vat": project(m["sum_rial_vat"]), "projected_net_rial": project(m["net_rial"]),
-        "sum_qty": m["sum_qty"], "sum_qty_net": qty_net,
-        "projected_sum_qty": project(m["sum_qty"]), "projected_sum_qty_net": project(qty_net),
+        "sum_qty": qty_all, "sum_qty_net": qty_net,
+        "projected_sum_qty": project(qty_all), "projected_sum_qty_net": project(qty_net),
         "method": "میانگین فروش هر روز کاری تا آخرین روز دارای داده، ضرب در کل روزهای کاری ماه",
     }
 

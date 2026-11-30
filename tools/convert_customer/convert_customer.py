@@ -229,17 +229,19 @@ def upload(path: Path, server: str, key: str | None, remote: str, port: int | No
     # Trigger server sync & ingest
     print("Triggering DuckDB customer ingest on the server...")
     remote_script = (
+        "cd /opt/sr/backend && "
         "systemctl stop sr-api sr-sync && "
+        "status=0; "
         "/opt/sr/backend/.venv/bin/python -c \""
         "import duckdb; from app.ingest import ingest_customer; "
         "from pathlib import Path; "
         "con = duckdb.connect('/opt/sr/data/sr.duckdb'); "
         "res = ingest_customer(con, Path('/opt/sr/data/raw/customer.tsv')); "
         "print('Ingest result:', res); "
-        "con.close()\" && "
-        "chown sr:sr /opt/sr/data/sr.duckdb && "
-        "systemctl start sr-api sr-sync && "
-        "echo '[OK] Server database updated and services restarted.'"
+        "con.close()\" || status=$?; "
+        "chown sr:sr /opt/sr/data/sr.duckdb; "
+        "systemctl start sr-api sr-sync; "
+        "exit $status"
     )
     subprocess.run(ssh + [server, remote_script], check=True)
 
@@ -251,6 +253,7 @@ def build_parser() -> argparse.ArgumentParser:
     mode = p.add_mutually_exclusive_group()
     mode.add_argument("--check", action="store_true", help="validate the workbook only")
     mode.add_argument("--dry-run", action="store_true", help="parse and show report without saving")
+    mode.add_argument("--upload-only", action="store_true", help="upload existing customer.tsv without re-converting XLSX")
     p.add_argument("--upload", metavar="USER@HOST", default=None, help="upload customer.tsv to this server")
     p.add_argument("--key", default=None, help="SSH private key path")
     p.add_argument("--port", type=int, default=2222, help="SSH port (default 2222)")
@@ -261,6 +264,26 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+
+    if args.out:
+        out_path = Path(args.out)
+    else:
+        root_dir = Path(__file__).resolve().parent.parent.parent
+        out_path = root_dir / "data" / "raw" / "customer.tsv"
+
+    if args.upload_only:
+        if not args.upload:
+            print("[ERROR] --upload-only requires --upload USER@HOST", file=sys.stderr)
+            return 1
+        if not out_path.is_file():
+            print(f"[ERROR] Existing TSV not found: {out_path}", file=sys.stderr)
+            return 1
+        try:
+            upload(out_path, args.upload, args.key, args.remote_data, args.port)
+        except subprocess.CalledProcessError as exc:
+            print(f"[ERROR] Upload failed with code {exc.returncode}", file=sys.stderr)
+            return 1
+        return 0
 
     xlsx_path = Path(args.xlsx)
     if not xlsx_path.is_file():

@@ -22,7 +22,6 @@ import {
   Menu,
   PackageSearch,
   Percent,
-  Presentation,
   Printer,
   Receipt,
   RefreshCw,
@@ -84,7 +83,7 @@ const TEHRAN_EXCLUDED_GEO = new Set([
 ])
 
 export const NAV = [
-  ['overview', 'نمای کلی', LayoutDashboard], ['meeting_report', 'گزارش تحلیلی جلسات', Presentation], ['trend', 'روند روزانه', Activity], ['monthly', 'روند ماهانه', BarChart3],
+  ['overview', 'نمای کلی', LayoutDashboard], ['trend', 'روند روزانه', Activity], ['monthly', 'روند ماهانه', BarChart3],
   ['growth', 'آنالیز رشد و افت', Percent], ['target', 'تارگت', Target],
   ['branch', 'شعب و مناطق', MapPin], ['product', 'کالا و برند', ShoppingBag], ['profile', 'تحلیل شعبه و برند', Building2],
   ['pareto', 'تحلیل پارتو', TrendingUp], ['customer_status', 'تحلیل وضعیت مشتریان دیتابیس', UserCheck], ['customer_metrics', 'آنالیز شاخصهای خرید مشتریان', Users], ['inactive', 'مشتریان غیرفعال', UserX], ['potential', 'مشتریان بالقوه', UserPlus], ['returns', 'برگشتی حواله', Undo2],
@@ -112,7 +111,6 @@ export const MODULAR_PILLARS = [
         icon: TrendingUp,
         items: [
           { id: 'overview', label: 'نمای کلی', icon: LayoutDashboard },
-          { id: 'meeting_report', label: 'گزارش تحلیلی جلسات', icon: Presentation },
           { id: 'trend', label: 'روند روزانه', icon: Activity },
           { id: 'monthly', label: 'روند ماهانه', icon: BarChart3 },
           { id: 'growth', label: 'آنالیز رشد و افت', icon: Percent },

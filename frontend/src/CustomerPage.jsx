@@ -1,17 +1,32 @@
 import { useState } from 'react'
 import { BarChart, Bar, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { Award, Calendar, CircleDollarSign, FileText, Search, Store, TrendingUp, UserRound } from 'lucide-react'
+import { Award, Calendar, CircleDollarSign, Download, FileText, Layers, Package, Search, Store, TrendingUp, UserRound, X } from 'lucide-react'
 import { useApi } from './api'
 import { useAppearance } from './AppearanceContext'
 import { fa, monthName } from './format'
-import { AppleCard, AppleKpiCard, ChartTip, pct, rial, Status, Table } from './ui'
+import { AppleCard, AppleKpiCard, ChartTip, pct, rial, Status } from './ui'
 import { ReturnsProfileCard, returnsArg } from './ReturnsPage'
 
 const billions = (v) => v / 1e9
 
+function downloadCsv(filename, headers, rows) {
+  const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`
+  const csv = '\uFEFF' + [headers.map(esc).join(','), ...rows.map((r) => r.map(esc).join(','))].join('\n')
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  URL.revokeObjectURL(url)
+}
+
 export function CustomerPage({ core, code, setCode, openReturns }) {
   const { isDark } = useAppearance()
   const [draft, setDraft] = useState(code ?? '')
+  const [productQuery, setProductQuery] = useState('')
   const reasonFilter = new URLSearchParams(location.hash.split('?')[1] || '').get('reason') || undefined
   const r = useApi(`/customer/${encodeURIComponent(code ?? '')}`, { core, reason: reasonFilter }, Boolean(code))
 
@@ -299,109 +314,276 @@ export function CustomerPage({ core, code, setCode, openReturns }) {
                 </div>
               </AppleCard>
 
-              {/* Products & Brands Bento Row */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 w-full items-start">
-                <AppleCard title="کالاهای خریداری‌شده" subtitle="۱۵ کالای برتر بر اساس مبلغ فروش" badge={`${fa(products.length)} کالا`}>
-                  <Table
-                    name="کالاهای-مشتری"
-                    rows={products}
-                    columns={[
-                      {
-                        label: 'رتبه',
-                        render: (x) => {
-                          if (x.rank === 1) return <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-amber-400/20 text-amber-300 font-black text-xs border border-amber-400/40 shadow-xs">🥇</span>
-                          if (x.rank === 2) return <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-slate-300/20 text-slate-200 font-black text-xs border border-slate-300/40 shadow-xs">🥈</span>
-                          if (x.rank === 3) return <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-amber-700/20 text-amber-500 font-black text-xs border border-amber-600/40 shadow-xs">🥉</span>
-                          return <span className={`text-xs font-semibold tabular-nums ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{fa(x.rank)}</span>
-                        },
-                        value: (x) => x.rank,
-                      },
-                      {
-                        label: 'نام کالا',
-                        render: (x) => <span className={`font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>{x.name}</span>,
-                        value: (x) => String(x.name ?? ''),
-                      },
-                      {
-                        label: 'مبلغ خرید',
-                        render: (x) => (
-                          <div className="flex flex-col">
-                            <span className={`tabular-nums font-bold ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>{rial(x.sales_rial)}</span>
-                            <span className={`text-[10px] tabular-nums font-normal ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                              {billions(x.sales_rial).toFixed(1)} م.ر
-                            </span>
-                          </div>
-                        ),
-                        value: (x) => x.sales_rial,
-                        unit: 'ریال',
-                      },
-                      {
-                        label: 'تعداد',
-                        render: (x) => <span className="tabular-nums font-bold text-amber-400">{fa(x.qty)} <span className="text-[10px] text-slate-400 font-normal">عدد</span></span>,
-                        value: (x) => x.qty,
-                      },
-                    ]}
-                  />
-                </AppleCard>
+              {/* Products & Brands Bento Row (Zero Horizontal Scroll) */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 w-full items-start">
+                {/* Purchased Products (7 Cols) */}
+                <div className="lg:col-span-7">
+                  <div
+                    className={`relative overflow-hidden rounded-2xl sm:rounded-3xl border p-4 sm:p-6 ${
+                      isDark
+                        ? 'bg-[#0A0F0D] border-white/[0.08] text-slate-100 shadow-[0_12px_36px_rgba(0,0,0,0.45)]'
+                        : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
+                    }`}
+                  >
+                    <div className="absolute top-0 inset-x-6 h-[1.5px] bg-gradient-to-l from-transparent via-emerald-400/75 to-transparent pointer-events-none" />
 
-                <AppleCard title="ترکیب برندها" subtitle="سهم هر برند از کل خرید مشتری" badge={`${fa(brands.length)} برند`}>
-                  <Table
-                    name="برندهای-مشتری"
-                    rows={brands}
-                    columns={[
-                      {
-                        label: 'رتبه',
-                        render: (x) => {
-                          if (x.rank === 1) return <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-amber-400/20 text-amber-300 font-black text-xs border border-amber-400/40 shadow-xs">🥇</span>
-                          if (x.rank === 2) return <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-slate-300/20 text-slate-200 font-black text-xs border border-slate-300/40 shadow-xs">🥈</span>
-                          if (x.rank === 3) return <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-amber-700/20 text-amber-500 font-black text-xs border border-amber-600/40 shadow-xs">🥉</span>
-                          return <span className={`text-xs font-semibold tabular-nums ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{fa(x.rank)}</span>
-                        },
-                        value: (x) => x.rank,
-                      },
-                      {
-                        label: 'برند',
-                        render: (x) => (
+                    <div className="flex items-center justify-between gap-3 flex-wrap mb-4">
+                      <div className="flex items-center gap-2.5">
+                        <span className={`w-9 h-9 rounded-xl flex items-center justify-center border ${
+                          isDark ? 'bg-emerald-500/15 border-emerald-500/25 text-emerald-400' : 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                        }`}>
+                          <Package size={17} />
+                        </span>
+                        <div>
                           <div className="flex items-center gap-2">
-                            <span className="w-2.5 h-2.5 rounded-full shrink-0 bg-emerald-500" />
-                            <span className={`font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>{x.name}</span>
-                          </div>
-                        ),
-                        value: (x) => String(x.name ?? ''),
-                      },
-                      {
-                        label: 'مبلغ خرید',
-                        render: (x) => (
-                          <div className="flex flex-col">
-                            <span className={`tabular-nums font-bold ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>{rial(x.sales_rial)}</span>
-                            <span className={`text-[10px] tabular-nums font-normal ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                              {billions(x.sales_rial).toFixed(1)} م.ر
+                            <h2 className="text-sm sm:text-base font-extrabold">کالاهای خریداری‌شده</h2>
+                            <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
+                              isDark ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/25' : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            }`}>
+                              {fa(products.length)} کالا
                             </span>
                           </div>
-                        ),
-                        value: (x) => x.sales_rial,
-                        unit: 'ریال',
-                      },
-                      {
-                        label: 'سهم از سبد',
-                        render: (x) => (
-                          <div className="flex items-center gap-2 min-w-[90px]">
-                            <div className={`flex-1 h-2 rounded-full overflow-hidden ${isDark ? 'bg-white/10' : 'bg-slate-200'}`}>
+                          <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                            ۱۵ کالای برتر بر اساس مبلغ فروش
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2 w-full sm:w-auto">
+                        <div className="relative flex-1 sm:w-44">
+                          <Search size={13} className={`absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none ${isDark ? 'text-slate-500' : 'text-slate-400'}`} />
+                          <input
+                            type="text"
+                            value={productQuery}
+                            onChange={(e) => setProductQuery(e.target.value)}
+                            placeholder="جستجوی کالا..."
+                            className={`w-full rounded-xl pr-8 pl-7 py-1.5 text-xs border outline-none transition-colors ${
+                              isDark
+                                ? 'bg-white/[0.04] border-white/10 text-slate-100 placeholder:text-slate-500 focus:border-emerald-500/50'
+                                : 'bg-slate-50 border-slate-200 text-slate-800 placeholder:text-slate-400 focus:border-emerald-500/50'
+                            }`}
+                          />
+                          {productQuery && (
+                            <button
+                              type="button"
+                              onClick={() => setProductQuery('')}
+                              className="absolute left-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 cursor-pointer"
+                            >
+                              <X size={12} />
+                            </button>
+                          )}
+                        </div>
+                        {products.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => downloadCsv(
+                              `customer-${code}-products.csv`,
+                              ['رتبه', 'نام کالا', 'مبلغ خرید (ریال)', 'تعداد (عدد)'],
+                              products.map((x) => [x.rank, x.name, x.sales_rial, x.qty]),
+                            )}
+                            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer shrink-0 ${
+                              isDark
+                                ? 'bg-white/[0.05] hover:bg-white/[0.1] border-white/10 text-slate-200'
+                                : 'bg-slate-100 hover:bg-slate-200 border-slate-200 text-slate-700'
+                            }`}
+                          >
+                            <Download size={13} />
+                            <span>CSV</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {(() => {
+                      const q = productQuery.trim().toLowerCase()
+                      const shown = q ? products.filter((x) => String(x.name || '').toLowerCase().includes(q)) : products
+                      const maxSales = products[0]?.sales_rial || 1
+                      if (!shown.length) {
+                        return (
+                          <div className={`py-10 text-center text-xs ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
+                            کالایی مطابق جستجو یافت نشد.
+                          </div>
+                        )
+                      }
+                      return (
+                        <div className="space-y-2 max-h-[460px] overflow-y-auto pl-1">
+                          {shown.map((x) => {
+                            const barPct = Math.max(6, Math.min(100, Math.round(((x.sales_rial || 0) / maxSales) * 100)))
+                            return (
                               <div
-                                className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400"
-                                style={{ width: `${Math.min(100, Math.max(5, x.share * 100))}%` }}
-                              />
-                            </div>
-                            <span className={`text-xs font-bold tabular-nums min-w-[34px] text-left ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
-                              {pct(x.share, 1)}
+                                key={`${x.rank}-${x.name}`}
+                                className={`relative overflow-hidden rounded-2xl border p-3 transition-colors ${
+                                  isDark
+                                    ? 'bg-white/[0.025] border-white/[0.06] hover:border-emerald-500/30'
+                                    : 'bg-slate-50/80 border-slate-200/80 hover:border-emerald-300'
+                                }`}
+                              >
+                                <div
+                                  className="absolute inset-y-0 right-0 bg-emerald-500/[0.06] pointer-events-none"
+                                  style={{ width: `${barPct}%` }}
+                                />
+                                <div className="relative flex items-center justify-between gap-3">
+                                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                                    <span
+                                      className={`w-7 h-7 rounded-xl flex items-center justify-center font-black text-xs shrink-0 ${
+                                        x.rank === 1
+                                          ? 'bg-gradient-to-tr from-amber-500 to-yellow-300 text-amber-950 shadow-xs'
+                                          : x.rank === 2
+                                          ? 'bg-slate-300 text-slate-800'
+                                          : x.rank === 3
+                                          ? 'bg-orange-500/25 text-orange-400 border border-orange-500/30'
+                                          : isDark
+                                          ? 'bg-white/[0.05] text-slate-400'
+                                          : 'bg-slate-200/80 text-slate-600'
+                                      }`}
+                                    >
+                                      {fa(x.rank)}
+                                    </span>
+                                    <div className="min-w-0 flex-1">
+                                      <div className={`text-xs sm:text-[12.5px] font-bold leading-snug break-words ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
+                                        {x.name}
+                                      </div>
+                                      <div className="text-[11px] font-bold text-amber-500 tabular-nums mt-0.5">
+                                        {fa(x.qty)} <span className={`font-normal ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>عدد</span>
+                                      </div>
+                                    </div>
+                                  </div>
+
+                                  <div className="text-left shrink-0">
+                                    <div className={`text-xs sm:text-sm font-black tabular-nums ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>
+                                      {billions(x.sales_rial).toFixed(1)} م.ر
+                                    </div>
+                                    <div className={`text-[10px] tabular-nums ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                                      {rial(x.sales_rial)} ریال
+                                    </div>
+                                  </div>
+                                </div>
+                              </div>
+                            )
+                          })}
+                        </div>
+                      )
+                    })()}
+                  </div>
+                </div>
+
+                {/* Brand Mix (5 Cols) */}
+                <div className="lg:col-span-5">
+                  <div
+                    className={`relative overflow-hidden rounded-2xl sm:rounded-3xl border p-4 sm:p-6 ${
+                      isDark
+                        ? 'bg-[#0A0F0D] border-white/[0.08] text-slate-100 shadow-[0_12px_36px_rgba(0,0,0,0.45)]'
+                        : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
+                    }`}
+                  >
+                    <div className="absolute top-0 inset-x-6 h-[1.5px] bg-gradient-to-l from-transparent via-amber-400/75 to-transparent pointer-events-none" />
+
+                    <div className="flex items-center justify-between gap-3 flex-wrap mb-4">
+                      <div className="flex items-center gap-2.5">
+                        <span className={`w-9 h-9 rounded-xl flex items-center justify-center border ${
+                          isDark ? 'bg-amber-500/15 border-amber-500/25 text-amber-400' : 'bg-amber-50 border-amber-200 text-amber-700'
+                        }`}>
+                          <Layers size={17} />
+                        </span>
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <h2 className="text-sm sm:text-base font-extrabold">ترکیب برندها</h2>
+                            <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
+                              isDark ? 'bg-amber-500/15 text-amber-300 border-amber-500/25' : 'bg-amber-50 text-amber-700 border-amber-200'
+                            }`}>
+                              {fa(brands.length)} برند
                             </span>
                           </div>
-                        ),
-                        value: (x) => x.share * 100,
-                        unit: '٪',
-                      },
-                    ]}
-                  />
-                </AppleCard>
+                          <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                            سهم هر برند از کل خرید مشتری
+                          </p>
+                        </div>
+                      </div>
+
+                      {brands.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => downloadCsv(
+                            `customer-${code}-brands.csv`,
+                            ['رتبه', 'برند', 'مبلغ خرید (ریال)', 'سهم از سبد (٪)'],
+                            brands.map((x) => [x.rank, x.name, x.sales_rial, Math.round((x.share || 0) * 1000) / 10]),
+                          )}
+                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                            isDark
+                              ? 'bg-white/[0.05] hover:bg-white/[0.1] border-white/10 text-slate-200'
+                              : 'bg-slate-100 hover:bg-slate-200 border-slate-200 text-slate-700'
+                          }`}
+                        >
+                          <Download size={13} />
+                          <span>CSV</span>
+                        </button>
+                      )}
+                    </div>
+
+                    {!brands.length ? (
+                      <div className={`py-10 text-center text-xs ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
+                        برندی ثبت نشده است.
+                      </div>
+                    ) : (
+                      <div className="space-y-2.5 max-h-[460px] overflow-y-auto pl-1">
+                        {brands.map((x) => (
+                          <div
+                            key={`${x.rank}-${x.name}`}
+                            className={`rounded-2xl border p-3 transition-colors space-y-2 ${
+                              isDark
+                                ? 'bg-white/[0.025] border-white/[0.06] hover:border-amber-500/30'
+                                : 'bg-slate-50/80 border-slate-200/80 hover:border-amber-300'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <span
+                                  className={`w-7 h-7 rounded-xl flex items-center justify-center font-black text-xs shrink-0 ${
+                                    x.rank === 1
+                                      ? 'bg-gradient-to-tr from-amber-500 to-yellow-300 text-amber-950 shadow-xs'
+                                      : x.rank === 2
+                                      ? 'bg-slate-300 text-slate-800'
+                                      : x.rank === 3
+                                      ? 'bg-orange-500/25 text-orange-400 border border-orange-500/30'
+                                      : isDark
+                                      ? 'bg-white/[0.05] text-slate-400'
+                                      : 'bg-slate-200/80 text-slate-600'
+                                  }`}
+                                >
+                                  {fa(x.rank)}
+                                </span>
+                                <span className={`text-xs sm:text-[13px] font-extrabold truncate ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
+                                  {x.name}
+                                </span>
+                              </div>
+
+                              <div className="text-left shrink-0">
+                                <div className={`text-xs font-black tabular-nums ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>
+                                  {billions(x.sales_rial).toFixed(1)} م.ر
+                                </div>
+                                <div className={`text-[10px] tabular-nums ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                                  {rial(x.sales_rial)} ریال
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-2.5">
+                              <div className={`flex-1 h-2 rounded-full overflow-hidden ${isDark ? 'bg-white/10' : 'bg-slate-200'}`}>
+                                <div
+                                  className="h-full rounded-full bg-gradient-to-l from-emerald-500 to-teal-400"
+                                  style={{ width: `${Math.min(100, Math.max(4, (x.share || 0) * 100))}%` }}
+                                />
+                              </div>
+                              <span className={`text-xs font-extrabold tabular-nums min-w-[38px] text-left ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
+                                {pct(x.share, 1)}
+                              </span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
               </div>
 
               {/* Returns Card */}

@@ -312,14 +312,16 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
                   </span>
                 </div>
                 <div className="my-2">
-                  <div className="text-lg sm:text-xl font-black font-sans tabular-nums text-slate-100">
+                  <div className={`text-lg sm:text-xl font-black font-sans tabular-nums ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
                     {fa(k.total_customers)}
                   </div>
-                  <div className="text-[11px] text-slate-400 mt-0.5">کل مشتریان ثبتی</div>
+                  <div className={`text-[11px] mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>کل مشتریان ثبتی</div>
                 </div>
-                <div className="text-[10px] text-slate-400 pt-1.5 border-t border-white/[0.06] flex items-center justify-between">
+                <div className={`text-[10px] pt-1.5 border-t flex items-center justify-between ${
+                  isDark ? 'text-slate-400 border-white/[0.06]' : 'text-slate-500 border-slate-200/80'
+                }`}>
                   <span>سهم:</span>
-                  <b className="text-slate-200">۱۰۰٪ پایگاه</b>
+                  <b className={isDark ? 'text-slate-200' : 'text-slate-700'}>۱۰۰٪ پایگاه</b>
                 </div>
               </div>
 
@@ -526,9 +528,9 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
                       style={{ width: `${Math.min(100, Math.max(0, k.coverage_pct || 0))}%` }}
                     />
                   </div>
-                  <div className="flex items-center justify-between text-[11px] text-slate-400">
+                  <div className={`flex items-center justify-between text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                     <span>{fa(k.buying_customers)} از {fa(k.active_db)} فعال</span>
-                    <span>از کل دیتابیس: <b className="font-sans text-slate-200">{k.total_db_coverage_pct}٪</b></span>
+                    <span>از کل دیتابیس: <b className={`font-sans ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>{k.total_db_coverage_pct}٪</b></span>
                   </div>
                 </div>
 
@@ -603,9 +605,11 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
                   <div className="text-xl sm:text-2xl font-black font-sans tabular-nums text-cyan-400">
                     {rial(k.avg_sales_per_buyer)}
                   </div>
-                  <div className="text-[11px] text-slate-400 mt-3 pt-2 border-t border-white/[0.06] flex items-center justify-between">
-                    <span>فروش کل دوره: <b className="font-sans text-slate-200">{rial(k.month_sales_rial)}</b></span>
-                    <span>فاکتورها: <b className="font-sans text-cyan-400">{fa(k.month_invoices)}</b></span>
+                  <div className={`text-[11px] mt-3 pt-2 border-t flex items-center justify-between ${
+                    isDark ? 'text-slate-400 border-white/[0.06]' : 'text-slate-500 border-slate-200/80'
+                  }`}>
+                    <span>فروش کل دوره: <b className={`font-sans ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>{rial(k.month_sales_rial)}</b></span>
+                    <span>فاکتورها: <b className={`font-sans ${isDark ? 'text-cyan-400' : 'text-cyan-700'}`}>{fa(k.month_invoices)}</b></span>
                   </div>
                 </div>
               </div>
@@ -818,9 +822,9 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
                             <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: color }} />
                             <span>گرید {g.grade}</span>
                           </div>
-                          <div className="flex items-center gap-2 text-slate-400">
+                          <div className={`flex items-center gap-2 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                             <span>{fa(g.buying)} از {fa(g.total)}</span>
-                            <b className="font-sans text-slate-200">{g.coverage_pct}٪</b>
+                            <b className={`font-sans ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>{g.coverage_pct}٪</b>
                           </div>
                         </div>
                         <div className="h-2 w-full rounded-full bg-white/[0.05] overflow-hidden">

@@ -117,7 +117,7 @@ if errorlevel 2 (
 
 echo.
 echo Uploading and applying changes on server...
-"%PY%" -X utf8 "%CONVERTER%" "%WORKBOOK%" --upload "%SERVER%" --port %PORT% --key "%KEY%"
+"%PY%" -X utf8 "%CONVERTER%" --upload-only --upload "%SERVER%" --port %PORT% --key "%KEY%"
 if errorlevel 1 (
   echo [ERROR] Server upload failed.
 ) else (
@@ -187,12 +187,13 @@ set "TARGET_SRV="
 set /p "TARGET_SRV=Server to upload to (e.g. %SERVER%, empty = local only): "
 if not defined TARGET_SRV (
   "%PY%" -X utf8 "%PROD_CONVERTER%" "%WORKBOOK%"
-) else (
-  set "TARGET_PORT="
-  set /p "TARGET_PORT=SSH port (Enter = %PORT%): "
-  if not defined TARGET_PORT set "TARGET_PORT=%PORT%"
-  "%PY%" -X utf8 "%PROD_CONVERTER%" "%WORKBOOK%" --upload "%TARGET_SRV%" --key "%KEY%" --port %TARGET_PORT%
+  pause
+  goto menu
 )
+set "TARGET_PORT="
+set /p "TARGET_PORT=SSH port (Enter = %PORT%): "
+if not defined TARGET_PORT set "TARGET_PORT=%PORT%"
+"%PY%" -X utf8 "%PROD_CONVERTER%" "%WORKBOOK%" --upload "%TARGET_SRV%" --key "%KEY%" --port "%TARGET_PORT%"
 pause
 goto menu
 
@@ -253,12 +254,13 @@ set "TARGET_SRV="
 set /p "TARGET_SRV=Server to upload to (e.g. %SERVER%, empty = local only): "
 if not defined TARGET_SRV (
   "%PY%" -X utf8 "%RET_CONVERTER%" "%WORKBOOK%"
-) else (
-  set "TARGET_PORT="
-  set /p "TARGET_PORT=SSH port (Enter = %PORT%): "
-  if not defined TARGET_PORT set "TARGET_PORT=%PORT%"
-  "%PY%" -X utf8 "%RET_CONVERTER%" "%WORKBOOK%" --upload "%TARGET_SRV%" --key "%KEY%" --port %TARGET_PORT%
+  pause
+  goto menu
 )
+set "TARGET_PORT="
+set /p "TARGET_PORT=SSH port (Enter = %PORT%): "
+if not defined TARGET_PORT set "TARGET_PORT=%PORT%"
+"%PY%" -X utf8 "%RET_CONVERTER%" "%WORKBOOK%" --upload "%TARGET_SRV%" --key "%KEY%" --port "%TARGET_PORT%"
 pause
 goto menu
 
