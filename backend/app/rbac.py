@@ -205,7 +205,11 @@ def _migrate(con: sqlite3.Connection) -> None:
                     )
         con.execute("INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (1, ?)", (now_iso(),))
     except Exception:
-        pass
+        # a silent failure here leaves roles without new pages or skips scope backfill,
+        # and ensure_store still marks the store ready — surface it, never swallow
+        import logging
+        logging.getLogger("sr.rbac").exception("accounts.sqlite migration failed")
+        raise
 
 
 def ensure_store() -> Path:
