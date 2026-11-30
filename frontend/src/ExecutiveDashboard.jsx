@@ -57,32 +57,6 @@ import AmbientCanvas from './AmbientCanvas'
 import AppearanceSwitcher from './AppearanceSwitcher'
 import DynamicIslandHeader from './DynamicIslandHeader'
 
-const pct = (v) => (v == null ? '—' : `${new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 1 }).format(v * 100)}٪`)
-const PIE_COLORS = ['#2563eb', '#0f766e', '#8b5cf6', '#f59e0b', '#ec4899', '#0ea5e9', '#84cc16', '#ef4444', '#94a3b8']
-const PIE_BY = [['branch', 'شعبه'], ['region', 'منطقه'], ['brand', 'برند'], ['main_group', 'گروه کالا'], ['grade', 'گرید مشتری']]
-const FILTER_LABELS = {
-  brand: 'برند',
-  main_group: 'گروه کالا',
-  product: 'کالا',
-  city: 'شهر',
-  state: 'منطقه شهرداری',
-  grade: 'گرید مشتری',
-  group: 'لاین فروشگاهی',
-}
-const PRODUCT_GROUP_KEYS = []
-const TEHRAN_EXCLUDED_GEO = new Set([
-  'استان مرکزی',
-  'استان البرز',
-  'شهرستان اصفهان',
-  'شهرستان بویر احمد',
-  'شهرستان خفر',
-  'شهرستان نظرآباد',
-  'شهرستان ساوه',
-  'کرج',
-  'یاسوج',
-  'نظر آباد',
-])
-
 export const NAV = [
   ['overview', 'نمای کلی', LayoutDashboard], ['trend', 'روند روزانه', Activity], ['monthly', 'روند ماهانه', BarChart3],
   ['growth', 'آنالیز رشد و افت', Percent], ['target', 'تارگت', Target],
@@ -204,30 +178,6 @@ export function isItemActive(item, currentPage, currentArg = '') {
     return currentArg === item.arg
   }
   return currentPage === item.id
-}
-const TIP = {
-  contentStyle: { background: '#0f1d3a', border: 0, borderRadius: 12, boxShadow: '0 14px 30px -10px rgba(15,29,58,.6)', direction: 'rtl', fontFamily: 'Vazirmatn, sans-serif', fontSize: 12 },
-  itemStyle: { color: '#fff' },
-  labelStyle: { color: '#93a7c9', marginBottom: 4 },
-}
-const TIP_DARK = {
-  contentStyle: { background: 'rgba(28, 28, 30, 0.95)', border: '1px solid rgba(255, 255, 255, 0.15)', borderRadius: 14, boxShadow: '0 14px 30px -10px rgba(0,0,0,.6)', direction: 'rtl', fontFamily: 'Vazirmatn, sans-serif', fontSize: 12, backdropFilter: 'blur(16px)' },
-  itemStyle: { color: '#F5F5F7' },
-  labelStyle: { color: '#98989D', marginBottom: 4 },
-}
-
-const cleanDistrictLabel = (label) => (typeof label === 'string' ? label.replace(/\s*[-_]\s*[\d۰-۹]+$/, '').trim() : label)
-
-function QuickSelect({ label, value, options, onChange, format = (x) => x }) {
-  return (
-    <label className="exec-select"><span>{label}</span>
-      <select value={value} onChange={(e) => onChange(e.target.value)}>
-        <option value="">همه</option>
-        {options.map((x) => <option key={x} value={x}>{format(x)}</option>)}
-      </select>
-      <ChevronDown size={15} />
-    </label>
-  )
 }
 
 /* ---------- پوستهٔ مشترک همهٔ صفحه‌ها ---------- */

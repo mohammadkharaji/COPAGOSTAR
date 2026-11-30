@@ -316,6 +316,9 @@ DEFAULT_ROLES = (
     ("سرپرست شعبه", "گزارش‌های سرپرست‌های زیرمجموعه", _SCOPED_PAGES, "supervisor"),
     ("CustomerClub", "Customer Club: مشاهدهٔ امتیاز و طرح‌های فعال خود", ["club_b2b"], "all"),
     ("Sales Power Club", "Sales Power Club: پیشرفت خود و مشتریانش", ["club_visitor"], "all"),
+    ("مدیر VIP", "دسترسی کامل به پنل مشتریان VIP", ["vip_customers"], "all"),
+    ("دستیار VIP", "پایش و پیگیری مشتریان VIP در پنل VIP", ["vip_customers"], "all"),
+    ("سرپرست VIP", "پایش مشتریان VIP زیرمجموعه در پنل VIP (با محدودیت سرپرست ترید)", ["vip_customers"], "all"),
 )
 
 

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import csv
 import hashlib
+import logging
 import re
 import shutil
 import tempfile
@@ -16,6 +17,8 @@ from . import config
 from .config import CORES, RAW_DIR
 from .db import connect, safe_replace
 from .normalize import normalize_text
+
+logger = logging.getLogger("sr.ingest")
 from .schema import (COLUMN_MAP, CUSTOMER_COLS, CUSTOMER_FILE, NUMERIC, PRODUCT_DIM_COLS, PRODUCT_DIMS, PRODUCT_FILE, PRODUCT_MAP, PRODUCT_OPTIONAL,
                      RETURN_COLS, RETURN_GLOB, RETURN_NUMERIC, RETURN_TEXT,
                      SALESUNIT_COLS, SALESUNIT_FILE, SALESUNIT_MAP, TARGET_COLS, TARGET_GLOB, TEXT)
@@ -257,8 +260,8 @@ def apply_product_groups(con, chunk_ids: list[str] | None = None) -> None:
             "FROM dim_sales_unit su WHERE fact_sales.main_unit = su.unit_name "
             f"AND (fact_sales.unique_product_code IS NULL OR fact_sales.unique_product_code = ''){where}", args
         )
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.warning("Failed to populate unique_product_code from dim_sales_unit: %s", exc)
     # 2. Match by unique_product_code if available
     con.execute("UPDATE fact_sales SET main_group=d.main_group, sub_group=d.sub_group FROM dim_product d "
                 f"WHERE fact_sales.unique_product_code IS NOT NULL AND fact_sales.unique_product_code=d.unique_product_code{where}", args)
@@ -278,8 +281,8 @@ def apply_product_groups(con, chunk_ids: list[str] | None = None) -> None:
             f"AND d.sales_unit_multiplier IS NOT NULL{where}", args
         )
         con.execute(f"UPDATE fact_sales SET unit_multiplier = 1.0 WHERE unit_multiplier IS NULL{where}", args)
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.warning("Failed to populate unique_product_code from dim_sales_unit: %s", exc)
 
 
 def ingest_target(con, path: Path) -> dict:

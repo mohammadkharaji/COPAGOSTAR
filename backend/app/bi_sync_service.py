@@ -33,8 +33,14 @@ logger = logging.getLogger("bi_sync")
 _MONTH_RE = re.compile(r"^\d{6}$")
 
 
+_YEAR_RE = re.compile(r"^\d{4}$")
+
+
 def _bi_year() -> str:
-    return os.environ.get("SR_BI_YEAR") or str(gregorian_to_jalali(date.today())[0])
+    year = (os.environ.get("SR_BI_YEAR") or str(gregorian_to_jalali(date.today())[0])).strip()
+    if not _YEAR_RE.fullmatch(year):
+        raise ValueError(f"Invalid SR_BI_YEAR value: {year!r} (expected 4 digits)")
+    return year
 
 
 # File & Table definitions.
@@ -463,105 +469,107 @@ def execute_bi_sync(months: Optional[List[str]] = None) -> Dict[str, Any]:
                     query = f"SELECT {select_sql} FROM dbo.{table} {where_clause}"
                     cursor.execute(query)
                     col_names = [d[0] for d in cursor.description]
-                    fetched_rows = cursor.fetchall()
-                    if not fetched_rows:
-                        continue
-
-                    # Transpose to columnar format for PyArrow
-                    num_rows = len(fetched_rows)
-                    total_extracted_rows += num_rows
-
-                    col_dict = {col: [r[i] for r in fetched_rows] for i, col in enumerate(col_names)}
-
-                    # Convert dates and numbers if needed
-                    for r in fetched_rows:
-                        inv_d = str(r[col_names.index("invoice_date")] or "").strip()
-                        if inv_d > max_date:
-                            max_date = inv_d
-
-                    # Accumulate totals
+                    inv_date_idx = col_names.index("invoice_date")
                     r_vat_idx = col_names.index("rial_vat")
-                    for r in fetched_rows:
-                        val = float(r[r_vat_idx] or 0.0)
-                        if is_p:
-                            promo_total += val
-                        elif is_r:
-                            returns_vat_total += abs(val)
-                        else:
-                            sales_vat_total += val
+                    while True:
+                        fetched_rows = cursor.fetchmany(50_000)
+                        if not fetched_rows:
+                            break
 
-                    # Build PyArrow Table for zero-copy DuckDB registration
-                    arrow_dict = {}
-                    for col, values in col_dict.items():
-                        if col in NUMERIC:
-                            arrow_dict[col] = [float(v) if v is not None else 0.0 for v in values]
-                        else:
-                            arrow_dict[col] = [str(v) if v is not None else "" for v in values]
+                        # Transpose to columnar format for PyArrow
+                        num_rows = len(fetched_rows)
+                        total_extracted_rows += num_rows
 
-                    arrow_tbl = pa.Table.from_pydict(arrow_dict)
-                    staging_duck_con.register("raw_step_arrow", arrow_tbl)
+                        col_dict = {col: [r[i] for r in fetched_rows] for i, col in enumerate(col_names)}
 
-                    staging_duck_con.execute(f"""
-                        INSERT INTO fact_sales_staging (
-                            chunk_id, jdate_key, is_promo, is_return, row_id,
-                            product_name, brand, main_unit, invoice_code, year_month, invoice_date,
-                            customer_code, customer_name, visitor, visitor_code, supervisor,
-                            branch, branch_code, distributor, region, city_name, state, guild,
-                            sales_point_name, group_name, grade, account_class, sales_type,
-                            is_formal, unique_product_code, product_code, status, source_table,
-                            record_kind, core,
-                            rial_vat, qty, total, tax, toll, total_discount, discount, settlement_discount,
-                            main_group, sub_group
-                        )
-                        SELECT
-                            'sr_kg_{ym}' AS chunk_id,
-                            TRY_CAST(replace(substr(invoice_date, 1, 10), '/', '') AS INTEGER) AS jdate_key,
-                            {str(is_p).lower()}::BOOLEAN AS is_promo,
-                            {str(is_r).lower()}::BOOLEAN AS is_return,
-                            row_id,
-                            fa_norm(product_name),
-                            fa_norm(brand),
-                            fa_norm(main_unit),
-                            trim(invoice_code),
-                            trim(year_month),
-                            trim(invoice_date),
-                            trim(customer_code),
-                            fa_norm(customer_name),
-                            fa_norm(visitor),
-                            trim(visitor_code),
-                            fa_norm(supervisor),
-                            fa_norm(branch),
-                            trim(branch_code),
-                            fa_norm(distributor),
-                            fa_norm(region),
-                            fa_norm(city_name),
-                            fa_norm(state),
-                            fa_norm(guild),
-                            fa_norm(sales_point_name),
-                            fa_norm(group_name),
-                            fa_norm(grade),
-                            fa_norm(account_class),
-                            fa_norm(sales_type),
-                            fa_norm(is_formal),
-                            NULL AS unique_product_code,
-                            trim(product_code),
-                            fa_norm(status),
-                            '{table}' AS source_table,
-                            fa_norm(record_kind),
-                            '{CORE_KG}' AS core,
-                            rial_vat::DOUBLE,
-                            qty::DOUBLE,
-                            total::DOUBLE,
-                            tax::DOUBLE,
-                            toll::DOUBLE,
-                            total_discount::DOUBLE,
-                            discount::DOUBLE,
-                            settlement_discount::DOUBLE,
-                            NULL AS main_group,
-                            NULL AS sub_group
-                        FROM raw_step_arrow;
-                    """)
-                    staging_duck_con.unregister("raw_step_arrow")
+                        # Convert dates and numbers if needed
+                        for r in fetched_rows:
+                            inv_d = str(r[inv_date_idx] or "").strip()
+                            if inv_d > max_date:
+                                max_date = inv_d
+
+                        # Accumulate totals
+                        for r in fetched_rows:
+                            val = float(r[r_vat_idx] or 0.0)
+                            if is_p:
+                                promo_total += val
+                            elif is_r:
+                                returns_vat_total += abs(val)
+                            else:
+                                sales_vat_total += val
+
+                        # Build PyArrow Table for zero-copy DuckDB registration
+                        arrow_dict = {}
+                        for col, values in col_dict.items():
+                            if col in NUMERIC:
+                                arrow_dict[col] = [float(v) if v is not None else 0.0 for v in values]
+                            else:
+                                arrow_dict[col] = [str(v) if v is not None else "" for v in values]
+
+                        arrow_tbl = pa.Table.from_pydict(arrow_dict)
+                        staging_duck_con.register("raw_step_arrow", arrow_tbl)
+
+                        staging_duck_con.execute(f"""
+                            INSERT INTO fact_sales_staging (
+                                chunk_id, jdate_key, is_promo, is_return, row_id,
+                                product_name, brand, main_unit, invoice_code, year_month, invoice_date,
+                                customer_code, customer_name, visitor, visitor_code, supervisor,
+                                branch, branch_code, distributor, region, city_name, state, guild,
+                                sales_point_name, group_name, grade, account_class, sales_type,
+                                is_formal, unique_product_code, product_code, status, source_table,
+                                record_kind, core,
+                                rial_vat, qty, total, tax, toll, total_discount, discount, settlement_discount,
+                                main_group, sub_group
+                            )
+                            SELECT
+                                'sr_kg_{ym}' AS chunk_id,
+                                TRY_CAST(replace(substr(invoice_date, 1, 10), '/', '') AS INTEGER) AS jdate_key,
+                                {str(is_p).lower()}::BOOLEAN AS is_promo,
+                                {str(is_r).lower()}::BOOLEAN AS is_return,
+                                row_id,
+                                fa_norm(product_name),
+                                fa_norm(brand),
+                                fa_norm(main_unit),
+                                trim(invoice_code),
+                                trim(year_month),
+                                trim(invoice_date),
+                                trim(customer_code),
+                                fa_norm(customer_name),
+                                fa_norm(visitor),
+                                trim(visitor_code),
+                                fa_norm(supervisor),
+                                fa_norm(branch),
+                                trim(branch_code),
+                                fa_norm(distributor),
+                                fa_norm(region),
+                                fa_norm(city_name),
+                                fa_norm(state),
+                                fa_norm(guild),
+                                fa_norm(sales_point_name),
+                                fa_norm(group_name),
+                                fa_norm(grade),
+                                fa_norm(account_class),
+                                fa_norm(sales_type),
+                                fa_norm(is_formal),
+                                NULL AS unique_product_code,
+                                trim(product_code),
+                                fa_norm(status),
+                                '{table}' AS source_table,
+                                fa_norm(record_kind),
+                                '{CORE_KG}' AS core,
+                                rial_vat::DOUBLE,
+                                qty::DOUBLE,
+                                total::DOUBLE,
+                                tax::DOUBLE,
+                                toll::DOUBLE,
+                                total_discount::DOUBLE,
+                                discount::DOUBLE,
+                                settlement_discount::DOUBLE,
+                                NULL AS main_group,
+                                NULL AS sub_group
+                            FROM raw_step_arrow;
+                        """)
+                        staging_duck_con.unregister("raw_step_arrow")
 
             cursor.close()
 

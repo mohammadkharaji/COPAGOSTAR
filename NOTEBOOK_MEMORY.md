@@ -175,20 +175,23 @@
 
 ## ۶. الگوهای استاندارد کوئری‌نویسی در بک‌اند (Backend & DuckDB Patterns)
 
-* **دریافت کانکشن:** همواره با استفاده از Context Manager `get_db()`:
+* **دریافت کانکشن:** همواره با استفاده از `connect(read_only=True)` در `try...finally` (بدون نگه داشتن کانکشن گلوبال):
   ```python
-  from app.db import get_db
+  from app.db import connect
 
-  with get_db() as conn:
-      df = conn.execute("""
+  con = connect(read_only=True)
+  try:
+      df = con.execute("""
           SELECT 
               branch,
               sum(rial_vat) AS total_sales,
-              sum(qty * coalesce(unit_multiplier, 1.0)) AS total_cartons
+              sum(qty) AS total_units
           FROM fact_sales
           WHERE core = ? AND year_month = ?
           GROUP BY branch
       """, [core, year_month]).df()
+  finally:
+      con.close()
   ```
 * **مدیریت همزمانی در DuckDB:**
   * موتور DuckDB از مدل تک‌نویسنده و چندخواننده پشتیبانی می‌کند.

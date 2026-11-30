@@ -69,7 +69,7 @@ SR is a Persian, right-to-left sales dashboard for **کوپا گستر** (Copa G
 │  ┌────▼───────────▼────────────▼───────────────▼──────┐ │
 │  │                   rbac.py                          │ │
 │  │  ContextVar-based scope propagation                │ │
-│  │  22 PAGES, fail-closed access, single-device login │ │
+│  │  25 PAGES, fail-closed access, single-device login │ │
 │  └────────────────────┬───────────────────────────────┘ │
 └───────────────────────┼─────────────────────────────────┘
                         │
@@ -221,8 +221,8 @@ All endpoints are prefixed with `/api`. Core is a query parameter defaulting to 
 
 | Method | Path | Description |
 |---|---|---|
-| POST | `/api/login` | Username + password → HMAC-signed session cookie |
-| POST | `/api/logout` | Invalidate current session |
+| POST | `/api/auth/login` | Username + password → HMAC-signed session cookie |
+| POST | `/api/auth/logout` | Invalidate current session |
 
 #### 4.1.2 System
 
@@ -356,7 +356,7 @@ Env superadmin cannot create tickets. Closed tickets are purged after 7 days via
 |---|---|
 | **Password hashing** | scrypt (N=2^15, R=8, P=3) |
 | **Session token** | `user|exp|version|sid` signed with HMAC-SHA256 |
-| **Cookie** | `sr_session`, HttpOnly, SameSite=Lax |
+| **Cookie** | `sr_session`, HttpOnly, SameSite=Strict |
 | **Session TTL** | 12 hours |
 | **Brute-force protection** | `LoginLimiter`: 5 failures → 15-minute lockout, 50K key cap with LRU pruning |
 | **Single-device login** | New login invalidates all prior sessions for the same user |
@@ -381,7 +381,7 @@ Scope propagation uses Python `ContextVar`. The middleware sets the principal's 
 
 #### 5.2.2 Page Registration
 
-22 pages defined in `rbac.PAGES`. Each role has a JSON list of allowed page keys. The `EXACT` and `PREFIX` maps link URL paths to page keys:
+25 pages defined in `rbac.PAGES`. Each role has a JSON list of allowed page keys. The `EXACT` and `PREFIX` maps link URL paths to page keys:
 
 - `EXACT`: Exact path match (e.g., `/api/overview` → `overview` page)
 - `PREFIX`: Path prefix match (e.g., `/api/admin/` → `admin` page)
