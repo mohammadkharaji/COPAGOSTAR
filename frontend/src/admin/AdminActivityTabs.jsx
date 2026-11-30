@@ -3,6 +3,7 @@ import { History } from 'lucide-react'
 import { send, useApi } from '../api'
 import { useAppearance } from '../AppearanceContext'
 import { fa } from '../format'
+import { AppleCard } from '../ui'
 
 export const KNOWN_ACTIONS = [
   'login', 'login.failed', 'logout', 'session.revoke',
@@ -16,41 +17,6 @@ const AUDIT_PAGE = 50
 export const when = (ts) => {
   const d = new Date(ts)
   return Number.isNaN(d.getTime()) ? ts : d.toLocaleString('fa-IR')
-}
-
-export function AppleCard({ title, subtitle, badge, action, children, className = '' }) {
-  const { isDark, isSolid } = useAppearance()
-  return (
-    <div
-      className={`apple-card rounded-2xl sm:rounded-3xl border transition-all p-4 sm:p-6 overflow-hidden w-full max-w-full ${
-        isDark
-          ? 'bg-[#0B100E]/75 backdrop-blur-2xl border-emerald-500/15 text-[#F5F5F7] shadow-[0_8px_30px_rgba(0,0,0,0.45)]'
-          : isSolid
-          ? 'bg-white border-slate-200 text-[#1D1D1F] shadow-xs'
-          : 'bg-white/85 backdrop-blur-xl border-black/[0.04] text-[#1D1D1F] shadow-[0_8px_30px_rgb(0,0,0,0.04)]'
-      } ${className}`}
-    >
-      {(title || subtitle || badge || action) && (
-        <div className="flex items-center justify-between mb-4 sm:mb-5 flex-wrap gap-2">
-          <div>
-            {title && <h2 className={`text-base font-bold ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`}>{title}</h2>}
-            {subtitle && <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>{subtitle}</p>}
-          </div>
-          <div className="flex items-center gap-2">
-            {badge && (
-              <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
-                isDark ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/25' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-              }`}>
-                {badge}
-              </span>
-            )}
-            {action}
-          </div>
-        </div>
-      )}
-      {children}
-    </div>
-  )
 }
 
 export function useAction() {

@@ -42,11 +42,11 @@ export function AppleKpiCard({ label, value, unit, icon: Icon, tone = 'teal' }) 
   )
 }
 
-export function AppleCard({ title, subtitle, badge, action, children, className = '' }) {
+export function AppleCard({ title, subtitle, badge, action, children, className = '', goldAccent = false }) {
   const { isDark, isSolid } = useAppearance()
   return (
     <div
-      className={`apple-card rounded-2xl sm:rounded-3xl border transition-all p-4 sm:p-6 overflow-hidden w-full max-w-full ${
+      className={`apple-card relative rounded-2xl sm:rounded-3xl border transition-all p-4 sm:p-6 overflow-hidden w-full max-w-full ${
         isDark
           ? 'bg-[#0B100E]/75 backdrop-blur-2xl border-emerald-500/15 text-[#F5F5F7] shadow-[0_8px_30px_rgba(0,0,0,0.45)]'
           : isSolid
@@ -54,6 +54,9 @@ export function AppleCard({ title, subtitle, badge, action, children, className 
           : 'bg-white/90 backdrop-blur-xl border-slate-200/80 text-[#1D1D1F] shadow-[0_8px_30px_rgb(0,0,0,0.04)]'
       } ${className}`}
     >
+      {goldAccent && (
+        <div className="absolute top-0 inset-x-6 h-[1.5px] pointer-events-none bg-gradient-to-l from-amber-500/0 via-amber-400/75 to-emerald-400/60" />
+      )}
       {(title || subtitle || badge || action) && (
         <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
           <div>
@@ -63,7 +66,9 @@ export function AppleCard({ title, subtitle, badge, action, children, className 
           <div className="flex items-center gap-2">
             {badge && (
               <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${
-                isDark ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/25' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                goldAccent
+                  ? isDark ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30' : 'bg-amber-50 text-amber-700 border border-amber-200'
+                  : isDark ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/25' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
               }`}>
                 {badge}
               </span>

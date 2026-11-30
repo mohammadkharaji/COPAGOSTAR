@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { motion } from 'motion/react'
 import { Award, CircleDollarSign, Users, Sparkles, Store, TrendingUp, Calendar, Plus, Trash2, Crown, Medal, LayoutDashboard, Layers, X } from 'lucide-react'
 import { postJson, useApi } from './api'
 import { useAppearance } from './AppearanceContext'
 import { billions1, fa, faDigits, monthLabel } from './format'
-import { Table } from './ui'
+import { AppleCard, AppleKpiCard, Table } from './ui'
 import ActivityRingsWidget from './ActivityRingsWidget'
 import LadderPlanForm from './club/LadderPlanForm'
 import { DEFAULT_KPIS, validateConfig } from './club/ladder'
@@ -22,92 +21,6 @@ const CLUBS = {
   visitor: { title: 'Sales Power Club', codeLabel: 'کد ویزیتور' },
 }
 const TIER_TONE = { 'پله ۱': '#b45309', 'پله ۲': '#64748b', 'پله ۳': '#ca8a04', 'پله ۴': '#6d28d9' }
-
-function AppleCard({ title, subtitle, badge, action, children, className = '', goldAccent = false }) {
-  const { isDark, isSolid } = useAppearance()
-  return (
-    <div
-      className={`apple-card relative rounded-2xl sm:rounded-3xl border transition-all p-4 sm:p-6 overflow-hidden w-full max-w-full ${
-        isDark
-          ? 'bg-[#0A0F0D]/85 backdrop-blur-2xl border-white/[0.08] text-[#F5F5F7] shadow-[0_12px_40px_rgba(0,0,0,0.5)]'
-          : isSolid
-          ? 'bg-white border-slate-200 text-[#1D1D1F] shadow-xs'
-          : 'bg-white/92 backdrop-blur-xl border-slate-200/80 text-[#1D1D1F] shadow-[0_8px_30px_rgb(0,0,0,0.04)]'
-      } ${className}`}
-    >
-      <div
-        className={`absolute top-0 inset-x-6 h-[1.5px] pointer-events-none ${
-          goldAccent
-            ? 'bg-gradient-to-l from-amber-500/0 via-amber-400/75 to-emerald-400/60'
-            : 'bg-gradient-to-l from-emerald-500/0 via-emerald-400/60 to-teal-400/40'
-        }`}
-      />
-      {(title || subtitle || badge || action) && (
-        <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
-          <div>
-            {title && <h2 className={`text-sm sm:text-base font-extrabold tracking-tight ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>{title}</h2>}
-            {subtitle && <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{subtitle}</p>}
-          </div>
-          <div className="flex items-center gap-2">
-            {badge && (
-              <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold border ${
-                goldAccent
-                  ? isDark ? 'bg-amber-500/15 text-amber-300 border-amber-500/30' : 'bg-amber-50 text-amber-700 border-amber-200'
-                  : isDark ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/25' : 'bg-emerald-50 text-emerald-700 border-emerald-200'
-              }`}>
-                {badge}
-              </span>
-            )}
-            {action}
-          </div>
-        </div>
-      )}
-      {children}
-    </div>
-  )
-}
-
-function AppleKpiCard({ label, value, unit, icon: Icon, tone = 'teal' }) {
-  const { isDark, isSolid } = useAppearance()
-  const tones = {
-    blue: isDark ? 'bg-sky-500/15 text-sky-400 border border-sky-500/25' : 'bg-sky-50 text-sky-700 border border-sky-200/70',
-    teal: isDark ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/25' : 'bg-emerald-50 text-emerald-700 border border-emerald-200/70',
-    amber: isDark ? 'bg-amber-500/15 text-amber-400 border border-amber-500/25' : 'bg-amber-50 text-amber-700 border border-amber-200/70',
-    violet: isDark ? 'bg-purple-500/15 text-purple-400 border border-purple-500/25' : 'bg-purple-50 text-purple-700 border border-purple-200/70',
-    pink: isDark ? 'bg-pink-500/15 text-pink-400 border border-pink-500/25' : 'bg-pink-50 text-pink-700 border border-pink-200/70',
-  }
-  const topGlow = {
-    blue: 'via-sky-400/60',
-    teal: 'via-emerald-400/60',
-    amber: 'via-amber-400/75',
-    violet: 'via-purple-400/60',
-    pink: 'via-pink-400/60',
-  }
-  return (
-    <motion.div
-      whileHover={{ y: -2 }}
-      className={`apple-kpi-card relative overflow-hidden rounded-2xl border transition-all p-3.5 sm:p-4 flex flex-col justify-between text-right ${
-        isDark
-          ? 'bg-[#0A0F0D]/85 backdrop-blur-xl border-white/[0.08] text-[#F5F5F7] shadow-[0_8px_24px_rgba(0,0,0,0.4)] hover:border-white/[0.15]'
-          : isSolid
-          ? 'bg-white border-slate-200 text-[#1D1D1F] shadow-xs hover:shadow-md'
-          : 'bg-white/92 backdrop-blur-xl border-slate-200/80 text-[#1D1D1F] shadow-[0_6px_24px_rgb(0,0,0,0.03)] hover:shadow-[0_10px_28px_rgb(0,0,0,0.06)]'
-      }`}
-    >
-      <div className={`absolute top-0 inset-x-4 h-[1.5px] bg-gradient-to-l from-transparent ${topGlow[tone] || topGlow.teal} to-transparent pointer-events-none`} />
-      <div className="flex items-center justify-between mb-2.5">
-        <span className={`text-[11px] sm:text-xs font-semibold truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{label}</span>
-        <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${tones[tone] || tones.teal}`}>
-          {Icon ? <Icon size={15} /> : null}
-        </div>
-      </div>
-      <div>
-        <div className={`text-base sm:text-xl font-sans font-black tracking-tight tabular-nums truncate ${isDark ? 'text-white' : 'text-slate-900'}`}>{value}</div>
-        <div className={`text-[10.5px] sm:text-[11px] mt-0.5 truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{unit}</div>
-      </div>
-    </motion.div>
-  )
-}
 
 function Progress({ value, label, subtitle }) {
   const { isDark } = useAppearance()
@@ -575,8 +488,8 @@ export function ClubPage({ kind, core, arg }) {
     } : {
       points: totalPoints,
       tier_progress: totalMembers > 0 ? pointsCount / totalMembers : 0,
-      sku_diversity: 0.85,
-      purchase_frequency: 0.92,
+      sku_diversity: activePlan?.sku_diversity ?? null,
+      purchase_frequency: activePlan?.purchase_frequency ?? null,
     }
     return {
       totalMembers,
@@ -892,8 +805,8 @@ export function MyClub({ arg }) {
           tier: activeTier,
           tier_progress: plan?.tier?.progress,
           points: plan?.points,
-          sku_diversity: 0.72,
-          purchase_frequency: 0.85,
+          sku_diversity: plan?.sku_diversity ?? null,
+          purchase_frequency: plan?.purchase_frequency ?? null,
         }}
         title="حلقه‌های رشد وفاداری (Apple Activity Rings)"
         subtitle="فاصله تا سطح بعدی (برنزی ➔ نقره‌ای ➔ طلایی)، تنوع کالایی و تکرار خرید ماهانه"

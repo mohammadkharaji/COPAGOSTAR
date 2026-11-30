@@ -8,7 +8,8 @@ import { send, useApi } from './api'
 import { useAppearance } from './AppearanceContext'
 import { fa } from './format'
 import { NAV } from './ExecutiveDashboard'
-import { AppleCard, AuditTab, Msg, OnlineTab, WidgetTokensTab, useAction, when } from './admin/AdminActivityTabs'
+import { AppleCard } from './ui'
+import { AuditTab, Msg, OnlineTab, WidgetTokensTab, useAction, when } from './admin/AdminActivityTabs'
 
 const PAGE_LABEL = Object.fromEntries(NAV.map(([id, label]) => [id, label]))
 

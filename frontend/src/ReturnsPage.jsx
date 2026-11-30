@@ -28,7 +28,7 @@ import { motion } from 'motion/react'
 import { useApi } from './api'
 import { useAppearance } from './AppearanceContext'
 import { fa, monthName, monthLabel, billions1 } from './format'
-import { Table, pct, rial } from './ui'
+import { AppleCard, Table, pct, rial } from './ui'
 import ReturnsTable from './returns/ReturnsTable'
 
 /* برگشتی حواله پخش: داده از فایل حواله می‌آید و با ردیف‌های مرجوعی داخل فروش (SR) جمع نمی‌شود. */
@@ -135,42 +135,6 @@ const aggCols = (first) => [
   { label: 'مبلغ برگشتی (ریال)', render: (r) => <span className="font-bold text-rose-600 dark:text-rose-400">{rial(r.return_rial)}</span>, value: (r) => r.return_rial },
   { label: 'درصد برگشتی', render: (r) => <span className="font-bold text-amber-600 dark:text-amber-400">{pct(r.return_percent, 2)}</span>, value: (r) => r.return_percent * 100, unit: '٪' },
 ]
-
-/* Glass Card Container */
-function AppleCard({ title, subtitle, badge, action, children, className = '' }) {
-  const { isDark, isSolid } = useAppearance()
-  return (
-    <div
-      className={`rounded-3xl border transition-all p-5 sm:p-6 w-full max-w-full ${
-        isDark
-          ? 'bg-[#0B100E]/85 backdrop-blur-2xl border-emerald-500/15 text-[#F5F5F7] shadow-[0_8px_30px_rgba(0,0,0,0.45)]'
-          : isSolid
-          ? 'bg-white border-slate-200 text-[#1D1D1F] shadow-xs'
-          : 'bg-white/95 backdrop-blur-xl border-slate-200/90 text-[#1D1D1F] shadow-[0_8px_30px_rgb(0,0,0,0.04)]'
-      } ${className}`}
-    >
-      {(title || subtitle || badge || action) && (
-        <div className="flex items-center justify-between mb-5 flex-wrap gap-3 pb-3 border-b border-black/[0.04] dark:border-white/[0.06]">
-          <div>
-            {title && <h2 className={`text-sm sm:text-base font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>{title}</h2>}
-            {subtitle && <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{subtitle}</p>}
-          </div>
-          <div className="flex items-center gap-2 flex-wrap">
-            {badge && (
-              <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${
-                isDark ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/25' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-              }`}>
-                {badge}
-              </span>
-            )}
-            {action}
-          </div>
-        </div>
-      )}
-      {children}
-    </div>
-  )
-}
 
 /* Dedicated Pixel-Perfect Tooltip for Donut Chart */
 function DonutChartTip({ active, payload, total }) {
