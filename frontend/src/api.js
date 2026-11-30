@@ -24,26 +24,19 @@ export async function get(path, params = {}, signal) {
 }
 
 // JSON mutation (POST/PATCH/DELETE). Errors keep the backend `detail` text as the message; 401 signs the user out like get().
-export async function send(method, path, body) {
+export async function send(method, path, body, { tolerate409 = false } = {}) {
   const res = await fetch(`/api${path}`, {
     method,
     ...(body !== undefined && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
   })
   if (res.ok) return res.json().catch(() => ({}))
+  if (tolerate409 && res.status === 409) return res
   return reject(res)
 }
 
-export async function post(path) {
-  const res = await fetch(`/api${path}`, { method: 'POST' })
-  if (!res.ok && res.status !== 409) await reject(res)
-  return res.status
-}
+export const post = (path) => send('POST', path, undefined, { tolerate409: true }).then((res) => (res instanceof Response ? res.status : res.status))
 
-export async function postJson(path, body) {
-  const res = await fetch(`/api${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-  if (!res.ok) await reject(res)
-  return res.json().catch(() => ({}))
-}
+export const postJson = (path, body) => send('POST', path, body)
 
 export async function login(username, password) {
   const res = await fetch('/api/auth/login', {

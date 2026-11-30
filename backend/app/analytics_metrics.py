@@ -4,7 +4,7 @@ from fastapi import APIRouter, Query, Request
 
 from . import rbac
 from .config import CORES, DEFAULT_CORE
-from .jalali import JALALI_MONTHS
+from .jalali import format_month_label
 from .queries import distinct_branches as _distinct_branches, distinct_months as _distinct_months
 from .query_helpers import _con, _core, _dims, _range, BREAKDOWN_BY, SALES_ONLY, cache_key, cache_get, cache_set
 
@@ -12,12 +12,7 @@ router = APIRouter()
 
 
 def _format_month_label(ym: str) -> str:
-    if len(ym) == 6 and ym.isdigit():
-        m_idx = int(ym[4:6]) - 1
-        y = ym[:4]
-        if 0 <= m_idx < len(JALALI_MONTHS):
-            return f"{JALALI_MONTHS[m_idx]} {y}"
-    return ym
+    return format_month_label(ym)
 
 
 @router.get("/api/analytics/customer-metrics")
