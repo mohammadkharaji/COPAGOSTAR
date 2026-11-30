@@ -77,6 +77,14 @@ def leaderboard(year_month: str, plan_id: int | None = None, core: str = DEFAULT
         if p.scope_mode == "branch":
             allowed_branches = set(p.branches)
             rows = [r for r in rows if r.get("branch") in allowed_branches]
+        elif p.scope_mode == "office":
+            allowed_branches = {o.split("|", 1)[0] for o in p.offices if "|" in o}
+            rows = [r for r in rows if r.get("branch") in allowed_branches]
+        elif p.scope_mode == "supervisor":
+            allowed_supervisors = set(p.supervisors)
+            rows = [r for r in rows if r.get("supervisor") in allowed_supervisors]
+        else:
+            rows = []
         # Scoped manager/visitor: redact national rank & national payout
         rows = [{**r, "rank_national": None, "payout_rial": None} for r in rows]
     return {**board, "rows": rows}

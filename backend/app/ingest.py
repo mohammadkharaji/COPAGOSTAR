@@ -4,14 +4,17 @@ from __future__ import annotations
 import csv
 import hashlib
 import re
+import shutil
 import tempfile
 import time
 from pathlib import Path
 
+import duckdb
 from duckdb import CatalogException
 
+from . import config
 from .config import CORES, RAW_DIR
-from .db import connect
+from .db import connect, safe_replace
 from .normalize import normalize_text
 from .schema import (COLUMN_MAP, CUSTOMER_COLS, CUSTOMER_FILE, NUMERIC, PRODUCT_DIM_COLS, PRODUCT_DIMS, PRODUCT_FILE, PRODUCT_MAP, PRODUCT_OPTIONAL,
                      RETURN_COLS, RETURN_GLOB, RETURN_NUMERIC, RETURN_TEXT,
@@ -435,7 +438,16 @@ def ingest_customer(con, path: Path) -> dict:
 
 
 def ingest_all(raw_dir: Path = RAW_DIR) -> list[dict]:
-    con = connect()
+    active_db = config.DB_PATH
+    active_db.parent.mkdir(parents=True, exist_ok=True)
+    staging_db = active_db.with_name(f"{active_db.stem}_ingest_staging{active_db.suffix}")
+    staging_wal = Path(str(staging_db) + ".wal")
+    staging_db.unlink(missing_ok=True)
+    staging_wal.unlink(missing_ok=True)
+    if active_db.exists():
+        shutil.copy2(active_db, staging_db)
+
+    con = duckdb.connect(str(staging_db), read_only=False)
     try:
         initialize(con)
         results = []
@@ -461,9 +473,21 @@ def ingest_all(raw_dir: Path = RAW_DIR) -> list[dict]:
         results += [ingest_returns(con, p) for p in sorted(raw_dir.glob(RETURN_GLOB))]
         reapply_all = product_changed or salesunit_changed
         apply_product_groups(con, None if reapply_all else [Path(r["file"]).stem for r in sales if r["status"] == "loaded"])
-        return results
-    finally:
+    except Exception:
         con.close()
+        staging_db.unlink(missing_ok=True)
+        staging_wal.unlink(missing_ok=True)
+        raise
+
+    con.close()
+    staging_wal.unlink(missing_ok=True)
+    any_changed = reapply_all or any(r.get("status") == "loaded" for r in results)
+    if active_db.exists() and not any_changed:
+        staging_db.unlink(missing_ok=True)
+    else:
+        safe_replace(staging_db, active_db)
+        Path(str(active_db) + ".wal").unlink(missing_ok=True)
+    return results
 
 
 if __name__ == "__main__":

@@ -1120,7 +1120,7 @@ def customer_status_summary(
     if (cached := cache_get(ck)) is not None:
         return cached
     scope, sargs = rbac.scope_clause()
-    cust_scope, cust_sargs = _dim_customer_scope()
+    cust_scope, cust_sargs = rbac.customer_scope_clause("d")
     con = _con()
     try:
         has_table = con.execute("SELECT 1 FROM information_schema.tables WHERE table_name='dim_customer'").fetchone()
@@ -1306,7 +1306,7 @@ def customer_status_summary(
                 "churned": c_cnt,
             })
 
-        branches = [r[0] for r in con.execute("SELECT DISTINCT branch FROM dim_customer WHERE branch IS NOT NULL AND branch != '' ORDER BY 1").fetchall()]
+        branches = [r[0] for r in con.execute(f"SELECT DISTINCT branch FROM dim_customer d WHERE d.branch IS NOT NULL AND d.branch != ''{cust_scope} ORDER BY 1", cust_sargs).fetchall()]
         statuses = [r[0] for r in con.execute("SELECT DISTINCT status FROM dim_customer WHERE status IS NOT NULL AND status != '' ORDER BY 1").fetchall()]
         grades = [r[0] for r in con.execute("SELECT DISTINCT grade FROM dim_customer WHERE grade IS NOT NULL AND grade != '' ORDER BY 1").fetchall()]
         sales_lines = [r[0] for r in con.execute("SELECT DISTINCT sales_line FROM dim_customer WHERE sales_line IS NOT NULL AND sales_line != '' ORDER BY 1").fetchall()]
@@ -1405,7 +1405,7 @@ def customer_status_list(
 ):
     name = _core(core)
     scope, sargs = rbac.scope_clause()
-    cust_scope, cust_sargs = _dim_customer_scope()
+    cust_scope, cust_sargs = rbac.customer_scope_clause("d")
     con = _con()
     try:
         has_table = con.execute("SELECT 1 FROM information_schema.tables WHERE table_name='dim_customer'").fetchone()
