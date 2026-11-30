@@ -172,6 +172,9 @@ def _migrate(con: sqlite3.Connection) -> None:
             if ("overview" in p_list or "tickets" in p_list) and "knowledge_base" not in p_list:
                 p_list.append("knowledge_base")
                 changed = True
+            if ("overview" in p_list or "customer" in p_list) and "vip_customers" not in p_list and rname not in ("CustomerClub", "Sales Power Club", "VIP"):
+                p_list.append("vip_customers")
+                changed = True
             if rname in full_roles:
                 for p in PAGES:
                     if p not in p_list:
@@ -184,6 +187,20 @@ def _migrate(con: sqlite3.Connection) -> None:
                         changed = True
             if changed:
                 con.execute("UPDATE roles SET pages=?, updated_at=? WHERE id=?", (json.dumps(p_list), now_iso(), rid))
+        if rows:
+            vip_role_defs = (
+                ("مدیر VIP", "دسترسی کامل به پنل مشتریان VIP"),
+                ("دستیار VIP", "پایش و پیگیری مشتریان VIP در پنل VIP"),
+                ("سرپرست VIP", "پایش مشتریان VIP زیرمجموعه در پنل VIP (با محدودیت سرپرست ترید)"),
+            )
+            now = now_iso()
+            for vname, vdesc in vip_role_defs:
+                if not con.execute("SELECT 1 FROM roles WHERE name=?", (vname,)).fetchone():
+                    con.execute(
+                        "INSERT INTO roles(name, description, pages, cores, scope_mode, is_admin, created_at, updated_at) "
+                        "VALUES (?,?,?,?,?,0,?,?)",
+                        (vname, vdesc, json.dumps(["vip_customers"]), json.dumps(list(CORES)), "all", now, now),
+                    )
         con.execute("INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (1, ?)", (now_iso(),))
     except Exception:
         pass
