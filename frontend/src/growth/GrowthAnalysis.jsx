@@ -25,6 +25,7 @@ import {
   CheckCircle2,
   AlertCircle,
   Percent,
+  Package,
 } from 'lucide-react'
 import { useApi } from '../api'
 import { useAppearance } from '../AppearanceContext'
@@ -40,7 +41,7 @@ const GROWTH_PERIODS = [
 /**
  * Custom Glassmorphic Dark/Light Growth Tooltip
  */
-function GrowthChartTooltip({ active, payload, label, isDark }) {
+function GrowthChartTooltip({ active, payload, label, isDark, chartMetric = 'sales' }) {
   if (!active || !payload?.length) return null
 
   const row = payload[0]?.payload
@@ -50,6 +51,10 @@ function GrowthChartTooltip({ active, payload, label, isDark }) {
   const previous = row.prevRaw || 0
   const delta = current - previous
   const growth = previous > 0 ? ((delta / previous) * 100) : null
+  const curCartons = row.currentCartons || 0
+  const prevCartons = row.previousCartons || 0
+  const deltaCartons = curCartons - prevCartons
+  const growthCartons = prevCartons > 0 ? ((deltaCartons / prevCartons) * 100) : null
 
   return (
     <div
@@ -101,7 +106,7 @@ function GrowthChartTooltip({ active, payload, label, isDark }) {
           <div className={`flex items-center justify-between gap-3 pt-1.5 border-t text-[11px] ${
             isDark ? 'border-white/[0.06]' : 'border-slate-100'
           }`}>
-            <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>تغییر و رشد:</span>
+            <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>تغییر و رشد ریالی:</span>
             <span className={`font-sans font-bold tabular-nums flex items-center gap-0.5 ${
               growth >= 0
                 ? isDark ? 'text-emerald-400' : 'text-emerald-700'
@@ -111,6 +116,31 @@ function GrowthChartTooltip({ active, payload, label, isDark }) {
               <span className="text-[10px] font-normal text-slate-400">
                 ({delta >= 0 ? '+' : ''}{billions1(delta)} م. ریال)
               </span>
+            </span>
+          </div>
+        )}
+
+        <div className={`flex items-center justify-between gap-3 pt-1.5 border-t ${
+          isDark ? 'border-white/[0.06]' : 'border-slate-100'
+        }`}>
+          <span className={`flex items-center gap-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+            <span className="w-2 h-2 rounded-full bg-violet-400 shrink-0" />
+            <span>کارتن این دوره:</span>
+          </span>
+          <b className={`font-sans font-bold tabular-nums ${isDark ? 'text-violet-400' : 'text-violet-700'}`}>
+            {fa(curCartons)} <span className="text-[10px] font-normal text-slate-400">کارتن</span>
+          </b>
+        </div>
+        {prevCartons > 0 && (
+          <div className="flex items-center justify-between gap-3">
+            <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>کارتن دوره قبل:</span>
+            <span className={`font-sans font-semibold tabular-nums ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
+              {fa(prevCartons)} کارتن
+              {growthCartons != null && (
+                <span className={`mr-1.5 font-bold ${growthCartons >= 0 ? 'text-violet-400' : 'text-rose-400'}`}>
+                  ({growthCartons >= 0 ? '+' : ''}{pct(growthCartons / 100, 1)})
+                </span>
+              )}
             </span>
           </div>
         )}
@@ -124,11 +154,11 @@ function GrowthChartTooltip({ active, payload, label, isDark }) {
  * GrowthPage (آنالیز رشد و افت فروش) - Executive Dark Bento Theme
  * ─────────────────────────────────────────────────────────────
  */
-export default function GrowthPage({ p }) {
+export default function GrowthPage({ p, branch = '', branches = [], onBranchChange }) {
   const { isDark } = useAppearance()
   const [kind, setKind] = useState('month')
-  const { month: _month, start: _start, end: _end, ...query } = p
-  const r = useApi('/growth', { ...query, kind })
+  const [chartMetric, setChartMetric] = useState('sales')
+  const r = useApi('/growth', { ...p, kind })
 
   return (
     <div className="w-full max-w-[1600px] mx-auto space-y-5 sm:space-y-6">
@@ -143,12 +173,17 @@ export default function GrowthPage({ p }) {
           currentRaw: x.sales_rial || 0,
           previous: x.compare ? Number(((x.compare.sales_rial || 0) / 1e9).toFixed(2)) : null,
           prevRaw: x.compare ? (x.compare.sales_rial || 0) : 0,
+          currentCartons: Math.round(x.sum_qty || 0),
+          previousCartons: x.compare ? Math.round(x.compare.sum_qty || 0) : null,
           compareLabel: x.compare?.label ?? 'دوره قبل',
           growth: x.compare?.growth?.sales_rial ?? null,
+          growthCartons: x.compare?.growth?.sum_qty ?? null,
         }))
 
         const latestGrowth = last?.compare?.growth?.sales_rial
         const latestDelta = last?.compare?.delta?.sales_rial
+        const latestCartonGrowth = last?.compare?.growth?.sum_qty
+        const latestCartonDelta = last?.compare?.delta?.sum_qty
 
         return (
           <>
@@ -195,7 +230,24 @@ export default function GrowthPage({ p }) {
               </div>
 
               {j.last_date && (
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
+                  {onBranchChange && branches.length > 0 && (
+                    <select
+                      aria-label="فیلتر شعبه"
+                      value={branch || ''}
+                      onChange={(e) => onBranchChange(e.target.value)}
+                      className={`text-xs font-semibold px-3 py-1.5 rounded-xl border outline-none cursor-pointer transition-all ${
+                        branch
+                          ? (isDark ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300' : 'bg-emerald-50 border-emerald-300 text-emerald-800')
+                          : (isDark ? 'bg-white/[0.04] border-white/[0.08] text-slate-200' : 'bg-slate-100 border-slate-200 text-slate-700')
+                      }`}
+                    >
+                      <option value="" className={isDark ? 'bg-[#0F1412] text-slate-200' : 'bg-white text-slate-800'}>همه شعب</option>
+                      {branches.map((b) => (
+                        <option key={b} value={b} className={isDark ? 'bg-[#0F1412] text-slate-200' : 'bg-white text-slate-800'}>{b}</option>
+                      ))}
+                    </select>
+                  )}
                   <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border ${
                     isDark
                       ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400'
@@ -216,9 +268,9 @@ export default function GrowthPage({ p }) {
               </div>
             ) : (
               <>
-                {/* ── 2. Top 4-Card Executive KPI Strip ── */}
+                {/* ── 2. Top 5-Card Executive KPI Strip ── */}
                 {last && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 w-full">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4 w-full">
                     {/* Card 1: Current Period Sales */}
                     <div className={`rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex flex-col justify-between transition-all border ${
                       isDark
@@ -354,6 +406,40 @@ export default function GrowthPage({ p }) {
                         <span>سرانه: {last.active_customers > 0 ? fa(Math.round(last.invoice_count / last.active_customers * 10) / 10) : '—'} فاکتور/مشتری</span>
                       </div>
                     </div>
+
+                    {/* Card 5: Carton Count & Growth */}
+                    <div className={`rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex flex-col justify-between transition-all border ${
+                      isDark
+                        ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_4px_24px_rgba(0,0,0,0.3)]'
+                        : 'bg-white border-slate-200/90 text-slate-900 shadow-sm'
+                    }`}>
+                      <div className="flex items-center justify-between text-xs font-semibold">
+                        <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>تعداد کارتن دوره جاری</span>
+                        <span className={`w-8 h-8 rounded-xl flex items-center justify-center ${
+                          isDark ? 'bg-violet-500/15 text-violet-400' : 'bg-violet-50 text-violet-700'
+                        }`}>
+                          <Package size={17} />
+                        </span>
+                      </div>
+                      <div className="my-2">
+                        <div className={`text-xl sm:text-2xl font-black tabular-nums font-sans tracking-tight ${
+                          isDark ? 'text-violet-300' : 'text-violet-700'
+                        }`}>
+                          {fa(Math.round(last.sum_qty || 0))} <span className="text-xs font-bold text-slate-400">کارتن</span>
+                        </div>
+                        <div className={`text-[11px] font-bold tabular-nums font-sans mt-0.5 truncate ${
+                          (latestCartonGrowth ?? 0) >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                        }`}>
+                          {latestCartonGrowth != null
+                            ? `${latestCartonGrowth >= 0 ? '+' : ''}${pct(latestCartonGrowth, 1)} (${latestCartonDelta >= 0 ? '+' : ''}${fa(Math.round(latestCartonDelta || 0))} کارتن)`
+                            : 'بدون دوره مبنا'}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5 text-[11px] text-violet-400 font-semibold pt-2 border-t border-white/[0.06]">
+                        <Package size={13} />
+                        <span>مبنا: {last.compare ? `${fa(Math.round(last.compare.sum_qty || 0))} کارتن` : '—'}</span>
+                      </div>
+                    </div>
                   </div>
                 )}
 
@@ -366,25 +452,62 @@ export default function GrowthPage({ p }) {
                   <div className="flex items-center justify-between flex-wrap gap-3 mb-4">
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className={`w-2.5 h-2.5 rounded-full ${isDark ? 'bg-emerald-400 shadow-[0_0_10px_#10B981]' : 'bg-emerald-500'}`} />
+                        <span className={`w-2.5 h-2.5 rounded-full ${
+                          chartMetric === 'cartons'
+                            ? (isDark ? 'bg-violet-400 shadow-[0_0_10px_#8B5CF6]' : 'bg-violet-500')
+                            : (isDark ? 'bg-emerald-400 shadow-[0_0_10px_#10B981]' : 'bg-emerald-500')
+                        }`} />
                         <h2 className={`text-base sm:text-lg font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
-                          نمودار مقایسه فروش دوره‌ها ({GROWTH_PERIODS.find((x) => x.id === kind)?.label})
+                          {chartMetric === 'cartons'
+                            ? `نمودار مقایسه تعداد کارتن دوره‌ها (${GROWTH_PERIODS.find((x) => x.id === kind)?.label})`
+                            : `نمودار مقایسه فروش دوره‌ها (${GROWTH_PERIODS.find((x) => x.id === kind)?.label})`}
                         </h2>
                       </div>
                       <p className={`text-xs mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                        مقایسه فروش عادی هر دوره در برابر دورهٔ متناظر قبل · ارقام به میلیارد ریال
+                        {chartMetric === 'cartons'
+                          ? 'مقایسه تعداد کارتن هر دوره در برابر دورهٔ متناظر قبل'
+                          : 'مقایسه فروش عادی هر دوره در برابر دورهٔ متناظر قبل · ارقام به میلیارد ریال'}
                       </p>
                     </div>
 
-                    <div className="flex items-center gap-4 text-xs font-semibold">
-                      <span className="flex items-center gap-1.5 text-emerald-400">
-                        <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-                        <span>این دوره</span>
-                      </span>
-                      <span className="flex items-center gap-1.5 text-slate-400">
-                        <span className="w-2.5 h-2.5 rounded-full bg-slate-500" />
-                        <span>دورهٔ قبل</span>
-                      </span>
+                    <div className="flex items-center gap-3 flex-wrap">
+                      <div className={`flex items-center gap-1 p-1 rounded-xl border ${
+                        isDark ? 'bg-white/[0.04] border-white/[0.06]' : 'bg-slate-100 border-slate-200'
+                      }`}>
+                        <button
+                          type="button"
+                          onClick={() => setChartMetric('sales')}
+                          className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                            chartMetric === 'sales'
+                              ? 'bg-emerald-500 text-[#090C0B] shadow-sm'
+                              : isDark ? 'text-slate-400 hover:text-slate-200' : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          فروش ریالی
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setChartMetric('cartons')}
+                          className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                            chartMetric === 'cartons'
+                              ? 'bg-violet-500 text-white shadow-sm'
+                              : isDark ? 'text-slate-400 hover:text-slate-200' : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          تعداد کارتن
+                        </button>
+                      </div>
+
+                      <div className="flex items-center gap-4 text-xs font-semibold">
+                        <span className={`flex items-center gap-1.5 ${chartMetric === 'cartons' ? 'text-violet-400' : 'text-emerald-400'}`}>
+                          <span className={`w-2.5 h-2.5 rounded-full ${chartMetric === 'cartons' ? 'bg-violet-500' : 'bg-emerald-500'}`} />
+                          <span>این دوره</span>
+                        </span>
+                        <span className="flex items-center gap-1.5 text-slate-400">
+                          <span className="w-2.5 h-2.5 rounded-full bg-slate-500" />
+                          <span>دورهٔ قبل</span>
+                        </span>
+                      </div>
                     </div>
                   </div>
 
@@ -395,6 +518,10 @@ export default function GrowthPage({ p }) {
                           <linearGradient id="emeraldGrowthCurrent" x1="0" y1="0" x2="0" y2="1">
                             <stop offset="0%" stopColor="#10B981" />
                             <stop offset="100%" stopColor="#059669" />
+                          </linearGradient>
+                          <linearGradient id="violetGrowthCurrent" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stopColor="#8B5CF6" />
+                            <stop offset="100%" stopColor="#6D28D9" />
                           </linearGradient>
                           <linearGradient id="slateGrowthPrev" x1="0" y1="0" x2="0" y2="1">
                             <stop offset="0%" stopColor="#64748B" />
@@ -418,22 +545,22 @@ export default function GrowthPage({ p }) {
                           tickFormatter={(v) => fa(v)}
                           tickLine={false}
                           axisLine={false}
-                          width={52}
+                          width={58}
                           tick={{ fill: isDark ? '#94A3B8' : '#64748B', fontSize: 11, fontFamily: 'Vazirmatn' }}
                         />
                         <Tooltip
-                          content={<GrowthChartTooltip isDark={isDark} />}
+                          content={<GrowthChartTooltip isDark={isDark} chartMetric={chartMetric} />}
                           cursor={{ fill: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)', radius: 8 }}
                         />
                         <Bar
-                          dataKey="current"
+                          dataKey={chartMetric === 'cartons' ? 'currentCartons' : 'current'}
                           name="این دوره"
-                          fill="url(#emeraldGrowthCurrent)"
+                          fill={chartMetric === 'cartons' ? 'url(#violetGrowthCurrent)' : 'url(#emeraldGrowthCurrent)'}
                           radius={[8, 8, 2, 2]}
                           maxBarSize={32}
                         />
                         <Bar
-                          dataKey="previous"
+                          dataKey={chartMetric === 'cartons' ? 'previousCartons' : 'previous'}
                           name="دورهٔ قبل"
                           fill="url(#slateGrowthPrev)"
                           radius={[8, 8, 2, 2]}
@@ -477,6 +604,8 @@ export default function GrowthPage({ p }) {
                           <th className="py-3 px-3 font-bold">وضعیت</th>
                           <th className="py-3 px-3 font-bold">فروش عادی (ریال)</th>
                           <th className="py-3 px-3 font-bold">ریال خالص</th>
+                          <th className="py-3 px-3 font-bold">تعداد کارتن</th>
+                          <th className="py-3 px-3 font-bold">رشد کارتن</th>
                           <th className="py-3 px-3 font-bold">تعداد فاکتور</th>
                           <th className="py-3 px-3 font-bold">مشتری فعال</th>
                           <th className="py-3 px-3 font-bold">دوره مبنا</th>
@@ -488,6 +617,7 @@ export default function GrowthPage({ p }) {
                         {periods.map((x) => {
                           const g = x.compare?.growth?.sales_rial
                           const delta = x.compare?.delta?.sales_rial
+                          const gc = x.compare?.growth?.sum_qty
 
                           return (
                             <tr
@@ -518,6 +648,22 @@ export default function GrowthPage({ p }) {
                               </td>
                               <td className="py-3 px-3 font-sans font-medium tabular-nums text-slate-300">
                                 {fa(x.net_rial)}
+                              </td>
+                              <td className="py-3 px-3 font-sans font-bold tabular-nums text-violet-400">
+                                {fa(Math.round(x.sum_qty || 0))}
+                              </td>
+                              <td className="py-3 px-3 font-sans tabular-nums">
+                                {gc != null ? (
+                                  <span className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                                    gc >= 0
+                                      ? isDark ? 'bg-violet-500/15 text-violet-300' : 'bg-violet-50 text-violet-800'
+                                      : isDark ? 'bg-rose-500/15 text-rose-400' : 'bg-rose-50 text-rose-800'
+                                  }`}>
+                                    {gc >= 0 ? '+' : ''}{pct(gc, 1)}
+                                  </span>
+                                ) : (
+                                  <span className="text-slate-500">—</span>
+                                )}
                               </td>
                               <td className="py-3 px-3 font-sans font-bold tabular-nums text-amber-400">
                                 {fa(x.invoice_count)}

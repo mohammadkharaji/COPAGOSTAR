@@ -5,10 +5,13 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  CircleDollarSign,
   Copy,
   Maximize2,
   Minimize2,
+  Package,
   Printer,
+  Receipt,
   Sparkles,
   Target,
   TrendingDown,
@@ -276,48 +279,50 @@ export default function MeetingReportPage({ p, core, month, dims, openCustomer, 
             <div className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 <AppleKpiCard
-                  title="فروش خالص (ریال)"
+                  label="فروش خالص (ریال)"
                   value={billions1(cur.net_rial)}
-                  sub={`ناخالص: ${billions1(cur.sum_rial_vat)}`}
-                  delta={delta.net_rial != null ? <DeltaPill value={delta.net_rial} /> : null}
-                  accent="emerald"
+                  unit={<span className="inline-flex items-center gap-1.5"><span>ناخالص: {billions1(cur.sum_rial_vat)}</span><DeltaPill value={delta.net_rial} /></span>}
+                  icon={CircleDollarSign}
+                  tone="teal"
                 />
                 <AppleKpiCard
-                  title="حجم فروش خالص (کارتن)"
+                  label="حجم فروش خالص (کارتن)"
                   value={fa(Math.round(cur.sum_qty_net || 0))}
-                  sub={`فروش: ${fa(Math.round(cur.sales_qty || 0))} · مرجوعی: ${fa(Math.round(cur.return_qty || 0))}`}
-                  delta={delta.sum_qty_net != null ? <DeltaPill value={delta.sum_qty_net} /> : null}
-                  accent="violet"
+                  unit={<span className="inline-flex items-center gap-1.5"><span>فروش: {fa(Math.round(cur.sales_qty || 0))} · مرجوعی: {fa(Math.round(cur.return_qty || 0))}</span><DeltaPill value={delta.sum_qty_net} /></span>}
+                  icon={Package}
+                  tone="violet"
                 />
                 <AppleKpiCard
-                  title="تعداد فاکتور و میانگین سبد"
+                  label="تعداد فاکتور و میانگین سبد"
                   value={fa(cur.invoice_count || 0)}
-                  sub={`میانگین فاکتور: ${billions1(cur.avg_invoice_rial)}`}
-                  delta={delta.invoice_count != null ? <DeltaPill value={delta.invoice_count} /> : null}
-                  accent="blue"
+                  unit={<span className="inline-flex items-center gap-1.5"><span>میانگین: {billions1(cur.avg_invoice_rial)}</span><DeltaPill value={delta.invoice_count} /></span>}
+                  icon={Receipt}
+                  tone="blue"
                 />
                 <AppleKpiCard
-                  title="مشتریان خریدار فعال"
+                  label="مشتریان خریدار فعال"
                   value={fa(cur.active_customers || 0)}
-                  sub="در بازه و فیلتر انتخابی"
-                  delta={delta.active_customers != null ? <DeltaPill value={delta.active_customers} /> : null}
-                  accent="cyan"
+                  unit={<span className="inline-flex items-center gap-1.5"><span>در بازه و فیلتر انتخابی</span><DeltaPill value={delta.active_customers} /></span>}
+                  icon={Users}
+                  tone="teal"
                 />
                 <AppleKpiCard
-                  title="نرخ مرجوعی و پروموشن"
+                  label="نرخ مرجوعی و پروموشن"
                   value={pct(cur.return_percent)}
-                  sub={`پروموشن و تخفیف: ${pct(cur.promo_percent)} (${billions1(cur.promo_total_rial)})`}
-                  accent={cur.return_percent >= 0.04 ? 'rose' : 'amber'}
+                  unit={`پروموشن و تخفیف: ${pct(cur.promo_percent)} (${billions1(cur.promo_total_rial)})`}
+                  icon={Undo2}
+                  tone={cur.return_percent >= 0.04 ? 'red' : 'amber'}
                 />
                 <AppleKpiCard
-                  title="تحقق تارگت ماهانه"
+                  label="تحقق تارگت ماهانه"
                   value={target.available ? pct(target.achievement_pct) : '—'}
-                  sub={
+                  unit={
                     target.available
-                      ? `برنامه روزشمار: ${pct(target.pace_pct)} · هدف: ${billions1(target.target_rial)}`
+                      ? `روزشمار: ${pct(target.pace_pct)} · هدف: ${billions1(target.target_rial)}`
                       : target.reason || 'غیرقابل محاسبه برای این برش'
                   }
-                  accent={target.status === 'ahead' ? 'emerald' : target.status === 'near' ? 'amber' : 'rose'}
+                  icon={Target}
+                  tone={target.status === 'ahead' ? 'green' : target.status === 'near' ? 'amber' : 'red'}
                 />
               </div>
 

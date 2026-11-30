@@ -150,3 +150,7 @@ def test_meeting_report_ch_core_and_empty_slice(tmp_path: Path, monkeypatch):
     assert r_empty.status_code == 200
     assert r_empty.json()["kpis"]["current"]["net_rial"] == 0.0
     assert r_empty.json()["kpis"]["current"]["avg_invoice_rial"] == 0.0
+
+    # Month-end 31 on 30-day Jalali month (e.g. Aban 1405/08/31 from monthRange) should clamp safely
+    r_clamp = client.get("/api/meetings/report", params={"core": "kg", "start": "1405/08/01", "end": "1405/08/31", "compare": "prev_period"})
+    assert r_clamp.status_code == 200

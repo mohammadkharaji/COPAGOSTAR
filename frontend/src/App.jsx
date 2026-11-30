@@ -17,7 +17,7 @@ const MyVisitorClub = lazy(() => import('./ClubPages').then((m) => ({ default: m
 const pageLoading = <div className="banner" dir="rtl" role="status">در حال بارگذاری صفحه…</div>
 
 const CORES = { kg: 'کوپا گستر', ch: 'زنجیره‌ای' }
-const SHARED_KEYS = ['month', 'branch', 'office', 'region', 'state', 'city', 'brand', 'group', 'grade', 'sales_type', 'main_group', 'sub_group', 'product', 'reason']
+const SHARED_KEYS = ['month', 'branch', 'office', 'manager', 'supervisor', 'region', 'state', 'city', 'brand', 'group', 'grade', 'sales_type', 'main_group', 'sub_group', 'product', 'reason']
 const PAGE_IDS = [...NAV.map(([k]) => k), 'admin', 'widget']
 const CLUB_KIND = { club_b2b: 'b2b', club_visitor: 'visitor' }
 
@@ -146,6 +146,8 @@ export default function App({ onLogout }) {
     v: ver,
     ...(dims.branch && { branch: dims.branch }),
     ...(dims.office && { office: dims.office }),
+    ...(dims.manager && { manager: dims.manager }),
+    ...(dims.supervisor && { supervisor: dims.supervisor }),
     ...(dims.region && { region: dims.region }),
     ...(dims.state && { state: dims.state }),
     ...(dims.city && { city: dims.city }),
@@ -239,7 +241,16 @@ export default function App({ onLogout }) {
   const setDim = (k, v) => setDims((d) => {
     const n = { ...d }
     if (v) n[k] = v; else delete n[k]
-    if (k === 'branch' && d.branch !== v) { delete n.region; delete n.state; delete n.city; delete n.office }
+    if (k === 'branch' && d.branch !== v) { delete n.region; delete n.state; delete n.city; delete n.office; delete n.manager; delete n.supervisor }
+    if (k === 'manager' && d.manager !== v) {
+      delete n.supervisor
+      const mb = options.data?.manager_branches?.[v]
+      if (v && mb) n.branch = mb
+    }
+    if (k === 'supervisor' && v && !n.branch) {
+      const sb = options.data?.supervisor_branches?.[v]
+      if (sb?.length === 1) n.branch = sb[0]
+    }
     if (k === 'city' && d.city !== v) { delete n.state; delete n.region }
     if (k === 'brand' && d.brand !== v) { delete n.main_group; delete n.product; delete n.sub_group }
     if (k === 'main_group' && d.main_group !== v) { delete n.product; delete n.sub_group }
@@ -289,7 +300,7 @@ export default function App({ onLogout }) {
     <ExecShell
       page={page} arg={arg} onNavigate={go} core={core} cores={visibleCores} setCore={setCore} title={title} subtitle={subtitle}
       month={month} setMonth={setMonth} filters={options.data ?? {}} dims={dims} onFilterChange={setDim}
-      onReset={() => { setMonth(''); setDims({}) }} showFilters={reports && !['health', 'customer', 'target', 'chat', 'knowledge_base', 'club_b2b', 'club_visitor', 'customer_metrics', 'vip_customers'].includes(page)} hideMonth={['monthly', 'growth', 'inactive', 'potential', 'customer_metrics', 'vip_customers', 'chat', 'knowledge_base', 'club_b2b', 'club_visitor', 'target'].includes(page)}
+      onReset={() => { setMonth(''); setDims({}) }} showFilters={reports && !['health', 'customer', 'target', 'chat', 'knowledge_base', 'club_b2b', 'club_visitor', 'customer_metrics', 'vip_customers'].includes(page)} hideMonth={['inactive', 'potential', 'customer_metrics', 'vip_customers', 'chat', 'knowledge_base', 'club_b2b', 'club_visitor', 'target'].includes(page)}
       error={error} partial={partial} lastDataDate={health?.last_data_date} syncState={syncState} syncNotice={syncNotice} syncMessage={biData?.message} syncProgress={biData?.progress} onDismissNotice={() => setSyncNotice('')} onRefresh={startSync} onLogout={onLogout} user={principal.user}
       allowedPages={allowedPages} isAdmin={isAdmin} canSync={isAdmin}
     >
@@ -318,10 +329,20 @@ export default function App({ onLogout }) {
             onNavigate={go}
           />
         )}
-        {page === 'trend' && <TrendPage p={p} />}
-        {page === 'monthly' && <MonthlyTrendPage p={p} />}
+        {page === 'meeting_report' && (
+          <MeetingReportPage
+            p={p}
+            core={core}
+            month={month}
+            dims={dims}
+            openCustomer={(c) => go('customer', c)}
+            openVisitor={(v) => go('visitor', v)}
+          />
+        )}
+        {page === 'trend' && <TrendPage p={p} branch={dims.branch} branches={options.data?.branch ?? []} onBranchChange={(b) => setDim('branch', b)} />}
+        {page === 'monthly' && <MonthlyTrendPage p={p} branch={dims.branch} branches={options.data?.branch ?? []} onBranchChange={(b) => setDim('branch', b)} />}
           {page === 'target' && <TargetPage key={core} core={core} selectedMonth={month} onMonthChange={setMonth} selectedFilters={targetFilters[core] || {}} onFiltersChange={(next) => setTargetFilters((prev) => ({ ...prev, [core]: next }))} />}
-        {page === 'growth' && <GrowthPage p={p} />}
+        {page === 'growth' && <GrowthPage p={p} branch={dims.branch} branches={options.data?.branch ?? []} onBranchChange={(b) => setDim('branch', b)} />}
         {page === 'branch' && <BranchRegionPage p={p} openProfile={openProfile} openVisitor={(c) => go('visitor', c)} />}
         {page === 'product' && <ProductBrandPage p={p} openProfile={openProfile} />}
         {page === 'profile' && <ProfilePage p={p} arg={arg} openProfile={openProfile} back={() => go('profile')} openCustomer={(c) => go('customer', c)} openVisitor={(c) => go('visitor', c)} />}

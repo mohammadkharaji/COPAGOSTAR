@@ -16,7 +16,7 @@ _CACHE_PARAMS = frozenset({
     "core", "start", "end", "by", "limit", "month", "status", "grade",
     "sales_line", "buying_status", "target_month", "lookback",
     "compare", "top_n",
-    "sales_type", "region", "state", "city", "branch", "office",
+    "sales_type", "region", "state", "city", "branch", "office", "manager", "supervisor",
     "brand", "group", "visitor", "main_group", "sub_group", "product",
 })
 
@@ -70,7 +70,7 @@ def _core(core: str) -> str:
 # Query-parameter name -> fact_sales column. Only these may be used as filters (allow-list; values are bound params).
 DIMS = {
     "sales_type": "sales_type", "region": "region", "state": "state", "city": "city_name", "branch": "branch",
-    "office": "account_class",
+    "office": "account_class", "supervisor": "supervisor",
     "brand": "brand", "group": "group_name", "grade": "grade", "visitor": "visitor",
     "main_group": "main_group", "sub_group": "sub_group", "product": "product_name",
 }
@@ -90,6 +90,16 @@ def _dims(request: Request, skip: tuple[str, ...] = ()) -> tuple[str, list]:
             else:
                 sql += f" AND {col} IN ({','.join('?' * len(vals))})"
                 args += vals
+    mgr_vals = [v for v in request.query_params.getlist("manager") if v]
+    if "manager" not in skip and mgr_vals:
+        placeholders = ",".join("?" * len(mgr_vals))
+        sql += (
+            f" AND EXISTS (SELECT 1 FROM fact_target ft WHERE ft.core = fact_sales.core"
+            f" AND ft.manager IN ({placeholders})"
+            f" AND ft.branch = fact_sales.branch"
+            f" AND (ft.supervisor = fact_sales.supervisor OR ft.visitor_code = fact_sales.visitor_code))"
+        )
+        args += mgr_vals
     scope, sargs = rbac.scope_clause()  # the user's branch scope, applied even when `branch` is skipped
     return sql + scope, args + sargs
 
