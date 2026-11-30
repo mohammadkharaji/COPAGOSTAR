@@ -32,7 +32,7 @@ from . import auth, config
 from .config import CORES
 
 PAGES = ("overview", "trend", "monthly", "growth", "target", "branch", "product", "profile", "pareto", "invoice",
-         "customer", "visitor", "returns", "inactive", "health", "quantity", "potential", "customer_status", "customer_metrics", "meeting_report", "club_b2b", "club_visitor",
+         "customer", "visitor", "returns", "inactive", "health", "quantity", "potential", "customer_status", "customer_metrics", "vip_customers", "meeting_report", "club_b2b", "club_visitor",
          "tickets", "chat", "knowledge_base")
 USERNAME_RE = re.compile(r"^[A-Za-z0-9_.@-]{3,64}$")
 MIN_PASSWORD = 8
@@ -61,6 +61,7 @@ CREATE TABLE IF NOT EXISTS users(
     token_version INTEGER NOT NULL DEFAULT 0,
     branches TEXT NOT NULL DEFAULT '[]',
     supervisors TEXT NOT NULL DEFAULT '[]',
+    trade_supervisors TEXT NOT NULL DEFAULT '[]',
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
     last_login_at TEXT);
@@ -152,7 +153,7 @@ def _migrate(con: sqlite3.Connection) -> None:
         legacy = False
     if "closed_at" not in _columns(con, "tickets") and _columns(con, "tickets"):
         con.execute("ALTER TABLE tickets ADD COLUMN closed_at TEXT")
-    for col in ("branches", "supervisors", "offices"):
+    for col in ("branches", "supervisors", "offices", "trade_supervisors"):
         if col not in _columns(con, "users"):
             con.execute(f"ALTER TABLE users ADD COLUMN {col} TEXT NOT NULL DEFAULT '[]'")
     if legacy:
@@ -277,6 +278,7 @@ class Principal:
     branches: tuple[str, ...] = ()        # assigned branches (used when scope_mode == "branch")
     supervisors: tuple[str, ...] = ()     # assigned supervisors (used when scope_mode == "supervisor")
     offices: tuple[str, ...] = ()         # assigned offices as "branch|office" (used when scope_mode == "office")
+    trade_supervisors: tuple[str, ...] = ()  # assigned trade supervisors (applied ONLY in VIP menu)
     superadmin: bool = False
     display_name: str = ""
     token_version: int | None = None      # None for the environment superadmin
@@ -285,7 +287,8 @@ class Principal:
         return {"user": self.user, "display_name": self.display_name, "role": self.role, "is_admin": self.is_admin,
                 "superadmin": self.superadmin, "pages": list(self.pages), "cores": list(self.cores),
                 "scope_mode": self.scope_mode, "branches": list(self.branches), "supervisors": list(self.supervisors),
-                "offices": list(self.offices), "all_branches": self.scope_mode == "all"}
+                "offices": list(self.offices), "trade_supervisors": list(self.trade_supervisors),
+                "all_branches": self.scope_mode == "all"}
 
 
 def superadmin() -> Principal:
@@ -303,7 +306,8 @@ def _principal(user: sqlite3.Row, role: sqlite3.Row) -> Principal:
     return Principal(user["username"], r["name"], r["is_admin"], pages, cores, mode,
                      tuple(json.loads(user["branches"])), tuple(json.loads(user["supervisors"])),
                      display_name=user["display_name"], token_version=user["token_version"],
-                     offices=tuple(json.loads(user["offices"])) if "offices" in user.keys() else ())
+                     offices=tuple(json.loads(user["offices"])) if "offices" in user.keys() else (),
+                     trade_supervisors=tuple(json.loads(user["trade_supervisors"])) if "trade_supervisors" in user.keys() else ())
 
 
 def _is_env_user(name: str) -> bool:
@@ -535,7 +539,7 @@ PREFIX = (("/api/visitor", ("visitor",)), ("/api/customer", ("customer",)), ("/a
           ("/api/returns", ("returns",)), ("/api/target", ("target",)), ("/api/inactive-customers", ("inactive",)),
           ("/api/potential-customers", ("potential",)), ("/api/customer_status", ("customer_status", "overview")),
           ("/api/analytics/customer-metrics", ("customer_metrics", "overview")),
-          ("/api/analytics/product-metrics", ("product", "overview")), ("/api/meetings", ("meeting_report",)), ("/api/club/b2b", ("club_b2b",)),
+          ("/api/analytics/product-metrics", ("product", "overview")), ("/api/meetings", ("meeting_report",)), ("/api/vip", ("vip_customers",)), ("/api/club/b2b", ("club_b2b",)),
           ("/api/club/visitor", ("club_visitor",)), ("/api/club/me", ("club_b2b", "club_visitor")), ("/api/club/visitor/team", ("club_visitor",)),
           ("/api/tickets", ("tickets",)), ("/api/knowledge-base", ("knowledge_base",)))
 

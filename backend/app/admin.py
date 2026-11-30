@@ -48,6 +48,7 @@ class UserBody(BaseModel):
     branches: list[str] = Field(default_factory=list, max_length=500)
     supervisors: list[str] = Field(default_factory=list, max_length=2000)
     offices: list[str] = Field(default_factory=list, max_length=500)
+    trade_supervisors: list[str] = Field(default_factory=list, max_length=100)
 
 
 class UserPatch(BaseModel):
@@ -57,6 +58,7 @@ class UserPatch(BaseModel):
     branches: list[str] | None = Field(None, max_length=500)
     supervisors: list[str] | None = Field(None, max_length=2000)
     offices: list[str] | None = Field(None, max_length=500)
+    trade_supervisors: list[str] | None = Field(None, max_length=100)
 
 
 class PasswordBody(BaseModel):
@@ -122,6 +124,19 @@ def _scope_values() -> tuple[list[str], list[tuple[str, str]], list[str]]:
     branches = sorted({r[0] for r in rows if r[0]})
     pairs = sorted({(r[0] or "", r[1]) for r in rows if r[1]})
     return branches, pairs, offices
+
+
+def _vip_trade_supervisors() -> list[str]:
+    if not DB_PATH.exists():
+        return []
+    con = connect_sales(read_only=True)
+    try:
+        has = con.execute("SELECT 1 FROM information_schema.tables WHERE table_name='dim_vip_customer'").fetchone()
+        if not has:
+            return []
+        return [r[0] for r in con.execute("SELECT DISTINCT trade_supervisor FROM dim_vip_customer WHERE trade_supervisor <> '' ORDER BY 1").fetchall()]
+    finally:
+        con.close()
 
 
 def _scope_lists(mode: str, branches: list[str], supervisors: list[str], offices: list[str]) -> tuple[list[str], list[str], list[str]]:
@@ -197,6 +212,7 @@ def _user_dict(row: sqlite3.Row) -> dict:
             "scope_mode": row["role_scope_mode"], "branches": json.loads(row["branches"]),
             "supervisors": json.loads(row["supervisors"]),
             "offices": json.loads(row["offices"]) if "offices" in row.keys() else [],
+            "trade_supervisors": json.loads(row["trade_supervisors"]) if "trade_supervisors" in row.keys() else [],
             "created_at": row["created_at"], "updated_at": row["updated_at"], "last_login_at": row["last_login_at"]}
 
 
@@ -234,7 +250,8 @@ def options():
     branches, pairs, offices = _scope_values()
     return {"pages": list(rbac.PAGES), "admin_only_pages": sorted(rbac.ADMIN_ONLY_PAGES),
             "cores": CORES, "scope_modes": list(rbac.SCOPE_MODES), "branches": branches,
-            "supervisors": [{"name": s, "branch": b} for b, s in pairs], "offices": offices}
+            "supervisors": [{"name": s, "branch": b} for b, s in pairs], "offices": offices,
+            "trade_supervisors": _vip_trade_supervisors()}
 
 
 # ---------- roles ----------
@@ -351,15 +368,18 @@ def create_user(body: UserBody, request: Request):
         with _Tx() as con:
             mode = _get_role(con, body.role_id)["scope_mode"]
             branches, supervisors, offices = _scope_lists(mode, body.branches, body.supervisors, body.offices)
+            known_ts = _vip_trade_supervisors()
+            trade_sups = _clean(body.trade_supervisors, tuple(known_ts) if known_ts else None, "سرپرست ترید")
             cur = con.execute(
                 "INSERT INTO users(username, display_name, password_hash, role_id, is_active, branches, supervisors, "
-                "offices, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                "offices, trade_supervisors, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
                 (username, body.display_name.strip(), pw_hash, body.role_id, int(body.is_active),
                  json.dumps(branches, ensure_ascii=False), json.dumps(supervisors, ensure_ascii=False),
-                 json.dumps(offices, ensure_ascii=False), now, now))
+                 json.dumps(offices, ensure_ascii=False), json.dumps(trade_sups, ensure_ascii=False), now, now))
             rbac.audit_row(con, _actor(), "user.create", "user", username,
                            {"user_id": cur.lastrowid, "role_id": body.role_id, "is_active": body.is_active,
-                            "branches": branches, "supervisors": supervisors, "offices": offices}, _ip(request))
+                            "branches": branches, "supervisors": supervisors, "offices": offices,
+                            "trade_supervisors": trade_sups}, _ip(request))
             return _user_dict(_get_user(con, cur.lastrowid))
     return _unique(write)
 
@@ -374,6 +394,7 @@ def update_user(user_id: int, body: UserPatch, request: Request):
         name = cur["display_name"] if body.display_name is None else body.display_name.strip()
         old_b, old_s = json.loads(cur["branches"]), json.loads(cur["supervisors"])
         old_o = json.loads(cur["offices"]) if "offices" in cur.keys() else []
+        old_ts = json.loads(cur["trade_supervisors"]) if "trade_supervisors" in cur.keys() else []
         # Assignments sent now are checked against the data; untouched ones are kept, but only the list the role's mode uses.
         if body.branches is None and body.supervisors is None and body.offices is None:
             branches = old_b if mode == "branch" else []
@@ -384,17 +405,22 @@ def update_user(user_id: int, body: UserPatch, request: Request):
                 mode, old_b if body.branches is None else body.branches,
                 old_s if body.supervisors is None else body.supervisors,
                 old_o if body.offices is None else body.offices)
+        if body.trade_supervisors is None:
+            trade_sups = old_ts
+        else:
+            known_ts = _vip_trade_supervisors()
+            trade_sups = _clean(body.trade_supervisors, tuple(known_ts) if known_ts else None, "سرپرست ترید")
         # Deactivating ends the user's open sessions at once.
         bump = 1 if cur["is_active"] and not active else 0
         con.execute("UPDATE users SET display_name=?, role_id=?, is_active=?, branches=?, supervisors=?, offices=?, "
-                    "token_version=token_version+?, updated_at=? WHERE id=?",
+                    "trade_supervisors=?, token_version=token_version+?, updated_at=? WHERE id=?",
                     (name, role_id, active, json.dumps(branches, ensure_ascii=False),
                      json.dumps(supervisors, ensure_ascii=False), json.dumps(offices, ensure_ascii=False),
-                     bump, rbac.now_iso(), user_id))
+                     json.dumps(trade_sups, ensure_ascii=False), bump, rbac.now_iso(), user_id))
         old = {"display_name": cur["display_name"], "role_id": cur["role_id"], "is_active": bool(cur["is_active"]),
-               "branches": old_b, "supervisors": old_s, "offices": old_o}
+               "branches": old_b, "supervisors": old_s, "offices": old_o, "trade_supervisors": old_ts}
         new = {"display_name": name, "role_id": role_id, "is_active": bool(active), "branches": branches,
-               "supervisors": supervisors, "offices": offices}
+               "supervisors": supervisors, "offices": offices, "trade_supervisors": trade_sups}
         changed = {k: v for k, v in new.items() if v != old[k]}
         rbac.audit_row(con, _actor(), "user.update", "user", cur["username"], {"user_id": user_id, "changed": changed},
                        _ip(request))

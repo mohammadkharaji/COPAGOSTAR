@@ -9,6 +9,7 @@ import {
   ChevronLeft,
   ChevronRight,
   CircleDollarSign,
+  Crown,
   FileText,
   Medal,
   Store,
@@ -86,7 +87,7 @@ export const NAV = [
   ['overview', 'نمای کلی', LayoutDashboard], ['trend', 'روند روزانه', Activity], ['monthly', 'روند ماهانه', BarChart3],
   ['growth', 'آنالیز رشد و افت', Percent], ['target', 'تارگت', Target],
   ['branch', 'شعب و مناطق', MapPin], ['product', 'کالا و برند', ShoppingBag], ['profile', 'تحلیل شعبه و برند', Building2],
-  ['pareto', 'تحلیل پارتو', TrendingUp], ['customer_status', 'تحلیل وضعیت مشتریان دیتابیس', UserCheck], ['customer_metrics', 'آنالیز شاخصهای خرید مشتریان', Users], ['inactive', 'مشتریان غیرفعال', UserX], ['potential', 'مشتریان بالقوه', UserPlus], ['returns', 'برگشتی حواله', Undo2],
+  ['pareto', 'تحلیل پارتو', TrendingUp], ['customer_status', 'تحلیل وضعیت مشتریان دیتابیس', UserCheck], ['customer_metrics', 'آنالیز شاخصهای خرید مشتریان', Users], ['vip_customers', 'مشتریان VIP', Crown], ['inactive', 'مشتریان غیرفعال', UserX], ['potential', 'مشتریان بالقوه', UserPlus], ['returns', 'برگشتی حواله', Undo2],
   ['quantity', 'تحلیل تعداد کالا', PackageSearch],
   ['invoice', 'تحلیل فاکتور', FileText], ['customer', 'پروفایل مشتری', UserRound], ['visitor', 'پروفایل ویزیتور', UserCheck],
   ['health', 'سلامت داده', HeartPulse], ['tickets', 'تیکت‌ها', MessageSquare], ['chat', 'دستیار هوشمند', Sparkles], ['knowledge_base', 'پایگاه دانش', BookOpen],
@@ -137,6 +138,7 @@ export const MODULAR_PILLARS = [
         items: [
           { id: 'customer_status', label: 'تحلیل وضعیت مشتریان دیتابیس', icon: UserCheck },
           { id: 'customer_metrics', label: 'آنالیز شاخصهای خرید مشتریان', icon: Users },
+          { id: 'vip_customers', label: 'مشتریان VIP', icon: Crown },
           { id: 'inactive', label: 'مشتریان غیرفعال', icon: UserX },
           { id: 'potential', label: 'مشتریان بالقوه', icon: UserPlus },
           { id: 'invoice', label: 'تحلیل فاکتور', icon: FileText },
@@ -288,7 +290,7 @@ export function ExecShell({
   const [openSubgroups, setOpenSubgroups] = useState(() => ({
     sales_perf: !page || page === 'overview' || ['overview', 'trend', 'monthly', 'growth', 'target'].includes(page),
     branches_products: ['branch', 'product', 'profile', 'pareto', 'returns', 'quantity'].includes(page),
-    customers_invoices: ['customer_metrics', 'inactive', 'potential', 'invoice', 'customer', 'visitor'].includes(page),
+    customers_invoices: ['customer_status', 'customer_metrics', 'vip_customers', 'inactive', 'potential', 'invoice', 'customer', 'visitor'].includes(page),
   }))
 
   // Auto-expand pillar and the specific subgroup that contains the active page
@@ -301,7 +303,7 @@ export function ExecShell({
     } else if (['branch', 'product', 'profile', 'pareto', 'returns', 'quantity'].includes(page)) {
       setOpenPillars((s) => ({ ...s, sales: true }))
       setOpenSubgroups((s) => ({ ...s, branches_products: true }))
-    } else if (['customer_metrics', 'inactive', 'potential', 'invoice', 'customer', 'visitor'].includes(page)) {
+    } else if (['customer_status', 'customer_metrics', 'vip_customers', 'inactive', 'potential', 'invoice', 'customer', 'visitor'].includes(page)) {
       setOpenPillars((s) => ({ ...s, sales: true }))
       setOpenSubgroups((s) => ({ ...s, customers_invoices: true }))
     } else if (page === 'club_b2b') {

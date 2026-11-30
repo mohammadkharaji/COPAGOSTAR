@@ -34,5 +34,6 @@
 * سرور پروداکشن: `root@178.252.136.184` با پورت اختصاصی `2222` و کلید `~/.ssh/sr_deploy`.
 * دامنه عملیاتی: `https://copadash.amadehlaziz.com/`
 * پوشه سرور: `/opt/sr/`
-* بعد از تغییرات بک‌اند: فایل‌ها به `/opt/sr/backend/app/` منتقل شده و دستور `systemctl restart sr-api` اجرا شود.
-* بعد از تغییرات فرانت‌اند: بیلد با `npm --prefix frontend run build` انجام شده و محتوای `frontend/dist/` روی `/opt/sr/frontend/dist/` آپلود گردد.
+* بعد از تغییرات بک‌اند: **فقط فایل‌های تغییریافته همان تسک** به `/opt/sr/backend/app/` منتقل شده و دستور `systemctl restart sr-api` اجرا شود (از بازنویسی کورکورانه `backend/app/*` در کار همزمان ایجنت‌ها خودداری کنید و فایل‌های مشترک مثل `api.py` و `rbac.py` را ابتدا با وضعیت سرور همگام‌سازی کنید).
+* بعد از تغییرات فرانت‌اند: پیش از بیلد، از یکپارچه بودن کد با تغییرات مستقرشده سایر ایجنت‌ها اطمینان حاصل کنید، سپس بیلد با `npm --prefix frontend run build` انجام شده و محتوای `frontend/dist/` روی `/opt/sr/frontend/dist/` آپلود گردد.
+* در تمام دستورات `ssh` / `scp` برای جلوگیری از قفل شدن شل از `-o ConnectTimeout=8 -o BatchMode=yes` استفاده شود.
