@@ -390,13 +390,28 @@ def start_session(user: str, device: str, ip: str) -> str:
 
 
 def touch_session(sid: str) -> bool:
-    """Record activity and say whether the session is still open (fail closed on store error)."""
+    """Record activity and say whether the session is still open (fail closed on store error).
+
+    Debounces writes to once per 60 seconds so read-heavy traffic does not contend on SQLite's write lock.
+    """
     try:
         with closing(connect()) as con:
             if con is None:
                 return False
-            row = con.execute("UPDATE sessions SET last_seen_at=? WHERE sid=?", (now_iso(), sid))
-            return row.rowcount == 1
+            row = con.execute("SELECT last_seen_at FROM sessions WHERE sid=?", (sid,)).fetchone()
+            if row is None:
+                return False
+            last_seen = row[0]
+            needs_update = True
+            if last_seen:
+                try:
+                    needs_update = (datetime.now() - datetime.fromisoformat(last_seen)).total_seconds() >= 60
+                except ValueError:
+                    needs_update = True
+            if needs_update:
+                with write_lock:
+                    con.execute("UPDATE sessions SET last_seen_at=? WHERE sid=?", (now_iso(), sid))
+            return True
     except (sqlite3.Error, OSError):
         return False
 
@@ -541,7 +556,7 @@ SHELL = {"/api/auth/me", "/api/auth/logout", "/api/admin/me/password", "/api/hea
          "/api/mobile/widget-token"}
 # Pages only an admin role may hold. `health` reads /api/data-health, which exposes data-quality and row counts across
 # the whole dataset; it is not a per-core report, so it cannot be narrowed by scope and is admin-only instead.
-ADMIN_ONLY_PAGES = frozenset({"health"})
+ADMIN_ONLY_PAGES = frozenset({"health", "chat"})
 # Endpoint -> pages that may use it (several pages share some endpoints, e.g. /overview is also on the visitor page).
 EXACT = {
     "/api/overview": ("overview", "visitor"), "/api/monthly": ("monthly", "overview"), "/api/growth": ("growth", "overview"),
