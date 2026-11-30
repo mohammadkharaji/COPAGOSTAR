@@ -1015,6 +1015,7 @@ def customer_status_summary(
     if (cached := cache_get(ck)) is not None:
         return cached
     scope, sargs = rbac.scope_clause()
+    cust_scope, cust_sargs = rbac.customer_scope_clause("d")
     con = _con()
     try:
         has_table = con.execute("SELECT 1 FROM information_schema.tables WHERE table_name='dim_customer'").fetchone()
@@ -1095,8 +1096,8 @@ def customer_status_summary(
                 COALESCE(SUM(s.total_sales), 0) as total_sales_all_time
             FROM dim_customer d
             LEFT JOIN sales_summary s ON d.customer_code = s.customer_code
-            WHERE {where_sql}
-        """, [*params, *dim_params]).fetchone()
+            WHERE {where_sql}{cust_scope}
+        """, [*params, *dim_params, *cust_sargs]).fetchone()
 
         (tot, act, temp, edit, inact, buy_m, add_m, churn_m, dorm_act, buy_all,
          sales_m, invs_m, sales_all) = kpi_row
@@ -1115,22 +1116,6 @@ def customer_status_summary(
         avg_invoices_per_buyer = (invs_m / buy_m) if buy_m else 0.0
         added_pct = (add_m / buy_m * 100.0) if buy_m else 0.0
         churn_pct = (churn_m / (churn_m + buy_m) * 100.0) if (churn_m + buy_m) else 0.0
-
-        p = rbac.require()
-        if p.is_admin or p.scope_mode == "all":
-            cust_scope, cust_sargs = "", []
-        elif p.scope_mode == "branch" and p.branches:
-            cust_scope = f" AND d.branch IN ({','.join('?' * len(p.branches))})"
-            cust_sargs = list(p.branches)
-        elif p.scope_mode == "office" and p.offices:
-            brs = sorted({o.split("|", 1)[0] for o in p.offices if "|" in o})
-            if brs:
-                cust_scope = f" AND d.branch IN ({','.join('?' * len(brs))})"
-                cust_sargs = brs
-            else:
-                cust_scope, cust_sargs = " AND 1=0", []
-        else:
-            cust_scope, cust_sargs = " AND 1=0", []
 
         by_status = con.execute(f"""
             SELECT d.status, COUNT(*) as cnt
@@ -1218,7 +1203,7 @@ def customer_status_summary(
                 "churned": c_cnt,
             })
 
-        branches = [r[0] for r in con.execute("SELECT DISTINCT branch FROM dim_customer WHERE branch IS NOT NULL AND branch != '' ORDER BY 1").fetchall()]
+        branches = [r[0] for r in con.execute(f"SELECT DISTINCT branch FROM dim_customer d WHERE d.branch IS NOT NULL AND d.branch != ''{cust_scope} ORDER BY 1", cust_sargs).fetchall()]
         statuses = [r[0] for r in con.execute("SELECT DISTINCT status FROM dim_customer WHERE status IS NOT NULL AND status != '' ORDER BY 1").fetchall()]
         grades = [r[0] for r in con.execute("SELECT DISTINCT grade FROM dim_customer WHERE grade IS NOT NULL AND grade != '' ORDER BY 1").fetchall()]
         sales_lines = [r[0] for r in con.execute("SELECT DISTINCT sales_line FROM dim_customer WHERE sales_line IS NOT NULL AND sales_line != '' ORDER BY 1").fetchall()]
@@ -1313,6 +1298,7 @@ def customer_status_list(
 ):
     name = _core(core)
     scope, sargs = rbac.scope_clause()
+    cust_scope, cust_sargs = rbac.customer_scope_clause("d")
     con = _con()
     try:
         has_table = con.execute("SELECT 1 FROM information_schema.tables WHERE table_name='dim_customer'").fetchone()
@@ -1383,8 +1369,8 @@ def customer_status_list(
             {sales_cte}
             SELECT COUNT(*) FROM dim_customer d
             LEFT JOIN sales_summary s ON d.customer_code = s.customer_code
-            WHERE {where_sql}
-        """, [*params, *dim_params]).fetchone()[0]
+            WHERE {where_sql}{cust_scope}
+        """, [*params, *dim_params, *cust_sargs]).fetchone()[0]
 
         order_dir = "DESC" if sort_dir.lower() == "desc" else "ASC"
         order_cols = {
@@ -1424,10 +1410,10 @@ def customer_status_list(
                 COALESCE(s.bought_in_prev AND NOT COALESCE(s.bought_in_month, false), false) as is_churned
             FROM dim_customer d
             LEFT JOIN sales_summary s ON d.customer_code = s.customer_code
-            WHERE {where_sql}
+            WHERE {where_sql}{cust_scope}
             ORDER BY {order_expr}
             LIMIT ? OFFSET ?
-        """, [*params, *dim_params, page_size, offset]).fetchall()
+        """, [*params, *dim_params, *cust_sargs, page_size, offset]).fetchall()
 
         items = []
         for r in rows:

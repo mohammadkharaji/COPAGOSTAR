@@ -52,6 +52,7 @@ STAGING_DB_PATH = config.DATA_DIR / "sr_staging.duckdb"
 STALE_LOCK_TIMEOUT_SECONDS = 300  # 5 minutes
 
 _sync_lock = threading.Lock()
+_trigger_lock = threading.Lock()
 _is_running = False
 
 
@@ -304,20 +305,7 @@ def read_status(skip_stale_check: bool = True) -> Dict[str, Any]:
         return defaults
 
 
-def _safe_replace(src: Path, dst: Path) -> None:
-    """Atomically replace dst with src, retrying on transient locks (e.g. active DuckDB readers)."""
-    attempts = 15
-    for attempt in range(attempts):
-        try:
-            os.replace(src, dst)
-            return
-        except (PermissionError, OSError) as exc:
-            if attempt == attempts - 1:
-                logger.error("Failed to replace %s with %s after %d attempts: %s", dst, src, attempts, exc)
-                raise
-            sleep_time = min(0.2 * (1.4 ** attempt), 2.0)
-            logger.warning("Transient file lock on %s (attempt %d/%d). Retrying in %.2fs...", dst, attempt + 1, attempts, sleep_time)
-            time.sleep(sleep_time)
+_safe_replace = db.safe_replace
 
 
 def _acquire_file_lock():
@@ -737,22 +725,17 @@ def execute_bi_sync(months: Optional[List[str]] = None) -> Dict[str, Any]:
             except Exception:
                 pass
 
-        # Try to record failure in active DB logs
-        try:
-            active_con = db.connect(read_only=False)
-            init_sync_tables(active_con)
-            active_con.execute("""
-                INSERT INTO bi_sync_logs (
-                    started_at, completed_at, duration_sec, status, months_synced,
-                    total_rows, total_invoices, total_net_rial, sales_vat_rial,
-                    promo_rial, returns_vat_rial, max_invoice_date, error_message
-                ) VALUES (?, ?, ?, ?, ?, 0, 0, 0, 0, 0, 0, ?, ?);
-            """, [started_at, datetime.now().isoformat(timespec="seconds"), duration, "FAILED", ",".join(months or []), "", err_msg])
-            active_con.close()
-        except Exception:
-            pass
-
-        write_status("failed", started_at=started_at, error=err_msg, message=f"خطا در همگام‌سازی: {err_msg}")
+        # Never open active sr.duckdb read_only=False inside sr-api while readers hold read_only=True.
+        # Persist the failure details to bi_sync_status.json instead.
+        write_status(
+            "failed",
+            started_at=started_at,
+            completed_at=datetime.now().isoformat(timespec="seconds"),
+            duration_sec=round(duration, 2),
+            months_synced=months or [],
+            error=err_msg,
+            message=f"خطا در همگام‌سازی: {err_msg}",
+        )
         raise
 
     finally:
@@ -770,14 +753,15 @@ def execute_bi_sync(months: Optional[List[str]] = None) -> Dict[str, Any]:
 
 def trigger_sync_background(months: Optional[List[str]] = None) -> bool:
     """Trigger the sync in a detached background daemon thread."""
-    _check_and_recover_stale_lock()
+    with _trigger_lock:
+        _check_and_recover_stale_lock()
 
-    if _is_running or _sync_lock.locked():
-        return False
+        if _is_running or _sync_lock.locked():
+            return False
 
-    thread = threading.Thread(target=execute_bi_sync, args=(months,), daemon=True, name="bi-sync-worker")
-    thread.start()
-    return True
+        thread = threading.Thread(target=execute_bi_sync, args=(months,), daemon=True, name="bi-sync-worker")
+        thread.start()
+        return True
 
 
 def get_sync_history(limit: int = 10) -> List[Dict[str, Any]]:

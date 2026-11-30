@@ -82,8 +82,9 @@ def customer_metrics(request: Request, core: str = DEFAULT_CORE, target_month: s
         db_temp_customers = 0
         db_editing_customers = 0
         if has_dim_cust:
-            dim_c_where = "1=1"
-            dim_c_params = []
+            cust_scope, cust_sargs = rbac.customer_scope_clause("")
+            dim_c_where = f"1=1{cust_scope}"
+            dim_c_params = list(cust_sargs)
             if branch:
                 dim_c_where += " AND branch = ?"
                 dim_c_params.append(branch)

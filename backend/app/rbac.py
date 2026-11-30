@@ -501,6 +501,27 @@ def scope_clause(alias: str = "") -> tuple[str, list]:
     return " AND 1=0", []
 
 
+def customer_scope_clause(alias: str = "d") -> tuple[str, list]:
+    """` AND ...` limiting a `dim_customer` query to branches the user may see.
+
+    `dim_customer` carries `branch` (not `supervisor` or `account_class`), so `branch` and `office`
+    (matched by branch prefix) are scoped to their branches, and any narrower/unknown mode fails closed (`1=0`)."""
+    p = require()
+    prefix = f"{alias}." if alias else ""
+    if p.is_admin or p.scope_mode == "all":
+        return "", []
+    if p.scope_mode == "branch":
+        if p.branches:
+            return f" AND {prefix}branch IN ({','.join('?' * len(p.branches))})", list(p.branches)
+        return " AND 1=0", []
+    if p.scope_mode == "office":
+        brs = sorted({o.split("|", 1)[0] for o in p.offices if "|" in o})
+        if brs:
+            return f" AND {prefix}branch IN ({','.join('?' * len(brs))})", brs
+        return " AND 1=0", []
+    return " AND 1=0", []
+
+
 def core_clause(col: str = "core") -> tuple[str, list]:
     """` AND col IN (...)` for queries that do not filter one core themselves."""
     cores = require().cores
