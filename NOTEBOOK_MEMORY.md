@@ -267,28 +267,24 @@
 
 ## ۱۰. پروتکل گام‌به‌گام استقرار روی سرور اصلی (Deployment Protocol)
 
+> ⚠️ **قانون حیاتی استقرار در کار همزمان (Merge-First Deploy):**
+> ایجنت‌های موازی **هرگز نباید** مستقیم از برنچ فرعی یا `git worktree` خودشان روی سرور پروداکشن (`/opt/sr/`) آپلود کنند؛ زیرا بیلد `frontend/dist/` و کپی `backend/app/*` فاقد تغییرات سایر ایجنت‌هاست و کار آن‌ها را روی سرور بازنویسی و حذف می‌کند. دیپلوی پروداکشن **فقط از روی برنچ `main` پس از ادغام تمام برنچ‌ها** و از طریق اسکریپت `scripts/deploy.ps1` مجاز است.
+
 هنگام تکمیل هر فیچر یا رفع باگ، باید این پروتکل منظم دنبال شود:
 
-1. **اعتبارسنجی لوکال:**
-   * اجرای تست‌های بک‌اند:
-     `D:\sr\backend\.venv\Scripts\python.exe -m pytest -q D:\sr\backend\tests`
-2. **بیلد پروژه فرانت‌اند:**
-   * اجرای بیلد بدون خطا:
-     `npm --prefix D:\sr\frontend run build`
-3. **انتقال ایمن به سرور عملیاتی (`178.252.136.184:2222` بدون بازنویسی کار ایجنت‌های دیگر):**
-   * پیش از انتقال، فایل‌های اخیر سرور (`ssh -o ConnectTimeout=8 -o BatchMode=yes -i ~/.ssh/sr_deploy -p 2222 root@178.252.136.184 "ls -lt /opt/sr/backend/app/ | head"`) و `git worktree list` را بررسی کنید.
-   * انتقال کدهای بک‌اند (فقط فایل‌های تغییریافته همان تسک؛ فایل‌های مشترک `api.py`/`rbac.py` در صورت تغییر همزمان ابتدا ادغام شوند):
-     `scp -o ConnectTimeout=8 -o BatchMode=yes -i ~/.ssh/sr_deploy -P 2222 <فایل‌های_تغییریافته> root@178.252.136.184:/opt/sr/backend/app/`
-   * انتقال بیلد فرانت‌اند (از بیلد یکپارچه شامل تغییرات همزمان روی سرور):
-     `scp -o ConnectTimeout=8 -o BatchMode=yes -i ~/.ssh/sr_deploy -P 2222 -r D:\sr\frontend\dist\* root@178.252.136.184:/opt/sr/frontend/dist/`
-4. **اعمال تغییرات و ری‌استارت سرویس:**
-   * دستور سرور:
-     `ssh -i ~/.ssh/sr_deploy -p 2222 root@178.252.136.184 "systemctl restart sr-api"`
-   * بررسی سلامت سرویس:
-     `ssh -i ~/.ssh/sr_deploy -p 2222 root@178.252.136.184 "systemctl is-active sr-api"`
-5. **کامیت و پوش در گیت‌هاب (با رعایت قانون ۵ ایزوله‌سازی ایجنت‌ها):**
+1. **کامیت و پوش در برنچ اختصاصی (پایان کار ایجنت):**
    `git -C D:\sr add <فایل‌های_مرتبط_با_همین_تسک> ; git -C D:\sr commit -m "feat/fix: ..." ; git -C D:\sr push -u origin <branch-name>`
    *(هرگز از `git add .` استفاده نکنید و مستقیم روی `main` بدون برنچ مجزا پوش نزنید.)*
+2. **ادغام (Merge) در `main` و پوش روی گیت‌هاب:**
+   تمام برنچ‌های آماده و تأییدشده روی `main` ادغام و به گیت‌هاب پوش (`git push origin main`) شوند تا کدهای همه ایجنت‌ها در یک نسخه یکپارچه جمع شوند.
+3. **اجرای اسکریپت محافظت‌شده استقرار (روی `main`):**
+   `powershell -ExecutionPolicy Bypass -File D:\SR\scripts\deploy.ps1`
+   این اسکریپت به صورت خودکار موارد زیر را انجام می‌دهد:
+   * اطمینان از قرار داشتن روی برنچ `main`، تمیز بودن `git status` و همگام بودن با `origin/main`
+   * اجرای تست‌های بک‌اند (`D:\sr\backend\.venv\Scripts\python.exe -m pytest -q D:\sr\backend\tests`)
+   * بیلد پروژه فرانت‌اند (`npm --prefix D:\sr\frontend run build`)
+   * انتقال کدهای بک‌اند (`backend\app\*` به `/opt/sr/backend/app/`) و بیلد فرانت‌اند (`frontend\dist\*` به `/opt/sr/frontend/dist/`) با `scp -P 2222`
+   * ری‌استارت و بررسی سلامت سرویس (`systemctl restart sr-api && systemctl is-active sr-api`)
 
 ---
 
