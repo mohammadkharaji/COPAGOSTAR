@@ -82,11 +82,29 @@ def customer_metrics(request: Request, core: str = DEFAULT_CORE, target_month: s
         db_temp_customers = 0
         db_editing_customers = 0
         if has_dim_cust:
-            dim_c_where = "1=1"
+            dim_c_where = ["1=1"]
             dim_c_params = []
-            if branch:
-                dim_c_where += " AND branch = ?"
-                dim_c_params.append(branch)
+            qp = request.query_params
+            eff_branch = branch or qp.get("branch")
+            if eff_branch:
+                dim_c_where.append("branch = ?")
+                dim_c_params.append(eff_branch)
+            if qp.get("office"):
+                dim_c_where.append("account_class = ?")
+                dim_c_params.append(qp.get("office"))
+            if qp.get("state"):
+                dim_c_where.append("region = ?")
+                dim_c_params.append(qp.get("state"))
+            elif qp.get("region"):
+                reg = qp.get("region")
+                dim_c_where.append("(region = ? OR region LIKE ? OR region LIKE ?)")
+                dim_c_params.extend([reg, f"% {reg}-%", f"%-{reg}"])
+            if qp.get("city"):
+                dim_c_where.append("region = ?")
+                dim_c_params.append(qp.get("city"))
+            if qp.get("grade"):
+                dim_c_where.append("grade = ?")
+                dim_c_params.append(qp.get("grade"))
             dc_row = con.execute(f"""
                 SELECT
                     COUNT(*),
@@ -95,7 +113,7 @@ def customer_metrics(request: Request, core: str = DEFAULT_CORE, target_month: s
                     COUNT(CASE WHEN status = 'ثبت موقت' THEN 1 END),
                     COUNT(CASE WHEN status LIKE '%ویرایش%' OR status LIKE '%ويرايش%' THEN 1 END)
                 FROM dim_customer
-                WHERE {dim_c_where}
+                WHERE {' AND '.join(dim_c_where)}
             """, dim_c_params).fetchone()
             if dc_row:
                 db_total_customers, db_active_customers, db_inactive_customers, db_temp_customers, db_editing_customers = dc_row

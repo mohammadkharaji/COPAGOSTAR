@@ -1045,12 +1045,71 @@ def _format_month_label(ym: str | None) -> str:
     return ym or ""
 
 
+def _dim_customer_scope() -> tuple[str, list]:
+    """Return RBAC scope SQL fragment and params for dim_customer aliased as `d`."""
+    p = rbac.require()
+    if p.is_admin or p.scope_mode == "all":
+        return "", []
+    if p.scope_mode == "branch" and p.branches:
+        return f" AND d.branch IN ({','.join('?' * len(p.branches))})", list(p.branches)
+    if p.scope_mode == "office" and p.offices:
+        brs = sorted({o.split("|", 1)[0] for o in p.offices if "|" in o})
+        if brs:
+            return f" AND d.branch IN ({','.join('?' * len(brs))})", brs
+        return " AND 1=0", []
+    return " AND 1=0", []
+
+
+def _dim_customer_filters(
+    branch: str | None = None,
+    office: str | None = None,
+    region: str | None = None,
+    state: str | None = None,
+    city: str | None = None,
+    status: str | None = None,
+    grade: str | None = None,
+    sales_line: str | None = None,
+) -> tuple[list[str], list]:
+    """Build WHERE clauses and bound parameters for `dim_customer d`."""
+    where: list[str] = ["1=1"]
+    params: list = []
+    if branch:
+        where.append("d.branch = ?")
+        params.append(branch)
+    if office:
+        where.append("d.account_class = ?")
+        params.append(office)
+    if state:
+        where.append("d.region = ?")
+        params.append(state)
+    elif region:
+        where.append("(d.region = ? OR d.region LIKE ? OR d.region LIKE ?)")
+        params.extend([region, f"% {region}-%", f"%-{region}"])
+    if city:
+        where.append("d.region = ?")
+        params.append(city)
+    if status:
+        where.append("d.status = ?")
+        params.append(status)
+    if grade:
+        where.append("d.grade = ?")
+        params.append(grade)
+    if sales_line:
+        where.append("d.sales_line LIKE ?")
+        params.append(f"%{sales_line}%")
+    return where, params
+
+
 @app.get("/api/customer_status/summary")
 def customer_status_summary(
     request: Request,
     core: str = DEFAULT_CORE,
     month: str | None = None,
     branch: str | None = None,
+    office: str | None = None,
+    region: str | None = None,
+    state: str | None = None,
+    city: str | None = None,
     status: str | None = None,
     grade: str | None = None,
     sales_line: str | None = None,
@@ -1061,6 +1120,7 @@ def customer_status_summary(
     if (cached := cache_get(ck)) is not None:
         return cached
     scope, sargs = rbac.scope_clause()
+    cust_scope, cust_sargs = _dim_customer_scope()
     con = _con()
     try:
         has_table = con.execute("SELECT 1 FROM information_schema.tables WHERE table_name='dim_customer'").fetchone()
@@ -1078,22 +1138,14 @@ def customer_status_summary(
         earlier = [m for m in all_months if m < target_month] if target_month else []
         prev_month = earlier[-1] if earlier else None
 
-        where = ["1=1"]
+        dim_where, dim_params = _dim_customer_filters(
+            branch=branch, office=office, region=region, state=state, city=city,
+            status=status, grade=grade, sales_line=sales_line,
+        )
+        dim_where_sql = " AND ".join(dim_where)
+        where = list(dim_where)
         params = [name, *sargs]
-        dim_params = []
 
-        if branch:
-            where.append("d.branch = ?")
-            dim_params.append(branch)
-        if status:
-            where.append("d.status = ?")
-            dim_params.append(status)
-        if grade:
-            where.append("d.grade = ?")
-            dim_params.append(grade)
-        if sales_line:
-            where.append("d.sales_line LIKE ?")
-            dim_params.append(f"%{sales_line}%")
         if buying_status == "bought":
             where.append("s.bought_in_month IS TRUE")
         elif buying_status == "added":
@@ -1141,8 +1193,8 @@ def customer_status_summary(
                 COALESCE(SUM(s.total_sales), 0) as total_sales_all_time
             FROM dim_customer d
             LEFT JOIN sales_summary s ON d.customer_code = s.customer_code
-            WHERE {where_sql}
-        """, [*params, *dim_params]).fetchone()
+            WHERE {where_sql}{cust_scope}
+        """, [*params, *dim_params, *cust_sargs]).fetchone()
 
         (tot, act, temp, edit, inact, buy_m, add_m, churn_m, dorm_act, buy_all,
          sales_m, invs_m, sales_all) = kpi_row
@@ -1162,28 +1214,12 @@ def customer_status_summary(
         added_pct = (add_m / buy_m * 100.0) if buy_m else 0.0
         churn_pct = (churn_m / (churn_m + buy_m) * 100.0) if (churn_m + buy_m) else 0.0
 
-        p = rbac.require()
-        if p.is_admin or p.scope_mode == "all":
-            cust_scope, cust_sargs = "", []
-        elif p.scope_mode == "branch" and p.branches:
-            cust_scope = f" AND d.branch IN ({','.join('?' * len(p.branches))})"
-            cust_sargs = list(p.branches)
-        elif p.scope_mode == "office" and p.offices:
-            brs = sorted({o.split("|", 1)[0] for o in p.offices if "|" in o})
-            if brs:
-                cust_scope = f" AND d.branch IN ({','.join('?' * len(brs))})"
-                cust_sargs = brs
-            else:
-                cust_scope, cust_sargs = " AND 1=0", []
-        else:
-            cust_scope, cust_sargs = " AND 1=0", []
-
         by_status = con.execute(f"""
             SELECT d.status, COUNT(*) as cnt
             FROM dim_customer d
-            WHERE d.status IS NOT NULL AND d.status != ''{cust_scope}
+            WHERE d.status IS NOT NULL AND d.status != '' AND ({dim_where_sql}){cust_scope}
             GROUP BY 1 ORDER BY 2 DESC
-        """, cust_sargs).fetchall()
+        """, [*dim_params, *cust_sargs]).fetchall()
 
         by_branch = con.execute(f"""
             {sales_cte}
@@ -1199,9 +1235,9 @@ def customer_status_summary(
                 COALESCE(SUM(s.month_sales), 0) as branch_sales
             FROM dim_customer d
             LEFT JOIN sales_summary s ON d.customer_code = s.customer_code
-            WHERE d.branch IS NOT NULL AND d.branch != ''{cust_scope}
+            WHERE d.branch IS NOT NULL AND d.branch != '' AND ({dim_where_sql}){cust_scope}
             GROUP BY 1 ORDER BY total_customers DESC LIMIT 15
-        """, [*params, *cust_sargs]).fetchall()
+        """, [*params, *dim_params, *cust_sargs]).fetchall()
 
         by_grade = con.execute(f"""
             {sales_cte}
@@ -1211,9 +1247,9 @@ def customer_status_summary(
                 COUNT(CASE WHEN s.bought_in_month THEN 1 END) as buying_customers
             FROM dim_customer d
             LEFT JOIN sales_summary s ON d.customer_code = s.customer_code
-            WHERE 1=1{cust_scope}
+            WHERE ({dim_where_sql}){cust_scope}
             GROUP BY 1 ORDER BY 2 DESC
-        """, [*params, *cust_sargs]).fetchall()
+        """, [*params, *dim_params, *cust_sargs]).fetchall()
 
         by_line = con.execute(f"""
             {sales_cte}
@@ -1223,20 +1259,26 @@ def customer_status_summary(
                 COUNT(CASE WHEN s.bought_in_month THEN 1 END) as buying_customers
             FROM dim_customer d
             LEFT JOIN sales_summary s ON d.customer_code = s.customer_code
-            WHERE d.sales_line IS NOT NULL AND d.sales_line != ''{cust_scope}
+            WHERE d.sales_line IS NOT NULL AND d.sales_line != '' AND ({dim_where_sql}){cust_scope}
             GROUP BY 1 ORDER BY 2 DESC LIMIT 10
-        """, [*params, *cust_sargs]).fetchall()
+        """, [*params, *dim_params, *cust_sargs]).fetchall()
 
         by_guild = con.execute(f"""
             SELECT
                 COALESCE(NULLIF(d.guild, ''), 'نامشخص') as g,
                 COUNT(*) as total_customers
             FROM dim_customer d
-            WHERE 1=1{cust_scope}
+            WHERE ({dim_where_sql}){cust_scope}
             GROUP BY 1 ORDER BY 2 DESC LIMIT 10
-        """, cust_sargs).fetchall()
+        """, [*dim_params, *cust_sargs]).fetchall()
 
         # Monthly flow
+        has_dim_filter = bool(dim_params or cust_sargs)
+        flow_dim_filter = (
+            f" AND customer_code IN (SELECT customer_code FROM dim_customer d WHERE ({dim_where_sql}){cust_scope})"
+            if has_dim_filter else ""
+        )
+        flow_dim_params = [*dim_params, *cust_sargs] if has_dim_filter else []
         monthly_flow = []
         for idx, m in enumerate(all_months):
             p_m = all_months[idx - 1] if idx > 0 else None
@@ -1246,7 +1288,7 @@ def customer_status_summary(
                            MIN(year_month) as first_m,
                            BOOL_OR(year_month = '{m}') as in_m,
                            BOOL_OR(year_month = '{p_m or ''}') as in_prev
-                    FROM fact_sales WHERE core=? AND {SALES_ONLY}{scope}
+                    FROM fact_sales WHERE core=? AND {SALES_ONLY}{scope}{flow_dim_filter}
                     GROUP BY customer_code
                 )
                 SELECT
@@ -1254,7 +1296,7 @@ def customer_status_summary(
                     COUNT(CASE WHEN first_m = '{m}' THEN 1 END) as added,
                     COUNT(CASE WHEN in_prev AND NOT in_m THEN 1 END) as churned
                 FROM s_sub
-            """, [*params]).fetchone()
+            """, [*params, *flow_dim_params]).fetchone()
             b_cnt, a_cnt, c_cnt = m_row or (0, 0, 0)
             monthly_flow.append({
                 "month": m,
@@ -1347,6 +1389,10 @@ def customer_status_list(
     core: str = DEFAULT_CORE,
     month: str | None = None,
     branch: str | None = None,
+    office: str | None = None,
+    region: str | None = None,
+    state: str | None = None,
+    city: str | None = None,
     status: str | None = None,
     grade: str | None = None,
     sales_line: str | None = None,
@@ -1359,6 +1405,7 @@ def customer_status_list(
 ):
     name = _core(core)
     scope, sargs = rbac.scope_clause()
+    cust_scope, cust_sargs = _dim_customer_scope()
     con = _con()
     try:
         has_table = con.execute("SELECT 1 FROM information_schema.tables WHERE table_name='dim_customer'").fetchone()
@@ -1374,22 +1421,12 @@ def customer_status_list(
         earlier = [m for m in all_months if m < target_month] if target_month else []
         prev_month = earlier[-1] if earlier else None
 
-        where = ["1=1"]
+        where, dim_params = _dim_customer_filters(
+            branch=branch, office=office, region=region, state=state, city=city,
+            status=status, grade=grade, sales_line=sales_line,
+        )
         params = [name, *sargs]
-        dim_params = []
 
-        if branch:
-            where.append("d.branch = ?")
-            dim_params.append(branch)
-        if status:
-            where.append("d.status = ?")
-            dim_params.append(status)
-        if grade:
-            where.append("d.grade = ?")
-            dim_params.append(grade)
-        if sales_line:
-            where.append("d.sales_line LIKE ?")
-            dim_params.append(f"%{sales_line}%")
         if buying_status == "bought":
             where.append("s.bought_in_month IS TRUE")
         elif buying_status == "added":
@@ -1429,8 +1466,8 @@ def customer_status_list(
             {sales_cte}
             SELECT COUNT(*) FROM dim_customer d
             LEFT JOIN sales_summary s ON d.customer_code = s.customer_code
-            WHERE {where_sql}
-        """, [*params, *dim_params]).fetchone()[0]
+            WHERE {where_sql}{cust_scope}
+        """, [*params, *dim_params, *cust_sargs]).fetchone()[0]
 
         order_dir = "DESC" if sort_dir.lower() == "desc" else "ASC"
         order_cols = {
@@ -1470,10 +1507,10 @@ def customer_status_list(
                 COALESCE(s.bought_in_prev AND NOT COALESCE(s.bought_in_month, false), false) as is_churned
             FROM dim_customer d
             LEFT JOIN sales_summary s ON d.customer_code = s.customer_code
-            WHERE {where_sql}
+            WHERE {where_sql}{cust_scope}
             ORDER BY {order_expr}
             LIMIT ? OFFSET ?
-        """, [*params, *dim_params, page_size, offset]).fetchall()
+        """, [*params, *dim_params, *cust_sargs, page_size, offset]).fetchall()
 
         items = []
         for r in rows:
