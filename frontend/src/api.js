@@ -67,7 +67,7 @@ export function useApi(path, params, enabled = true) {
   const [state, setState] = useState({ data: null, error: null, errorStatus: null, loading: true })
   const key = path + JSON.stringify(params)
   useEffect(() => {
-    if (!enabled) return undefined
+    if (!enabled || !path) return undefined
     const controller = new AbortController()
     setState((s) => ({ ...s, loading: true }))
     get(path, params, controller.signal)
