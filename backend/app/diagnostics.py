@@ -97,7 +97,7 @@ def _collect_db_summary() -> dict[str, Any]:
     }
     con = None
     try:
-        con = connect_sales()
+        con = connect_sales(read_only=True)
         sales_rows = con.execute(
             """
             SELECT core, COUNT(*) AS rows, MIN(jdate_key) AS min_date, MAX(jdate_key) AS max_date,

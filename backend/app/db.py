@@ -1,6 +1,10 @@
 import logging
 import os
+import shutil
+import threading
 import time
+import uuid
+from contextlib import contextmanager
 from pathlib import Path
 
 import duckdb
@@ -8,11 +12,41 @@ import duckdb
 from . import config
 
 logger = logging.getLogger("sr.db")
+_STAGED_WRITE_LOCK = threading.RLock()
 
 
 def connect(read_only: bool = False):
     config.DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     return duckdb.connect(str(config.DB_PATH), read_only=read_only)
+
+
+@contextmanager
+def staged_connect(target_db: Path | None = None):
+    """Open a writable staging copy of target_db and atomically replace it on clean exit."""
+    dst = target_db or config.DB_PATH
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    with _STAGED_WRITE_LOCK:
+        staging_db = dst.with_name(f"{dst.stem}_staging_{uuid.uuid4().hex[:8]}{dst.suffix}")
+        staging_wal = Path(str(staging_db) + ".wal")
+        staging_db.unlink(missing_ok=True)
+        staging_wal.unlink(missing_ok=True)
+        if dst.exists():
+            shutil.copy2(dst, staging_db)
+        con = duckdb.connect(str(staging_db), read_only=False)
+        try:
+            yield con
+            con.close()
+            staging_wal.unlink(missing_ok=True)
+            safe_replace(staging_db, dst)
+            Path(str(dst) + ".wal").unlink(missing_ok=True)
+        except Exception:
+            try:
+                con.close()
+            except Exception:
+                pass
+            staging_db.unlink(missing_ok=True)
+            staging_wal.unlink(missing_ok=True)
+            raise
 
 
 def safe_replace(src: Path, dst: Path, attempts: int = 15) -> None:

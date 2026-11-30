@@ -163,8 +163,8 @@ def _migrate(con: sqlite3.Connection) -> None:
         full_roles = ("مدیرعامل", "معاونت فروش")
         scoped_roles = ("مدیر شعبه", "سرپرست شعبه")
         scoped_pages = [p for p in PAGES if p not in ("health", "club_b2b", "club_visitor", "chat")]
-        rows = con.execute("SELECT id, name, pages FROM roles").fetchall()
-        for rid, rname, p_json in rows:
+        rows = con.execute("SELECT id, name, pages, is_admin FROM roles").fetchall()
+        for rid, rname, p_json, is_admin in rows:
             p_list = json.loads(p_json or "[]")
             changed = False
             if ("customer" in p_list or "customer_metrics" in p_list or "inactive" in p_list or "overview" in p_list) and "customer_status" not in p_list:
@@ -177,7 +177,8 @@ def _migrate(con: sqlite3.Connection) -> None:
                 p_list.append("vip_customers")
                 changed = True
             if rname in full_roles:
-                for p in PAGES:
+                target_pages = PAGES if is_admin else [p for p in PAGES if p not in ADMIN_ONLY_PAGES]
+                for p in target_pages:
                     if p not in p_list:
                         p_list.append(p)
                         changed = True
@@ -317,7 +318,7 @@ def _principal(user: sqlite3.Row, role: sqlite3.Row) -> Principal:
     if r["is_admin"]:
         pages, cores, mode = PAGES, tuple(CORES), "all"
     else:
-        pages = tuple(p for p in PAGES if p in r["pages"])
+        pages = tuple(p for p in PAGES if p in r["pages"] and p not in ADMIN_ONLY_PAGES)
         cores = tuple(c for c in CORES if c in r["cores"])
         mode = r["scope_mode"]
     return Principal(user["username"], r["name"], r["is_admin"], pages, cores, mode,
@@ -416,9 +417,10 @@ def touch_session(sid: str) -> bool:
     Debounces writes to once per 60 seconds so read-heavy traffic does not contend on SQLite's write lock.
     """
     try:
-        with closing(connect()) as con:
-            if con is None:
-                return False
+        con = connect()
+        if con is None:
+            return False
+        with closing(con):
             row = con.execute("SELECT last_seen_at FROM sessions WHERE sid=?", (sid,)).fetchone()
             if row is None:
                 return False
@@ -439,18 +441,22 @@ def touch_session(sid: str) -> bool:
 
 def end_session(sid: str) -> None:
     try:
-        with closing(connect()) as con:
-            if con is not None:
-                con.execute("DELETE FROM sessions WHERE sid=?", (sid,))
+        con = connect()
+        if con is None:
+            return
+        with closing(con):
+            con.execute("DELETE FROM sessions WHERE sid=?", (sid,))
     except (sqlite3.Error, OSError):
         pass
 
 
 def end_sessions(user: str) -> None:
     try:
-        with closing(connect()) as con:
-            if con is not None:
-                con.execute("DELETE FROM sessions WHERE username=?", (user,))
+        con = connect()
+        if con is None:
+            return
+        with closing(con):
+            con.execute("DELETE FROM sessions WHERE username=?", (user,))
     except (sqlite3.Error, OSError):
         pass
 
