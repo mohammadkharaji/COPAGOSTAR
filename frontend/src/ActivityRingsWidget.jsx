@@ -80,10 +80,12 @@ export default function ActivityRingsWidget({
     const tierProgress = data.tier_progress != null ? data.tier_progress : (data.points ? Math.min(data.points / 1000, 1) : 0)
 
     // 2. تنوع کالایی (Brand / SKU Diversity)
-    const skuDiversity = data.sku_diversity != null ? data.sku_diversity : 0
+    const hasSku = data.sku_diversity != null
+    const skuDiversity = hasSku ? Math.min(Math.max(Number(data.sku_diversity), 0), 1) : 0
 
     // 3. تکرار خرید ماهانه (Purchase Frequency)
-    const frequency = data.purchase_frequency != null ? data.purchase_frequency : 0
+    const hasFreq = data.purchase_frequency != null
+    const frequency = hasFreq ? Math.min(Math.max(Number(data.purchase_frequency), 0), 1) : 0
 
     return [
       {
@@ -100,7 +102,7 @@ export default function ActivityRingsWidget({
       {
         id: 'sku_diversity',
         label: 'تنوع کالایی (برندها و لاین‌ها)',
-        value: `${fa(Math.round(skuDiversity * 12))} برند`,
+        value: hasSku ? `${fa(Math.round(skuDiversity * 12))} برند` : '—',
         target: '۱۲ برند',
         progress: skuDiversity,
         percentage: Math.round(skuDiversity * 100),
@@ -111,7 +113,7 @@ export default function ActivityRingsWidget({
       {
         id: 'purchase_freq',
         label: 'تکرار خرید ماهانه (وفاداری دوره)',
-        value: `${fa(Math.round(frequency * 5))} بار در ماه`,
+        value: hasFreq ? `${fa(Math.round(frequency * 5))} بار در ماه` : '—',
         target: '۵ بار',
         progress: frequency,
         percentage: Math.round(frequency * 100),

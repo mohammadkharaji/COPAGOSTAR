@@ -69,7 +69,7 @@ SR is a Persian, right-to-left sales dashboard for **کوپا گستر** (Copa G
 │  ┌────▼───────────▼────────────▼───────────────▼──────┐ │
 │  │                   rbac.py                          │ │
 │  │  ContextVar-based scope propagation                │ │
-│  │  25 PAGES, fail-closed access, single-device login │ │
+│  │  26 PAGES (incl. vip_customers), fail-closed, 1-dev │ │
 │  └────────────────────┬───────────────────────────────┘ │
 └───────────────────────┼─────────────────────────────────┘
                         │
@@ -136,18 +136,12 @@ net = gross - promo_total
 
 #### 3.1.2 dim_product
 
-Product dimension table. 11,174 rows, 6,418 unique `product_code` values. Contains:
+Product dimension table. Contains:
 - `product_code`, `product_name`, `brand`, `main_group`, `sub_group`
-- `cartons_per_unit` (تعداد در کارتن) — used for carton calculations
-- `target_category` — maps products to target reporting categories
+- `sales_unit`, `sales_unit_multiplier` — carton conversion factor mapped from `Product[SalesUnitMultiplyer]`
+- `unique_product_code`, `target_category` — maps products to target reporting categories
 
-**Carton join pattern** (from `query_helpers.py`): Because `dim_product` has duplicate `product_code` entries, the carton factor is pre-aggregated to one row per code before joining:
-```sql
-LEFT JOIN (
-  SELECT product_code, MAX(TRY_CAST(cartons_per_unit AS DOUBLE)) AS cpu
-  FROM dim_product WHERE product_code IS NOT NULL GROUP BY 1
-) pc ON pc.product_code = fact_sales.product_code
-```
+**Ingest/sync-time carton conversion:** Both `ingest.py` and `bi_sync_service.py` bake `sales_unit_multiplier` from `dim_product` directly into `fact_sales.qty` (and persist the applied factor in `fact_sales.unit_multiplier`) at ingest/sync time. Because `fact_sales.qty` already holds the converted carton quantity, analytics endpoints read `SUM(qty)` directly without joining `dim_product` at query time.
 
 #### 3.1.3 fact_target
 
@@ -255,7 +249,7 @@ All endpoints are prefixed with `/api`. Core is a query parameter defaulting to 
 
 | Method | Path | Description |
 |---|---|---|
-| GET | `/api/growth/{kind}` | Growth comparison. `GROWTH_KINDS`: month, season, half. `GROWTH_FIELDS` for metric selection. |
+| GET | `/api/growth` | Period-over-period growth (`kind` query param in `GROWTH_KINDS`: `month`, `season`, `half`; `GROWTH_FIELDS` for metric selection). |
 
 ### 4.2 Returns Router (returns.py — `/api/returns`)
 
@@ -272,10 +266,7 @@ All endpoints are prefixed with `/api`. Core is a query parameter defaulting to 
 
 | Method | Path | Description |
 |---|---|---|
-| GET | `/api/target/report` | Target achievement report with working-day pacing |
-| GET | `/api/target/summary` | Aggregated target vs actual |
-| GET | `/api/target/by-visitor` | Per-visitor target breakdown |
-| GET | `/api/target/by-category` | Per-category target breakdown |
+| GET | `/api/target` | Target achievement report with working-day pacing (`core`, `month`, `by`, and dimension filters) |
 
 ### 4.4 Admin Router (admin.py — `/api/admin`)
 
@@ -337,14 +328,60 @@ Env superadmin cannot create tickets. Closed tickets are purged after 7 days via
 
 **Metrics:** purchase count, retention rate, churn rate, CLV, invoice metrics, new/lost customers, basket analysis (13 total).
 
-### 4.8 Agent Router (agent/ — experimental)
+### 4.8 Agent / Chat Endpoint (`api.py` + `agent/` — experimental)
 
 | Method | Path | Description | Access Guard |
 |---|---|---|---|
-| POST | `/api/agent/ask` | LangGraph-based conversational agent with memory recall and sales DB query tool | `ENABLE_EXPERIMENTAL_AGENT=true` & Superadmin only |
+| POST | `/api/chat` | LangGraph-based conversational sales agent with memory recall and sales DB query tool | `ENABLE_EXPERIMENTAL_AGENT=true` & `p.is_admin` |
 
 **Architecture:** LangGraph `StateGraph` with `AgentState` TypedDict (`question`, `memories`, `db_result`, `used_memory`, `used_db`, `answer`). Routes between memory recall, DB query, and direct answer nodes.
 **Production Guard (Goldfish Resolved):** Disabled by default in production via `ENABLE_EXPERIMENTAL_AGENT=false` to protect the operational core and eliminate external model dependency risks.
+
+### 4.9 Meetings Router (`meetings.py` — `/api/meetings`)
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/api/meetings/report` | Aggregated meeting/executive report data |
+
+### 4.10 Knowledge Base Router (`knowledge_base.py` — `/api/knowledge-base`)
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/api/knowledge-base` | List/search curated & admin-editable articles (`accounts.sqlite`) |
+| GET | `/api/knowledge-base/{article_id}` | Fetch single knowledge base article |
+| POST | `/api/knowledge-base` | Create article (admin) |
+| PUT | `/api/knowledge-base/{article_id}` | Update article (admin) |
+| DELETE | `/api/knowledge-base/{article_id}` | Delete article (admin) |
+
+### 4.11 Club EGM Gamification Router (`club_egm.py`)
+
+Mounted under `/api/club/visitor/egm`, `/api/club/b2b/egm`, and `/api/admin/club/visitor`:
+- Member profile (`GET /profile`), missions, ledger, rewards catalog, and redemptions.
+- Admin snapshot freeze/unfreeze and visitor/member overrides (`POST /snapshots/freeze`, `POST /snapshots/unfreeze`, `GET|PUT|DELETE /overrides`).
+
+### 4.12 Club Scorecard v4 Router (`club_scorecard_v4_api.py`)
+
+Mounted under `/api/club/visitor/v4` and `/api/admin/club/visitor/v4`:
+- Member views: `GET /plans`, `GET /leaderboard`, `GET /scorecard`, `GET /nudge`.
+- Admin configuration: `POST /plans`, `POST /rules`, `POST /sprints`, `PUT /grades`, `POST /snapshots/freeze`, `POST /targets/upload`.
+
+### 4.13 VIP Customers Router (`vip.py`)
+
+Mounted under `/api/vip` and `/api/admin/vip`:
+- Member views: `GET /api/vip/filters`, `GET /api/vip/summary`, `GET /api/vip/customers`.
+- Admin management: `GET /api/admin/vip/template`, `POST /api/admin/vip/upload`.
+
+### 4.14 Mobile Widget Router (`widget.py` — `/api/mobile`)
+
+| Method | Path | Description |
+|---|---|---|
+| POST | `/api/mobile/widget-token` | Issue per-device widget token |
+| DELETE | `/api/mobile/widget-token` | Revoke widget token |
+| GET | `/api/mobile/widget-pulse` | Fetch mobile pulse summary |
+
+### 4.15 Diagnostics Module (`diagnostics.py`)
+
+System diagnostics and systemd journal/log inspection helper module powering `GET /api/data-health` in `api.py` (admin-only).
 
 ---
 
@@ -381,7 +418,7 @@ Scope propagation uses Python `ContextVar`. The middleware sets the principal's 
 
 #### 5.2.2 Page Registration
 
-25 pages defined in `rbac.PAGES`. Each role has a JSON list of allowed page keys. The `EXACT` and `PREFIX` maps link URL paths to page keys:
+26 pages defined in `rbac.PAGES` (`vip_customers` alongside the other 25). Each role has a JSON list of allowed page keys. The `EXACT` and `PREFIX` maps link URL paths to page keys:
 
 - `EXACT`: Exact path match (e.g., `/api/overview` → `overview` page)
 - `PREFIX`: Path prefix match (e.g., `/api/admin/` → `admin` page)
@@ -558,18 +595,24 @@ Lazy-loaded pages via `React.lazy()`. Hash-based router (no server-side routing 
 
 ### 8.5 Design Language
 
-Tokens defined in `frontend/src/styles.css`:
+Executive Matte Dark tokens defined in `frontend/src/styles.css` (`:root`):
 
 | Token | Value | Usage |
 |---|---|---|
-| `--ink` | `#10253f` | Primary text |
-| `--petrol` | `#174c5a` | Dark sidebar background |
-| `--saffron` | `#e4a53a` | Active marker, accent |
-| `--teal` | `#2f9a88` | Positive indicators |
-| `--neg` | `#b4443a` | Negative indicators |
-| `--paper` | `#f4f7f5` | Page background |
+| `--executive-bg` | `#090C0B` | Primary dark canvas background |
+| `--executive-card` | `#0F1412` | Elevated card / glass surface |
+| `--executive-border` | `rgba(255, 255, 255, 0.06)` | Default card & container border |
+| `--executive-border-hover` | `rgba(255, 255, 255, 0.12)` | Interactive hover border |
+| `--executive-emerald` | `#10B981` | Primary emerald accent & positive indicators |
+| `--executive-emerald-light` | `#34D399` | Highlighted emerald text & badges |
+| `--executive-emerald-glow` | `rgba(16, 185, 129, 0.35)` | Active glow & focus emphasis |
+| `--executive-text-main` | `#F1F5F9` | Primary foreground text |
+| `--executive-text-muted` | `#94A3B8` | Secondary / muted labels |
+| `--executive-divider` | `rgba(255, 255, 255, 0.08)` | Subtle section dividers |
 
-Additional conventions: 14px border radius, Vazirmatn font, dark sidebar, saffron active marker, KPI cards with coloured top border. Chart containers use `direction: ltr` within RTL layout.
+Legacy light-mode base tokens (`--ink: #10253f`, `--paper: #f4f7f5`, `--petrol: #174c5a`, `--saffron: #e4a53a`, `--teal: #2f9a88`, `--neg: #b4443a`) also remain in `:root` for light-mode fallback.
+
+Additional conventions: 14px border radius (`--radius: 14px`), Vazirmatn font, dark matte surfaces with emerald accents. Chart containers use `direction: ltr` within RTL layout.
 
 ### 8.6 Data Fetching Pattern
 
@@ -798,7 +841,7 @@ Target: No component file exceeds 350 lines.
 | **Transport** | nginx TLS termination (production) |
 | **Authentication** | scrypt password hash + HMAC-signed session cookie (12h TTL) |
 | **Brute-force** | LoginLimiter: 5 attempts → 15-min lockout, 50K key cap |
-| **Authorization** | Fail-closed RBAC: 22 pages, scope modes, ContextVar propagation |
+| **Authorization** | Fail-closed RBAC: 26 pages, scope modes, ContextVar propagation |
 | **Session** | Single-device enforcement, device audit labels |
 | **Query safety** | Dimension allow-list (`DIMS`), parameterized SQL bindings |
 | **Data isolation** | Core-scoped queries, scope_clause() applied to every read |

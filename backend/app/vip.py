@@ -16,7 +16,7 @@ from fastapi import APIRouter, HTTPException, Query, Request, Response
 
 from . import config, rbac
 from .config import DEFAULT_CORE
-from .db import connect
+from .db import staged_connect
 from .query_helpers import _CACHE_LOCK, _READ_CACHE, _con, _core, _range, cache_get, cache_key, cache_set
 from .xlsx import build_xlsx
 
@@ -95,25 +95,21 @@ def _write_vip_roster(roster: dict[str, tuple[str, str, str, str, str]], db_path
     now = datetime.now().isoformat(timespec="seconds")
     last_err: Exception | None = None
     for _ in range(5):
-        con = None
         try:
-            con = connect(read_only=False) if target_db == config.DB_PATH else __import__("duckdb").connect(str(target_db))
-            con.execute(VIP_DDL)
-            con.execute("DELETE FROM dim_vip_customer")
-            con.executemany(
-                "INSERT INTO dim_vip_customer (customer_code, vip_tier, branch, customer_name, trade_supervisor, sales_supervisor, updated_at) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?)",
-                [(code, t, b, n, ts, ss, now) for code, (t, b, n, ts, ss) in roster.items()],
-            )
+            with staged_connect(target_db) as con:
+                con.execute(VIP_DDL)
+                con.execute("DELETE FROM dim_vip_customer")
+                con.executemany(
+                    "INSERT INTO dim_vip_customer (customer_code, vip_tier, branch, customer_name, trade_supervisor, sales_supervisor, updated_at) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    [(code, t, b, n, ts, ss, now) for code, (t, b, n, ts, ss) in roster.items()],
+                )
             with _CACHE_LOCK:
                 _READ_CACHE.clear()
             return len(roster)
         except Exception as exc:
             last_err = exc
             time.sleep(0.2)
-        finally:
-            if con is not None:
-                con.close()
     raise last_err  # type: ignore[misc]
 
 

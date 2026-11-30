@@ -2,7 +2,23 @@ import { Component, lazy, Suspense, useEffect, useMemo, useRef, useState } from 
 import { get, post, postJson, useApi } from './api'
 import { monthLabel, monthRange } from './format'
 import ExecutiveDashboard, { ExecShell, NAV } from './ExecutiveDashboard'
-import { BranchRegionPage, CustomerPage, CustomerStatusPage, GrowthPage, HealthPage, InactiveCustomersPage, InvoicePage, MonthlyTrendPage, PotentialCustomersPage, QuantityPage, TicketsPage, ParetoPage, ProductBrandPage, ProfilePage, ReturnsPage, TrendPage, VisitorPage } from './pages'
+const BranchRegionPage = lazy(() => import('./branch/BranchRegionPage'))
+const CustomerPage = lazy(() => import('./CustomerPage').then((m) => ({ default: m.CustomerPage })))
+const CustomerStatusPage = lazy(() => import('./CustomerStatusPage'))
+const GrowthPage = lazy(() => import('./growth/GrowthAnalysis'))
+const HealthPage = lazy(() => import('./HealthPage').then((m) => ({ default: m.HealthPage })))
+const InactiveCustomersPage = lazy(() => import('./InactiveCustomersPage').then((m) => ({ default: m.InactiveCustomersPage })))
+const InvoicePage = lazy(() => import('./InvoicePage').then((m) => ({ default: m.InvoicePage })))
+const MonthlyTrendPage = lazy(() => import('./monthly/MonthlyTrend'))
+const PotentialCustomersPage = lazy(() => import('./InactiveCustomersPage').then((m) => ({ default: m.PotentialCustomersPage })))
+const QuantityPage = lazy(() => import('./pages').then((m) => ({ default: m.QuantityPage })))
+const TicketsPage = lazy(() => import('./TicketsPage').then((m) => ({ default: m.TicketsPage })))
+const ParetoPage = lazy(() => import('./ParetoPage').then((m) => ({ default: m.ParetoPage })))
+const ProductBrandPage = lazy(() => import('./ProductBrandPage'))
+const ProfilePage = lazy(() => import('./ProfilePage').then((m) => ({ default: m.ProfilePage })))
+const ReturnsPage = lazy(() => import('./ReturnsPage').then((m) => ({ default: m.ReturnsPage })))
+const TrendPage = lazy(() => import('./trend/DailyTrend'))
+const VisitorPage = lazy(() => import('./VisitorPage').then((m) => ({ default: m.VisitorPage })))
 
 const TargetPage = lazy(() => import('./TargetPage'))
 const CustomerMetricsPage = lazy(() => import('./CustomerMetricsPage'))
@@ -307,7 +323,7 @@ export default function App({ onLogout }) {
       <ErrorBoundary key={page}>
         <Suspense fallback={pageLoading}>
         {page === 'admin' && isAdmin && <AdminPage />}
-        {page === 'chat' && <ChatPage />}
+        {page === 'chat' && isAdmin && <ChatPage />}
         {page === 'knowledge_base' && <KnowledgeBasePage isAdmin={isAdmin} />}
         {page in CLUB_KIND && reports && (principal.is_admin
           ? <ClubPage kind={CLUB_KIND[page]} core={core} arg={arg} />

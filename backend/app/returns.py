@@ -70,9 +70,6 @@ def _filters(request: Request, include_status: bool = True) -> tuple[str, list, 
                 raise HTTPException(400, "وضعیت نامعتبر است")
             if not include_status:
                 continue
-            bad = [v for v in vals if v not in STATUS_LABEL]
-            if bad:
-                raise HTTPException(400, "وضعیت نامعتبر است")
         if key == "reason" and NO_REASON in vals:
             known = [v for v in vals if v != NO_REASON]
             sql += f" AND (return_reason IS NULL OR return_reason = ''"
@@ -123,7 +120,7 @@ def summary(request: Request, core: str = "kg", start: str | None = None, end: s
     where, args = f"core=?{rng}{flt}", [name, *rargs, *fargs]
     # status= full/partial filters the returned side only: totals keep ALL dispatched orders of the filtered set.
     status_vals = [v for v in request.query_params.getlist("status") if v]
-    returned_where = where + ("".join(f" AND return_status = ?" for _ in status_vals) or "")
+    returned_where = where + (f" AND return_status IN ({','.join('?' * len(status_vals))})" if status_vals else "")
     returned_args = [*args, *status_vals]
     con = _open()
     try:

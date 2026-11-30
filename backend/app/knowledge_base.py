@@ -51,8 +51,8 @@ SEED_ARTICLES: list[dict] = [
         "is_pinned": True,
         "sort_order": 20,
         "content": """## محاسبه حجم فروش کارتنی
-در جدول فاکتورها (`fact_sales`)، تعداد فیزیکی اولیه در ستون `qty` ثبت می‌شود. برای تبدیل دقیق به **کارتن رسمی**، ضریب فروش کالا از جدول `dim_sales_unit` اعمال می‌گردد:
-- `total_cartons = sum(qty * coalesce(unit_multiplier, 1.0))`
+در پایپ‌لاین اینجِست و سینک BI، ضریب فروش کالا (`sales_unit_multiplier`) از جدول `dim_product` در زمان ورود داده روی ستون `qty` جدول `fact_sales` اعمال و در `unit_multiplier` ثبت می‌شود. بنابراین ستون `fact_sales.qty` مستقیماً حجم **کارتن رسمی** را نگه می‌دارد و کوئری‌های تحلیلی مستقیماً از `sum(qty)` استفاده می‌کنند:
+- `total_cartons = sum(qty)` (ضریب `unit_multiplier` در زمان ingest/sync اعمال شده است)
 
 این فرمول تضمین می‌کند که اعداد داشبورد با ستون `Sum of QTY` فایل‌های اکسل مالی و توزیع تطابق کامل داشته باشد.
 

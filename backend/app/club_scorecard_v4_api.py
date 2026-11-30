@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 
 from . import club, club_scorecard_v4 as v4, club_store, rbac
 from .config import CORES, DEFAULT_CORE
-from .db import connect
+from .db import staged_connect
 
 router = APIRouter(prefix="/api/club/visitor/v4")
 admin_router = APIRouter(prefix="/api/admin/club/visitor/v4")
@@ -328,28 +328,26 @@ def upload_targets(body: TargetUploadBody):
         raise HTTPException(400, "هسته نامعتبر است")
     core_name = CORES[body.core]
     chunk_id = f"target_{body.core}_{body.year_month}_ui"
-    con = connect()
-    try:
+    with staged_connect() as con:
         cols = {r[0] for r in con.execute(
             "SELECT column_name FROM information_schema.columns WHERE table_name='fact_target'").fetchall()}
         if "target_qty" not in cols:
             con.execute("ALTER TABLE fact_target ADD COLUMN target_qty DOUBLE")
         con.execute("BEGIN")
-        con.execute("DELETE FROM fact_target WHERE core=? AND month=? AND chunk_id=?", [core_name, body.year_month, chunk_id])
-        for row in body.rows:
-            con.execute(
-                "INSERT INTO fact_target (chunk_id, core, month, branch, line, target_category, product_group, "
-                "visitor_code, visitor_name, supervisor, manager, target_rial, target_coverage, target_qty) "
-                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                [chunk_id, core_name, body.year_month, row.branch, row.line, row.target_category, row.product_group,
-                 row.visitor_code, row.visitor_name or row.visitor_code, row.supervisor, row.manager,
-                 row.target_rial, row.target_coverage, row.target_qty],
-            )
-        con.execute("COMMIT")
-    except Exception:
-        con.execute("ROLLBACK")
-        raise
-    finally:
-        con.close()
+        try:
+            con.execute("DELETE FROM fact_target WHERE core=? AND month=? AND chunk_id=?", [core_name, body.year_month, chunk_id])
+            for row in body.rows:
+                con.execute(
+                    "INSERT INTO fact_target (chunk_id, core, month, branch, line, target_category, product_group, "
+                    "visitor_code, visitor_name, supervisor, manager, target_rial, target_coverage, target_qty) "
+                    "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    [chunk_id, core_name, body.year_month, row.branch, row.line, row.target_category, row.product_group,
+                     row.visitor_code, row.visitor_name or row.visitor_code, row.supervisor, row.manager,
+                     row.target_rial, row.target_coverage, row.target_qty],
+                )
+            con.execute("COMMIT")
+        except Exception:
+            con.execute("ROLLBACK")
+            raise
     rbac.audit(p.user, "club.targets.upload", "fact_target", chunk_id, {"rows": len(body.rows)})
     return {"ok": True, "rows_inserted": len(body.rows)}
