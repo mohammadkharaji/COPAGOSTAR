@@ -186,7 +186,7 @@ def test_widget_pulse_builds_the_report_once(monkeypatch):
     """The default report is already grouped by branch, so the podium reuses it instead of scanning the month twice."""
     calls = []
 
-    def fake_build_report(core, month=None, by="branch", filters=None):
+    def fake_build_report(core, month=None, by="branch", filters=None, **kwargs):
         calls.append(by)
         return {"available": True, "by": by, "summary": {"actual_rial": 1, "target_rial": 2, "achieved_pct": 0.5,
                 "projected_rial": 3},

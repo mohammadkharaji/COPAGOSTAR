@@ -83,7 +83,16 @@ if (-not $FrontendOnly) {
 if (-not $BackendOnly) {
     $FrontendDir = Join-Path $RepoRoot "frontend"
     Write-Host "Building frontend..." -ForegroundColor Yellow
-    npm --prefix $FrontendDir run build
+    if (Get-Command bun -ErrorAction SilentlyContinue) {
+        Push-Location $FrontendDir
+        try {
+            bun run build
+        } finally {
+            Pop-Location
+        }
+    } else {
+        npm --prefix $FrontendDir run build
+    }
     if ($LASTEXITCODE -ne 0) {
         Write-Error "BLOCKED: Frontend build failed. Aborting deploy."
         exit 1
