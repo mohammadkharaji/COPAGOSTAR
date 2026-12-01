@@ -12,7 +12,6 @@ import LadderLeaderboard from './club/LadderLeaderboard'
 import ReportCard, { linearRings, ringsFromScorecard } from './club/ReportCard'
 import EgmClubPanel from './club/EgmClubPanel'
 import EgmAdminPanel from './club/EgmAdminPanel'
-import { AdminLeaderboardV4, VisitorScorecardV4 } from './club/ScorecardV4Panel'
 import JalaliDatePicker from './components/JalaliDatePicker'
 
 // One page per club, both backed by the same /api/club/<kind>/... routes. `kind` is 'b2b' or 'visitor'.
@@ -744,7 +743,6 @@ export function ClubPage({ kind, core, arg }) {
       {activeTab === 'points' && (
         <div className="space-y-6">
           <PointsView kind={kind} core={core} chosenPlanId={chosen} onPlanChange={setChosenPlanId} />
-          {kind === 'visitor' && <AdminLeaderboardV4 core={core} />}
         </div>
       )}
     </div>
@@ -1129,7 +1127,6 @@ export function MyVisitorClub({ arg }) {
 
       {/* EGM Dual Economy, Missions, Rewards & Ledger */}
       <EgmClubPanel arg={arg} />
-      <VisitorScorecardV4 />
     </div>
   )
 }

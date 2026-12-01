@@ -7,7 +7,7 @@ from pathlib import Path
 import duckdb
 import pytest
 
-from app import analytics_metrics, api, bi_sync_service, club_scorecard_v4_api, config, ingest, query_helpers, rbac
+from app import analytics_metrics, api, bi_sync_service, config, ingest, query_helpers, rbac
 
 
 def _principal(scope_mode: str = "all", *, is_admin: bool = False, branches: tuple[str, ...] = (),
@@ -102,37 +102,6 @@ def test_dim_customer_endpoints_are_scoped_by_branch(tmp_path: Path, monkeypatch
     finally:
         rbac.CURRENT.reset(ctx)
         query_helpers._READ_CACHE.clear()
-
-
-def test_scorecard_v4_leaderboard_scopes_all_non_admin_modes(monkeypatch):
-    sample_rows = [
-        {"visitor_code": "V1", "branch": "تهران", "supervisor": "S1", "grade": "A", "rank_national": 1, "payout_rial": 100},
-        {"visitor_code": "V2", "branch": "اصفهان", "supervisor": "S2", "grade": "B", "rank_national": 2, "payout_rial": 50},
-    ]
-    monkeypatch.setattr(club_scorecard_v4_api, "_get_plan", lambda plan_id, core: {"id": 1, "core": "kg"})
-    monkeypatch.setattr(club_scorecard_v4_api.v4, "evaluate_month_board", lambda plan, ym: {"rows": sample_rows})
-
-    ctx = rbac.CURRENT.set(_principal("office", offices=("تهران|غرب",)))
-    try:
-        res = club_scorecard_v4_api.leaderboard("140508")
-        assert [r["visitor_code"] for r in res["rows"]] == ["V1"]
-        assert res["rows"][0]["rank_national"] is None
-    finally:
-        rbac.CURRENT.reset(ctx)
-
-    ctx = rbac.CURRENT.set(_principal("supervisor", supervisors=("S2",)))
-    try:
-        res = club_scorecard_v4_api.leaderboard("140508")
-        assert [r["visitor_code"] for r in res["rows"]] == ["V2"]
-    finally:
-        rbac.CURRENT.reset(ctx)
-
-    ctx = rbac.CURRENT.set(_principal("unexpected_mode"))
-    try:
-        res = club_scorecard_v4_api.leaderboard("140508")
-        assert res["rows"] == []
-    finally:
-        rbac.CURRENT.reset(ctx)
 
 
 def test_ingest_all_stages_and_cleans_up_staging_file(tmp_path: Path, monkeypatch):
