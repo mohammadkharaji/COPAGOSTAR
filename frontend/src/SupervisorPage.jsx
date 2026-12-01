@@ -1,3 +1,4 @@
+import { useMemo, useState } from 'react'
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Award, Calendar, CircleDollarSign, Package, Percent, RotateCcw, TrendingUp, UserRound, Users } from 'lucide-react'
 import { useApi } from './api'
@@ -68,6 +69,136 @@ export function SupervisorList({ p, openSupervisor }) {
           </>
         )
       }}</Status>
+    </div>
+  )
+}
+
+const personColumns = [
+  { label: 'رتبه', render: (x) => <RankBadge rank={x.rank} />, value: (x) => x.rank },
+  {
+    label: 'ویزیتور',
+    render: (x) => (
+      <div className="flex flex-col leading-tight">
+        <span className="font-bold">{x.name ?? '—'}</span>
+        <span className="font-mono text-[10px] opacity-60" dir="ltr">{x.code}</span>
+      </div>
+    ),
+    value: (x) => String(x.name ?? ''),
+  },
+  { label: 'فروش عادی', render: (x) => <MoneyCell value={x.sales_rial} />, value: (x) => x.sales_rial },
+  { label: 'فاکتور', render: (x) => fa(x.invoices), value: (x) => x.invoices },
+  { label: 'مشتری', render: (x) => fa(x.customers), value: (x) => x.customers },
+  { label: 'آخرین فروش', render: (x) => <span className="tabular-nums text-[11px]">{x.last_sale ?? '—'}</span>, value: (x) => x.last_sale ?? '' },
+]
+
+const customerColumns = [
+  { label: 'رتبه', render: (x) => <RankBadge rank={x.rank} />, value: (x) => x.rank },
+  {
+    label: 'مشتری',
+    render: (x) => (
+      <div className="flex flex-col leading-tight">
+        <span className="font-bold">{x.name ?? '—'}</span>
+        <span className="font-mono text-[10px] opacity-60" dir="ltr">{x.code}</span>
+      </div>
+    ),
+    value: (x) => String(x.name ?? ''),
+  },
+  { label: 'فروش عادی', render: (x) => <MoneyCell value={x.sales_rial} />, value: (x) => x.sales_rial },
+  { label: 'فاکتور', render: (x) => fa(x.invoices), value: (x) => x.invoices },
+]
+
+function RankBadge({ rank }) {
+  const medal = rank === 1 ? 'bg-amber-400/20 text-amber-300 border-amber-400/40'
+    : rank === 2 ? 'bg-slate-300/20 text-slate-200 border-slate-300/40'
+    : rank === 3 ? 'bg-amber-700/20 text-amber-500 border-amber-600/40'
+    : 'bg-black/[0.04] dark:bg-white/[0.06] text-[#86868B] border-transparent'
+  return (
+    <span className={`inline-flex items-center justify-center min-w-[1.5rem] h-6 px-1.5 rounded-lg border text-[11px] font-bold tabular-nums ${medal}`}>
+      {fa(rank)}
+    </span>
+  )
+}
+
+function MoneyCell({ value }) {
+  return (
+    <span className="tabular-nums font-bold text-emerald-500" title={`${fa(value)} ریال`}>
+      {billions(value).toFixed(1)}
+      <span className="text-[10px] font-normal opacity-70"> م.ر</span>
+    </span>
+  )
+}
+
+function MiniTable({ rows, columns, onRow, empty }) {
+  const { isDark } = useAppearance()
+  const [q, setQ] = useState('')
+  const [sort, setSort] = useState({ i: null, dir: 'desc' })
+  const shown = useMemo(() => {
+    const needle = q.trim().toLowerCase()
+    let out = needle
+      ? rows.filter((r) => columns.some((c) => String(c.value(r) ?? '').toLowerCase().includes(needle)))
+      : rows
+    if (sort.i !== null) {
+      const c = columns[sort.i]
+      const dir = sort.dir === 'asc' ? 1 : -1
+      out = [...out].sort((a, b) => {
+        const x = c.value(a), y = c.value(b)
+        return (typeof x === 'number' && typeof y === 'number' ? x - y : String(x ?? '').localeCompare(String(y ?? ''), 'fa')) * dir
+      })
+    }
+    return out
+  }, [rows, columns, q, sort])
+  const toggleSort = (i) => setSort((s) => (s.i !== i ? { i, dir: 'desc' } : s.dir === 'desc' ? { i, dir: 'asc' } : { i: null, dir: 'desc' }))
+  if (!rows.length) return <div className={`py-10 text-center text-xs ${isDark ? 'text-slate-500' : 'text-[#86868B]'}`}>{empty}</div>
+  const mutedCls = isDark ? 'text-slate-400' : 'text-[#86868B]'
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center gap-2">
+        <input
+          type="search"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="جستجو در جدول…"
+          aria-label="جستجو در جدول"
+          className={`flex-1 min-w-0 rounded-xl px-3 py-1.5 text-xs border-0 focus:outline-none focus:ring-2 focus:ring-emerald-500/25 ${
+            isDark ? 'bg-white/10 text-slate-100' : 'bg-black/[0.04] text-[#1D1D1F]'
+          }`}
+        />
+        <span className={`text-[11px] tabular-nums shrink-0 ${mutedCls}`}>
+          {q ? `${fa(shown.length)} از ${fa(rows.length)}` : fa(rows.length)}
+        </span>
+      </div>
+      <div className="max-h-[420px] overflow-auto rounded-xl exec-hover-scrollbar">
+        <table className="w-full text-xs text-right border-separate border-spacing-0">
+          <thead className={`sticky top-0 z-10 ${isDark ? 'bg-[#0B100E]' : 'bg-white'}`}>
+            <tr>
+              {columns.map((c, i) => (
+                <th key={c.label} className={`py-2 px-2 font-semibold whitespace-nowrap border-b ${isDark ? 'border-white/10' : 'border-black/[0.06]'}`}>
+                  <button type="button" onClick={() => toggleSort(i)} className={`inline-flex items-center gap-1 cursor-pointer ${sort.i === i ? 'text-emerald-500' : mutedCls}`}>
+                    {c.label}
+                    <span aria-hidden="true" className="text-[9px]">{sort.i === i ? (sort.dir === 'asc' ? '▲' : '▼') : '↕'}</span>
+                  </button>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {shown.map((r, ri) => (
+              <tr
+                key={ri}
+                onClick={onRow ? () => onRow(r) : undefined}
+                className={`transition-colors ${onRow ? 'cursor-pointer' : ''} ${isDark ? 'hover:bg-white/[0.04]' : 'hover:bg-black/[0.02]'}`}
+              >
+                {columns.map((c) => (
+                  <td key={c.label} className={`py-2.5 px-2 whitespace-nowrap border-b ${isDark ? 'border-white/[0.05]' : 'border-black/[0.04]'}`}>
+                    {c.render(r)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {!shown.length && <div className={`py-6 text-center text-xs ${mutedCls}`}>ردیفی با این جستجو پیدا نشد.</div>}
+      </div>
     </div>
   )
 }
@@ -257,24 +388,10 @@ export function SupervisorProfile({ p, kind, code, back, openCustomer, openRetur
             {/* Tables */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 w-full items-start">
               <AppleCard title="ویزیتورهای تحت سرپرستی" subtitle="بر اساس فروش عادی" badge={`${fa(visitors.length)} ویزیتور`}>
-                <Table name={`ویزیتورهای-سرپرست-${j.name}`} rows={visitors} columns={[
-                  { label: 'رتبه', render: (x) => fa(x.rank), value: (x) => x.rank },
-                  { label: 'کد', render: (x) => <span className="font-mono text-xs" dir="ltr">{x.code}</span>, value: (x) => String(x.code) },
-                  { label: 'نام ویزیتور', render: (x) => <span className="font-bold">{x.name ?? '—'}</span>, value: (x) => String(x.name ?? '') },
-                  { label: 'فروش عادی', render: (x) => <span className="tabular-nums font-bold text-emerald-500">{rial(x.sales_rial)}</span>, value: (x) => x.sales_rial },
-                  { label: 'فاکتور', render: (x) => fa(x.invoices), value: (x) => x.invoices },
-                  { label: 'مشتری', render: (x) => fa(x.customers), value: (x) => x.customers },
-                  { label: 'آخرین فروش', render: (x) => x.last_sale ?? '—', value: (x) => x.last_sale ?? '' },
-                ]} />
+                <MiniTable rows={visitors} columns={personColumns} empty="ویزیتوری در این بازه فروش ندارد." />
               </AppleCard>
-              <AppleCard title="مشتریان برتر" subtitle="۳۰ مشتری پرخرید" badge={`${fa(customers.length)} مشتری`}>
-                <Table name={`مشتریان-سرپرست-${j.name}`} rows={customers} onRow={(x) => openCustomer?.(x.code)} columns={[
-                  { label: 'رتبه', render: (x) => fa(x.rank), value: (x) => x.rank },
-                  { label: 'کد', render: (x) => <span className="font-mono text-xs" dir="ltr">{x.code}</span>, value: (x) => String(x.code) },
-                  { label: 'نام مشتری', render: (x) => <span className="font-bold">{x.name ?? '—'}</span>, value: (x) => String(x.name ?? '') },
-                  { label: 'فروش عادی', render: (x) => <span className="tabular-nums font-bold text-emerald-500">{rial(x.sales_rial)}</span>, value: (x) => x.sales_rial },
-                  { label: 'فاکتور', render: (x) => fa(x.invoices), value: (x) => x.invoices },
-                ]} />
+              <AppleCard title="مشتریان برتر" subtitle="۳۰ مشتری پرخرید؛ با کلیک روی هر ردیف پروفایل مشتری باز می‌شود" badge={`${fa(customers.length)} مشتری`}>
+                <MiniTable rows={customers} columns={customerColumns} onRow={(x) => openCustomer?.(x.code)} empty="مشتری‌ای در این بازه ثبت نشده است." />
               </AppleCard>
             </div>
 
