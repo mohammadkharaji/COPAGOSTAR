@@ -25,8 +25,9 @@ import { billions1, fa, fa1, monthLabel } from './format'
 function formatJDate(d) {
   if (!d) return '—'
   const s = String(d)
-  if (s.length !== 8) return fa(s)
-  return `${fa(s.slice(0, 4))}/${fa(s.slice(4, 6))}/${fa(s.slice(6, 8))}`
+  if (s.length !== 8) return s
+  const plain = (n) => new Intl.NumberFormat('fa-IR', { useGrouping: false }).format(Number(n))
+  return `${plain(s.slice(0, 4))}/${plain(s.slice(4, 6))}/${plain(s.slice(6, 8))}`
 }
 
 function useSort(rows, defaultKey = null, defaultDir = 'desc') {
@@ -484,9 +485,17 @@ export default function VipCustomersPage({ core = 'kg', isAdmin = false, isVipSt
           <h3 className={`text-xs sm:text-sm font-extrabold ${textMain}`}>عملکرد به تفکیک سرپرست ترید</h3>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {tradeSplit.map((t) => (
-              <div key={t.name} className={`${subCardCls} p-3.5 space-y-2`}>
+              <div
+                key={t.name}
+                role="button"
+                tabIndex={0}
+                title="مشاهده پروفایل سرپرست ترید"
+                onClick={() => openSupervisor?.('vip', t.name)}
+                onKeyDown={(e) => { if (e.key === 'Enter') openSupervisor?.('vip', t.name) }}
+                className={`${subCardCls} p-3.5 space-y-2 cursor-pointer transition-colors hover:border-teal-500/60 ${isDark ? 'hover:bg-white/[0.06]' : 'hover:bg-white'}`}
+              >
                 <div className="flex items-center justify-between">
-                  <span className={`text-xs font-extrabold ${textMain}`}>{t.name}</span>
+                  <span className={`text-xs font-extrabold ${textMain}`}>{t.name} <span className="text-[10px] text-teal-500 font-semibold">← پروفایل</span></span>
                   <span className="text-xs text-sky-500 font-bold tabular-nums">پوشش {fa1(t.coverage_pct)}٪</span>
                 </div>
                 <div className={`flex justify-between text-[11px] ${textSub}`}>

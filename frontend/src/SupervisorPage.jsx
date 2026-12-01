@@ -13,6 +13,7 @@ const billions = (v) => v / 1e9
 export function SupervisorList({ p, openSupervisor }) {
   const { isDark } = useAppearance()
   const r = useApi('/supervisor/list', p)
+  const trade = useApi('/supervisor/vip-list', p)
   return (
     <div className="w-full max-w-[1600px] mx-auto space-y-5">
       <Status state={r}>{(j) => {
@@ -51,7 +52,7 @@ export function SupervisorList({ p, openSupervisor }) {
             </AppleCard>
 
             <AppleCard title="جدول سرپرستان فروش" subtitle="برای دیدن پروفایل روی ردیف کلیک کنید؛ مرتب‌سازی روی هر سرتیتر">
-              <Table name="جدول-سرپرستان" rows={rows} onRow={(x) => openSupervisor(x.name)} columns={[
+              <Table name="جدول-سرپرستان" rows={rows} onRow={(x) => openSupervisor('sales', x.name)} columns={[
                 { label: 'رتبه', render: (x) => fa(x.rank), value: (x) => x.rank },
                 { label: 'نام سرپرست', render: (x) => <span className="font-semibold">{x.name}</span>, value: (x) => x.name },
                 { label: 'تعداد ویزیتور', render: (x) => fa(x.visitor_count), value: (x) => x.visitor_count },
@@ -69,9 +70,26 @@ export function SupervisorList({ p, openSupervisor }) {
           </>
         )
       }}</Status>
+
+      {trade.data?.trade?.length ? (
+        <AppleCard title="سرپرستان ترید (فهرست VIP)" subtitle="از فایل VIP؛ با کلیک روی هر ردیف پروفایل سرپرست باز می‌شود" badge={`${fa(trade.data.trade.length)} سرپرست`}>
+          <MiniTable rows={trade.data.trade} columns={tradeColumns} onRow={(x) => openSupervisor('vip', x.name)} empty="سرپرست ترید در فهرست VIP ثبت نشده است." />
+        </AppleCard>
+      ) : null}
     </div>
   )
 }
+
+const tradeColumns = [
+  { label: 'رتبه', render: (x) => <RankBadge rank={x.rank} />, value: (x) => x.rank },
+  { label: 'سرپرست ترید', render: (x) => <span className="font-bold">{x.name}</span>, value: (x) => String(x.name ?? '') },
+  { label: 'مشتریان VIP', render: (x) => fa(x.total_vips), value: (x) => x.total_vips },
+  { label: 'خرید کرده', render: (x) => fa(x.buying_vips), value: (x) => x.buying_vips },
+  { label: 'پوشش', render: (x) => <span className="tabular-nums text-sky-500 font-semibold">{fa(Math.round(x.coverage_pct))}٪</span>, value: (x) => x.coverage_pct },
+  { label: 'فروش ناخالص', render: (x) => <MoneyCell value={x.gross_rial} />, value: (x) => x.gross_rial },
+  { label: 'مرجوعی', render: (x) => <span className="tabular-nums text-rose-500">{billions(x.return_rial).toFixed(1)}</span>, value: (x) => x.return_rial },
+  { label: 'فروش خالص', render: (x) => <MoneyCell value={x.net_rial} />, value: (x) => x.net_rial },
+]
 
 const personColumns = [
   { label: 'رتبه', render: (x) => <RankBadge rank={x.rank} />, value: (x) => x.rank },
@@ -432,7 +450,7 @@ export function SupervisorProfile({ p, kind, code, back, openCustomer, openRetur
 export function SupervisorPage({ p, arg, setArg, openCustomer, openReturns }) {
   const [kind, code = ''] = (arg ?? '').split('~')
   const kindOk = kind === 'sales' || kind === 'vip'
-  const setKinded = (c) => setArg(`${kindOk ? kind : 'sales'}~${c}`)
+  const setKinded = (kind, c) => setArg(`${kind}~${c}`)
   if (kindOk && code) {
     return (
       <SupervisorProfile

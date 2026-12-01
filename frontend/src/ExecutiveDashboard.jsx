@@ -59,7 +59,7 @@ import DynamicIslandHeader from './DynamicIslandHeader'
 
 export const NAV = [
   ['overview', 'نمای کلی', LayoutDashboard], ['trend', 'روند روزانه', Activity], ['monthly', 'روند ماهانه', BarChart3],
-  ['growth', 'آنالیز رشد و افت', Percent], ['target', 'تارگت', Target],
+  ['growth', 'آنالیز رشد و افت', Percent], ['target', 'تارگت', Target], ['meeting_report', 'گزارش تحلیلی جلسات مدیریت', FileText],
   ['branch', 'شعب و مناطق', MapPin], ['product', 'کالا و برند', ShoppingBag], ['profile', 'تحلیل شعبه و برند', Building2],
   ['pareto', 'تحلیل پارتو', TrendingUp], ['customer_status', 'تحلیل وضعیت مشتریان دیتابیس', UserCheck], ['customer_metrics', 'آنالیز شاخصهای خرید مشتریان', Users], ['vip_customers', 'مشتریان VIP', Crown], ['inactive', 'مشتریان غیرفعال', UserX], ['potential', 'مشتریان بالقوه', UserPlus], ['returns', 'برگشتی حواله', Undo2],
   ['quantity', 'تحلیل تعداد کالا', PackageSearch],
@@ -91,6 +91,7 @@ export const MODULAR_PILLARS = [
           { id: 'monthly', label: 'روند ماهانه', icon: BarChart3 },
           { id: 'growth', label: 'آنالیز رشد و افت', icon: Percent },
           { id: 'target', label: 'تارگت', icon: Target },
+          { id: 'meeting_report', label: 'گزارش تحلیلی جلسات مدیریت', icon: FileText },
         ],
       },
       {

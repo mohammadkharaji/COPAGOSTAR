@@ -1,7 +1,9 @@
-"""Supervisor profiles (سرپرست فروش / سرپرست ترید) — analytical reports per supervisor.
+"""Supervisor profiles.
 
-Sales supervisors are grouped on `fact_sales.supervisor` (visitor-level sales data).
-Trade supervisors come from the VIP roster (`dim_vip_customer.trade_supervisor`).
+Two kinds of supervisor:
+- sales (سرپرست فروش): grouped on `fact_sales.supervisor` (visitor-level sales data).
+- trade (سرپرست ترید): exists only in the VIP roster (`dim_vip_customer.trade_supervisor`),
+  so every trade report is computed over that roster's customers, with the VIP menu's scope.
 """
 from __future__ import annotations
 
@@ -12,10 +14,11 @@ from .config import DEFAULT_CORE, PROMO_KALA_SOURCES
 from .queries import METRICS_SQL, metrics_dict
 from .query_helpers import _con, _core, _dims, _range, SALES_ONLY
 from .returns import visitor_returns
+from .vip import _has_vip_table, _vip_scope_clause
 
 router = APIRouter(prefix="/api/supervisor", tags=["supervisor"])
 
-VIS_SUP_SALES = f"({SALES_ONLY} AND (guild IS NULL OR guild <> 'خرید پرسنلی'))"
+VIS = f"({SALES_ONLY} AND (guild IS NULL OR guild <> 'خرید پرسنلی'))"
 
 
 def _jdate(key) -> str | None:
@@ -25,9 +28,34 @@ def _jdate(key) -> str | None:
     return f"{k // 10000}/{k // 100 % 100:02d}/{k % 100:02d}"
 
 
+def _f_range(rng: str) -> str:
+    return rng.replace("jdate_key", "f.jdate_key")
+
+
+def _vip_rollup(con, core_name: str, rng: str, rargs: list, group: str | None, where: str, wargs: list):
+    """Roster-based totals on the VIP menu's definitions (not promo, date range only, roster scope)."""
+    sel = f"v.{group}" if group else "1"
+    grp = f"GROUP BY 1" if group else ""
+    return con.execute(
+        f"""SELECT {sel} AS grp,
+                   COUNT(DISTINCT v.customer_code),
+                   COUNT(DISTINCT CASE WHEN NOT f.is_return AND f.rial_vat > 0 THEN f.customer_code END),
+                   COALESCE(SUM(CASE WHEN NOT f.is_return THEN f.rial_vat ELSE 0 END), 0),
+                   COALESCE(ABS(SUM(CASE WHEN f.is_return THEN f.rial_vat ELSE 0 END)), 0),
+                   COALESCE(SUM(f.rial_vat), 0),
+                   COALESCE(SUM(CASE WHEN NOT f.is_return THEN f.qty ELSE 0 END), 0),
+                   COALESCE(ABS(SUM(CASE WHEN f.is_return THEN f.qty ELSE 0 END)), 0),
+                   COALESCE(SUM(f.qty), 0)
+            FROM dim_vip_customer v
+            LEFT JOIN fact_sales f ON f.customer_code = v.customer_code AND f.core = ? AND NOT f.is_promo{_f_range(rng)}
+            WHERE {where} {grp}""",
+        [core_name, *rargs, *wargs],
+    ).fetchall()
+
+
 @router.get("/list")
 def supervisors(request: Request, core: str = DEFAULT_CORE, start: str | None = None, end: str | None = None):
-    """Supervisor list ranked by net visitor sales, with the analytics shown on the profile index."""
+    """Sales supervisors ranked by visitor sales (fact_sales)."""
     name = _core(core)
     rng, args = _range(start, end)
     dim, dargs = _dims(request)
@@ -35,24 +63,23 @@ def supervisors(request: Request, core: str = DEFAULT_CORE, start: str | None = 
     con = _con()
     try:
         rows = con.execute(
-            f"""SELECT supervisor, MODE(visitor) AS visitor, COUNT(DISTINCT visitor_code),
-                       COUNT(DISTINCT branch), {METRICS_SQL},
-                       COUNT(DISTINCT invoice_code) FILTER (WHERE {VIS_SUP_SALES}),
-                       COUNT(DISTINCT customer_code) FILTER (WHERE {VIS_SUP_SALES}),
-                       COALESCE(SUM(qty) FILTER (WHERE {VIS_SUP_SALES}), 0),
-                       MAX(jdate_key) FILTER (WHERE {VIS_SUP_SALES}), MIN(jdate_key) FILTER (WHERE {VIS_SUP_SALES}),
-                       COALESCE(SUM(rial_vat) FILTER (WHERE {VIS_SUP_SALES}), 0)
+            f"""SELECT supervisor, MODE(visitor), COUNT(DISTINCT visitor_code), COUNT(DISTINCT branch), {METRICS_SQL},
+                       COUNT(DISTINCT invoice_code) FILTER (WHERE {VIS}),
+                       COUNT(DISTINCT customer_code) FILTER (WHERE {VIS}),
+                       COALESCE(SUM(qty) FILTER (WHERE {VIS}), 0),
+                       MAX(jdate_key) FILTER (WHERE {VIS}), MIN(jdate_key) FILTER (WHERE {VIS}),
+                       COALESCE(SUM(rial_vat) FILTER (WHERE {VIS}), 0)
                 FROM fact_sales WHERE core=? AND supervisor IS NOT NULL{rng}{dim}{scope}
                 GROUP BY 1""",
             [*PROMO_KALA_SOURCES, name, *args, *dargs, *sargs]).fetchall()
-        total = sum(r[18] for r in rows if r[18] > 0)
     finally:
         con.close()
+    total = sum(r[18] for r in rows if r[18] > 0)
     out = []
-    for rank, r in enumerate(rows, 1):
+    for r in rows:
         m = metrics_dict(r[4:13])
         sales = r[18]
-        m.update(rank=rank, name=r[0], visitor_name=r[1], visitor_count=r[2], branch_count=r[3],
+        m.update(name=r[0], visitor_name=r[1], visitor_count=r[2], branch_count=r[3],
                  sales_rial=sales, invoices=r[13], buying_customers=r[14], sum_qty=r[15],
                  last_sale=_jdate(r[16]), first_sale=_jdate(r[17]),
                  share=(sales / total) if total and sales > 0 else 0,
@@ -64,93 +91,110 @@ def supervisors(request: Request, core: str = DEFAULT_CORE, start: str | None = 
     return {"supervisors": out}
 
 
+@router.get("/vip-list")
+def trade_supervisors(core: str = DEFAULT_CORE, start: str | None = None, end: str | None = None):
+    """Trade supervisors from the VIP roster, ranked by net sales. Follows the VIP menu's scope and definitions."""
+    name = _core(core)
+    rng, args = _range(start, end)
+    con = _con()
+    try:
+        if not _has_vip_table(con):
+            return {"trade": []}
+        v_sql, v_args = _vip_scope_clause("v")
+        rows = _vip_rollup(con, name, rng, args, "trade_supervisor", "v.trade_supervisor <> ''" + v_sql, v_args)
+    finally:
+        con.close()
+    out = []
+    for g, vips, buying, gross, ret, net, gq, rq, nq in rows:
+        out.append({"name": g, "total_vips": vips, "buying_vips": buying,
+                    "coverage_pct": (buying / vips * 100) if vips else 0,
+                    "gross_rial": float(gross), "return_rial": float(ret), "net_rial": float(net),
+                    "gross_qty": float(gq), "return_qty": float(rq), "net_qty": float(nq),
+                    "return_pct": (float(ret) / float(gross)) if gross else 0})
+    out.sort(key=lambda x: -x["net_rial"])
+    for i, x in enumerate(out, 1):
+        x["rank"] = i
+    return {"trade": out}
+
+
 @router.get("/{kind}/{name}")
 def supervisor_profile(kind: str, name: str, request: Request, core: str = DEFAULT_CORE,
-                      start: str | None = None, end: str | None = None):
-    """One supervisor's full analytical profile. kind: `sales` (فروش) or `vip` (ترید از لیست VIP)."""
+                       start: str | None = None, end: str | None = None):
+    """One supervisor's analytical profile. kind: `sales` (فروش) or `vip` (ترید, from the VIP roster)."""
     if kind not in ("sales", "vip"):
         raise HTTPException(400, "نوع سرپرست نامعتبر است")
     core_name = _core(core)
     rng, args = _range(start, end)
-    scope, sargs = rbac.scope_clause()
     con = _con()
     try:
         if kind == "vip":
-            if not con.execute("SELECT 1 FROM information_schema.tables WHERE table_name='dim_vip_customer'").fetchone():
+            if not _has_vip_table(con):
                 raise HTTPException(404, "فهرست VIP بارگذاری نشده است")
-            vip_sql, vip_args = " AND trade_supervisor=?", [name]
-            base_col = "customer_code"
+            v_sql, v_args = _vip_scope_clause("v")
+            members = f"SELECT v.customer_code FROM dim_vip_customer v WHERE v.trade_supervisor = ?{v_sql}"
+            if not con.execute(f"SELECT COUNT(*) FROM dim_vip_customer v WHERE v.trade_supervisor = ?{v_sql}",
+                               [name, *v_args]).fetchone()[0]:
+                raise HTTPException(404, "سرپرست یافت نشد")
+            pred, pargs, scope, sargs, dim, dargs = f"customer_code IN ({members})", [name, *v_args], "", [], "", []
         else:
-            vip_sql, vip_args = "", []
-            base_col = "supervisor"
+            scope, sargs = rbac.scope_clause()
+            if not con.execute(f"SELECT COUNT(*) FROM fact_sales WHERE core=? AND supervisor=?{scope}",
+                               [core_name, name, *sargs]).fetchone()[0]:
+                raise HTTPException(404, "سرپرست یافت نشد")
+            dim, dargs = _dims(request)
+            pred, pargs = "supervisor = ?", [name]
 
-        if not con.execute(
-            f"SELECT COUNT(*) FROM fact_sales WHERE core=? AND {base_col}=?{rng}{scope}",
-            [core_name, name, *args, *sargs]).fetchone()[0]:
-            raise HTTPException(404, "سرپرست یافت نشد")
-
-        base = f"core=? AND {base_col}=?{rng}{scope}"
-        bargs = [core_name, name, *args, *sargs]
-        vis_base = base + (" AND " + vip_sql.lstrip(" AND ") if vip_sql else "")
-        vis_args = bargs + vip_args
+        base = f"core=? AND {pred}{rng}{dim}{scope}"
+        bargs = [core_name, *pargs, *args, *dargs, *sargs]
 
         row = con.execute(
             f"""SELECT {METRICS_SQL},
-                       COALESCE(SUM(rial_vat) FILTER (WHERE {VIS_SUP_SALES}), 0),
-                       COUNT(DISTINCT invoice_code) FILTER (WHERE {VIS_SUP_SALES}),
-                       COUNT(DISTINCT customer_code) FILTER (WHERE {VIS_SUP_SALES}),
-                       COUNT(DISTINCT jdate_key) FILTER (WHERE {VIS_SUP_SALES}),
-                       MIN(jdate_key) FILTER (WHERE {VIS_SUP_SALES}), MAX(jdate_key) FILTER (WHERE {VIS_SUP_SALES}),
-                       COUNT(DISTINCT visitor_code) FILTER (WHERE {VIS_SUP_SALES}),
-                       COALESCE(SUM(qty) FILTER (WHERE {VIS_SUP_SALES}), 0)
-                FROM fact_sales WHERE {vis_base}""",
-            [*PROMO_KALA_SOURCES, *vis_args]).fetchone()
+                       COALESCE(SUM(rial_vat) FILTER (WHERE {VIS}), 0),
+                       COUNT(DISTINCT invoice_code) FILTER (WHERE {VIS}),
+                       COUNT(DISTINCT customer_code) FILTER (WHERE {VIS}),
+                       COUNT(DISTINCT jdate_key) FILTER (WHERE {VIS}),
+                       MIN(jdate_key) FILTER (WHERE {VIS}), MAX(jdate_key) FILTER (WHERE {VIS}),
+                       COUNT(DISTINCT visitor_code) FILTER (WHERE {VIS}),
+                       COALESCE(SUM(qty) FILTER (WHERE {VIS}), 0)
+                FROM fact_sales WHERE {base}""", [*PROMO_KALA_SOURCES, *bargs]).fetchone()
         months = con.execute(
             f"""SELECT year_month, SUM(rial_vat), COUNT(DISTINCT invoice_code), COUNT(DISTINCT customer_code),
-                       COALESCE(SUM(qty) FILTER (WHERE {VIS_SUP_SALES}), 0)
-                FROM fact_sales WHERE {vis_base} AND {VIS_SUP_SALES} AND year_month IS NOT NULL{scope}
-                GROUP BY 1 ORDER BY 1""", vis_args).fetchall()
+                       COALESCE(SUM(qty), 0)
+                FROM fact_sales WHERE {base} AND {VIS} AND year_month IS NOT NULL
+                GROUP BY 1 ORDER BY 1""", bargs).fetchall()
         days = con.execute(
-            f"""SELECT jdate_key, SUM(rial_vat), COUNT(DISTINCT customer_code),
-                       COALESCE(SUM(qty) FILTER (WHERE {VIS_SUP_SALES}), 0)
-                FROM fact_sales WHERE {vis_base} AND {VIS_SUP_SALES} AND jdate_key IS NOT NULL{scope}
-                GROUP BY 1 ORDER BY 1""", vis_args).fetchall()
+            f"""SELECT jdate_key, SUM(rial_vat), COUNT(DISTINCT customer_code), COALESCE(SUM(qty), 0)
+                FROM fact_sales WHERE {base} AND {VIS} AND jdate_key IS NOT NULL
+                GROUP BY 1 ORDER BY 1""", bargs).fetchall()
         visitors = con.execute(
             f"""SELECT visitor_code, ANY_VALUE(visitor), COUNT(DISTINCT invoice_code),
-                       COUNT(DISTINCT customer_code), SUM(rial_vat), COALESCE(SUM(qty) FILTER (WHERE {VIS_SUP_SALES}), 0),
-                       MAX(jdate_key) FILTER (WHERE {VIS_SUP_SALES})
-                FROM fact_sales WHERE {vis_base} AND {VIS_SUP_SALES}
-                GROUP BY 1 ORDER BY 5 DESC LIMIT 60""", vis_args).fetchall()
-        branches = [{"name": n, "sales_rial": v} for n, v in con.execute(
-            f"""SELECT branch, SUM(rial_vat) FROM fact_sales WHERE {vis_base} AND {VIS_SUP_SALES} AND branch IS NOT NULL
-                GROUP BY 1 HAVING SUM(rial_vat) > 0 ORDER BY 2 DESC LIMIT 30""", vis_args).fetchall()]
-        brands = [{"name": n, "sales_rial": v} for n, v in con.execute(
-            f"""SELECT brand, SUM(rial_vat) FROM fact_sales WHERE {vis_base} AND {VIS_SUP_SALES} AND brand IS NOT NULL
-                GROUP BY 1 HAVING SUM(rial_vat) > 0 ORDER BY 2 DESC LIMIT 30""", vis_args).fetchall()]
-        grades = [{"name": n, "sales_rial": v} for n, v in con.execute(
-            f"""SELECT grade, SUM(rial_vat) FROM fact_sales WHERE {vis_base} AND {VIS_SUP_SALES} AND grade IS NOT NULL
-                GROUP BY 1 HAVING SUM(rial_vat) > 0 ORDER BY 2 DESC LIMIT 30""", vis_args).fetchall()]
+                       COUNT(DISTINCT customer_code), SUM(rial_vat), COALESCE(SUM(qty), 0),
+                       MAX(jdate_key)
+                FROM fact_sales WHERE {base} AND {VIS} AND visitor_code IS NOT NULL
+                GROUP BY 1 HAVING SUM(rial_vat) > 0 ORDER BY 5 DESC LIMIT 60""", bargs).fetchall()
+
+        def split(col: str):
+            return [{"name": n, "sales_rial": v} for n, v in con.execute(
+                f"""SELECT {col}, SUM(rial_vat) FROM fact_sales WHERE {base} AND {VIS} AND {col} IS NOT NULL
+                    GROUP BY 1 HAVING SUM(rial_vat) > 0 ORDER BY 2 DESC LIMIT 30""", bargs).fetchall()]
+
+        branches, brands, grades = split("branch"), split("brand"), split("grade")
         products = con.execute(
             f"""SELECT product_name, SUM(rial_vat), SUM(qty) FROM fact_sales
-                WHERE {vis_base} AND {VIS_SUP_SALES} AND product_name IS NOT NULL
-                GROUP BY 1 HAVING SUM(rial_vat) > 0 ORDER BY 2 DESC LIMIT 15""", vis_args).fetchall()
+                WHERE {base} AND {VIS} AND product_name IS NOT NULL
+                GROUP BY 1 HAVING SUM(rial_vat) > 0 ORDER BY 2 DESC LIMIT 15""", bargs).fetchall()
         customers = con.execute(
             f"""SELECT customer_code, ANY_VALUE(customer_name), SUM(rial_vat), COUNT(DISTINCT invoice_code), MAX(jdate_key)
-                FROM fact_sales WHERE {vis_base} AND {VIS_SUP_SALES} AND customer_code IS NOT NULL
-                GROUP BY 1 HAVING SUM(rial_vat) > 0 ORDER BY 3 DESC LIMIT 30""", vis_args).fetchall()
-        # VIP scope (trade supervisors) overlaps with visitor sales via the roster's customer codes
-        vip_summary = None
+                FROM fact_sales WHERE {base} AND {VIS} AND customer_code IS NOT NULL
+                GROUP BY 1 HAVING SUM(rial_vat) > 0 ORDER BY 3 DESC LIMIT 30""", bargs).fetchall()
+
+        vip_block = None
         if kind == "vip":
-            vip_summary = con.execute(
-                """SELECT COUNT(*), COALESCE(SUM(gross_rial), 0), COALESCE(SUM(net_rial), 0), COALESCE(SUM(return_rial), 0)
-                   FROM (SELECT f.customer_code, SUM(CASE WHEN NOT f.is_return THEN f.rial_vat ELSE 0 END) AS gross_rial,
-                                SUM(f.rial_vat) AS net_rial,
-                                ABS(SUM(CASE WHEN f.is_return THEN f.rial_vat ELSE 0 END)) AS return_rial
-                         FROM fact_sales f JOIN dim_vip_customer v ON v.customer_code=f.customer_code
-                         WHERE f.core=? AND NOT f.is_promo AND v.trade_supervisor=?{rng}{scope}
-                         GROUP BY f.customer_code)""",
-                [core_name, name, *args, *sargs]).fetchone()
-        dispatch_returns = visitor_returns(con, core_name, name, start, end, None) if kind == "sales" else None
+            vr = _vip_rollup(con, core_name, rng, args, None, f"v.trade_supervisor = ?{v_sql}", [name, *v_args])[0]
+            vip_block = {"vips": int(vr[1] or 0), "buying_vips": int(vr[2] or 0), "gross_rial": float(vr[3] or 0),
+                         "return_rial": float(vr[4] or 0), "net_rial": float(vr[5] or 0)}
+        dispatch_returns = visitor_returns(con, core_name, name, start, end, request.query_params.get("reason") or None) \
+            if kind == "sales" else None
     finally:
         con.close()
 
@@ -173,8 +217,6 @@ def supervisor_profile(kind: str, name: str, request: Request, core: str = DEFAU
         products=[{"name": n, "sales_rial": s, "qty": q} for n, s, q in products],
         customers=[{"code": c, "name": n, "sales_rial": s, "invoices": i, "last_sale": _jdate(lk)}
                    for c, n, s, i, lk in customers],
-        vip_summary=({"vips": int(vip_summary[0] or 0), "gross_rial": float(vip_summary[1] or 0),
-                      "net_rial": float(vip_summary[2] or 0), "return_rial": float(vip_summary[3] or 0)}
-                     if vip_summary else None),
+        vip_summary=vip_block,
         dispatch_returns=dispatch_returns)
     return m
