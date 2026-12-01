@@ -34,7 +34,7 @@ export async function send(method, path, body, { tolerate409 = false } = {}) {
   return reject(res)
 }
 
-export const post = (path) => send('POST', path, undefined, { tolerate409: true }).then((res) => (res instanceof Response ? res.status : res.status))
+export const post = (path) => send('POST', path, undefined, { tolerate409: true }).then((res) => res.status)
 
 export const postJson = (path, body) => send('POST', path, body)
 
