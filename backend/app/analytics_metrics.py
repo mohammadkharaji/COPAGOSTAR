@@ -4,20 +4,11 @@ from fastapi import APIRouter, Query, Request
 
 from . import rbac
 from .config import CORES, DEFAULT_CORE
-from .jalali import JALALI_MONTHS
+from .jalali import format_month_label
 from .queries import distinct_branches as _distinct_branches, distinct_months as _distinct_months
 from .query_helpers import _con, _core, _dims, _range, BREAKDOWN_BY, SALES_ONLY, cache_key, cache_get, cache_set
 
 router = APIRouter()
-
-
-def _format_month_label(ym: str) -> str:
-    if len(ym) == 6 and ym.isdigit():
-        m_idx = int(ym[4:6]) - 1
-        y = ym[:4]
-        if 0 <= m_idx < len(JALALI_MONTHS):
-            return f"{JALALI_MONTHS[m_idx]} {y}"
-    return ym
 
 
 @router.get("/api/analytics/customer-metrics")
@@ -46,24 +37,24 @@ def customer_metrics(request: Request, core: str = DEFAULT_CORE, target_month: s
         earlier = [m for m in all_months if m < target_month]
         if lookback == "prev_1m":
             lookback_months = earlier[-1:] if earlier else []
-            lookback_label = f"ماه قبل ({_format_month_label(lookback_months[0])})" if lookback_months else "ماه قبل"
+            lookback_label = f"ماه قبل ({format_month_label(lookback_months[0])})" if lookback_months else "ماه قبل"
         elif lookback == "prev_2m":
             lookback_months = earlier[-2:] if earlier else []
             if len(lookback_months) >= 2:
-                lookback_label = f"۲ ماه قبل ({_format_month_label(lookback_months[0])} تا {_format_month_label(lookback_months[-1])})"
+                lookback_label = f"۲ ماه قبل ({format_month_label(lookback_months[0])} تا {format_month_label(lookback_months[-1])})"
             elif lookback_months:
-                lookback_label = f"ماه قبل ({_format_month_label(lookback_months[0])})"
+                lookback_label = f"ماه قبل ({format_month_label(lookback_months[0])})"
             else:
                 lookback_label = "۲ ماه قبل"
         elif lookback == "ytd":
             lookback_months = [m for m in earlier if m.startswith(target_month[:4])]
             if lookback_months:
-                lookback_label = f"کل سال تا قبل از ماه جاری ({_format_month_label(lookback_months[0])} تا {_format_month_label(lookback_months[-1])})"
+                lookback_label = f"کل سال تا قبل از ماه جاری ({format_month_label(lookback_months[0])} تا {format_month_label(lookback_months[-1])})"
             else:
                 lookback_label = "کل سال تا قبل از ماه جاری"
         else:
             lookback_months = earlier[-1:] if earlier else []
-            lookback_label = f"ماه قبل ({_format_month_label(lookback_months[0])})" if lookback_months else "ماه قبل"
+            lookback_label = f"ماه قبل ({format_month_label(lookback_months[0])})" if lookback_months else "ماه قبل"
 
         # 0. Total registered / purchasing customer base
         total_cust_row = con.execute(
@@ -535,7 +526,7 @@ def customer_metrics(request: Request, core: str = DEFAULT_CORE, target_month: s
             })
 
         available_months_list = [
-            {"value": m, "label": _format_month_label(m)} for m in reversed(all_months)
+            {"value": m, "label": format_month_label(m)} for m in reversed(all_months)
         ]
 
         available_branches = _distinct_branches(con, name, l_scope, l_args)
@@ -545,7 +536,7 @@ def customer_metrics(request: Request, core: str = DEFAULT_CORE, target_month: s
             "core": core,
             "core_label": CORES.get(core, core),
             "target_month": target_month,
-            "target_month_label": _format_month_label(target_month),
+            "target_month_label": format_month_label(target_month),
             "lookback": lookback,
             "lookback_label": lookback_label,
             "lookback_months": lookback_months,
@@ -725,7 +716,7 @@ def product_metrics(
         monthly_discount = []
         for mr in monthly_rows:
             ym = mr[0]
-            m_label = _format_month_label(ym)
+            m_label = format_month_label(ym)
             u_custs = mr[1] or 0
             cartons = mr[2] or 0
             discounts = mr[3] or 0

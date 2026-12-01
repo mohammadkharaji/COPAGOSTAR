@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import hmac
 import json
+import logging
 import re
 import secrets
 import sqlite3
@@ -207,7 +208,6 @@ def _migrate(con: sqlite3.Connection) -> None:
     except Exception:
         # a silent failure here leaves roles without new pages or skips scope backfill,
         # and ensure_store still marks the store ready — surface it, never swallow
-        import logging
         logging.getLogger("sr.rbac").exception("accounts.sqlite migration failed")
         raise
 

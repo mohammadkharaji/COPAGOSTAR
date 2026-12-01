@@ -671,6 +671,6 @@ def test_expected_kg_months_follow_the_calendar():
     from app import api
     from app.jalali import gregorian_to_jalali
     y, m, _ = gregorian_to_jalali(date.today())
-    expected = api.EXPECTED_KG_MONTHS
+    expected = api._expected_kg_months()
     assert expected[-1] == f"sr_kg_{y}{m:02d}"
     assert len(expected) == m

@@ -323,7 +323,7 @@ def test_failed_migration_raises(tmp_path, monkeypatch):
     data_dir.mkdir()
     path = data_dir / "accounts.sqlite"
     with closing(sqlite3.connect(path)) as con:
-        con.executescript(SCHEMA := """
+        con.executescript("""
         CREATE TABLE roles(
             id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE COLLATE NOCASE, description TEXT NOT NULL DEFAULT '',
             pages TEXT NOT NULL DEFAULT '[]', cores TEXT NOT NULL DEFAULT '[]', branches TEXT NOT NULL DEFAULT '[]',

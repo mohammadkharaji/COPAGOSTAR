@@ -47,3 +47,11 @@ def is_working_day(y: int, m: int, d: int, holidays=()) -> bool:
 
 JALALI_MONTHS = ("فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند")
 JALALI_WEEKDAYS = ("شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه")
+
+
+def format_month_label(ym):
+    if ym and len(ym) == 6 and ym.isdigit():
+        m_idx = int(ym[4:6]) - 1
+        if 0 <= m_idx < len(JALALI_MONTHS):
+            return f"{JALALI_MONTHS[m_idx]} {ym[:4]}"
+    return ym or ""

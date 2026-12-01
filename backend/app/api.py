@@ -19,8 +19,8 @@ from pydantic import BaseModel, Field
 from . import auth, rbac, config, bi_sync_service, bi_scheduler, widget_tokens
 from .config import CORES, DEFAULT_CORE, HOLIDAYS, PROMO_KALA_SOURCES, RAW_DIR, ROOT, DB_PATH
 from .db import connect
-from .jalali import (JALALI_MONTHS, JALALI_WEEKDAYS, days_in_jalali_month, format_jdate, gregorian_to_jalali,
-                     jalali_to_gregorian, jalali_weekday, parse_jdate)
+from .jalali import (JALALI_MONTHS, JALALI_WEEKDAYS, days_in_jalali_month, format_jdate, format_month_label,
+                     gregorian_to_jalali, jalali_to_gregorian, jalali_weekday, parse_jdate)
 from . import returns as _returns
 from . import xlsx as _xlsx
 from .schema import LIMITATIONS
@@ -167,8 +167,6 @@ def _expected_kg_months() -> list[str]:
     today = gregorian_to_jalali(date.today())
     return [f"sr_kg_{today[0]}{m:02d}" for m in range(1, today[1] + 1)]
 
-
-EXPECTED_KG_MONTHS = _expected_kg_months()
 
 CONSOLIDATION_STATUS = {
     "status": "historical_reference",
@@ -1036,29 +1034,6 @@ def customer_profile(code: str, request: Request, core: str = DEFAULT_CORE):
     }
 
 
-def _format_month_label(ym: str | None) -> str:
-    if ym and len(ym) == 6 and ym.isdigit():
-        m_idx = int(ym[4:6]) - 1
-        y = ym[:4]
-        if 0 <= m_idx < len(JALALI_MONTHS):
-            return f"{JALALI_MONTHS[m_idx]} {y}"
-    return ym or ""
-
-
-def _dim_customer_scope() -> tuple[str, list]:
-    """Return RBAC scope SQL fragment and params for dim_customer aliased as `d`."""
-    p = rbac.require()
-    if p.is_admin or p.scope_mode == "all":
-        return "", []
-    if p.scope_mode == "branch" and p.branches:
-        return f" AND d.branch IN ({','.join('?' * len(p.branches))})", list(p.branches)
-    if p.scope_mode == "office" and p.offices:
-        brs = sorted({o.split("|", 1)[0] for o in p.offices if "|" in o})
-        if brs:
-            return f" AND d.branch IN ({','.join('?' * len(brs))})", brs
-        return " AND 1=0", []
-    return " AND 1=0", []
-
 
 def _dim_customer_filters(
     branch: str | None = None,
@@ -1332,7 +1307,7 @@ def customer_status_summary(
         monthly_flow = [
             {
                 "month": m,
-                "label": _format_month_label(m),
+                "label": format_month_label(m),
                 "buyers": b_cnt,
                 "added": a_cnt,
                 "churned": c_cnt,
@@ -1351,9 +1326,9 @@ def customer_status_summary(
     res = {
         "available": True,
         "target_month": target_month,
-        "target_month_label": _format_month_label(target_month) if target_month else "",
+        "target_month_label": format_month_label(target_month) if target_month else "",
         "prev_month": prev_month,
-        "prev_month_label": _format_month_label(prev_month) if prev_month else "",
+        "prev_month_label": format_month_label(prev_month) if prev_month else "",
         "kpis": {
             "total_customers": tot,
             "active_db": act,
@@ -1406,7 +1381,7 @@ def customer_status_summary(
             "monthly_flow": monthly_flow,
         },
         "filter_options": {
-            "months": [{"value": m, "label": _format_month_label(m)} for m in all_months],
+            "months": [{"value": m, "label": format_month_label(m)} for m in all_months],
             "branches": branches,
             "statuses": statuses,
             "grades": grades,
@@ -1566,7 +1541,7 @@ def customer_status_list(
                 "total_sales_rial": r[10],
                 "total_invoices": r[11],
                 "first_month": r[12],
-                "first_month_label": _format_month_label(r[12]) if r[12] else None,
+                "first_month_label": format_month_label(r[12]) if r[12] else None,
                 "last_month": r[13],
                 "last_purchase_date": f"{last // 10000}/{last // 100 % 100:02d}/{last % 100:02d}" if last else None,
                 "bought_in_month": bool(r[15]),
