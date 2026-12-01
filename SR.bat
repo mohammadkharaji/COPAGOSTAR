@@ -5,7 +5,12 @@ chcp 65001 >nul
 set "ROOT=%~dp0"
 set "PUB=%ROOT%scripts\publish_to_server.ps1"
 set "PY=%ROOT%backend\.venv\Scripts\python.exe"
-if not exist "%PY%" set "PY=python"
+if not exist "%PY%" (
+  echo [ERROR] Backend venv python not found: "%PY%"
+  echo Run once: cd /d "%ROOT%backend" ^&^& uv sync
+  pause
+  goto menu
+)
 set "SERVER=root@178.252.136.184"
 set "PORT=2222"
 set "KEY=%USERPROFILE%\.ssh\sr_deploy"
@@ -131,17 +136,17 @@ goto menu
 :: [3] Publish Monthly Target (Target.MM.xlsx -> server)
 :: --------------------------------------------------------------------
 :target
+if not exist "%ROOT%backend\.venv\Scripts\python.exe" (
+  echo [ERROR] Backend environment not found: %ROOT%backend\.venv\Scripts\python.exe
+  echo Run once: cd /d "%ROOT%backend" ^&^& uv sync
+  pause
+  goto menu
+)
 echo.
 set "WORKBOOK="
 set /p "WORKBOOK=Target workbook (Target.MM.xlsx in project folder, or full path): "
 if not defined WORKBOOK goto menu
 set "TARGET_CONVERTER=%ROOT%tools\monthly-target\convert_target.py"
-if not exist "%ROOT%backend\.venv\Scripts\python.exe" (
-  echo [ERROR] Backend Python not found: "%ROOT%backend\.venv\Scripts\python.exe"
-  echo Run once: cd /d "%ROOT%backend" ^&^& uv sync
-  pause
-  goto menu
-)
 echo.
 echo Validating workbook and preparing target data...
 powershell -NoProfile -Command "$ErrorActionPreference = 'Stop'; try { $entered = $env:WORKBOOK; $name = [IO.Path]::GetFileName($entered); $match = [regex]::Match($name, '^Target\.(0[1-9]|1[0-2])\.xlsx$'); if (-not $match.Success) { throw 'Expected Target.MM.xlsx, with MM from 01 to 12.' }; if ($entered -cne $name -and $entered -notmatch '^(?:[A-Za-z]:[\\/]|\\\\[^\\/]+[\\/][^\\/]+[\\/])') { throw 'Use a filename or an absolute path.' }; $workbook = if ($entered -ceq $name) { Join-Path $env:ROOT $name } else { $entered }; if (-not (Test-Path -LiteralPath $workbook -PathType Leaf)) { throw ('Workbook not found: ' + $workbook) }; $month = '1405/' + $match.Groups[1].Value; & $env:PY -X utf8 $env:TARGET_CONVERTER $workbook --month $month --check; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; Write-Host 'Validation complete. Uploading target to server...'; & $env:PY -X utf8 $env:TARGET_CONVERTER $workbook --month $month --upload $env:SERVER --key $env:KEY --port $env:PORT; exit $LASTEXITCODE } catch { Write-Error $_; exit 2 }"

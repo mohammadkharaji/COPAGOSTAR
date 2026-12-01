@@ -615,7 +615,7 @@ def vip_customers(
     main_group: str | None = None,
     buying_status: str = Query("all", pattern="^(all|buying|non_buying|has_returns)$"),
     search: str | None = None,
-    sort: str = Query("net_rial", pattern="^(net_rial|net_qty|return_rial|last_purchase|active_groups)$"),
+    sort: str = Query("net_rial", pattern="^(net_rial|gross_rial|net_qty|return_rial|last_purchase|active_groups)$"),
     limit: int = Query(100, ge=1, le=500),
     offset: int = Query(0, ge=0),
 ):
@@ -654,6 +654,7 @@ def vip_customers(
 
         order_map = {
             "net_rial": "net_rial DESC, v.customer_code",
+            "gross_rial": "gross_rial DESC, v.customer_code",
             "net_qty": "net_qty DESC, v.customer_code",
             "return_rial": "return_rial DESC, v.customer_code",
             "last_purchase": "COALESCE(last_purchase_date, 0) DESC, net_rial DESC",
@@ -757,6 +758,18 @@ def download_vip_template():
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={"Content-Disposition": 'attachment; filename="vip_template.xlsx"'},
     )
+
+
+@router.get("/template")
+def download_vip_template_roster():
+    """Template download for VIP-menu roles (دستیار VIP و...) — gated by vip_customers page."""
+    return download_vip_template()
+
+
+@router.post("/upload")
+async def upload_vip_excel_roster(request: Request):
+    """Excel upload for VIP-menu roles (دستیار VIP و...): same loader, non-admin route."""
+    return await upload_vip_excel(request)
 
 
 @admin_router.post("/upload")

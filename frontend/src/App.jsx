@@ -19,6 +19,7 @@ const ProfilePage = lazy(() => import('./ProfilePage').then((m) => ({ default: m
 const ReturnsPage = lazy(() => import('./ReturnsPage').then((m) => ({ default: m.ReturnsPage })))
 const TrendPage = lazy(() => import('./trend/DailyTrend'))
 const VisitorPage = lazy(() => import('./VisitorPage').then((m) => ({ default: m.VisitorPage })))
+const SupervisorPage = lazy(() => import('./SupervisorPage').then((m) => ({ default: m.SupervisorPage })))
 
 const TargetPage = lazy(() => import('./TargetPage'))
 const CustomerMetricsPage = lazy(() => import('./CustomerMetricsPage'))
@@ -364,6 +365,7 @@ export default function App({ onLogout }) {
         {page === 'profile' && <ProfilePage p={p} arg={arg} openProfile={openProfile} back={() => go('profile')} openCustomer={(c) => go('customer', c)} openVisitor={(c) => go('visitor', c)} />}
         {page === 'pareto' && <ParetoPage p={p} openCustomer={(c) => go('customer', c)} openVisitor={(c) => go('visitor', c)} openProfile={openProfile} />}
         {page === 'visitor' && <VisitorPage p={p} code={arg} setCode={(c) => go('visitor', c)} openCustomer={(c) => go('customer', c)} openReturns={(a) => go('returns', a)} />}
+        {page === 'supervisor' && <SupervisorPage p={p} arg={arg} setArg={(c) => go('supervisor', c)} openCustomer={(c) => go('customer', c)} openReturns={(a) => go('returns', a)} />}
         {page === 'returns' && <ReturnsPage p={p} arg={arg} setArg={(a) => go('returns', a)} openCustomer={(c) => go('customer', c)} onReason={(v) => setDim('reason', v)} />}
         {page === 'quantity' && <QuantityPage p={p} />}
         {page === 'invoice' && <InvoicePage p={p} />}
@@ -371,7 +373,7 @@ export default function App({ onLogout }) {
         {page === 'potential' && <PotentialCustomersPage p={p} openCustomer={(c) => go('customer', c)} openVisitor={(c) => go('visitor', c)} />}
         {page === 'customer_status' && <CustomerStatusPage p={p} month={month} setMonth={setMonth} openCustomer={(c) => go('customer', c)} />}
         {page === 'customer_metrics' && <CustomerMetricsPage p={p} core={core} setCore={setCore} openCustomer={(c) => go('customer', c)} />}
-        {page === 'vip_customers' && <VipCustomersPage core={core} isAdmin={isAdmin} openCustomer={(c) => go('customer', c)} />}
+        {page === 'vip_customers' && <VipCustomersPage core={core} isAdmin={isAdmin} isVipStaff={!isAdmin} openCustomer={(c) => go('customer', c)} openSupervisor={(kind, name) => go('supervisor', `${kind}~${name}`)} />}
         {page === 'customer' && <CustomerPage key={arg} core={core} code={arg} setCode={(c) => go('customer', c)} openReturns={(a) => go('returns', a)} />}
         {page === 'health' && <HealthPage health={health} meta={meta} quality={quality} biSync={biSync} onTriggerBiSync={startSync} isAdmin={isAdmin} />}
         {page === 'tickets' && <TicketsPage isAdmin={!!me.data?.is_admin} />}

@@ -2073,6 +2073,8 @@ app.include_router(_meetings.router)
 from . import vip as _vip  # noqa: E402  (VIP customer sales, coverage & returns; rbac.PREFIX gates them)
 app.include_router(_vip.router)
 app.include_router(_vip.admin_router)
+from . import supervisor as _supervisor  # noqa: E402  (supervisor profiles: sales & trade/VIP; rbac.PREFIX gates them)
+app.include_router(_supervisor.router)
 customer_metrics = _analytics_metrics.customer_metrics
 product_metrics = _analytics_metrics.product_metrics
 

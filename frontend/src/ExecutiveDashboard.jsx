@@ -64,6 +64,7 @@ export const NAV = [
   ['pareto', 'تحلیل پارتو', TrendingUp], ['customer_status', 'تحلیل وضعیت مشتریان دیتابیس', UserCheck], ['customer_metrics', 'آنالیز شاخصهای خرید مشتریان', Users], ['vip_customers', 'مشتریان VIP', Crown], ['inactive', 'مشتریان غیرفعال', UserX], ['potential', 'مشتریان بالقوه', UserPlus], ['returns', 'برگشتی حواله', Undo2],
   ['quantity', 'تحلیل تعداد کالا', PackageSearch],
   ['invoice', 'تحلیل فاکتور', FileText], ['customer', 'پروفایل مشتری', UserRound], ['visitor', 'پروفایل ویزیتور', UserCheck],
+  ['supervisor', 'پروفایل سرپرست', UserCheck],
   ['health', 'سلامت داده', HeartPulse], ['tickets', 'تیکت‌ها', MessageSquare], ['chat', 'دستیار هوشمند', Sparkles], ['knowledge_base', 'پایگاه دانش', BookOpen],
   ['club_b2b', 'Customer Club', Store], ['club_visitor', 'Sales Power Club', Medal],
 ]
@@ -118,6 +119,7 @@ export const MODULAR_PILLARS = [
           { id: 'invoice', label: 'تحلیل فاکتور', icon: FileText },
           { id: 'customer', label: 'پروفایل مشتری', icon: UserRound },
           { id: 'visitor', label: 'پروفایل ویزیتور', icon: UserCheck },
+          { id: 'supervisor', label: 'پروفایل سرپرست', icon: UserCheck },
         ],
       },
     ],

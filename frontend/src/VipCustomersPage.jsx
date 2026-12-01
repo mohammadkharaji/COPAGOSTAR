@@ -1,5 +1,8 @@
 import { Fragment, useMemo, useRef, useState } from 'react'
 import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
   ChevronDown,
   ChevronLeft,
   Crown,
@@ -26,7 +29,45 @@ function formatJDate(d) {
   return `${fa(s.slice(0, 4))}/${fa(s.slice(4, 6))}/${fa(s.slice(6, 8))}`
 }
 
-export default function VipCustomersPage({ core = 'kg', isAdmin = false, openCustomer }) {
+function useSort(rows, defaultKey = null, defaultDir = 'desc') {
+  const [sort, setSort] = useState({ k: defaultKey, dir: defaultDir })
+  const sorted = useMemo(() => {
+    if (!sort.k) return rows
+    const out = [...rows].sort((a, b) => {
+      const av = a[sort.k] ?? 0
+      const bv = b[sort.k] ?? 0
+      if (typeof av === 'string' || typeof bv === 'string') {
+        return sort.dir === 'asc' ? String(av).localeCompare(String(bv), 'fa') : String(bv).localeCompare(String(av), 'fa')
+      }
+      return sort.dir === 'asc' ? av - bv : bv - av
+    })
+    return out
+  }, [rows, sort])
+  const toggle = (k) => setSort((s) => (s.k === k ? { k, dir: s.dir === 'desc' ? 'asc' : 'desc' } : { k, dir: 'desc' }))
+  return { sorted, sort, toggle }
+}
+
+function SortTh({ label, k, sort, toggle, align = 'text-right' }) {
+  const { isDark } = useAppearance()
+  const active = sort.k === k
+  const Icon = !active ? ArrowUpDown : sort.dir === 'asc' ? ArrowUp : ArrowDown
+  return (
+    <th className={`py-2.5 px-3 ${align}`}>
+      <button
+        type="button"
+        onClick={() => toggle(k)}
+        className={`inline-flex items-center gap-1 font-bold cursor-pointer transition-colors ${
+          active ? 'text-emerald-500' : isDark ? 'text-slate-400 hover:text-slate-100' : 'text-slate-500 hover:text-slate-900'
+        }`}
+      >
+        {label}
+        <Icon size={12} />
+      </button>
+    </th>
+  )
+}
+
+export default function VipCustomersPage({ core = 'kg', isAdmin = false, isVipStaff = false, openCustomer, openSupervisor }) {
   const { isDark } = useAppearance()
   const [tab, setTab] = useState('matrix')
   const [groupBy, setGroupBy] = useState('trade_supervisor')
@@ -40,6 +81,8 @@ export default function VipCustomersPage({ core = 'kg', isAdmin = false, openCus
   const [buyingStatus, setBuyingStatus] = useState('all')
   const [search, setSearch] = useState('')
   const [sort, setSort] = useState('net_rial')
+  const custSort = { k: sort, dir: 'desc' }
+  const setCustSort = ({ k }) => { setSort(k); setPage(0) }
   const [page, setPage] = useState(0)
   const [expandedRow, setExpandedRow] = useState(null)
   const [reloadVer, setReloadVer] = useState(0)
@@ -71,7 +114,7 @@ export default function VipCustomersPage({ core = 'kg', isAdmin = false, openCus
     setUploading(true)
     setUploadMsg(null)
     try {
-      const res = await fetch('/api/admin/vip/upload', {
+      const res = await fetch('/api/vip/upload', {
         method: 'POST',
         headers: { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' },
         body: file,
@@ -116,8 +159,12 @@ export default function VipCustomersPage({ core = 'kg', isAdmin = false, openCus
   const k = summary.data?.kpis ?? {}
   const tierSplit = summary.data?.tier_split ?? []
   const tradeSplit = summary.data?.trade_split ?? []
-  const matrix = summary.data?.matrix ?? []
-  const productGroups = summary.data?.product_groups ?? []
+  const matrixRaw = summary.data?.matrix ?? []
+  const matrixSort = useSort(matrixRaw, 'net_rial')
+  const matrix = matrixSort.sorted
+  const productGroupsRaw = summary.data?.product_groups ?? []
+  const productGroupsSort = useSort(productGroupsRaw, 'net_rial')
+  const productGroups = productGroupsSort.sorted
   const fData = filters.data ?? {}
 
   const cardCls = isDark
@@ -139,10 +186,43 @@ export default function VipCustomersPage({ core = 'kg', isAdmin = false, openCus
 
   if (filters.data && filters.data.ready === false) {
     return (
-      <div className={`${cardCls} p-10 text-center space-y-2.5`} dir="rtl">
+      <div className={`${cardCls} p-10 text-center space-y-3`} dir="rtl">
         <Crown className="w-9 h-9 text-amber-400 mx-auto" />
         <h3 className={`text-sm font-extrabold ${textMain}`}>فهرست مشتریان VIP هنوز بارگذاری نشده است</h3>
-        <p className={`text-xs ${textSub}`}>لطفاً ابتدا فایل اکسل VIP را با ابزار بارگذاری وارد دیتابیس کنید.</p>
+        <p className={`text-xs ${textSub}`}>لطفاً ابتدا فایل اکسل VIP را بارگذاری کنید.</p>
+        {(isAdmin || isVipStaff) && (
+          <div className="flex items-center justify-center gap-2">
+            <a
+              href="/api/admin/vip/template"
+              download="vip_template.xlsx"
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors ${
+                isDark ? 'bg-white/5 hover:bg-white/10 text-cyan-300 border-cyan-500/20' : 'bg-cyan-50 hover:bg-cyan-100 text-cyan-700 border-cyan-200'
+              }`}
+            >
+              <Download size={13} />
+              نمونه اکسل
+            </a>
+            <input ref={fileRef} type="file" accept=".xlsx" className="hidden" onChange={handleUpload} />
+            <button
+              type="button"
+              disabled={uploading}
+              onClick={() => fileRef.current?.click()}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white transition-colors cursor-pointer"
+            >
+              <Upload size={13} />
+              {uploading ? 'در حال بارگذاری…' : 'بارگزاری فایل اکسل VIP'}
+            </button>
+          </div>
+        )}
+        {uploadMsg && (
+          <div className={`mt-3 px-3 py-2 rounded-xl text-xs inline-block ${
+            uploadMsg.ok
+              ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+              : 'bg-rose-500/15 text-rose-400 border border-rose-500/30'
+          }`}>
+            {uploadMsg.text}
+          </div>
+        )}
       </div>
     )
   }
@@ -198,7 +278,7 @@ export default function VipCustomersPage({ core = 'kg', isAdmin = false, openCus
               <span>فهرست مشتریان VIP ({fa(k.total_vips ?? 0)})</span>
             </button>
           </div>
-          {isAdmin && (
+          {(isAdmin || isVipStaff) && (
             <div className="flex items-center gap-2">
               <a
                 href="/api/admin/vip/template"
@@ -460,14 +540,14 @@ export default function VipCustomersPage({ core = 'kg', isAdmin = false, openCus
               <table className="w-full text-xs text-right">
                 <thead>
                   <tr className={`border-b ${borderHead}`}>
-                    <th className="py-2.5 px-3">نام</th>
-                    <th className="py-2.5 px-3">کل اشتراکات</th>
-                    <th className="py-2.5 px-3">خرید کرده</th>
-                    <th className="py-2.5 px-3">درصد پوشش</th>
-                    <th className="py-2.5 px-3">فروش ناخالص</th>
-                    <th className="py-2.5 px-3">مرجوعی</th>
-                    <th className="py-2.5 px-3">فروش خالص</th>
-                    <th className="py-2.5 px-3">قلم کالای خالص</th>
+                    <SortTh label="نام" k="name" sort={matrixSort.sort} toggle={matrixSort.toggle} />
+                    <SortTh label="کل اشتراکات" k="total_vips" sort={matrixSort.sort} toggle={matrixSort.toggle} />
+                    <SortTh label="خرید کرده" k="buying_vips" sort={matrixSort.sort} toggle={matrixSort.toggle} />
+                    <SortTh label="درصد پوشش" k="coverage_pct" sort={matrixSort.sort} toggle={matrixSort.toggle} />
+                    <SortTh label="فروش ناخالص" k="gross_rial" sort={matrixSort.sort} toggle={matrixSort.toggle} />
+                    <SortTh label="مرجوعی" k="return_rial" sort={matrixSort.sort} toggle={matrixSort.toggle} />
+                    <SortTh label="فروش خالص" k="net_rial" sort={matrixSort.sort} toggle={matrixSort.toggle} />
+                    <SortTh label="قلم کالای خالص" k="net_qty" sort={matrixSort.sort} toggle={matrixSort.toggle} />
                   </tr>
                 </thead>
                 <tbody className={`divide-y ${borderRow}`}>
@@ -529,13 +609,13 @@ export default function VipCustomersPage({ core = 'kg', isAdmin = false, openCus
               <table className="w-full text-xs text-right">
                 <thead>
                   <tr className={`border-b ${borderHead}`}>
-                    <th className="py-2 px-3">گروه کالا</th>
-                    <th className="py-2 px-3">خرید کرده</th>
-                    <th className="py-2 px-3">درصد پوشش</th>
-                    <th className="py-2 px-3">فروش ناخالص</th>
-                    <th className="py-2 px-3">مرجوعی</th>
-                    <th className="py-2 px-3">فروش خالص</th>
-                    <th className="py-2 px-3">قلم کالای خالص</th>
+                    <SortTh label="گروه کالا" k="product_group" sort={productGroupsSort.sort} toggle={productGroupsSort.toggle} />
+                    <SortTh label="خرید کرده" k="buying_vips" sort={productGroupsSort.sort} toggle={productGroupsSort.toggle} />
+                    <SortTh label="درصد پوشش" k="coverage_pct" sort={productGroupsSort.sort} toggle={productGroupsSort.toggle} />
+                    <SortTh label="فروش ناخالص" k="gross_rial" sort={productGroupsSort.sort} toggle={productGroupsSort.toggle} />
+                    <SortTh label="مرجوعی" k="return_rial" sort={productGroupsSort.sort} toggle={productGroupsSort.toggle} />
+                    <SortTh label="فروش خالص" k="net_rial" sort={productGroupsSort.sort} toggle={productGroupsSort.toggle} />
+                    <SortTh label="قلم کالای خالص" k="net_qty" sort={productGroupsSort.sort} toggle={productGroupsSort.toggle} />
                   </tr>
                 </thead>
                 <tbody className={`divide-y ${borderRow}`}>
@@ -598,13 +678,14 @@ export default function VipCustomersPage({ core = 'kg', isAdmin = false, openCus
                   <th className="py-2.5 px-3">فروشگاه / کد</th>
                   <th className="py-2.5 px-3">سطح</th>
                   <th className="py-2.5 px-3">شعبه</th>
-                  <th className="py-2.5 px-3">سرپرست ترید</th>
-                  <th className="py-2.5 px-3">سرپرست فروش</th>
-                  <th className="py-2.5 px-3">آخرین خرید</th>
-                  <th className="py-2.5 px-3">تنوع گروه</th>
-                  <th className="py-2.5 px-3">مرجوعی</th>
-                  <th className="py-2.5 px-3">فروش خالص</th>
-                  <th className="py-2.5 px-3">قلم کالای خالص</th>
+                  <SortTh label="سرپرست ترید" k="trade_supervisor" sort={custSort} toggle={setCustSort} />
+                  <SortTh label="سرپرست فروش" k="sales_supervisor" sort={custSort} toggle={setCustSort} />
+                  <SortTh label="آخرین خرید" k="last_purchase" sort={custSort} toggle={setCustSort} />
+                  <SortTh label="تنوع گروه" k="active_groups" sort={custSort} toggle={setCustSort} />
+                  <SortTh label="مرجوعی" k="return_rial" sort={custSort} toggle={setCustSort} />
+                  <SortTh label="فروش خالص" k="net_rial" sort={custSort} toggle={setCustSort} />
+                  <SortTh label="فروش ناخالص" k="gross_rial" sort={custSort} toggle={setCustSort} />
+                  <SortTh label="قلم کالای خالص" k="net_qty" sort={custSort} toggle={setCustSort} />
                 </tr>
               </thead>
               <tbody className={`divide-y ${borderRow}`}>
@@ -633,12 +714,25 @@ export default function VipCustomersPage({ core = 'kg', isAdmin = false, openCus
                       </span>
                     </td>
                     <td className={`py-2.5 px-3 ${textMain}`}>{c.branch}</td>
-                    <td className={`py-2.5 px-3 ${textMain}`}>{c.trade_supervisor}</td>
-                    <td className={`py-2.5 px-3 ${textMain}`}>{c.sales_supervisor}</td>
+                    <td className="py-2.5 px-3">
+                      {c.trade_supervisor ? (
+                        <button type="button" onClick={() => openSupervisor?.('vip', c.trade_supervisor)} className={`font-semibold hover:text-teal-500 cursor-pointer transition-colors ${textMain}`} title="مشاهده پروفایل سرپرست">
+                          {c.trade_supervisor}
+                        </button>
+                      ) : '—'}
+                    </td>
+                    <td className="py-2.5 px-3">
+                      {c.sales_supervisor ? (
+                        <button type="button" onClick={() => openSupervisor?.('sales', c.sales_supervisor)} className={`font-semibold hover:text-teal-500 cursor-pointer transition-colors ${textMain}`} title="مشاهده پروفایل سرپرست">
+                          {c.sales_supervisor}
+                        </button>
+                      ) : '—'}
+                    </td>
                     <td className={`py-2.5 px-3 tabular-nums ${textMain}`}>{formatJDate(c.last_purchase_date)}</td>
                     <td className="py-2.5 px-3 text-sky-500 font-semibold tabular-nums">{fa(c.active_groups_count)} از ۱۰</td>
                     <td className="py-2.5 px-3 text-rose-500 tabular-nums">{c.return_rial > 0 ? billions1(c.return_rial) : '—'}</td>
                     <td className="py-2.5 px-3 text-emerald-500 font-bold tabular-nums">{billions1(c.net_rial)}</td>
+                    <td className={`py-2.5 px-3 tabular-nums ${textMain}`}>{billions1(c.gross_rial)}</td>
                     <td className="py-2.5 px-3 text-violet-500 font-semibold tabular-nums">{fa(Math.round(c.net_qty))}</td>
                   </tr>
                 ))}

@@ -33,7 +33,7 @@ from . import auth, config
 from .config import CORES
 
 PAGES = ("overview", "trend", "monthly", "growth", "target", "branch", "product", "profile", "pareto", "invoice",
-         "customer", "visitor", "returns", "inactive", "health", "quantity", "potential", "customer_status", "customer_metrics", "vip_customers", "meeting_report", "club_b2b", "club_visitor",
+         "customer", "visitor", "supervisor", "returns", "inactive", "health", "quantity", "potential", "customer_status", "customer_metrics", "vip_customers", "meeting_report", "club_b2b", "club_visitor",
          "tickets", "chat", "knowledge_base")
 USERNAME_RE = re.compile(r"^[A-Za-z0-9_.@-]{3,64}$")
 MIN_PASSWORD = 8
@@ -176,6 +176,9 @@ def _migrate(con: sqlite3.Connection) -> None:
                 changed = True
             if ("overview" in p_list or "customer" in p_list) and "vip_customers" not in p_list and rname not in ("CustomerClub", "Sales Power Club", "VIP"):
                 p_list.append("vip_customers")
+                changed = True
+            if ("visitor" in p_list or "overview" in p_list) and "supervisor" not in p_list:
+                p_list.append("supervisor")
                 changed = True
             if rname in full_roles:
                 target_pages = PAGES if is_admin else [p for p in PAGES if p not in ADMIN_ONLY_PAGES]
@@ -597,8 +600,9 @@ EXACT = {
     "/api/invoice-bands": ("invoice",), "/api/invoice-lines": ("invoice",), "/api/invoice-compare": ("invoice",),
     "/api/quantity": ("quantity",), "/api/quantity-monthly": ("quantity",), "/api/quantity-split": ("quantity",),
     "/api/tickets": ("tickets",), "/api/chat": ("chat",), "/api/knowledge-base": ("knowledge_base",), "/api/data-health": ("health",),
+    "/api/supervisor/list": ("supervisor",),
 }
-PREFIX = (("/api/visitor", ("visitor",)), ("/api/customer", ("customer",)), ("/api/profile", ("profile",)),
+PREFIX = (("/api/visitor", ("visitor",)), ("/api/supervisor", ("supervisor",)), ("/api/customer", ("customer",)), ("/api/profile", ("profile",)),
           ("/api/returns", ("returns",)), ("/api/target", ("target",)), ("/api/inactive-customers", ("inactive",)),
           ("/api/potential-customers", ("potential",)), ("/api/customer_status", ("customer_status", "overview")),
           ("/api/analytics/customer-metrics", ("customer_metrics", "overview")),
