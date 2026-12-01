@@ -314,3 +314,36 @@ def test_admin_options_and_invoice_compare_rbac(client):
     _mkuser(client, "invoice.only", role)
     c2 = _login(client.app, "invoice.only")
     assert c2.get("/api/invoice-compare", params={"core": "kg"}).status_code != 403
+
+
+def test_failed_migration_raises(tmp_path, monkeypatch):
+    """A migration error must surface (log + raise), never be swallowed: a silent failure leaves roles without
+    new pages while ensure_store still marks the store ready."""
+    data_dir = tmp_path / "data"
+    data_dir.mkdir()
+    path = data_dir / "accounts.sqlite"
+    with closing(sqlite3.connect(path)) as con:
+        con.executescript(SCHEMA := """
+        CREATE TABLE roles(
+            id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE COLLATE NOCASE, description TEXT NOT NULL DEFAULT '',
+            pages TEXT NOT NULL DEFAULT '[]', cores TEXT NOT NULL DEFAULT '[]', branches TEXT NOT NULL DEFAULT '[]',
+            is_admin INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+        CREATE TABLE users(
+            id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT NOT NULL UNIQUE COLLATE NOCASE, display_name TEXT NOT NULL DEFAULT '',
+            password_hash TEXT NOT NULL, role_id INTEGER NOT NULL REFERENCES roles(id), is_active INTEGER NOT NULL DEFAULT 1,
+            token_version INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, last_login_at TEXT);
+        """)
+        # malformed pages JSON: json.loads inside _migrate must raise
+        con.execute("INSERT INTO roles(name, pages, cores, branches, is_admin, created_at, updated_at) "
+                    "VALUES ('خراب', '{not-json', '[\"kg\"]', '[]', 0, 't', 't')")
+        con.commit()
+
+    monkeypatch.setenv("SR_DATA_DIR", str(data_dir))
+    import importlib
+    from app import config, rbac
+    importlib.reload(config)
+    importlib.reload(rbac)
+    with pytest.raises(Exception):
+        rbac.ensure_store()
+    # and the store must NOT be marked ready after a failed migration
+    assert str(path) not in rbac._ready
