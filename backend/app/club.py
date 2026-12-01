@@ -81,18 +81,20 @@ class PlanBody(BaseModel):
     # Ladder plans are validated in the route so a bad config answers 400 with the Persian validator text, not 422.
     plan_type: Literal["linear", "ladder"] = "linear"
     config: dict | None = None
+    # Three-tier roles (v4 port): the fact the ladder scores. visitor = default; only for kind=visitor plans.
+    role_level: Literal["visitor", "supervisor", "branch_manager"] = "visitor"
 
 
 def _plans(kind: str) -> list[dict]:
     con = club_store.connect()
     try:
         rows = con.execute("SELECT id, name, core, start_key, end_key, rial_per_point, active, created_at, "
-                           "target_points, tier_points, rules, plan_type, config FROM plans WHERE kind=? ORDER BY id",
+                           "target_points, tier_points, rules, plan_type, config, role_level FROM plans WHERE kind=? ORDER BY id",
                            [kind]).fetchall()
     finally:
         con.close()
     keys = ("id", "name", "core", "start_key", "end_key", "rial_per_point", "active", "created_at",
-            "target_points", "tier_points", "rules", "plan_type", "config")
+            "target_points", "tier_points", "rules", "plan_type", "config", "role_level")
     out = []
     for r in rows:
         plan = dict(zip(keys, r))
@@ -253,6 +255,8 @@ def _routes(kind: str) -> None:
             if body.rial_per_point <= 0:
                 raise HTTPException(400, "امتیاز به ازای ریال باید بزرگ‌تر از صفر باشد")
             config_json = None
+        if kind == "b2b" and body.role_level != "visitor":
+            raise HTTPException(400, "سطح نقش فقط برای باشگاه ویزیتورها معنا دارد")
         tp_str = json.dumps(body.tier_points) if isinstance(body.tier_points, (list, dict)) else str(body.tier_points) if body.tier_points is not None else None
         with club_store.write_lock:
             con = club_store.connect()
@@ -262,11 +266,11 @@ def _routes(kind: str) -> None:
                 # physical column count and order differ between a fresh and a migrated club.duckdb.
                 con.execute(
                     "INSERT INTO plans (id, kind, name, core, start_key, end_key, rial_per_point, active, created_at, "
-                    "target_points, tier_points, rules, plan_type, config) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    "target_points, tier_points, rules, plan_type, config, role_level) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                     [new_id, kind, body.name, body.core, body.start_key, body.end_key, body.rial_per_point,
                      True, datetime.now().isoformat(timespec="seconds"), body.target_points, tp_str,
                      json.dumps([r.model_dump() for r in body.rules], ensure_ascii=False) if body.rules else None,
-                     body.plan_type, config_json])
+                     body.plan_type, config_json, body.role_level])
             finally:
                 con.close()
         rbac.audit(principal.user, "club.plan.create", "club_plan", str(new_id), {"kind": kind, "name": body.name})

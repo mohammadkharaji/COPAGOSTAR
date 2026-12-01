@@ -17,7 +17,7 @@ _ready: set[str] = set()
 DDL = (
     "CREATE TABLE IF NOT EXISTS plans (id INTEGER PRIMARY KEY, kind VARCHAR, name VARCHAR, core VARCHAR, "
     "start_key INTEGER, end_key INTEGER, rial_per_point DOUBLE, active BOOLEAN, created_at VARCHAR, "
-    "plan_type VARCHAR, config VARCHAR)",
+    "plan_type VARCHAR, config VARCHAR, role_level VARCHAR DEFAULT 'visitor')",
 
     # Which login belongs to which customer code (kind b2b) or visitor code (kind visitor). One code per login.
     "CREATE TABLE IF NOT EXISTS member_links(username VARCHAR PRIMARY KEY, kind VARCHAR, code VARCHAR, linked_at VARCHAR)",
@@ -87,9 +87,14 @@ def _migrate(con: duckdb.DuckDBPyConnection) -> None:
     """Additive columns for files created before a field existed; existing rows keep working. DuckDB's PRAGMA can report
     the pre-DDL schema inside one connection, so a duplicate-column error means the column is already there."""
     for col, typ in (("target_points", "BIGINT"), ("tier_points", "VARCHAR"), ("rules", "VARCHAR"),
-                     ("plan_type", "VARCHAR"), ("config", "VARCHAR")):
+                     ("plan_type", "VARCHAR"), ("config", "VARCHAR"), ("role_level", "VARCHAR DEFAULT 'visitor'")):
         try:
             con.execute(f"ALTER TABLE plans ADD COLUMN {col} {typ}")
+        except duckdb.CatalogException:
+            pass
+    for col, typ in (("payout", "DOUBLE DEFAULT 0"), ("role_level", "VARCHAR DEFAULT 'visitor'")):
+        try:
+            con.execute(f"ALTER TABLE ladder_monthly_snapshots ADD COLUMN {col} {typ}")
         except duckdb.CatalogException:
             pass
     try:

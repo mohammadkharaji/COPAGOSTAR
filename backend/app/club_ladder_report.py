@@ -14,7 +14,8 @@ import threading
 
 from . import club_ladder_data as D
 from . import club_store
-from .club_ladder import (DEFAULT_BASKET_THRESHOLD, LadderConfig, dense_ranks, grade_for, month_score, prize_for)
+from .club_ladder import (DEFAULT_BASKET_THRESHOLD, LadderConfig, compute_payout, dense_ranks, grade_for, month_score,
+                          prize_for)
 from .config import CORES
 from .db import connect
 from .jalali import days_in_jalali_month
@@ -84,21 +85,25 @@ def _completed(months: list[str], last_sales: int | None) -> dict[str, bool]:
 
 
 def _load_overrides_and_frozen(plan: dict) -> tuple[dict[str, dict], dict[str, dict[str, dict]], tuple]:
-    """Read visitor_overrides and frozen monthly snapshots from club.duckdb."""
+    """Read visitor_overrides (visitor-role plans only) and frozen monthly snapshots from club.duckdb."""
     plan_id = plan.get("id")
     core = plan.get("core", "kg")
+    role = plan.get("role_level") or "visitor"
     ccon = club_store.connect()
     try:
-        ov_rows = ccon.execute(
-            "SELECT visitor_code, grade, channel, custom_coverage_target, updated_at "
-            "FROM visitor_overrides WHERE core=?",
-            [core],
-        ).fetchall()
-        overrides = {
-            r[0]: {"grade": r[1], "channel": r[2], "custom_coverage_target": r[3]}
-            for r in ov_rows
-        }
-        ov_rev = max((r[4] or "" for r in ov_rows), default="")
+        overrides: dict[str, dict] = {}
+        ov_rev = ""
+        if role == "visitor":   # overrides are keyed by visitor code and only meaningful for the visitor role
+            ov_rows = ccon.execute(
+                "SELECT visitor_code, grade, channel, custom_coverage_target, updated_at "
+                "FROM visitor_overrides WHERE core=?",
+                [core],
+            ).fetchall()
+            overrides = {
+                r[0]: {"grade": r[1], "channel": r[2], "custom_coverage_target": r[3]}
+                for r in ov_rows
+            }
+            ov_rev = max((r[4] or "" for r in ov_rows), default="")
 
         frozen: dict[str, dict[str, dict]] = defaultdict(dict)
         snap_rev = 0
@@ -203,6 +208,7 @@ def _rows(cfg: LadderConfig, vms: list, scores: dict, completed: dict, last_mont
             "provisional_month": ({"month": last_month, "score": latest_scores[code]}
                                   if last_month and last_month not in frozen_months_set and not completed.get(last_month) else None),
             "prize": prize_for(cfg.prize_table, national.get(code)),
+            "payout": compute_payout(national.get(code), cfg.payout_table),
         })
     rows.sort(key=lambda r: (-r["total"], r["code"]))
     return rows
@@ -270,7 +276,7 @@ def _cached_leaderboard(plan: dict) -> dict:
                     _board_cache.move_to_end(key)
                     return entry
             last = key[1]
-            vms = D.load_visitor_months(con, core_name, months)
+            vms = D.load_visitor_months(con, core_name, months, role=plan.get("role_level") or "visitor")
             averages = _grade_averages(con, core_name, _prior_months(plan["start_key"]))
         finally:
             con.close()
@@ -353,7 +359,7 @@ def scorecard(plan: dict, code: str, month: str | None = None) -> dict:
     row = next((r for r in board["rows"] if r["code"] == code), None) or {
         "code": code, "name": code, "branch": None, "grade": None, "channel": "عمده", "tenure": 0, "months": {}, "total": 0.0,
         "average": 0.0, "rank_national": None, "rank_grade": None, "rank_branch": None,
-        "rank_month_national": None, "provisional_month": None, "prize": None}
+        "rank_month_national": None, "provisional_month": None, "prize": None, "payout": 0.0}
     history = [{"month": m, "points": round(v, 2), "provisional": False, "frozen": m in cached["frozen"]}
                for m, v in sorted(row["months"].items())]
     if row.get("provisional_month"):
@@ -379,7 +385,7 @@ def freeze_month(plan: dict, month: str, actor: str) -> dict:
     con = connect(read_only=True)
     try:
         last = D.last_sales_key(con, core_name)
-        vms = D.load_visitor_months(con, core_name, [month])
+        vms = D.load_visitor_months(con, core_name, [month], role=plan.get("role_level") or "visitor")
         averages = _grade_averages(con, core_name, _prior_months(plan["start_key"]))
     finally:
         con.close()
@@ -396,6 +402,7 @@ def freeze_month(plan: dict, month: str, actor: str) -> dict:
         by_branch[(vm.branch or "", grades[vm.code])][vm.code] = totals[vm.code]
     rank_grade = {c: r for grp in by_grade.values() for c, r in dense_ranks(grp).items()}
     rank_branch = {c: r for grp in by_branch.values() for c, r in dense_ranks(grp).items()}
+    payouts = {c: compute_payout(r, cfg.payout_table) for c, r in rank_nat.items()}
 
     now = datetime.now().isoformat(timespec="seconds")
     plan_id = plan["id"]
@@ -410,12 +417,17 @@ def freeze_month(plan: dict, month: str, actor: str) -> dict:
             ccon.execute("DELETE FROM ladder_monthly_snapshots WHERE plan_id=? AND month=?", [plan_id, month])
             for vm in vms:
                 kpis = _month_kpis(cfg, vm, overrides.get(vm.code))
+                # Named columns: _migrate appends payout/role_level to snapshot files created before they existed.
                 ccon.execute(
-                    "INSERT INTO ladder_monthly_snapshots VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    "INSERT INTO ladder_monthly_snapshots (plan_id, month, visitor_code, visitor_name, branch, grade, "
+                    "channel, total_score, kpis_json, rank_national_month, rank_grade_month, rank_branch_month, "
+                    "status, snapshot_rev, frozen_at, frozen_by, data_cutoff, payout, role_level) "
+                    "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                     [plan_id, month, vm.code, vm.name, vm.branch, grades[vm.code], channels[vm.code],
                      totals[vm.code], json.dumps(kpis, ensure_ascii=False),
                      rank_nat.get(vm.code), rank_grade.get(vm.code), rank_branch.get(vm.code),
-                     "frozen", new_rev, now, actor, last or 0],
+                     "frozen", new_rev, now, actor, last or 0,
+                     payouts.get(vm.code, 0.0), plan.get("role_level") or "visitor"],
                 )
         finally:
             ccon.close()

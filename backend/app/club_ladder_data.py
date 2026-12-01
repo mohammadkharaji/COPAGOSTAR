@@ -17,6 +17,9 @@ from .club_ladder import Kpi
 
 ALL = "__all__"
 SALES_ONLY = "NOT is_promo AND NOT is_return"
+# v4 roles ported into the ladder: which fact_target / fact_sales column each plan role groups by
+ROLE_COL = {"visitor": "visitor_code", "supervisor": "supervisor", "branch_manager": "branch"}
+ROLE_NAME_COL = {"visitor": "visitor_name", "supervisor": "supervisor", "branch_manager": "branch"}
 
 
 @dataclass(frozen=True)
@@ -44,28 +47,34 @@ def _rolling_prior_months(month: str, count: int = 3) -> list[str]:
     return out
 
 
-def load_visitor_months(con, core_name: str, months: list[str]) -> list[VisitorMonth]:
-    """One entry per (visitor, month) that has at least one target row with a code."""
+def load_visitor_months(con, core_name: str, months: list[str], role: str = "visitor") -> list[VisitorMonth]:
+    """One entry per (member of `role`, month) that has at least one target row with a code.
+
+    `role` picks the grouping column: visitor_code (default), supervisor, or branch — the v4 three-tier
+    roles ported into the ladder. For supervisor/branch the member "name" is the supervisor/branch label
+    itself, and `branch` keeps the plan's branch for visitor but the same label for the other roles."""
+    role_col = ROLE_COL[role]
+    name_col = ROLE_NAME_COL[role]
     months = list(months)
     if not months:
         return []
     marks = ",".join("?" * len(months))
-    by_name = target_sales.visitor_codes_by_name(con, core_name)
+    by_name = target_sales.visitor_codes_by_name(con, core_name) if role == "visitor" else {}
     # target_coverage arrived with the coverage KPI and is absent from databases built before it, so it is
     # selected only when the column exists; a missing column means "this month has no coverage target"
     has_cov = any(r[0] == "target_coverage" for r in con.execute(
         "SELECT column_name FROM information_schema.columns WHERE table_name='fact_target'").fetchall())
     cov_col = "target_coverage" if has_cov else "NULL"
     rows = con.execute(
-        f"""SELECT month, branch, target_category, product_group, visitor_code, visitor_name,
+        f"""SELECT month, branch, target_category, product_group, {role_col}, {name_col},
                    target_rial, {cov_col}
             FROM fact_target WHERE core=? AND month IN ({marks})""", [core_name, *months]).fetchall()
     coverage = {(ym, code): n for ym, code, n in con.execute(
-        f"""SELECT year_month, visitor_code, COUNT(DISTINCT customer_code) FROM fact_sales
-            WHERE core=? AND year_month IN ({marks}) AND {SALES_ONLY} GROUP BY 1, 2""",
+        f"""SELECT year_month, {role_col}, COUNT(DISTINCT customer_code) FROM fact_sales
+            WHERE core=? AND year_month IN ({marks}) AND {role_col} IS NOT NULL AND {SALES_ONLY} GROUP BY 1, 2""",
         [core_name, *months]).fetchall()}
 
-    # New customers per (month, visitor_code): customer's first active purchase in this core falls in that month
+    # New customers per (month, member): customer's first active purchase in this core falls in that month
     new_cust_rows = con.execute(
         f"""WITH first_buy AS (
                 SELECT customer_code, MIN(year_month) AS first_ym
@@ -73,22 +82,22 @@ def load_visitor_months(con, core_name: str, months: list[str]) -> list[VisitorM
                 WHERE core=? AND customer_code IS NOT NULL AND {SALES_ONLY}
                 GROUP BY 1
             )
-            SELECT s.year_month, s.visitor_code, COUNT(DISTINCT s.customer_code)
+            SELECT s.year_month, s.{role_col}, COUNT(DISTINCT s.customer_code)
             FROM fact_sales s
             JOIN first_buy fb ON fb.customer_code = s.customer_code AND fb.first_ym = s.year_month
-            WHERE s.core=? AND s.year_month IN ({marks}) AND s.visitor_code IS NOT NULL AND {SALES_ONLY}
+            WHERE s.core=? AND s.year_month IN ({marks}) AND s.{role_col} IS NOT NULL AND {SALES_ONLY}
             GROUP BY 1, 2""",
         [core_name, core_name, *months]).fetchall()
     new_customers_map = {(ym, code): int(n) for ym, code, n in new_cust_rows}
 
-    # Prior 3-month active buyer counts for coverage fallback (avg of visitor's active prior months * 1.10)
+    # Prior 3-month active buyer counts for coverage fallback (avg of member's active prior months * 1.10)
     prior_needed = sorted({pm for m in months for pm in _rolling_prior_months(m, 3)})
     prior_cov: dict[tuple[str, str], int] = {}
     if prior_needed:
         pmarks = ",".join("?" * len(prior_needed))
         for ym, code, n in con.execute(
-            f"""SELECT year_month, visitor_code, COUNT(DISTINCT customer_code) FROM fact_sales
-                WHERE core=? AND year_month IN ({pmarks}) AND visitor_code IS NOT NULL AND {SALES_ONLY}
+            f"""SELECT year_month, {role_col}, COUNT(DISTINCT customer_code) FROM fact_sales
+                WHERE core=? AND year_month IN ({pmarks}) AND {role_col} IS NOT NULL AND {SALES_ONLY}
                 GROUP BY 1, 2""",
             [core_name, *prior_needed]).fetchall():
             prior_cov[(ym, code)] = int(n or 0)
@@ -97,10 +106,13 @@ def load_visitor_months(con, core_name: str, months: list[str]) -> list[VisitorM
     group_of: dict[str, dict[str, str]] = defaultdict(dict)   # month -> target_category -> product_group
     for month, branch, cat, group, code, name, rial, cov in rows:
         group_of[month][cat] = group
-        code = target_sales.resolve_code(code, name, by_name)
+        if role == "visitor":
+            code = target_sales.resolve_code(code, name, by_name)
+            if not code:
+                continue
         if not code:
             continue
-        t = targets.setdefault((code, month), {"name": name, "branch": branch, "groups": defaultdict(float),
+        t = targets.setdefault((code, month), {"name": name or code, "branch": branch, "groups": defaultdict(float),
                                                "coverage": None})
         t["groups"][group] += rial or 0.0
         if cov is not None:
@@ -111,7 +123,7 @@ def load_visitor_months(con, core_name: str, months: list[str]) -> list[VisitorM
     for month in months:
         if not any(m == month for _, m in targets):
             continue
-        for _branch, _line, code, cat, _day, rial in target_sales.month_sales(con, core_name, month):
+        for _branch, _line, code, cat, _day, rial in target_sales.month_sales(con, core_name, month, group_col=role_col):
             group = group_of[month].get(cat)
             if group and (code, month) in targets:
                 group_actual[(month, code, group)] += rial or 0.0
@@ -121,7 +133,7 @@ def load_visitor_months(con, core_name: str, months: list[str]) -> list[VisitorM
     for (month, code, group), v in group_actual.items():
         actual_by_code[(month, code)][group] = v
 
-    # Compute branch medians for coverage fallback when a new visitor has 0 active prior months
+    # Compute branch medians for coverage fallback when a new member has 0 active prior months
     raw_fallback: dict[tuple[str, str], float] = {}
     branch_fallbacks: dict[tuple[str, str], list[float]] = defaultdict(list)
     for (code, month), t in targets.items():
@@ -148,8 +160,8 @@ def load_visitor_months(con, core_name: str, months: list[str]) -> list[VisitorM
             code=code, name=t["name"], branch=t["branch"], month=month,
             rial_targets={**groups, ALL: sum(groups.values())},
             # every targeted group keeps a line (0.0 when nothing sold), and so does every group the
-            # visitor sold without holding a target for it, so the lines add up to __all__ and a sale
-            # the visitor made stays visible to a group-level KPI instead of only moving the total
+            # member sold without holding a target for it, so the lines add up to __all__ and a sale
+            # stays visible to a group-level KPI instead of only moving the total
             rial_actuals={**{g: 0.0 for g in groups}, **actual_by_code[(month, code)],
                           ALL: month_actual.get((month, code), 0.0)},
             coverage_target=cov_tgt,

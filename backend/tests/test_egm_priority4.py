@@ -10,7 +10,7 @@ import duckdb
 import pytest
 from fastapi.testclient import TestClient
 
-from app import api, club_scorecard_v4_api, config, db, diagnostics, rbac, vip
+from app import api, config, db, diagnostics, rbac, vip
 
 
 def test_diagnostics_collect_db_summary_uses_read_only(monkeypatch):
@@ -28,7 +28,7 @@ def test_diagnostics_collect_db_summary_uses_read_only(monkeypatch):
     assert summary["db_error"] is None
 
 
-def test_upload_targets_and_vip_roster_never_open_active_db_rw(tmp_path: Path, monkeypatch):
+def test_upload_vip_roster_never_opens_active_db_rw(tmp_path: Path, monkeypatch):
     db_path = tmp_path / "sr.duckdb"
     con = duckdb.connect(str(db_path))
     con.execute(
@@ -52,39 +52,11 @@ def test_upload_targets_and_vip_roster_never_open_active_db_rw(tmp_path: Path, m
 
     token = rbac.CURRENT.set(rbac.superadmin())
     try:
-        body = club_scorecard_v4_api.TargetUploadBody(
-            core="kg",
-            year_month="140507",
-            rows=[
-                club_scorecard_v4_api.TargetRowInput(
-                    branch="تهران",
-                    line="لاین1",
-                    target_category="فروش",
-                    product_group="گروه1",
-                    visitor_code="V001",
-                    visitor_name="ویزیتور ۱",
-                    supervisor="سرپرست ۱",
-                    manager="مدیر ۱",
-                    target_rial=1000.0,
-                    target_coverage=10,
-                    target_qty=5.0,
-                )
-            ],
-        )
-        res = club_scorecard_v4_api.upload_targets(body)
-        assert res == {"ok": True, "rows_inserted": 1}
+        written = vip._write_vip_roster({"C001": ("VIP", "تهران", "فروشگاه ۱", "ت1", "ف1")}, db_path=db_path)
+        assert written == 1
     finally:
         rbac.CURRENT.reset(token)
 
-    ro = duckdb.connect(str(db_path), read_only=True)
-    try:
-        cnt = ro.execute("SELECT COUNT(*) FROM fact_target WHERE visitor_code='V001'").fetchone()[0]
-    finally:
-        ro.close()
-    assert cnt == 1
-
-    written = vip._write_vip_roster({"C001": ("VIP", "تهران", "فروشگاه ۱", "ت1", "ف1")}, db_path=db_path)
-    assert written == 1
     ro = duckdb.connect(str(db_path), read_only=True)
     try:
         vip_cnt = ro.execute("SELECT COUNT(*) FROM dim_vip_customer WHERE customer_code='C001'").fetchone()[0]
