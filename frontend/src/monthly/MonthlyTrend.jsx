@@ -700,7 +700,7 @@ export default function MonthlyTrendPage({ p, branch = '', branches = [], onBran
 
             {/* Left Card: Monthly Share of Sales Donut */}
             <div className="lg:col-span-4">
-              <MonthlyShareDonut p={q} defaultBy="month" />
+              <MonthlyShareDonut p={p} defaultBy="month" />
             </div>
           </div>
 
