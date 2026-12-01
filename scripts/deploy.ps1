@@ -105,10 +105,12 @@ if ($DryRun) {
 }
 
 # 6. Upload to Production Server
+# scp expands wildcards itself; PowerShell passes "\*" literally, so push the directory
+# (trailing slash = contents) instead of a wildcard path.
 if (-not $FrontendOnly) {
     Write-Host "Uploading backend/app to $Server..." -ForegroundColor Yellow
-    $BackendSrc = Join-Path $RepoRoot "backend\app\*"
-    scp -i $SshKey -P $Port -r $BackendSrc "${Server}:/opt/sr/backend/app/"
+    $BackendSrc = Join-Path $RepoRoot "backend/app"
+    scp -i $SshKey -P $Port -r "$BackendSrc/." "${Server}:/opt/sr/backend/app/"
     if ($LASTEXITCODE -ne 0) {
         Write-Error "Backend SCP upload failed."
         exit 1
@@ -117,8 +119,8 @@ if (-not $FrontendOnly) {
 
 if (-not $BackendOnly) {
     Write-Host "Uploading frontend/dist to $Server..." -ForegroundColor Yellow
-    $DistSrc = Join-Path $RepoRoot "frontend\dist\*"
-    scp -i $SshKey -P $Port -r $DistSrc "${Server}:/opt/sr/frontend/dist/"
+    $DistSrc = Join-Path $RepoRoot "frontend/dist"
+    scp -i $SshKey -P $Port -r "$DistSrc/." "${Server}:/opt/sr/frontend/dist/"
     if ($LASTEXITCODE -ne 0) {
         Write-Error "Frontend SCP upload failed."
         exit 1
