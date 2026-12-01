@@ -50,6 +50,22 @@ def test_trade_profile_uses_vip_roster_not_bi_supervisor(client):
     assert client.get("/api/supervisor/vip/سرپرست ۱", params={"core": "kg"}).status_code == 404
 
 
+def test_trade_profile_lists_sales_supervisors_and_product_coverage(client):
+    # Trade supervisor حمید نوری owns A (under sales سرپرست ۱) and B (under سرپرست ۲); visitors do not exist for trade.
+    _roster(client, {
+        "A": ("VIP+", "شعبه تهران", "فروشگاه الف", "حمید نوری", "سرپرست ۱"),
+        "B": ("VIP", "شعبه تهران", "فروشگاه ب", "حمید نوری", "سرپرست ۲"),
+    })
+    prof = client.get("/api/supervisor/vip/حمید نوری", params={"core": "kg"}).json()
+    by_name = {s["name"]: s for s in prof["sales_supervisors"]}
+    assert set(by_name) == {"سرپرست ۱", "سرپرست ۲"}
+    assert by_name["سرپرست ۱"]["sales_rial"] == 1000 and by_name["سرپرست ۱"]["total_vips"] == 1
+    assert by_name["سرپرست ۲"]["sales_rial"] == 2000 and by_name["سرپرست ۲"]["buying_vips"] == 1
+    assert len(prof["product_groups"]) == 10
+    assert all(g["total_vips"] == 2 and 0 <= g["coverage_pct"] <= 100 for g in prof["product_groups"])
+    assert prof["visitors"] == []
+
+
 def test_trade_list_and_auto_sync_when_roster_changes(client):
     _roster(client, {
         "A": ("VIP+", "شعبه تهران", "فروشگاه الف", "حمید نوری", "رضا زندی"),

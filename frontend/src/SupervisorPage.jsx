@@ -3,7 +3,7 @@ import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Too
 import { Award, Calendar, CircleDollarSign, Package, Percent, RotateCcw, TrendingUp, UserRound, Users } from 'lucide-react'
 import { useApi } from './api'
 import { useAppearance } from './AppearanceContext'
-import { dayLabel, fa, fa2, monthName } from './format'
+import { billions1, dayLabel, fa, fa1, fa2, monthName } from './format'
 import { AppleCard, AppleKpiCard, ChartTip, pct, rial, Status, Table } from './ui'
 import { PIE_COLORS, SplitPie, dash } from './VisitorPage'
 import { ReturnsProfileCard, returnsArg } from './ReturnsPage'
@@ -91,39 +91,71 @@ const tradeColumns = [
   { label: 'فروش خالص', render: (x) => <MoneyCell value={x.net_rial} />, value: (x) => x.net_rial },
 ]
 
-const personColumns = [
-  { label: 'رتبه', render: (x) => <RankBadge rank={x.rank} />, value: (x) => x.rank },
-  {
-    label: 'ویزیتور',
-    render: (x) => (
-      <div className="flex flex-col leading-tight">
-        <span className="font-bold">{x.name ?? '—'}</span>
-        <span className="font-mono text-[10px] opacity-60" dir="ltr">{x.code}</span>
-      </div>
-    ),
-    value: (x) => String(x.name ?? ''),
-  },
-  { label: 'فروش عادی', render: (x) => <MoneyCell value={x.sales_rial} />, value: (x) => x.sales_rial },
-  { label: 'فاکتور', render: (x) => fa(x.invoices), value: (x) => x.invoices },
-  { label: 'مشتری', render: (x) => fa(x.customers), value: (x) => x.customers },
-  { label: 'آخرین فروش', render: (x) => <span className="tabular-nums text-[11px]">{x.last_sale ?? '—'}</span>, value: (x) => x.last_sale ?? '' },
-]
+function RankList({ rows, onRow, empty, sub = (x) => `${fa(x.invoices ?? 0)} فاکتور` }) {
+  const { isDark } = useAppearance()
+  if (!rows.length) return <div className={`py-10 text-center text-xs ${isDark ? 'text-slate-500' : 'text-[#86868B]'}`}>{empty}</div>
+  const max = Math.max(...rows.map((r) => r.sales_rial || 0), 1)
+  return (
+    <ul className="space-y-2 max-h-[460px] overflow-y-auto pl-1 exec-hover-scrollbar">
+      {rows.map((r, i) => (
+        <li key={`${i}-${r.code ?? r.name}`}>
+          <button
+            type="button"
+            onClick={() => onRow?.(r)}
+            className={`w-full text-right rounded-2xl border px-3.5 py-2.5 transition-colors ${
+              isDark ? 'bg-white/[0.03] border-white/[0.07] hover:bg-white/[0.06]' : 'bg-slate-50/80 border-slate-200/80 hover:bg-white'
+            } ${onRow ? 'cursor-pointer' : 'cursor-default'}`}
+          >
+            <div className="flex items-center gap-3">
+              <RankBadge rank={r.rank ?? i + 1} />
+              <div className="min-w-0 flex-1">
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="font-bold truncate">{r.name ?? '—'}</span>
+                  <span className="tabular-nums font-extrabold text-emerald-500 shrink-0">{billions1(r.sales_rial ?? 0)}</span>
+                </div>
+                <div className={`mt-2 h-1.5 rounded-full overflow-hidden ${isDark ? 'bg-white/10' : 'bg-black/[0.06]'}`}>
+                  <div className="h-full rounded-full bg-gradient-to-l from-emerald-500 to-teal-400" style={{ width: `${Math.max(3, ((r.sales_rial || 0) / max) * 100)}%` }} />
+                </div>
+                <div className={`mt-1.5 flex items-center justify-between gap-2 text-[11px] ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>
+                  <span className="font-mono" dir="ltr">{r.code ?? ''}</span>
+                  <span className="truncate">{sub(r)}{r.last_sale ? ` · ${r.last_sale}` : ''}</span>
+                </div>
+              </div>
+            </div>
+          </button>
+        </li>
+      ))}
+    </ul>
+  )
+}
 
-const customerColumns = [
-  { label: 'رتبه', render: (x) => <RankBadge rank={x.rank} />, value: (x) => x.rank },
-  {
-    label: 'مشتری',
-    render: (x) => (
-      <div className="flex flex-col leading-tight">
-        <span className="font-bold">{x.name ?? '—'}</span>
-        <span className="font-mono text-[10px] opacity-60" dir="ltr">{x.code}</span>
-      </div>
-    ),
-    value: (x) => String(x.name ?? ''),
-  },
-  { label: 'فروش عادی', render: (x) => <MoneyCell value={x.sales_rial} />, value: (x) => x.sales_rial },
-  { label: 'فاکتور', render: (x) => fa(x.invoices), value: (x) => x.invoices },
-]
+function GroupCoverage({ rows }) {
+  const { isDark } = useAppearance()
+  const line = isDark ? 'border-white/[0.06]' : 'border-slate-200/80'
+  return (
+    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+      {rows.map((g) => (
+        <div key={g.name} className={`rounded-2xl border p-3.5 space-y-2.5 ${isDark ? 'bg-white/[0.03] border-white/[0.07]' : 'bg-slate-50/80 border-slate-200/80'}`}>
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-bold text-sm truncate">{g.name}</span>
+            <span className="tabular-nums font-extrabold text-sky-500">{fa1(g.coverage_pct)}٪</span>
+          </div>
+          <div className={`h-1.5 rounded-full overflow-hidden ${isDark ? 'bg-white/10' : 'bg-black/[0.06]'}`}>
+            <div className="h-full rounded-full bg-sky-500" style={{ width: `${Math.min(100, g.coverage_pct)}%` }} />
+          </div>
+          <div className={`flex justify-between text-[11px] ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>
+            <span>خرید کرده: {fa(g.buying_vips)} از {fa(g.total_vips)}</span>
+            <span className="tabular-nums text-violet-500 font-semibold">{fa(Math.round(g.net_qty))} قلم</span>
+          </div>
+          <div className={`flex justify-between text-xs pt-2 border-t ${line}`}>
+            <span className="tabular-nums font-bold text-emerald-500">خالص: {billions1(g.net_rial)}</span>
+            <span className="tabular-nums text-rose-500">مرجوعی: {billions1(g.return_rial)}</span>
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
 
 function RankBadge({ rank }) {
   const medal = rank === 1 ? 'bg-amber-400/20 text-amber-300 border-amber-400/40'
@@ -403,15 +435,27 @@ export function SupervisorProfile({ p, kind, code, back, openCustomer, openRetur
               <SplitPie title="سهم گرید مشتری" rows={j.grades} />
             </div>
 
-            {/* Tables */}
+            {/* Lists */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 w-full items-start">
-              <AppleCard title="ویزیتورهای تحت سرپرستی" subtitle="بر اساس فروش عادی" badge={`${fa(visitors.length)} ویزیتور`}>
-                <MiniTable rows={visitors} columns={personColumns} empty="ویزیتوری در این بازه فروش ندارد." />
-              </AppleCard>
+              {j.kind === 'vip' ? (
+                <AppleCard title="سرپرستان فروش زیرمجموعه" subtitle="سرپرستان فروشی که مشتریان VIP این سرپرست ترید زیر آن‌ها هستند" badge={`${fa(j.sales_supervisors.length)} سرپرست`}>
+                  <RankList rows={j.sales_supervisors} empty="سرپرست فروشی برای این سرپرست ترید ثبت نشده است." sub={(x) => `${fa(x.buying_vips)} از ${fa(x.total_vips)} مشتری خریدار`} />
+                </AppleCard>
+              ) : (
+                <AppleCard title="ویزیتورهای تحت سرپرستی" subtitle="بر اساس فروش عادی" badge={`${fa(visitors.length)} ویزیتور`}>
+                  <RankList rows={visitors} empty="ویزیتوری در این بازه فروش ندارد." />
+                </AppleCard>
+              )}
               <AppleCard title="مشتریان برتر" subtitle="۳۰ مشتری پرخرید؛ با کلیک روی هر ردیف پروفایل مشتری باز می‌شود" badge={`${fa(customers.length)} مشتری`}>
-                <MiniTable rows={customers} columns={customerColumns} onRow={(x) => openCustomer?.(x.code)} empty="مشتری‌ای در این بازه ثبت نشده است." />
+                <RankList rows={customers} onRow={(x) => openCustomer?.(x.code)} empty="مشتری‌ای در این بازه ثبت نشده است." />
               </AppleCard>
             </div>
+
+            {j.kind === 'vip' && (
+              <AppleCard title="پوشش گروه‌های کالایی VIP" subtitle="تعداد مشتری خریدار از کل مشتریان VIP این سرپرست" badge="۱۰ گروه">
+                <GroupCoverage rows={j.product_groups} />
+              </AppleCard>
+            )}
 
             <AppleCard title="کالاهای برتر" subtitle="۱۵ کالای پرفروش" badge={`${fa(products.length)} کالا`}>
               <Table name={`کالاهای-سرپرست-${j.name}`} rows={products} columns={[

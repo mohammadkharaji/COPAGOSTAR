@@ -14,7 +14,7 @@ from .config import DEFAULT_CORE, PROMO_KALA_SOURCES
 from .queries import METRICS_SQL, metrics_dict
 from .query_helpers import _con, _core, _dims, _range, SALES_ONLY
 from .returns import visitor_returns
-from .vip import _has_vip_table, _vip_scope_clause
+from .vip import VIP_PRODUCT_GROUPS, _has_vip_table, _vip_scope_clause
 
 router = APIRouter(prefix="/api/supervisor", tags=["supervisor"])
 
@@ -189,10 +189,36 @@ def supervisor_profile(kind: str, name: str, request: Request, core: str = DEFAU
                 GROUP BY 1 HAVING SUM(rial_vat) > 0 ORDER BY 3 DESC LIMIT 30""", bargs).fetchall()
 
         vip_block = None
+        sales_sups, product_groups = [], []
         if kind == "vip":
-            vr = _vip_rollup(con, core_name, rng, args, None, f"v.trade_supervisor = ?{v_sql}", [name, *v_args])[0]
+            where = f"v.trade_supervisor = ?{v_sql}"
+            vr = _vip_rollup(con, core_name, rng, args, None, where, [name, *v_args])[0]
             vip_block = {"vips": int(vr[1] or 0), "buying_vips": int(vr[2] or 0), "gross_rial": float(vr[3] or 0),
                          "return_rial": float(vr[4] or 0), "net_rial": float(vr[5] or 0)}
+            sales_sups = [{"name": g, "total_vips": int(vips), "buying_vips": int(buying), "sales_rial": float(net),
+                           "return_rial": float(ret)}
+                          for g, vips, buying, _gross, ret, net, *_q in
+                          _vip_rollup(con, core_name, rng, args, "sales_supervisor", where, [name, *v_args])]
+            sales_sups.sort(key=lambda x: -x["sales_rial"])
+            pg_rows = {pg: (buy, net, ret, nq) for pg, buy, net, ret, nq in con.execute(
+                f"""SELECT REPLACE(COALESCE(f.main_group, ''), 'گروه ', '') AS pg,
+                           COUNT(DISTINCT CASE WHEN NOT f.is_return AND f.rial_vat > 0 THEN f.customer_code END),
+                           COALESCE(SUM(f.rial_vat), 0),
+                           COALESCE(ABS(SUM(CASE WHEN f.is_return THEN f.rial_vat ELSE 0 END)), 0),
+                           COALESCE(SUM(f.qty), 0)
+                    FROM dim_vip_customer v
+                    JOIN fact_sales f ON f.customer_code = v.customer_code AND f.core = ? AND NOT f.is_promo{_f_range(rng)}
+                    WHERE {where}
+                      AND REPLACE(COALESCE(f.main_group, ''), 'گروه ', '') IN ({','.join('?' * len(VIP_PRODUCT_GROUPS))})
+                    GROUP BY 1""",
+                [core_name, *args, name, *v_args, *VIP_PRODUCT_GROUPS]).fetchall()}
+            total = vip_block["vips"]
+            for pg in VIP_PRODUCT_GROUPS:
+                buy, net, ret, nq = pg_rows.get(pg, (0, 0, 0, 0))
+                product_groups.append({"name": pg, "total_vips": total, "buying_vips": int(buy),
+                                       "coverage_pct": (buy / total * 100) if total else 0,
+                                       "net_rial": float(net), "return_rial": float(ret), "net_qty": float(nq)})
+
         dispatch_returns = visitor_returns(con, core_name, name, start, end, request.query_params.get("reason") or None) \
             if kind == "sales" else None
     finally:
@@ -212,11 +238,13 @@ def supervisor_profile(kind: str, name: str, request: Request, core: str = DEFAU
         days=[{"date": _jdate(k), "sales_rial": s or 0, "customers": c, "sum_qty": q or 0}
               for k, s, c, q in days],
         visitors=[{"code": c, "name": n, "invoices": i, "customers": cu, "sales_rial": s or 0, "qty": q or 0,
-                   "last_sale": _jdate(lk)} for c, n, i, cu, s, q, lk in visitors],
+                   "last_sale": _jdate(lk)} for c, n, i, cu, s, q, lk in visitors] if kind == "sales" else [],
         branches=branches, brands=brands, grades=grades,
         products=[{"name": n, "sales_rial": s, "qty": q} for n, s, q in products],
         customers=[{"code": c, "name": n, "sales_rial": s, "invoices": i, "last_sale": _jdate(lk)}
                    for c, n, s, i, lk in customers],
         vip_summary=vip_block,
+        sales_supervisors=sales_sups,
+        product_groups=product_groups,
         dispatch_returns=dispatch_returns)
     return m
