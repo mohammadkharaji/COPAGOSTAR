@@ -7,12 +7,13 @@ from __future__ import annotations
 
 
 def month_sales(con, core_name: str, ym: str, scope: str = "", scope_args: list | None = None,
-                include_customer: bool = False) -> list[tuple]:
-    """(branch, group_name, visitor_code, target_category, day, rial[, customer_code]) rows of one month.
+                include_customer: bool = False, group_col: str = "visitor_code") -> list[tuple]:
+    """(branch, group_name, <group_col>, target_category, day, rial[, customer_code]) rows of one month.
 
-    `scope` must be a fragment produced by `rbac.scope_clause`, never user input."""
+    `scope` must be a fragment produced by `rbac.scope_clause`, never user input.
+    `group_col` is a fact_sales column (visitor_code | supervisor | branch) used by club role-level plans."""
     return con.execute(
-        f"""SELECT s.branch, s.group_name, s.visitor_code,
+        f"""SELECT s.branch, s.group_name, s.{group_col},
                    COALESCE(d_u.target_category, d_p.target_category),
                     COALESCE(s.jdate_key, 0) % 100, SUM(s.rial_vat)
                     {', s.customer_code' if include_customer else ''}

@@ -37,10 +37,31 @@ class PrizeRow(BaseModel):
     amount: float = Field(ge=0)
 
 
+class PayoutTable(BaseModel):
+    """Ranked payout: linear decay from rank 1 down to max_rank, or explicit custom bands."""
+    mode: Literal["linear_decay", "custom_bands"] = "linear_decay"
+    max_rank: int | None = Field(None, ge=1)
+    rank_1_amount: float = Field(0, ge=0)
+    step_down_amount: float = Field(0, ge=0)
+    custom_bands: list[PrizeRow] | None = None
+
+    @model_validator(mode="after")
+    def _check(self) -> "PayoutTable":
+        if self.mode == "linear_decay":
+            if self.rank_1_amount < self.step_down_amount:
+                raise ValueError("مبلغ رتبه اول نباید کمتر از مبلغ پله کاهش باشد")
+        else:
+            if not self.custom_bands:
+                raise ValueError("برای جوایز بازه‌ای، بازه‌های سفارشی لازم است")
+            _check_prizes(self.custom_bands)
+        return self
+
+
 class LadderConfig(BaseModel):
     kpis: list[Kpi] = Field(min_length=1, max_length=12)
     grade_bands: list[GradeBand]
     prize_table: list[PrizeRow]
+    payout_table: PayoutTable | None = None
 
     @model_validator(mode="after")
     def _check(self) -> "LadderConfig":
@@ -48,6 +69,17 @@ class LadderConfig(BaseModel):
         _check_grades(self.grade_bands)
         _check_prizes(self.prize_table)
         return self
+
+
+def compute_payout(rank: int | None, payout_cfg: PayoutTable | None) -> float:
+    """Payout for a dense rank under the plan's payout table (0 outside the paid range)."""
+    if rank is None or payout_cfg is None:
+        return 0.0
+    if payout_cfg.mode == "linear_decay":
+        if payout_cfg.max_rank and rank > payout_cfg.max_rank:
+            return 0.0
+        return max(0.0, payout_cfg.rank_1_amount - (rank - 1) * payout_cfg.step_down_amount)
+    return prize_for(payout_cfg.custom_bands or [], rank) or 0.0
 
 
 def _check_ladder(ladder: list[list[float]], label: str, direction: str = "asc") -> None:
