@@ -51,8 +51,8 @@
   * سیستم‌عامل کاربر: Windows با شل PowerShell.
   * مسیر پروژه: `D:\sr`
   * ریپازیتوری گیت: `origin/main` بر روی `mohammadkharaji/COPAGOSTAR`.
-  * مفسر پایتون: `D:\sr\backend\.venv\Scripts\python.exe` (پایتون ۳.۱۱+ مدیریت شده با uv).
-  * محیط فرانت‌اند: Node.js و `npm` در `D:\sr\frontend` (React 19, Vite, Tailwind CSS 4).
+  * مفسر پایتون: `D:\SR\backend\.venv\Scripts\python.exe` (پایتون ۳.۱۱+ مدیریت شده با uv).
+  * محیط فرانت‌اند: Node.js و `npm` در `D:\SR\frontend` (React 19, Vite, Tailwind CSS 4).
 
 ---
 
@@ -117,6 +117,7 @@
 3. **ثبت در فرانت‌اند:**
    * اضافه کردن شیء ناوبری به آرایه `NAV` و `MODULAR_PILLARS` در `frontend/src/ExecutiveDashboard.jsx` و `App.jsx`.
 > **نکته حیاتی:** اگر صفحه در `roles.pages` ثبت نشود، سایدبار فرانت‌اند به دلیل شرط `allowedPages.includes(item.id)` آن صفحه را فیلتر کرده و مخفی می‌کند!
+> **رفتار مایگریشن:** `rbac.ensure_store()` ارتقای نسخه‌های قدیمی‌تر `accounts.sqlite` (اعطای صفحات جدید، ساخت نقش‌های VIP، بازپروری scope) را درجای انجام می‌دهد. از ابتدای برنچ `fix/phase1-rbac-migration-jalali`، هر خطای مایگریشن ثبت لاگ و دوباره پرتاب (`raise`) می‌شود و هرگز بی‌صدا نادیده گرفته نمی‌شود؛ زیرا مایگریشن نیمه‌اعمال‌شده نقش‌ها را بدون صفحات جدید رها می‌کند در حالی که استور خود را «آماده» اعلام کرده است.
 
 ### ⚠️ قانون ۲: تطابق صددرصدی محاسبات تعدادی با اکسل (`unit_multiplier`)
 * در اکسل‌های مالی، ستون `Sum of QTY` حجم فروش کارتنی کالاها را بازتاب می‌دهد.
@@ -151,7 +152,7 @@
     `bg-[#0F1412]/90 backdrop-blur-xl border border-white/[0.06] shadow-[0_8px_32px_rgba(0,0,0,0.36)] rounded-2xl`
   * فونت پیش‌فرض: `Vazirmatn` (اعداد فارسی و خوانایی بالا در محیط‌های مانیتورینگ تجاری).
 
-* **توابع فرمت‌بندی رسمی در [format.js](file:///D:/sr/frontend/src/format.js):**
+* **توابع فرمت‌بندی رسمی در [format.js](file:///D:/SR/frontend/src/format.js):**
   * `fa(n)`: تبدیل اعداد به ارقام فارسی و ۳ رقم جداکننده هزارگان (مثال: `۳۷,۹۳۱`).
   * `fa1(n)` و `fa2(n)`: نمایش اعداد اعشاری و درصدها با ۱ یا ۲ رقم اعشار فارسی.
   * `billions(rial)`: تبدیل مبالغ ریالی به میلیارد ریال گرد شده.
@@ -168,7 +169,7 @@
   | بودجه و تحقق تارگت | `amber-400` / `amber-500` | `#F59E0B` | مقایسه با بودجه، درصد تحقق، هشدار مرزی |
   | ریزش، افت و مرجوعی | `rose-400` / `rose-500` | `#F43F5E` | نرخ ریزش (Churn)، کالاهای برگشتی، افت فروش |
 
-* **ارتباط با سرور در [api.js](file:///D:/sr/frontend/src/api.js):**
+* **ارتباط با سرور در [api.js](file:///D:/SR/frontend/src/api.js):**
   * توابع کمکی: `get(path, params)`، `send(method, path, body)`، `postJson(path, body)`.
   * مدیریت خطای ۴۰۱: رویداد `sr-unauthorized` پرتاب شده و کاربر به صورت خودکار به صفحه لاگین هدایت می‌شود.
 
@@ -212,6 +213,15 @@
 | `backend/app/ingest.py` | موتور لود داده‌های TSV به جداول DuckDB و اعمال تعاریف DDL |
 | `backend/app/db.py` | سازنده و مدیریت کننده کانکشن‌های DuckDB |
 | `backend/app/auth.py` | سیستم لاگین، رمزنگاری کلمات عبور، تولید توکن نشست و احراز هویت |
+| `backend/app/knowledge_base.py` | پایگاه دانش (مقالات) و اندپوینت‌های `/api/knowledge-base` |
+| `backend/app/widget.py` | اندپوینت‌های ویجت موبایل (`WIDGET_ENABLED` فعلاً خاموش است) |
+| `backend/app/widget_tokens.py` | مدیریت توکن‌های ویجت موبایل |
+| `backend/app/meetings.py` | گزارش جلسات فروش و تحلیل‌های همراه آن |
+| `backend/app/vip.py` | پنل مشتریان VIP (`/api/vip`) |
+| `backend/app/tickets.py` | سیستم تیکت پشتیبانی و پاک‌سازی دوره‌ای |
+| `backend/app/diagnostics.py` | سنجش سلامت داده و تشخیص مشکلات همگام‌سازی |
+| `backend/app/carton_units.py` | تبدیل واحد فروش به کارتن |
+| `backend/app/bi_scheduler.py` | زمان‌بند همگام‌سازی زنده با BI |
 | `backend/app/club*.py` | زیرسیستم مدیریت باشگاه مشتریان B2B، لدر و امتیازدهی |
 | `frontend/src/ExecutiveDashboard.jsx` | اسکلت اصلی نرم‌افزار، سایدبار ناوبری، نوار بالای صفحه و مدیریت تم |
 | `frontend/src/overview/` | تب‌ها و کامپوننت‌های ماژولار صفحه «نمای کلی» (Overview) |
@@ -221,8 +231,13 @@
 | `frontend/src/CustomerMetricsPage.jsx` | ماتریس کوهورت، رفتار مشتریان، کارت پایگاه داده و تحلیل سبد خرید |
 | `frontend/src/VisitorPage.jsx` | تحلیل عملکرد ویزیتورها و فروشندگان مراکز پخش |
 | `frontend/src/ParetoPage.jsx` | تحلیل پارتو (قانون ۲۰/۸۰) کالاها و مشتریان طلایی |
-| `frontend/src/QuantityPage.jsx` | تحلیل جامع حجمی و تعدادی فاکتورها |
+| `frontend/src/InactiveCustomersPage.jsx` | تحلیل مشتریان غیرفعال و پتانسیل‌دار |
 | `frontend/src/ReturnsPage.jsx` | تحلیل برگشتی حواله‌ها و فاکتورهای مرجوعی |
+| `frontend/src/HealthPage.jsx` | صفحه سلامت داده و وضعیت همگام‌سازی |
+| `frontend/src/VipCustomersPage.jsx` | پنل مشتریان VIP |
+| `frontend/src/KnowledgeBasePage.jsx` | مدیریت پایگاه دانش |
+| `frontend/src/TicketsPage.jsx` | تیکت‌های پشتیبانی |
+| `frontend/src/ChatPage.jsx` | گفتگو با ایجنت تحلیلی (آزمایشی) |
 | `frontend/src/format.js` | توابع استاندارد بومی‌سازی اعداد، مبالغ، ماه‌ها و درصدها به فارسی |
 | `SR.bat` | منوی جامع اجرای پروژه‌ها و بارگزاری داده‌ها در محیط ویندوز |
 | `publish-customers.bat` | اسکریپت آماده استخراج، تبدیل و استقرار فایل دیتابیس مشتریان روی سرور |
@@ -245,6 +260,27 @@
 * فایل بک‌اند: `returns.py`.
 * جدول دیتابیس: `fact_returns`.
 * شاخص‌های کلیدی: درصد ریالی مرجوعی نسبت به ناخالص کل، دلایل مرجوعی و ویزیتورهای پرمرجوعی.
+
+### ۸.۴. زیرسیستم مشتریان VIP
+* فایل بک‌اند: `vip.py`.
+* فایل فرانت‌اند: `VipCustomersPage.jsx`.
+* نقش‌های اختصاصی: «مدیر VIP»، «دستیار VIP» و «سرپرست VIP» با صفحه `vip_customers` در `rbac.PAGES`.
+* دامنه `trade_supervisors` فقط در همین منو اعمال می‌شود.
+
+### ۸.۵. زیرسیستم پایگاه دانش و تیکت (Knowledge Base & Tickets)
+* فایل‌های بک‌اند: `knowledge_base.py`, `tickets.py`.
+* فایل‌های فرانت‌اند: `KnowledgeBasePage.jsx`, `TicketsPage.jsx`.
+* جداول دیتابیس: `kb_articles` و `tickets` در `accounts.sqlite`.
+
+### ۸.۶. زیرسیستم سلامت داده و ویجت موبایل (Data Health & Mobile Widget)
+* فایل‌های بک‌اند: `diagnostics.py`, `widget.py`, `widget_tokens.py`.
+* فایل‌های فرانت‌اند: `HealthPage.jsx`, `MobileWidgetView.jsx`, `PwaInstallCard.jsx`.
+* نکته: ویجت موبایل در حال حاضر غیرفعال است (`WIDGET_ENABLED = False`) و توکن‌ها 503 برمی‌گردانند.
+
+### ۸.۷. زیرسیستم ایجنت تحلیلی (Experimental Agent)
+* فایل‌های بک‌اند: `backend/app/agent/` (`graph.py`, `db.py`, `llm.py`, `sales_tool.py`) و اندپوینت `/api/chat`.
+* فایل فرانت‌اند: `ChatPage.jsx`.
+* وضعیت: آزمایشی و پشت فلگ `ENABLE_EXPERIMENTAL_AGENT`؛ فقط برای مدیر فعال است.
 
 ---
 
@@ -285,8 +321,8 @@
    `powershell -ExecutionPolicy Bypass -File D:\SR\scripts\deploy.ps1`
    این اسکریپت به صورت خودکار موارد زیر را انجام می‌دهد:
    * اطمینان از قرار داشتن روی برنچ `main`، تمیز بودن `git status` و همگام بودن با `origin/main`
-   * اجرای تست‌های بک‌اند (`D:\sr\backend\.venv\Scripts\python.exe -m pytest -q D:\sr\backend\tests`)
-   * بیلد پروژه فرانت‌اند (`npm --prefix D:\sr\frontend run build`)
+   * اجرای تست‌های بک‌اند (`D:\SR\backend\.venv\Scripts\python.exe -m pytest -q D:\SR\backend\tests`)
+   * بیلد پروژه فرانت‌اند (`npm --prefix D:\SR\frontend run build`)
    * انتقال کدهای بک‌اند (`backend\app\*` به `/opt/sr/backend/app/`) و بیلد فرانت‌اند (`frontend\dist\*` به `/opt/sr/frontend/dist/`) با `scp -P 2222`
    * ری‌استارت و بررسی سلامت سرویس (`systemctl restart sr-api && systemctl is-active sr-api`)
 
@@ -301,5 +337,5 @@
 | خطای `BinderException: table fact_sales has 46 columns but 45 values were supplied`. | عدم تطابق تعداد ستون‌های فایل TSV یا داده اینجِست با ضریب کالا. | مقدار `1.0::DOUBLE` برای ستون `unit_multiplier` در کوئری اینجِست پاس داده شود. |
 | خطای `Database is locked` در DuckDB. | یک پروسه پایتونی دیگر یا سرویس `sr-sync` روی فایل دیتابیس تراکنش نوشتن باز نگه داشته است. | اطمینان حاصل کنید کانکشن‌های خواندن بلافاصله با `with get_db():` بسته می‌شوند. |
 | خطای `The token '&&' is not a valid statement separator`. | استفاده از دستور سبک لینوکس در ویندوز پاورشل. | جایگزینی تمام `&&` با `;` در دستورات پاورشل. |
-| تفاوت آمار تعداد فروش در داشبورد با اکسل کاربر. | جمع ساده ستون `qty` بدون در نظر گرفتن ضریب کارتن `unit_multiplier`. | استفاده از عبارت `sum(qty * coalesce(unit_multiplier, 1.0))` در کوئری تحلیلی. |
+| تفاوت آمار تعداد فروش در داشبورد با اکسل کاربر. | طبق قانون ۲، `qty` در زمان اینجِست از قبل به کارتن تبدیل شده است؛ پس `SUM(qty)` ساده درست است. اگر اختلاف باقی بماند، مشکل از تبدیل‌نشدن `qty` در زمان اینجِست است، نه از کوئری. | بررسی شود که ضریب کارتن در اینجِست اعمال شده و ستون `fact_sales.unit_multiplier` مقدار دارد. اعمال دوباره ضریب با `sum(qty * coalesce(unit_multiplier, 1.0))` ممنوع است و حجم را دوچندان می‌کند. |
 | خطای `lucide-react` هنگام بیلد با Vite. | ایمپورت آیکونی که نام آن در کتابخانه وجود ندارد. | بررسی نام معتبر آیکون در مستندات رسمی Lucide Icons. |

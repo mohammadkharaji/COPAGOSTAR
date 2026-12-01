@@ -425,9 +425,11 @@ Scope propagation uses Python `ContextVar`. The middleware sets the principal's 
 
 **Hard rule from CLAUDE.md:** Any new endpoint must have its page in `rbac.PAGES` and its entry in `EXACT`/`PREFIX`, or it defaults to admin-only. Must be proved with a test calling the route as a non-admin.
 
+**Store migration:** `rbac.ensure_store()` upgrades an older `accounts.sqlite` in place (page grants, VIP role creation, per-user scope backfill). A migration error is logged and re-raised — it is never swallowed, because a silently half-applied migration would leave roles without newly granted pages while the store still reports itself ready.
+
 #### 5.2.3 Principal
 
-`Principal` is a frozen dataclass: `username`, `display`, `role`, `scope_mode`, `scope_value`, `pages`, `cores`, `is_admin`.
+`Principal` is a frozen dataclass (`rbac.py`): `user`, `role`, `is_admin`, `pages`, `cores`, `scope_mode` (all/branch/office/supervisor), `branches`, `supervisors`, `offices` (as `branch|office` pairs), `trade_supervisors` (applied only in the VIP menu), `superadmin`, `display_name`, `token_version`. Scope is per-mode tuples rather than a single `scope_value`.
 
 ---
 
@@ -532,9 +534,12 @@ SUM(rial_vat) - SUM(promo_kala + promison_rial + settlement)
 #### 7.3.3 Default Ladders
 
 ```python
-DEFAULT_LADDER = [(0, 0), (50, 20), (60, 40), (70, 55), (80, 65), (90, 80), (100, 100), (110, 115), (120, 130)]
-DEFAULT_BASKET_LADDER = [(0, 0), (1, 50), (2, 70), (3, 85), (4, 95), (5, 100)]
+DEFAULT_LADDER = [[0.6, 8.75], [0.7, 11.38], [0.8, 14.79], [0.9, 19.23], [1.05, 25]]
+DEFAULT_BASKET_LADDER = [[2, 8.75], [3, 11.38], [4, 14.79], [5, 19.23], [6, 25]]
+DEFAULT_BASKET_THRESHOLD = 0.7
 ```
+
+Each pair is `[threshold, score]`. The rial ladder is expressed as a ratio of the visitor's achievement percentage; the basket ladder uses the basket amount directly.
 
 ### 7.4 Shared Utilities (target_sales.py)
 
@@ -642,7 +647,7 @@ The hook manages `useState` + `useEffect` with key-based refresh. 401 responses 
 
 #### Ladder Spec (draft status)
 - Spec still marked "draft for approval" but code is largely built — update status
-- `ActivityRingsWidget.jsx:35` still uses invented fallback `data.collection_rate || 0.92` — the spec says to remove invented values
+- ~~`ActivityRingsWidget.jsx:35` still uses invented fallback `data.collection_rate || 0.92`~~ — **resolved**: the component now guards with `data.collection_rate != null`
 
 #### Ladder Plan Document
 - Plan references `ubuntu-server/` paths that don't match current repo layout (`D:\SR/backend`, `D:\SR/frontend`)
@@ -777,6 +782,8 @@ Target: No component file exceeds 350 lines.
 ---
 
 ## Appendix A: File Map
+
+> Line counts are a point-in-time snapshot and drift as the code changes (`api.py` is ~2,150 lines today). Treat them as orientation, not as a budget — read the file when its size matters.
 
 ### Backend (`backend/app/`)
 

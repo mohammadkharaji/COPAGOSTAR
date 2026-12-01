@@ -12,11 +12,11 @@ Persian, right-to-left sales dashboard. Amounts are in Rial, dates are Jalali (1
 |---|---|
 | `backend/` | FastAPI + DuckDB API (`app/api.py`), pytest tests in `tests/`. Python >=3.11, deps via `uv`. `ENABLE_EXPERIMENTAL_AGENT` flag in `config.py`. |
 | `frontend/` | React 19 + Vite + Tailwind 4 + Recharts, font Vazirmatn. Entry `src/App.jsx`, pages in `src/pages.jsx`, `src/ExecutiveDashboard.jsx`, modular overview in `src/overview/`, styles in `src/styles.css`. |
-| `scripts/` | `sync.py` (loads new TSVs into DuckDB), `publish_to_server.ps1`, `run_dax.ps1`, `gen_queries.py`. |
+| `scripts/` | `sync.py` (loads new TSVs into DuckDB), `deploy.ps1` (canonical deploy to production), `publish_to_server.ps1`, `run_dax.ps1`, `gen_queries.py`. |
 | `data/` | DuckDB + exported TSVs + `.dax` queries. Gitignored. |
 | `deploy/` | systemd service definitions, nginx configurations for production. |
 | `graphify-out/` | AST-based knowledge graph for codebase architecture (`graphify update .`). |
-| `EGM_TECHNICAL_DESIGN_SPEC.md` | Formal Technical Design Specification (data model, 7 routers, RBAC, club ladder, technical debt). |
+| `EGM_TECHNICAL_DESIGN_SPEC.md` | Formal Technical Design Specification (data model, 15 routers, RBAC, club ladder, technical debt). |
 
 ## Repository and Deployment
 
@@ -42,7 +42,7 @@ checkout moves to another user or machine.
 - Start everything: `start-dashboard.bat` (backend :8000, frontend :5173, sync watcher).
 - Backend only: `cd backend && .venv\Scripts\python.exe -m uvicorn app.api:app --port 8000`
 - Frontend only: `cd frontend && npm run dev` (Vite proxies `/api` to :8000).
-- Backend tests: `backend\.venv\Scripts\python.exe -m pytest -q backend/tests` (237 passed).
+- Backend tests: `backend\.venv\Scripts\python.exe -m pytest -q backend/tests` (full suite; keep it green before committing).
 - Frontend tests: `npm --prefix frontend test` (Vitest).
 - Frontend build: `npm --prefix frontend run build`.
 - Knowledge graph: `graphify update .` to refresh the code-only AST graph.
