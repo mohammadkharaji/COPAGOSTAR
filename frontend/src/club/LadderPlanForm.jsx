@@ -3,7 +3,7 @@ import { faDigits } from '../format'
 import { formatLadder, parseLadder, validateConfig, weightSum } from './ladder'
 
 const INPUT = 'bg-white border border-black/[0.08] rounded-lg px-2.5 py-1.5 text-xs text-[#1D1D1F]'
-const METRICS = [['rial', 'ریالی'], ['coverage', 'پوشش'], ['basket', 'سبد فروشی'], ['new_customers', 'مشتری جدید'], ['cartons', 'کارتن'], ['collection_days', 'دوره وصول (معکوس)']]
+const METRICS = [['rial', 'ریالی'], ['coverage', 'پوشش'], ['basket', 'سبد فروشی'], ['new_customers', 'مشتری جدید'], ['cartons', 'تعداد کالا'], ['collection_days', 'دوره وصول (معکوس)']]
 
 // Controlled editor for {kpis, grade_bands, prize_table}; every change returns a new object.
 export default function LadderPlanForm({ value, onChange }) {

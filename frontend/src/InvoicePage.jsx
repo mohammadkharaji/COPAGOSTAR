@@ -38,11 +38,11 @@ export function InvoiceCompare({ p }) {
       prevRaw: r.data.previous.sales_rial,
     },
     {
-      label: 'تعداد کارتن فروش',
+      label: 'تعداد کالا فروش',
       current: fa(Math.round(r.data.current.cartons || 0)),
-      curUnit: 'کارتن',
+      curUnit: 'قلم کالا',
       previous: fa(Math.round(r.data.previous.cartons || 0)),
-      prevUnit: 'کارتن',
+      prevUnit: 'قلم کالا',
       change: r.data.change.cartons,
       icon: Package,
       curRaw: r.data.current.cartons || 0,
@@ -259,7 +259,7 @@ export function InvoiceLinesSection({ p, linesState }) {
                   value: (m) => m.year_month,
                 },
                 { label: 'تعداد فاکتور', render: (m) => <span className="tabular-nums font-semibold">{fa(m.invoices)}</span>, value: (m) => m.invoices },
-                { label: 'تعداد کارتن', render: (m) => <span className={`tabular-nums font-bold ${isDark ? 'text-violet-400' : 'text-violet-700'}`}>{fa(Math.round(m.cartons || 0))}</span>, value: (m) => m.cartons || 0 },
+                { label: 'تعداد کالا', render: (m) => <span className={`tabular-nums font-bold ${isDark ? 'text-violet-400' : 'text-violet-700'}`}>{fa(Math.round(m.cartons || 0))}</span>, value: (m) => m.cartons || 0 },
                 { label: 'تعداد سطر', render: (m) => <span className="tabular-nums">{fa(m.lines)}</span>, value: (m) => m.lines },
                 {
                   label: 'میانگین سطر',
@@ -316,8 +316,8 @@ export function InvoicePage({ p }) {
             <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-3.5 w-full">
               <AppleKpiCard label="تعداد فاکتور فروش" value={fa(totalInvoices)} unit="فقره فاکتور صادرشده" icon={FileText} tone="blue" />
               <AppleKpiCard label="جمع فروش فاکتورها" value={rial(totalRial)} unit={`${billions(totalRial).toFixed(1)} میلیارد ریال`} icon={CircleDollarSign} tone="teal" />
-              <AppleKpiCard label="تعداد کارتن فروش" value={fa(Math.round(totalCartons))} unit="کارتن معادل فاکتورها" icon={Package} tone="violet" />
-              <AppleKpiCard label="میانگین کارتن هر فاکتور" value={fa2(avgCartonsPerInvoice)} unit="کارتن در هر سبد" icon={Package} tone="amber" />
+              <AppleKpiCard label="تعداد کالا فروش" value={fa(Math.round(totalCartons))} unit="قلم کالا معادل فاکتورها" icon={Package} tone="violet" />
+              <AppleKpiCard label="میانگین تعداد هر فاکتور" value={fa2(avgCartonsPerInvoice)} unit="قلم کالا در هر سبد" icon={Package} tone="amber" />
               <AppleKpiCard label="میانگین هر فاکتور" value={avgInvoice ? rial(avgInvoice) : '—'} unit="ریال به ازای هر خرید" icon={TrendingUp} tone="green" />
               <AppleKpiCard label="تعداد سطر فاکتور" value={lines ? fa(lines.total_lines) : '…'} unit="سطر بدون پروموشن و مرجوعی" icon={Layers} tone="amber" />
               <AppleKpiCard label="میانگین سطر هر فاکتور" value={lines ? fa2(lines.avg_lines_per_invoice) : '…'} unit="قلم کالا در هر سبد خرید" icon={Package} tone="teal" />
@@ -376,7 +376,7 @@ export function InvoicePage({ p }) {
                   value: (b) => b.invoices,
                 },
                 {
-                  label: 'تعداد کارتن',
+                  label: 'تعداد کالا',
                   render: (b) => <span className={`tabular-nums font-bold ${isDark ? 'text-violet-400' : 'text-violet-700'}`}>{fa(Math.round(b.cartons || 0))}</span>,
                   value: (b) => b.cartons || 0,
                 },

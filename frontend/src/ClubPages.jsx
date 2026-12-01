@@ -210,7 +210,7 @@ function PlanForm({ kind, core, onCreated }) {
               <select className={`w-full border rounded-lg px-2.5 py-1.5 text-xs ${
                 isDark ? 'bg-[#0F1412] border-white/10 text-slate-100' : 'bg-white border-black/[0.08] text-[#1D1D1F]'
               }`} value={r.metric} onChange={(e) => setRule(i, 'metric', e.target.value)}>
-                <option value="rial">ریال خالص فروش</option><option value="qty">تعداد کارتن خالص</option>
+                <option value="rial">ریال خالص فروش</option><option value="qty">تعداد کالای خالص</option>
                 <option value="lines">سطر فاکتور (غیرمرجوعی)</option><option value="customers">تعداد مشتری یکتا</option>
               </select>
             </div>

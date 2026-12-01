@@ -46,8 +46,8 @@ import { billions, fa, fa2, faDigits } from './format'
 const METRIC_OPTIONS = [
   { id: 'churn_rate', label: 'نرخ ریزش', en: 'Churn Rate', unit: '٪', isPercent: true, higherIsBad: true, icon: TrendingDown, color: '#F43F5E' },
   { id: 'returning_rate', label: 'نرخ بازگشت', en: 'Returning Rate', unit: '٪', isPercent: true, higherIsBad: false, icon: TrendingUp, color: '#10B981' },
-  { id: 'clv_qty', label: 'حجم خرید (CLV)', en: 'CLV Qty', unit: 'کارتن', isPercent: false, icon: Package, color: '#6366F1' },
-  { id: 'avg_order_size', label: 'میانگین هر فاکتور', en: 'Avg Order Size', unit: 'کارتن', isPercent: false, icon: ShoppingBag, color: '#8B5CF6' },
+  { id: 'clv_qty', label: 'حجم خرید (CLV)', en: 'CLV Qty', unit: 'قلم کالا', isPercent: false, icon: Package, color: '#6366F1' },
+  { id: 'avg_order_size', label: 'میانگین هر فاکتور', en: 'Avg Order Size', unit: 'قلم کالا', isPercent: false, icon: ShoppingBag, color: '#8B5CF6' },
   { id: 'avg_sku', label: 'تنوع کالای فاکتور', en: 'Avg SKU', unit: 'قلم', isPercent: false, icon: Layers, color: '#0EA5E9' },
   { id: 'avg_category', label: 'تنوع گروه کالا', en: 'Avg Category', unit: 'گروه', isPercent: false, icon: Activity, color: '#14B8A6' },
 ]
@@ -348,7 +348,7 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
           <span>کل پایگاه داده: <b className={isDark ? 'text-slate-100' : 'text-slate-900'}>{fa(metrics.db_total_customers || metrics.total_customers || 0)}</b> مشتری ({fa(metrics.db_active_customers || 0)} فعال)</span>
           <span>خریداران دوره: <b className={isDark ? 'text-slate-100' : 'text-slate-900'}>{fa(metrics.total_customers || 0)}</b> مشتری</span>
           <span>کل فاکتورها: <b className={isDark ? 'text-slate-100' : 'text-slate-900'}>{fa(metrics.total_invoices || 0)}</b> فقره</span>
-          <span>حجم کل: <b className={isDark ? 'text-slate-100' : 'text-slate-900'}>{fa(Math.round(metrics.total_qty || 0))}</b> کارتن</span>
+          <span>حجم کل: <b className={isDark ? 'text-slate-100' : 'text-slate-900'}>{fa(Math.round(metrics.total_qty || 0))}</b> قلم کالا</span>
           <span>فروش ناخالص: <b className={isDark ? 'text-emerald-400' : 'text-emerald-700'}>{billions(metrics.total_rial || 0)}</b> م.ر</span>
         </div>
       </div>
@@ -614,10 +614,10 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
               </div>
               <div className="text-2xl sm:text-3xl font-black text-indigo-400 tabular-nums tracking-tight">
                 {fa2(metrics.clv_qty || 0)}
-                <span className="text-xs font-bold text-slate-400 mr-1.5">کارتن</span>
+                <span className="text-xs font-bold text-slate-400 mr-1.5">قلم کالا</span>
               </div>
               <p className={`text-xs mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                میانگین کارتن خریداری‌شده به ازای هر مشتری
+                میانگین تعداد خریداری‌شده به ازای هر مشتری
               </p>
             </div>
             <div className={`mt-4 pt-3 border-t flex items-center justify-between text-xs ${
@@ -639,10 +639,10 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
               </div>
               <div className="text-2xl sm:text-3xl font-black text-purple-400 tabular-nums tracking-tight">
                 {fa2(metrics.avg_order_size || 0)}
-                <span className="text-xs font-bold text-slate-400 mr-1.5">کارتن / فاکتور</span>
+                <span className="text-xs font-bold text-slate-400 mr-1.5">قلم کالا / فاکتور</span>
               </div>
               <p className={`text-xs mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                میانگین کارتن تحویلی در هر سفارش‌گذاری
+                میانگین تعداد تحویلی در هر سفارش‌گذاری
               </p>
             </div>
             <div className={`mt-4 pt-3 border-t flex items-center justify-between text-xs ${

@@ -129,17 +129,17 @@ export default function SalesOverview({
     {
       icon: Boxes,
       tone: 'violet',
-      label: 'فروش کل کارتنی',
+      label: 'فروش کل تعدادی',
       value: o ? fa(Math.round(o.sum_qty)) : '—',
-      unit: 'کارتن · شامل فروش و پروموشن',
+      unit: 'قلم کالا · شامل فروش و پروموشن',
       onClick: onNavigate ? () => onNavigate('quantity') : undefined,
     },
     {
       icon: PackageSearch,
       tone: 'violet',
-      label: 'فروش خالص کارتنی',
+      label: 'فروش خالص تعدادی',
       value: o ? fa(Math.round(o.sum_qty_net)) : '—',
-      unit: 'کارتن · منهای مرجوعی و پروموشن',
+      unit: 'قلم کالا · منهای مرجوعی و پروموشن',
       onClick: onNavigate ? () => onNavigate('quantity') : undefined,
     },
     {
@@ -214,32 +214,32 @@ export default function SalesOverview({
     {
       icon: Boxes,
       tone: 'violet',
-      label: 'میانگین کارتن هر فاکتور',
+      label: 'میانگین قلم کالا هر فاکتور',
       value: avgCartonsPerInvoice != null ? fa2(avgCartonsPerInvoice) : '—',
-      unit: 'کارتن در هر فاکتور',
+      unit: 'قلم کالا در هر فاکتور',
       onClick: onNavigate ? () => onNavigate('quantity') : undefined,
     },
     {
       icon: Users,
       tone: 'indigo',
-      label: 'میانگین کارتن هر مشتری',
+      label: 'میانگین قلم کالا هر مشتری',
       value: avgCartonsPerCustomer != null ? fa2(avgCartonsPerCustomer) : '—',
-      unit: 'کارتن به ازای هر مشتری یکتا',
+      unit: 'قلم کالا به ازای هر مشتری یکتا',
       onClick: onNavigate ? () => onNavigate('quantity') : undefined,
     },
     {
       icon: Scale,
       tone: 'emerald',
-      label: 'میانگین ارزش هر کارتن',
+      label: 'میانگین ارزش هر قلم کالا',
       value: avgRialPerCarton != null ? fa(avgRialPerCarton) : '—',
-      unit: 'ریال · میانگین هر کارتن خالص',
+      unit: 'ریال · میانگین هر قلم کالای خالص',
     },
     {
       icon: Gift,
       tone: 'amber',
-      label: 'کارتن پروموشن / اشانتیون',
+      label: 'قلم کالای پروموشن / اشانتیون',
       value: promoCartons != null ? fa(Math.round(promoCartons)) : '—',
-      unit: 'کارتن · اقلام پروموشن دوره',
+      unit: 'قلم کالا · اقلام پروموشن دوره',
     },
   ]
 
@@ -277,15 +277,15 @@ export default function SalesOverview({
         <ForecastCard pace={pace} />
       </div>
 
-      <section aria-label="آمار فروش کارتنی" className="my-5">
+      <section aria-label="آمار فروش تعدادی" className="my-5">
         <div className="flex items-center justify-between gap-2 mb-3 px-1">
           <div className="flex items-center gap-2">
             <Boxes size={18} className={isDark ? 'text-violet-400' : 'text-violet-600'} />
-            <h2 className={`text-base font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>آمار فروش کارتنی</h2>
+            <h2 className={`text-base font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>آمار فروش تعدادی</h2>
             <span className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${
               isDark ? 'text-violet-300 bg-violet-500/10 border-violet-500/20' : 'text-violet-700 bg-violet-50 border-violet-200'
             }`}>
-              ضریب رسمی کارتن
+              تعداد کالا بر مبنای قلم
             </span>
           </div>
           {onNavigate && (
@@ -371,7 +371,7 @@ export default function SalesOverview({
               { label: 'ماه', render: (r) => monthName(r.year_month), value: (r) => r.year_month },
               { label: 'فروش ناخالص', render: (r) => fa(r.sum_rial_vat), value: (r) => r.sum_rial_vat },
               { label: 'ریال خالص', render: (r) => fa(r.net_rial), value: (r) => r.net_rial },
-              { label: 'کارتن خالص', render: (r) => fa(Math.round(r.sum_qty_net ?? r.sum_qty ?? 0)), value: (r) => r.sum_qty_net ?? r.sum_qty ?? 0 },
+              { label: 'قلم کالا خالص', render: (r) => fa(Math.round(r.sum_qty_net ?? r.sum_qty ?? 0)), value: (r) => r.sum_qty_net ?? r.sum_qty ?? 0 },
               { label: 'فاکتور', render: (r) => fa(r.invoice_count), value: (r) => r.invoice_count },
               { label: 'پروموشن', render: (r) => pct(r.promo_percent), value: (r) => r.promo_percent * 100, unit: '٪' },
             ]}

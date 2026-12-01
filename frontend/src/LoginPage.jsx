@@ -29,13 +29,13 @@ const MODULES = [
     id: 'analytics',
     title: 'هوش تجاری و نبض فروش',
     subtitle: 'پایش لحظه‌ای فروش مویرگی و زنجیره‌ای',
-    desc: 'تحلیل ریال خالص و ناخالص، محاسبه دقیق کارتن با ضریب واحد، تحلیل پارتو ۲۰/۸۰ و روندهای روزانه و ماهانه شعب.',
+    desc: 'تحلیل ریال خالص و ناخالص، محاسبه دقیق تعداد کالا به تفکیک قلم، تحلیل پارتو ۲۰/۸۰ و روندهای روزانه و ماهانه شعب.',
     badge: 'هسته تحلیلی OLAP',
     accent: '#10B981',
     accentSoft: 'rgba(16, 185, 129, 0.14)',
     accentBorder: 'rgba(16, 185, 129, 0.32)',
     icon: Activity,
-    highlights: ['تطابق ۱۰۰٪ ضریب کارتن', 'تفکیک کوپا گستر و زنجیره‌ای', 'پایش مرجوعی و خالص'],
+    highlights: ['تطابق ۱۰۰٪ تعداد کالا', 'تفکیک کوپا گستر و زنجیره‌ای', 'پایش مرجوعی و خالص'],
     visualBars: [42, 68, 55, 84, 73, 95, 88],
   },
   {
@@ -747,7 +747,7 @@ export default function LoginPage({ onSuccess }) {
               </div>
               <div className="flex items-center gap-2 text-slate-300">
                 <Layers size={15} className="text-violet-400 shrink-0" />
-                <span className="truncate font-semibold">ضریب دقیق کارتن</span>
+                <span className="truncate font-semibold">محاسبه دقیق تعداد کالا</span>
               </div>
               <div className="flex items-center gap-2 text-emerald-300 font-semibold justify-end">
                 <TrendingUp size={15} className="shrink-0" />

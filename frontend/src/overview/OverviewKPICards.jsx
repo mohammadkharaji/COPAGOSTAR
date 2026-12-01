@@ -400,7 +400,7 @@ export function CartonHeroCard({ rows = [], period, o, growth, growthLabel }) {
             : 'bg-violet-50 border-violet-200 text-violet-800'
         }`}>
           <Boxes size={14} />
-          فروش خالص کارتنی (بدون پروموشن و پس از کسر مرجوعی) · {period}
+          تعداد قلم کالا (بدون پروموشن و پس از کسر مرجوعی) · {period}
         </span>
         {growth != null && (
           <span className={`px-2.5 py-1 rounded-full text-xs font-bold tabular-nums border ${
@@ -415,14 +415,14 @@ export function CartonHeroCard({ rows = [], period, o, growth, growthLabel }) {
 
       <div className="relative z-10 my-4 sm:my-6">
         <div
-          title={netCartons != null ? `${fa2(netCartons)} کارتن خالص` : undefined}
+          title={netCartons != null ? `${fa2(netCartons)} قلم کالا خالص` : undefined}
           className={`text-2xl sm:text-4xl lg:text-5xl font-black tracking-tight tabular-nums whitespace-nowrap overflow-hidden font-sans py-0.5 ${
             isDark ? 'text-slate-100' : 'text-slate-900'
           }`}
         >
           {netCartons != null ? fa(Math.round(netCartons)) : '—'} <span className={`text-xs sm:text-base font-bold mr-1 sm:mr-2 ${
             isDark ? 'text-violet-400' : 'text-violet-600'
-          }`}>کارتن</span>
+          }`}>قلم کالا</span>
         </div>
       </div>
 
@@ -432,9 +432,9 @@ export function CartonHeroCard({ rows = [], period, o, growth, growthLabel }) {
             ? 'bg-white/[0.04] backdrop-blur-xl border-white/[0.06] hover:bg-white/[0.07]'
             : 'bg-slate-50/90 border-slate-200/90 hover:bg-slate-100 shadow-xs'
         }`}>
-          <span className={`text-[10px] sm:text-xs font-medium block truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>فروش ناخالص کارتنی</span>
+          <span className={`text-[10px] sm:text-xs font-medium block truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>فروش ناخالص تعدادی</span>
           <div className={`text-xs sm:text-sm font-bold tabular-nums font-sans mt-0.5 truncate ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
-            {grossCartons != null ? `${fa(Math.round(grossCartons))} کارتن` : '—'}
+            {grossCartons != null ? `${fa(Math.round(grossCartons))} قلم کالا` : '—'}
           </div>
         </div>
 
@@ -443,9 +443,9 @@ export function CartonHeroCard({ rows = [], period, o, growth, growthLabel }) {
             ? 'bg-white/[0.04] backdrop-blur-xl border-white/[0.06] hover:bg-white/[0.07]'
             : 'bg-slate-50/90 border-slate-200/90 hover:bg-slate-100 shadow-xs'
         }`}>
-          <span className={`text-[10px] sm:text-xs font-medium block truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>مرجوعی کارتنی</span>
+          <span className={`text-[10px] sm:text-xs font-medium block truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>مرجوعی تعدادی</span>
           <div className={`text-xs sm:text-sm font-bold tabular-nums font-sans mt-0.5 truncate ${isDark ? 'text-rose-400' : 'text-rose-700'}`}>
-            {returnCartons != null ? `${fa(Math.round(returnCartons))} کارتن` : '—'}
+            {returnCartons != null ? `${fa(Math.round(returnCartons))} قلم کالا` : '—'}
           </div>
         </div>
 
@@ -454,7 +454,7 @@ export function CartonHeroCard({ rows = [], period, o, growth, growthLabel }) {
             ? 'bg-white/[0.04] backdrop-blur-xl border-white/[0.06] hover:bg-white/[0.07]'
             : 'bg-slate-50/90 border-slate-200/90 hover:bg-slate-100 shadow-xs'
         }`}>
-          <span className={`text-[10px] sm:text-xs font-medium block truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>نرخ مرجوعی کارتنی</span>
+          <span className={`text-[10px] sm:text-xs font-medium block truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>نرخ مرجوعی تعدادی</span>
           <div className={`text-xs sm:text-sm font-bold tabular-nums font-sans mt-0.5 truncate ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
             {returnRate != null ? pct(returnRate) : '—'}
           </div>
@@ -473,7 +473,7 @@ export function CartonForecastCard({ pace }) {
       <div className={`lg:col-span-4 flex flex-col items-center justify-center rounded-[24px] sm:rounded-[28px] p-6 min-h-[260px] border ${
         isDark ? 'bg-[#0F1412] border-white/[0.06] text-slate-400' : 'bg-white border-slate-200/90 text-slate-500'
       }`}>
-        <p className="text-sm">{pace.loading ? 'در حال بارگذاری…' : 'داده‌ای برای برآورد کارتنی وجود ندارد.'}</p>
+        <p className="text-sm">{pace.loading ? 'در حال بارگذاری…' : 'داده‌ای برای برآورد تعدادی وجود ندارد.'}</p>
       </div>
     )
   }
@@ -493,7 +493,7 @@ export function CartonForecastCard({ pace }) {
         : 'bg-white border-slate-200/90 shadow-[0_4px_24px_rgba(15,23,42,0.05)] text-slate-900'
     }`}>
       <div>
-        <h2 className={`text-base font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>پیش‌بینی کارتنی پایان {monthLabel(d.year_month)}</h2>
+        <h2 className={`text-base font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>پیش‌بینی تعدادی پایان {monthLabel(d.year_month)}</h2>
       </div>
 
       <div className="flex items-center gap-4 sm:gap-5 my-4">
@@ -523,7 +523,7 @@ export function CartonForecastCard({ pace }) {
         </div>
 
         <div className="space-y-1.5 flex-1 min-w-0">
-          <p className={`text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>کارتن خالص برآوردی پایان ماه</p>
+          <p className={`text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>قلم کالا خالص برآوردی پایان ماه</p>
           <div className="flex items-baseline gap-1.5 mt-0.5">
             <span className={`text-base sm:text-lg xl:text-xl font-extrabold tabular-nums whitespace-nowrap font-sans ${
               isDark ? 'text-violet-400' : 'text-violet-700'
@@ -531,21 +531,21 @@ export function CartonForecastCard({ pace }) {
               {projected != null ? fa(Math.round(projected)) : '—'}
             </span>
             <span className={`text-[11px] sm:text-xs font-semibold whitespace-nowrap ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-              کارتن
+              قلم کالا
             </span>
           </div>
 
           <div className={`pt-2 mt-2 space-y-1.5 border-t text-xs ${isDark ? 'border-white/[0.08]' : 'border-slate-100'}`}>
             <div className="flex justify-between items-center">
-              <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>کارتن خالص واقعی:</span>
+              <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>قلم کالا خالص واقعی:</span>
               <span className={`tabular-nums font-bold whitespace-nowrap text-xs sm:text-sm font-sans ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
-                {fa(Math.round(actualCartons))} <span className="text-[10px] font-normal text-slate-400">کارتن</span>
+                {fa(Math.round(actualCartons))} <span className="text-[10px] font-normal text-slate-400">قلم کالا</span>
               </span>
             </div>
             <div className="flex justify-between items-center">
               <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>نرخ روزانه:</span>
               <strong className={`tabular-nums whitespace-nowrap font-sans ${isDark ? 'text-violet-400' : 'text-violet-700 font-bold'}`}>
-                {dailyRate != null ? `${fa(Math.round(dailyRate))} کارتن` : '—'}
+                {dailyRate != null ? `${fa(Math.round(dailyRate))} قلم کالا` : '—'}
               </strong>
             </div>
           </div>
@@ -553,7 +553,7 @@ export function CartonForecastCard({ pace }) {
       </div>
 
       <p className={`text-[10px] leading-relaxed ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-        بر مبنای میانگین کارتن خالص هر روز کاری تا آخرین روز دارای داده.
+        بر مبنای میانگین قلم کالای خالص هر روز کاری تا آخرین روز دارای داده.
       </p>
     </div>
   )

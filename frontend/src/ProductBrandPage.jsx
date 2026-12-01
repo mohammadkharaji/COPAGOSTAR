@@ -168,7 +168,7 @@ export function ProductBrandPage({ p, openProfile }) {
     { label: 'تعداد فاکتور', render: (r) => fa(r.invoice_count), value: (r) => r.invoice_count },
     { label: 'مشتری فعال', render: (r) => fa(r.active_customers), value: (r) => r.active_customers },
     {
-      label: 'فروش کارتنی',
+      label: 'فروش تعدادی',
       render: (r) => fa(Math.round(r.sum_qty || 0)),
       value: (r) => r.sum_qty || 0,
     },
@@ -340,10 +340,10 @@ export function ProductBrandPage({ p, openProfile }) {
 
       {/* ── 2. Top 5-Card Unified Executive KPI Strip (Single Row) ── */}
       <div className="grid grid-cols-5 gap-2 sm:gap-2.5 w-full">
-        {/* KPI 1: خرید کارتنی */}
+        {/* KPI 1: خرید تعدادی */}
         <div className={`rounded-xl sm:rounded-2xl p-2.5 sm:p-3 flex flex-col justify-between transition-all border ${cardCls}`}>
           <div className="flex items-center justify-between text-[11px] font-semibold">
-            <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>خرید کارتنی / تعداد</span>
+            <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>خرید تعدادی / حجم</span>
             <span className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${
               isDark ? 'bg-emerald-500/15 text-emerald-400' : 'bg-emerald-50 text-emerald-700'
             }`}>
@@ -354,10 +354,10 @@ export function ProductBrandPage({ p, openProfile }) {
             <div className={`text-base sm:text-lg font-black tabular-nums font-sans tracking-tight truncate ${
               isDark ? 'text-slate-100' : 'text-slate-900'
             }`}>
-              {fa(Math.round(kpis.total_cartons || 0))} <span className={`text-[10px] font-bold ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>کارتن</span>
+              {fa(Math.round(kpis.total_cartons || 0))} <span className={`text-[10px] font-bold ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>قلم کالا</span>
             </div>
             <div className={`text-[11px] font-sans font-medium truncate ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
-              فروش خالص کارتنی
+              فروش خالص تعدادی
             </div>
           </div>
           <div className="flex items-center gap-1 text-[10px] text-emerald-400 font-medium pt-1.5 border-t border-white/[0.06] truncate">
@@ -557,7 +557,7 @@ export function ProductBrandPage({ p, openProfile }) {
                   الگوی ماهانه خرید کالا
                 </h3>
                 <p className={`text-[11px] mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                  روند ماهانه مشتریان خریدار و حجم کارتنی
+                  روند ماهانه مشتریان خریدار و حجم فروش
                 </p>
               </div>
             </div>
@@ -591,13 +591,13 @@ export function ProductBrandPage({ p, openProfile }) {
                     width={40}
                   />
                   <Tooltip
-                    content={<ChartTooltip isDark={isDark} formatter={(val, name) => name === 'unique_customers' ? `${fa(val)} مشتری` : `${fa(Math.round(val))} کارتن`} />}
+                    content={<ChartTooltip isDark={isDark} formatter={(val, name) => name === 'unique_customers' ? `${fa(val)} مشتری` : `${fa(Math.round(val))} قلم کالا`} />}
                   />
                   <Legend
                     verticalAlign="top"
                     align="right"
                     wrapperStyle={{ fontSize: 10, paddingBottom: 6, fontFamily: 'Vazirmatn' }}
-                    formatter={(val) => (val === 'unique_customers' ? 'مشتریان خریدار' : 'فروش کارتنی')}
+                    formatter={(val) => (val === 'unique_customers' ? 'مشتریان خریدار' : 'فروش تعدادی')}
                   />
                   <Bar yAxisId="right" dataKey="unique_customers" name="unique_customers" fill="#0EA5E9" radius={[4, 4, 0, 0]} maxBarSize={18} />
                   <Bar yAxisId="left" dataKey="carton_qty" name="carton_qty" fill="#10B981" radius={[4, 4, 0, 0]} maxBarSize={18} />
@@ -748,7 +748,7 @@ export function ProductBrandPage({ p, openProfile }) {
                 {sel ? `جدول تفصیلی زیرشاخه‌های «${sel.key}»` : `جدول تفصیلی تحلیل ${headLabel}`}
               </h3>
               <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                شامل فروش کارتنی، دوره تناوب خرید (فاصله خرید مجدد)، درصد تخفیف و مرجوعی
+                شامل فروش تعدادی، دوره تناوب خرید (فاصله خرید مجدد)، درصد تخفیف و مرجوعی
               </p>
             </div>
           </div>

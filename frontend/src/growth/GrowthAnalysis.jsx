@@ -125,17 +125,17 @@ function GrowthChartTooltip({ active, payload, label, isDark, chartMetric = 'sal
         }`}>
           <span className={`flex items-center gap-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
             <span className="w-2 h-2 rounded-full bg-violet-400 shrink-0" />
-            <span>کارتن این دوره:</span>
+            <span>تعداد کالای این دوره:</span>
           </span>
           <b className={`font-sans font-bold tabular-nums ${isDark ? 'text-violet-400' : 'text-violet-700'}`}>
-            {fa(curCartons)} <span className="text-[10px] font-normal text-slate-400">کارتن</span>
+            {fa(curCartons)} <span className="text-[10px] font-normal text-slate-400">قلم کالا</span>
           </b>
         </div>
         {prevCartons > 0 && (
           <div className="flex items-center justify-between gap-3">
-            <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>کارتن دوره قبل:</span>
+            <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>تعداد کالای دوره قبل:</span>
             <span className={`font-sans font-semibold tabular-nums ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
-              {fa(prevCartons)} کارتن
+              {fa(prevCartons)} قلم کالا
               {growthCartons != null && (
                 <span className={`mr-1.5 font-bold ${growthCartons >= 0 ? 'text-violet-400' : 'text-rose-400'}`}>
                   ({growthCartons >= 0 ? '+' : ''}{pct(growthCartons / 100, 1)})
@@ -414,7 +414,7 @@ export default function GrowthPage({ p, branch = '', branches = [], onBranchChan
                         : 'bg-white border-slate-200/90 text-slate-900 shadow-sm'
                     }`}>
                       <div className="flex items-center justify-between text-xs font-semibold">
-                        <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>تعداد کارتن دوره جاری</span>
+                        <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>تعداد قلم کالای دوره جاری</span>
                         <span className={`w-8 h-8 rounded-xl flex items-center justify-center ${
                           isDark ? 'bg-violet-500/15 text-violet-400' : 'bg-violet-50 text-violet-700'
                         }`}>
@@ -425,19 +425,19 @@ export default function GrowthPage({ p, branch = '', branches = [], onBranchChan
                         <div className={`text-xl sm:text-2xl font-black tabular-nums font-sans tracking-tight ${
                           isDark ? 'text-violet-300' : 'text-violet-700'
                         }`}>
-                          {fa(Math.round(last.sum_qty || 0))} <span className="text-xs font-bold text-slate-400">کارتن</span>
+                          {fa(Math.round(last.sum_qty || 0))} <span className="text-xs font-bold text-slate-400">قلم کالا</span>
                         </div>
                         <div className={`text-[11px] font-bold tabular-nums font-sans mt-0.5 truncate ${
                           (latestCartonGrowth ?? 0) >= 0 ? 'text-emerald-400' : 'text-rose-400'
                         }`}>
                           {latestCartonGrowth != null
-                            ? `${latestCartonGrowth >= 0 ? '+' : ''}${pct(latestCartonGrowth, 1)} (${latestCartonDelta >= 0 ? '+' : ''}${fa(Math.round(latestCartonDelta || 0))} کارتن)`
+                            ? `${latestCartonGrowth >= 0 ? '+' : ''}${pct(latestCartonGrowth, 1)} (${latestCartonDelta >= 0 ? '+' : ''}${fa(Math.round(latestCartonDelta || 0))} قلم کالا)`
                             : 'بدون دوره مبنا'}
                         </div>
                       </div>
                       <div className="flex items-center gap-1.5 text-[11px] text-violet-400 font-semibold pt-2 border-t border-white/[0.06]">
                         <Package size={13} />
-                        <span>مبنا: {last.compare ? `${fa(Math.round(last.compare.sum_qty || 0))} کارتن` : '—'}</span>
+                        <span>مبنا: {last.compare ? `${fa(Math.round(last.compare.sum_qty || 0))} قلم کالا` : '—'}</span>
                       </div>
                     </div>
                   </div>
@@ -459,13 +459,13 @@ export default function GrowthPage({ p, branch = '', branches = [], onBranchChan
                         }`} />
                         <h2 className={`text-base sm:text-lg font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
                           {chartMetric === 'cartons'
-                            ? `نمودار مقایسه تعداد کارتن دوره‌ها (${GROWTH_PERIODS.find((x) => x.id === kind)?.label})`
+                            ? `نمودار مقایسه تعداد کالا دوره‌ها (${GROWTH_PERIODS.find((x) => x.id === kind)?.label})`
                             : `نمودار مقایسه فروش دوره‌ها (${GROWTH_PERIODS.find((x) => x.id === kind)?.label})`}
                         </h2>
                       </div>
                       <p className={`text-xs mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                         {chartMetric === 'cartons'
-                          ? 'مقایسه تعداد کارتن هر دوره در برابر دورهٔ متناظر قبل'
+                          ? 'مقایسه تعداد کالای هر دوره در برابر دورهٔ متناظر قبل'
                           : 'مقایسه فروش عادی هر دوره در برابر دورهٔ متناظر قبل · ارقام به میلیارد ریال'}
                       </p>
                     </div>
@@ -494,7 +494,7 @@ export default function GrowthPage({ p, branch = '', branches = [], onBranchChan
                               : isDark ? 'text-slate-400 hover:text-slate-200' : 'text-slate-600 hover:text-slate-900'
                           }`}
                         >
-                          تعداد کارتن
+                          تعداد قلم کالا
                         </button>
                       </div>
 
@@ -604,8 +604,8 @@ export default function GrowthPage({ p, branch = '', branches = [], onBranchChan
                           <th className="py-3 px-3 font-bold">وضعیت</th>
                           <th className="py-3 px-3 font-bold">فروش عادی (ریال)</th>
                           <th className="py-3 px-3 font-bold">ریال خالص</th>
-                          <th className="py-3 px-3 font-bold">تعداد کارتن</th>
-                          <th className="py-3 px-3 font-bold">رشد کارتن</th>
+                          <th className="py-3 px-3 font-bold">تعداد قلم کالا</th>
+                          <th className="py-3 px-3 font-bold">رشد تعداد کالا</th>
                           <th className="py-3 px-3 font-bold">تعداد فاکتور</th>
                           <th className="py-3 px-3 font-bold">مشتری فعال</th>
                           <th className="py-3 px-3 font-bold">دوره مبنا</th>

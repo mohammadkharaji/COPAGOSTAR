@@ -598,7 +598,7 @@ export default function KnowledgeBasePage({ isAdmin = false }) {
                     type="text"
                     value={form.tagsText}
                     onChange={(e) => setForm((f) => ({ ...f, tagsText: e.target.value }))}
-                    placeholder="مثال: تارگت، فرمول، کارتن"
+                    placeholder="مثال: تارگت، فرمول، تعداد کالا"
                     className={`w-full px-3 py-2 rounded-xl text-xs border outline-none ${
                       isDark ? 'bg-black/35 border-white/10 text-white' : 'bg-slate-50 border-slate-200 text-slate-900'
                     }`}

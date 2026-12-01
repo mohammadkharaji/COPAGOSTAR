@@ -140,7 +140,7 @@ export default function MeetingReportPage({ p, core, month, dims, openCustomer, 
       footer: () => 'جمع کل',
     },
     { key: 'net_rial', label: 'فروش خالص (ریال)', align: 'left', render: (r) => billions1(r.net_rial), footer: (rows) => billions1(rows.reduce((s, x) => s + (x.net_rial || 0), 0)) },
-    { key: 'sum_qty_net', label: 'کارتن خالص', align: 'left', render: (r) => fa(Math.round(r.sum_qty_net || 0)), footer: (rows) => fa(Math.round(rows.reduce((s, x) => s + (x.sum_qty_net || 0), 0))) },
+    { key: 'sum_qty_net', label: 'تعداد کالای خالص', align: 'left', render: (r) => fa(Math.round(r.sum_qty_net || 0)), footer: (rows) => fa(Math.round(rows.reduce((s, x) => s + (x.sum_qty_net || 0), 0))) },
     { key: 'share', label: 'سهم از برش', align: 'left', render: (r) => pct(r.share) },
     { key: 'invoice_count', label: 'تعداد فاکتور', align: 'left', render: (r) => fa(r.invoice_count || 0), footer: (rows) => fa(rows.reduce((s, x) => s + (x.invoice_count || 0), 0)) },
     { key: 'return_percent', label: 'نرخ مرجوعی', align: 'left', render: (r) => pct(r.return_percent) },
@@ -286,7 +286,7 @@ export default function MeetingReportPage({ p, core, month, dims, openCustomer, 
                   tone="teal"
                 />
                 <AppleKpiCard
-                  label="حجم فروش خالص (کارتن)"
+                  label="حجم فروش خالص (قلم کالا)"
                   value={fa(Math.round(cur.sum_qty_net || 0))}
                   unit={<span className="inline-flex items-center gap-1.5"><span>فروش: {fa(Math.round(cur.sales_qty || 0))} · مرجوعی: {fa(Math.round(cur.return_qty || 0))}</span><DeltaPill value={delta.sum_qty_net} /></span>}
                   icon={Package}

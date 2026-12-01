@@ -734,7 +734,7 @@ export default function MonthlyTrendPage({ p, branch = '', branches = [], onBran
                 </span>
                 <span className="flex items-center gap-1.5 text-violet-400">
                   <span className="w-2.5 h-2.5 rounded-full bg-violet-500" />
-                  <span>تعداد کالا (کارتن)</span>
+                  <span>تعداد کالا</span>
                 </span>
               </div>
             </div>

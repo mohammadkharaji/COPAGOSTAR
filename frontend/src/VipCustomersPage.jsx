@@ -160,7 +160,7 @@ export default function VipCustomersPage({ core = 'kg', isAdmin = false, openCus
             </span>
             <div>
               <h2 className={`text-xs sm:text-sm font-extrabold ${textMain}`}>فیلترها و کنترل نمای VIP</h2>
-              <p className={`text-[11px] ${textSub}`}>پایش پوشش، فروش خالص، کارتن و مرجوعی مشتریان ویژه</p>
+              <p className={`text-[11px] ${textSub}`}>پایش پوشش، فروش خالص، تعداد کالا و مرجوعی مشتریان ویژه</p>
             </div>
           </div>
 
@@ -342,7 +342,7 @@ export default function VipCustomersPage({ core = 'kg', isAdmin = false, openCus
             <TrendingUp className="w-4 h-4 text-emerald-500" />
           </div>
           <div className="text-xl font-black text-emerald-500 tabular-nums">{billions1(k.gross_rial ?? 0)}</div>
-          <div className={`text-[11px] tabular-nums ${textSub}`}>{fa(Math.round(k.gross_qty ?? 0))} کارتن</div>
+          <div className={`text-[11px] tabular-nums ${textSub}`}>{fa(Math.round(k.gross_qty ?? 0))} قلم کالا</div>
         </div>
 
         <div className={`${cardCls} relative overflow-hidden p-4 space-y-1.5`}>
@@ -353,7 +353,7 @@ export default function VipCustomersPage({ core = 'kg', isAdmin = false, openCus
           </div>
           <div className="text-xl font-black text-rose-500 tabular-nums">{billions1(k.return_rial ?? 0)}</div>
           <div className="text-[11px] text-rose-400 tabular-nums">
-            {fa1(k.return_pct ?? 0)}٪ ناخالص · {fa(Math.round(k.return_qty ?? 0))} کارتن
+            {fa1(k.return_pct ?? 0)}٪ ناخالص · {fa(Math.round(k.return_qty ?? 0))} قلم کالا
           </div>
         </div>
 
@@ -364,7 +364,7 @@ export default function VipCustomersPage({ core = 'kg', isAdmin = false, openCus
             <Package className="w-4 h-4 text-violet-500" />
           </div>
           <div className={`text-xl font-black tabular-nums ${isDark ? 'text-emerald-300' : 'text-emerald-700'}`}>{billions1(k.net_rial ?? 0)}</div>
-          <div className="text-[11px] text-violet-500 font-semibold tabular-nums">{fa(Math.round(k.net_qty ?? 0))} کارتن خالص</div>
+          <div className="text-[11px] text-violet-500 font-semibold tabular-nums">{fa(Math.round(k.net_qty ?? 0))} قلم کالا خالص</div>
         </div>
       </div>
 
@@ -389,7 +389,7 @@ export default function VipCustomersPage({ core = 'kg', isAdmin = false, openCus
                 </div>
                 <div className={`flex justify-between text-[11px] ${textSub}`}>
                   <span>خرید کرده: {fa(t.buying_vips)} از {fa(t.total_vips)}</span>
-                  <span className="text-violet-500 font-semibold tabular-nums">{fa(Math.round(t.net_qty))} کارتن</span>
+                  <span className="text-violet-500 font-semibold tabular-nums">{fa(Math.round(t.net_qty))} قلم کالا</span>
                 </div>
                 <div className={`flex justify-between text-xs pt-1.5 border-t ${isDark ? 'border-white/[0.06]' : 'border-slate-200/80'}`}>
                   <span className="text-emerald-500 font-bold tabular-nums">خالص: {billions1(t.net_rial)}</span>
@@ -411,7 +411,7 @@ export default function VipCustomersPage({ core = 'kg', isAdmin = false, openCus
                 </div>
                 <div className={`flex justify-between text-[11px] ${textSub}`}>
                   <span>خرید کرده: {fa(t.buying_vips)} از {fa(t.total_vips)}</span>
-                  <span className="text-violet-500 font-semibold tabular-nums">{fa(Math.round(t.net_qty))} کارتن</span>
+                  <span className="text-violet-500 font-semibold tabular-nums">{fa(Math.round(t.net_qty))} قلم کالا</span>
                 </div>
                 <div className={`flex justify-between text-xs pt-1.5 border-t ${isDark ? 'border-white/[0.06]' : 'border-slate-200/80'}`}>
                   <span className="text-emerald-500 font-bold tabular-nums">خالص: {billions1(t.net_rial)}</span>
@@ -467,7 +467,7 @@ export default function VipCustomersPage({ core = 'kg', isAdmin = false, openCus
                     <th className="py-2.5 px-3">فروش ناخالص</th>
                     <th className="py-2.5 px-3">مرجوعی</th>
                     <th className="py-2.5 px-3">فروش خالص</th>
-                    <th className="py-2.5 px-3">کارتن خالص</th>
+                    <th className="py-2.5 px-3">قلم کالای خالص</th>
                   </tr>
                 </thead>
                 <tbody className={`divide-y ${borderRow}`}>
@@ -502,7 +502,7 @@ export default function VipCustomersPage({ core = 'kg', isAdmin = false, openCus
                                       <span className="text-sky-500 font-semibold">{fa1(pg.coverage_pct)}٪</span>
                                     </div>
                                     <div className={`text-[11px] ${textSub}`}>
-                                      خرید کرده: {fa(pg.buying_vips)} · {fa(Math.round(pg.net_qty))} کارتن
+                                      خرید کرده: {fa(pg.buying_vips)} · {fa(Math.round(pg.net_qty))} قلم کالا
                                     </div>
                                     <div className="flex justify-between text-[11px]">
                                       <span className="text-emerald-500 font-semibold">{billions1(pg.net_rial)}</span>
@@ -535,7 +535,7 @@ export default function VipCustomersPage({ core = 'kg', isAdmin = false, openCus
                     <th className="py-2 px-3">فروش ناخالص</th>
                     <th className="py-2 px-3">مرجوعی</th>
                     <th className="py-2 px-3">فروش خالص</th>
-                    <th className="py-2 px-3">کارتن خالص</th>
+                    <th className="py-2 px-3">قلم کالای خالص</th>
                   </tr>
                 </thead>
                 <tbody className={`divide-y ${borderRow}`}>
@@ -584,7 +584,7 @@ export default function VipCustomersPage({ core = 'kg', isAdmin = false, openCus
 
             <select className={selectCls} value={sort} onChange={(e) => { setSort(e.target.value); setPage(0) }}>
               <option value="net_rial">مرتب‌سازی: فروش خالص</option>
-              <option value="net_qty">مرتب‌سازی: کارتن خالص</option>
+              <option value="net_qty">مرتب‌سازی: تعداد کالای خالص</option>
               <option value="return_rial">مرتب‌سازی: بیشترین مرجوعی</option>
               <option value="last_purchase">مرتب‌سازی: آخرین خرید</option>
               <option value="active_groups">مرتب‌سازی: تنوع گروه کالا</option>
@@ -604,7 +604,7 @@ export default function VipCustomersPage({ core = 'kg', isAdmin = false, openCus
                   <th className="py-2.5 px-3">تنوع گروه</th>
                   <th className="py-2.5 px-3">مرجوعی</th>
                   <th className="py-2.5 px-3">فروش خالص</th>
-                  <th className="py-2.5 px-3">کارتن خالص</th>
+                  <th className="py-2.5 px-3">قلم کالای خالص</th>
                 </tr>
               </thead>
               <tbody className={`divide-y ${borderRow}`}>

@@ -251,7 +251,7 @@ export function MonthCompareCard({ dims, month, pace, months = [] }) {
   const items = [
     ['ریال خالص', 'net_rial', false],
     ['فروش ناخالص', 'sum_rial_vat', false],
-    ['فروش خالص کارتنی', 'sum_qty_net', true],
+    ['فروش خالص تعدادی', 'sum_qty_net', true],
     ['تعداد فاکتور', 'invoice_count', false],
     ['مشتری فعال', 'active_customers', false],
   ]
