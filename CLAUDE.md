@@ -27,7 +27,7 @@ Persian, right-to-left sales dashboard. Amounts are in Rial, dates are Jalali (1
 ### Rules that keep code safe:
 - **`api.py` and `rbac.py` move together.** Any new endpoint also needs its page in `rbac.PAGES` and its entry in `EXACT`/`PREFIX`, or it is admin-only (fail closed) and the new page 403s for every other user. Prove it with a test that calls the route as a **non-admin**.
 - Data never enters the repo: `data/`, `*.xlsx`, `*.tsv`, `*.sqlite` are ignored. `scripts/sync.py` rebuilds DuckDB from raw data.
-- **Multi-agent Git isolation (concurrent tasks):** Multiple agents work on this repo concurrently. Each agent MUST work on its own dedicated branch (and a separate `git worktree` when running in parallel), NEVER use `git add .` or `git add -A` (stage only the exact files for its own task), create separate commits on its own branch, and push to `origin <branch>` (never force-push or commit directly to `main` over another agent's changes).
+- **Work directly on `main` (no separate branches/worktrees):** All agents work directly on `main`. Do NOT create separate feature branches or `git worktree` checkouts. NEVER use `git add .` or `git add -A` (stage only the exact files for your task), run `git pull --rebase origin main` before pushing, push to `origin main`, and deploy with `scripts/deploy.ps1`.
 
 ## MCP servers
 
