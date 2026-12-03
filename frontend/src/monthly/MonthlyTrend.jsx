@@ -31,7 +31,7 @@ import {
 } from 'lucide-react'
 import { useApi } from '../api'
 import { useAppearance } from '../AppearanceContext'
-import { Status, pct, rial } from '../ui'
+import { Status, pct, rial, GLASS_TOOLTIP_STYLE } from '../ui'
 import { fa, monthName, monthLabel, billions1 } from '../format'
 
 const PIE_OPTIONS = [
@@ -253,17 +253,7 @@ function MonthlyShareDonut({ p, defaultBy = 'month' }) {
                     </Pie>
                     <Tooltip
                       formatter={(v, n) => [`${fa(v)} ریال (${pct(v / total)})`, n]}
-                      contentStyle={{
-                        background: isDark ? 'rgba(22, 27, 38, 0.88)' : 'rgba(255, 255, 255, 0.92)',
-                        backdropFilter: 'blur(20px)',
-                        borderRadius: '16px',
-                        border: isDark ? '1px solid rgba(255,255,255,0.12)' : '1px solid rgba(15,23,42,0.08)',
-                        color: isDark ? '#F8FAFC' : '#0F172A',
-                        fontSize: '12px',
-                        direction: 'rtl',
-                        fontFamily: 'Vazirmatn, sans-serif',
-                        boxShadow: isDark ? '0 16px 36px rgba(0,0,0,0.45)' : '0 12px 28px rgba(15,23,42,0.08)',
-                      }}
+                      contentStyle={GLASS_TOOLTIP_STYLE}
                       itemStyle={{ color: isDark ? '#F8FAFC' : '#0F172A' }}
                     />
                   </PieChart>

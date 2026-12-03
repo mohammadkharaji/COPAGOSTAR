@@ -224,6 +224,19 @@ export function GlassTooltip({ active, payload, label, labelFn, unit, valueFn })
 
 export const ChartTip = GlassTooltip
 
+// For Recharts' default <Tooltip contentStyle>: same glass look as GlassTooltip, theme via CSS vars.
+export const GLASS_TOOLTIP_STYLE = {
+  background: 'var(--chart-tooltip-bg)',
+  backdropFilter: 'blur(20px) saturate(180%)',
+  border: '1px solid var(--chart-tooltip-border)',
+  borderRadius: '1rem',
+  boxShadow: 'var(--glass-elevated-shadow)',
+  color: 'var(--chart-tooltip-text)',
+  fontSize: '12px',
+  direction: 'rtl',
+  fontFamily: 'Vazirmatn, sans-serif',
+}
+
 export function Panel({ title, note, full, children }) {
   const { isDark } = useAppearance()
   return (

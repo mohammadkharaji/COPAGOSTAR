@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react'
+import { GLASS_TOOLTIP_STYLE } from '../ui'
 import { BarChart3, Activity, TrendingUp, TrendingDown } from 'lucide-react'
 import {
   ResponsiveContainer,
@@ -72,17 +73,7 @@ export function MonthlySalesChart({ rows = [] }) {
               formatter={(v, n) => [`${fa(v)} میلیارد ریال`, n]}
               labelFormatter={monthLabel}
               cursor={{ fill: isDark ? 'rgba(255, 255, 255, 0.04)' : 'rgba(10, 132, 255, 0.05)', radius: 8 }}
-              contentStyle={{
-                backgroundColor: isDark ? 'rgba(22, 27, 38, 0.88)' : 'rgba(255, 255, 255, 0.88)',
-                backdropFilter: 'blur(20px)',
-                border: isDark ? '1px solid rgba(255, 255, 255, 0.12)' : '1px solid rgba(15, 23, 42, 0.08)',
-                borderRadius: '16px',
-                color: isDark ? '#F8FAFC' : '#0F172A',
-                fontSize: '12px',
-                direction: 'rtl',
-                fontFamily: 'Vazirmatn',
-                boxShadow: '0 12px 32px rgba(0,0,0,0.18)',
-              }}
+              contentStyle={GLASS_TOOLTIP_STYLE}
             />
             <Bar dataKey="net" name="ریال خالص" fill="url(#barNetGrad)" radius={[8, 8, 2, 2]} maxBarSize={26} />
             <Bar dataKey="value" name="فروش ناخالص" fill="url(#barGrossGrad)" radius={[8, 8, 2, 2]} maxBarSize={26} />
@@ -160,17 +151,7 @@ export function SalesShareCard({ p }) {
               </Pie>
               <Tooltip
                 formatter={(v, n) => [`${fa(v)} ریال (${pct(v / total)})`, n]}
-                contentStyle={{
-                  backgroundColor: isDark ? 'rgba(22, 27, 38, 0.88)' : 'rgba(255, 255, 255, 0.88)',
-                  backdropFilter: 'blur(20px)',
-                  borderRadius: '16px',
-                  border: isDark ? '1px solid rgba(255, 255, 255, 0.12)' : '1px solid rgba(15, 23, 42, 0.08)',
-                  color: isDark ? '#F8FAFC' : '#0F172A',
-                  fontSize: '12px',
-                  direction: 'rtl',
-                  fontFamily: 'Vazirmatn',
-                  boxShadow: '0 12px 32px rgba(0,0,0,0.18)',
-                }}
+                contentStyle={GLASS_TOOLTIP_STYLE}
               />
             </PieChart>
           </ResponsiveContainer>
@@ -342,17 +323,7 @@ export function DailyTrendCard({ days = [], month }) {
             <Tooltip
               formatter={(v) => [`${fa(v)} میلیارد ریال`, 'فروش']}
               labelFormatter={dayLabel}
-              contentStyle={{
-                backgroundColor: isDark ? 'rgba(22, 27, 38, 0.88)' : 'rgba(255, 255, 255, 0.88)',
-                backdropFilter: 'blur(20px)',
-                border: isDark ? '1px solid rgba(255, 255, 255, 0.12)' : '1px solid rgba(15, 23, 42, 0.08)',
-                borderRadius: '16px',
-                color: isDark ? '#F8FAFC' : '#0F172A',
-                fontSize: '12px',
-                direction: 'rtl',
-                fontFamily: 'Vazirmatn',
-                boxShadow: '0 12px 32px rgba(0,0,0,0.18)',
-              }}
+              contentStyle={GLASS_TOOLTIP_STYLE}
             />
             <Area
               type="monotone"

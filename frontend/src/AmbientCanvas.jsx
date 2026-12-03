@@ -82,8 +82,8 @@ export default function AmbientCanvas({ page }) {
         className="absolute inset-0 transition-opacity duration-700"
         style={{
           background: isDark
-            ? 'radial-gradient(ellipse 75% 55% at 15% 15%, rgba(10, 132, 255, 0.14), transparent 65%), radial-gradient(ellipse 70% 55% at 85% 80%, rgba(191, 90, 242, 0.10), transparent 65%)'
-            : 'radial-gradient(ellipse 75% 55% at 15% 15%, rgba(10, 132, 255, 0.12), transparent 65%), radial-gradient(ellipse 70% 55% at 85% 85%, rgba(191, 90, 242, 0.09), transparent 65%)',
+            ? 'radial-gradient(ellipse 80% 60% at 10% 20%, rgba(10, 132, 255, 0.26), transparent 65%), radial-gradient(ellipse 75% 55% at 90% 85%, rgba(30, 64, 175, 0.30), transparent 65%)'
+            : 'radial-gradient(ellipse 80% 60% at 10% 20%, rgba(10, 132, 255, 0.20), transparent 65%), radial-gradient(ellipse 75% 55% at 90% 90%, rgba(96, 165, 250, 0.28), transparent 65%)',
         }}
       />
     </div>

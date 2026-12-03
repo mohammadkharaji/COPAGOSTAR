@@ -3,7 +3,7 @@ import { Award, Calendar, CircleDollarSign, FileText, Layers, Package, Percent, 
 import { useApi } from './api'
 import { useAppearance } from './AppearanceContext'
 import { dayLabel, fa, fa2, monthName } from './format'
-import { AppleCard, AppleKpiCard, ChartTip, pct, rial, Status, Table } from './ui'
+import { AppleCard, AppleKpiCard, ChartTip, pct, rial, Status, Table, GLASS_TOOLTIP_STYLE } from './ui'
 import { ReturnsProfileCard, returnsArg } from './ReturnsPage'
 
 export const PIE_COLORS = ['#2563eb', '#0f766e', '#8b5cf6', '#f59e0b', '#ec4899', '#0ea5e9', '#84cc16', '#ef4444', '#94a3b8']
@@ -40,17 +40,7 @@ export function SplitPie({ title, rows }) {
                 </Pie>
                 <Tooltip
                   formatter={(v, n) => [`${fa(v)} ریال (${pct(v / total, 1)})`, n]}
-                  contentStyle={{
-                    background: isDark ? 'rgba(22, 27, 38, 0.88)' : 'rgba(255, 255, 255, 0.92)',
-                    backdropFilter: 'blur(20px)',
-                    borderRadius: '16px',
-                    border: isDark ? '1px solid rgba(255,255,255,0.12)' : '1px solid rgba(15,23,42,0.08)',
-                    color: isDark ? '#F8FAFC' : '#0F172A',
-                    fontSize: '12px',
-                    direction: 'rtl',
-                    fontFamily: 'Vazirmatn, sans-serif',
-                    boxShadow: '0 12px 30px rgba(0,0,0,0.35)',
-                  }}
+                  contentStyle={GLASS_TOOLTIP_STYLE}
                   itemStyle={{ color: isDark ? '#F8FAFC' : '#0F172A' }}
                 />
               </PieChart>

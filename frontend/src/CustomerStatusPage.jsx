@@ -54,7 +54,7 @@ import {
 import { useApi } from './api'
 import { useAppearance } from './AppearanceContext'
 import { fa, fa2, monthName } from './format'
-import { Status, pct, rial } from './ui'
+import { Status, pct, rial, GLASS_TOOLTIP_STYLE } from './ui'
 import CustomerStatusTable from './customer_status/CustomerStatusTable'
 
 const STATUS_COLORS = {
@@ -698,16 +698,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
                         ))}
                       </Pie>
                       <Tooltip
-                        contentStyle={{
-                          background: isDark ? 'rgba(22, 27, 38, 0.88)' : 'rgba(255, 255, 255, 0.92)',
-                          backdropFilter: 'blur(20px)',
-                          border: isDark ? '1px solid rgba(255,255,255,0.12)' : '1px solid rgba(15,23,42,0.08)',
-                          borderRadius: '16px',
-                          color: isDark ? '#F8FAFC' : '#0F172A',
-                          direction: 'rtl',
-                          textAlign: 'right',
-                          fontSize: '12px'
-                        }}
+                        contentStyle={GLASS_TOOLTIP_STYLE}
                         itemStyle={{ color: isDark ? '#F8FAFC' : '#0F172A' }}
                         formatter={(val, name, props) => [
                           `${fa(val)} مشتری (${props.payload.pct}٪)`,

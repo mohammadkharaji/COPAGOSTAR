@@ -33,7 +33,7 @@ import {
 } from 'lucide-react'
 import { useApi } from '../api'
 import { useAppearance } from '../AppearanceContext'
-import { Status, pct, rial } from '../ui'
+import { Status, pct, rial, GLASS_TOOLTIP_STYLE } from '../ui'
 import { fa, billions1 } from '../format'
 
 const cleanDistrictLabel = (label) => (typeof label === 'string' ? label.replace(/\s*[-_]\s*[\d۰-۹]+$/, '').trim() : label)
@@ -778,17 +778,7 @@ export default function BranchRegionPage({ p, openProfile, openVisitor }) {
                         </Pie>
                         <Tooltip
                           formatter={(v, n) => [`${fa(v)} ریال (${pct(v / totalGross)})`, n]}
-                          contentStyle={{
-                            background: isDark ? 'rgba(22, 27, 38, 0.88)' : 'rgba(255, 255, 255, 0.92)',
-                            backdropFilter: 'blur(20px)',
-                            borderRadius: '16px',
-                            border: isDark ? '1px solid rgba(255,255,255,0.12)' : '1px solid rgba(15,23,42,0.08)',
-                            color: isDark ? '#F8FAFC' : '#0F172A',
-                            fontSize: '12px',
-                            direction: 'rtl',
-                            fontFamily: 'Vazirmatn, sans-serif',
-                            boxShadow: '0 16px 36px rgba(0,0,0,0.3)',
-                          }}
+                          contentStyle={GLASS_TOOLTIP_STYLE}
                           itemStyle={{ color: isDark ? '#F8FAFC' : '#0F172A' }}
                         />
                       </PieChart>

@@ -4,7 +4,7 @@ import { Award, CircleDollarSign, Users, Sparkles, Store, TrendingUp, Calendar, 
 import { postJson, useApi } from './api'
 import { useAppearance } from './AppearanceContext'
 import { billions1, fa, faDigits, monthLabel } from './format'
-import { AppleCard, AppleKpiCard, Table } from './ui'
+import { AppleCard, AppleKpiCard, Table, GLASS_TOOLTIP_STYLE } from './ui'
 import ActivityRingsWidget from './ActivityRingsWidget'
 import LadderPlanForm from './club/LadderPlanForm'
 import { DEFAULT_KPIS, validateConfig } from './club/ladder'
@@ -87,16 +87,7 @@ function PointsChart({ history, name }) {
           <YAxis orientation="right" tickFormatter={(v) => fa(v)} tickLine={false} axisLine={false} width={50} tick={{ fill: isDark ? '#94A3B8' : '#475569', fontSize: 12, fontFamily: 'Vazirmatn' }} />
           <Tooltip
             formatter={(v) => [fa(v), 'امتیاز']}
-            contentStyle={{
-              background: isDark ? 'rgba(22, 27, 38, 0.88)' : 'rgba(255, 255, 255, 0.92)',
-              backdropFilter: 'blur(20px)',
-              borderRadius: '16px',
-              border: isDark ? '1px solid rgba(255,255,255,0.12)' : '1px solid rgba(15,23,42,0.08)',
-              color: isDark ? '#F8FAFC' : '#0F172A',
-              fontSize: '12px',
-              direction: 'rtl',
-              fontFamily: 'Vazirmatn, sans-serif',
-            }}
+            contentStyle={GLASS_TOOLTIP_STYLE}
           />
           <Bar dataKey="points" name="امتیاز" fill="url(#appleClubBar)" radius={[8, 8, 0, 0]} maxBarSize={36} />
         </BarChart>

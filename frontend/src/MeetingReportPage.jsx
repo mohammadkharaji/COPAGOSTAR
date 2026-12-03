@@ -23,7 +23,7 @@ import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YA
 import { useAppearance } from './AppearanceContext'
 import { useApi } from './api'
 import { billions1, dayLabel, fa, fa2, monthLabel } from './format'
-import { AppleCard, AppleKpiCard, Table, Toggle } from './ui'
+import { AppleCard, AppleKpiCard, Table, Toggle, GLASS_TOOLTIP_STYLE } from './ui'
 
 function DeltaPill({ value, isDark = true }) {
   if (value == null) return null
@@ -467,15 +467,7 @@ export default function MeetingReportPage({ p, core, month, dims, openCustomer, 
                         tickFormatter={(v) => fa((v / 1e9).toFixed(0))}
                       />
                       <Tooltip
-                        contentStyle={{
-                          backgroundColor: isDark ? 'rgba(22, 27, 38, 0.88)' : 'rgba(255, 255, 255, 0.88)',
-                          backdropFilter: 'blur(20px)',
-                          border: isDark ? '1px solid rgba(255, 255, 255, 0.12)' : '1px solid rgba(15, 23, 42, 0.08)',
-                          color: isDark ? '#F8FAFC' : '#0F172A',
-                          borderRadius: '16px',
-                          fontSize: '12px',
-                          direction: 'rtl',
-                        }}
+                        contentStyle={GLASS_TOOLTIP_STYLE}
                         labelFormatter={(v) => (String(v).length === 8 ? dayLabel(v) : monthLabel(v))}
                         formatter={(v) => [billions1(v), 'فروش خالص']}
                       />
