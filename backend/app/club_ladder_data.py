@@ -34,6 +34,7 @@ class VisitorMonth:
     coverage_actual: int
     coverage_fallback_target: float | None = None
     new_customers_actual: int = 0
+    supervisor: str = ""
 
 
 def _rolling_prior_months(month: str, count: int = 3) -> list[str]:
@@ -67,7 +68,7 @@ def load_visitor_months(con, core_name: str, months: list[str], role: str = "vis
     cov_col = "target_coverage" if has_cov else "NULL"
     rows = con.execute(
         f"""SELECT month, branch, target_category, product_group, {role_col}, {name_col},
-                   target_rial, {cov_col}
+                   target_rial, {cov_col}, COALESCE(supervisor, '')
             FROM fact_target WHERE core=? AND month IN ({marks})""", [core_name, *months]).fetchall()
     coverage = {(ym, code): n for ym, code, n in con.execute(
         f"""SELECT year_month, {role_col}, COUNT(DISTINCT customer_code) FROM fact_sales
@@ -104,7 +105,7 @@ def load_visitor_months(con, core_name: str, months: list[str], role: str = "vis
 
     targets: dict[tuple[str, str], dict] = {}   # (code, month) -> name, branch, {group: target}, coverage
     group_of: dict[str, dict[str, str]] = defaultdict(dict)   # month -> target_category -> product_group
-    for month, branch, cat, group, code, name, rial, cov in rows:
+    for month, branch, cat, group, code, name, rial, cov, sup_name in rows:
         group_of[month][cat] = group
         if role == "visitor":
             code = target_sales.resolve_code(code, name, by_name)
@@ -112,8 +113,10 @@ def load_visitor_months(con, core_name: str, months: list[str], role: str = "vis
                 continue
         if not code:
             continue
-        t = targets.setdefault((code, month), {"name": name or code, "branch": branch, "groups": defaultdict(float),
-                                               "coverage": None})
+        t = targets.setdefault((code, month), {"name": name or code, "branch": branch, "supervisor": sup_name or "",
+                                               "groups": defaultdict(float), "coverage": None})
+        if sup_name and not t.get("supervisor"):
+            t["supervisor"] = sup_name
         t["groups"][group] += rial or 0.0
         if cov is not None:
             t["coverage"] = max(t["coverage"] or 0.0, cov)
@@ -168,6 +171,7 @@ def load_visitor_months(con, core_name: str, months: list[str], role: str = "vis
             coverage_actual=coverage.get((month, code), 0),
             coverage_fallback_target=cov_fb,
             new_customers_actual=new_customers_map.get((month, code), 0),
+            supervisor=t.get("supervisor", ""),
         ))
     return out
 

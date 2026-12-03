@@ -146,21 +146,28 @@ def _month_scores(cfg: LadderConfig, vms: list, overrides: dict[str, dict] | Non
     return out
 
 
+def _ranks_if_active(values: dict[str, float]) -> dict[str, int]:
+    """Rank all entries when at least one member has a positive score; skip ranking entirely when all scores are zero."""
+    return dense_ranks(values) if any(v > 0 for v in values.values()) else {}
+
+
 def _rows(cfg: LadderConfig, vms: list, scores: dict, completed: dict, last_month: str | None,
           averages: dict[str, float], overrides: dict[str, dict] | None = None,
           frozen: dict[str, dict[str, dict]] | None = None) -> list[dict]:
     overrides = overrides or {}
     frozen = frozen or {}
-    meta: dict[str, tuple[str, str, str]] = {}          # code -> (latest target month, name, branch)
+    meta: dict[str, tuple[str, str, str, str]] = {}          # code -> (latest target month, name, branch, supervisor)
     for vm in vms:
         current = meta.get(vm.code)
+        sup_val = getattr(vm, "supervisor", "") or (current[3] if current else "")
         if current is None or vm.month >= current[0]:
-            meta[vm.code] = (vm.month, vm.name, vm.branch)
+            meta[vm.code] = (vm.month, vm.name, vm.branch, sup_val)
     for m, f_map in frozen.items():
         for code, frow in f_map.items():
             current = meta.get(code)
+            sup_val = frow.get("supervisor") or (current[3] if current else "")
             if current is None or m >= current[0]:
-                meta[code] = (m, frow["name"], frow["branch"])
+                meta[code] = (m, frow["name"], frow["branch"], sup_val)
 
     months_by_code: dict[str, dict[str, float]] = {code: {} for code in meta}
     frozen_months_set = set(frozen.keys())
@@ -185,30 +192,37 @@ def _rows(cfg: LadderConfig, vms: list, scores: dict, completed: dict, last_mont
         for code in meta
     }
 
-    national = dense_ranks(totals)
+    national = _ranks_if_active(totals)
     by_grade: dict[str, dict[str, float]] = defaultdict(dict)
     by_branch: dict[tuple[str, str], dict[str, float]] = defaultdict(dict)
+    by_supervisor: dict[tuple[str, str], dict[str, float]] = defaultdict(dict)
     for code, total in totals.items():
         by_grade[grades[code]][code] = total
         by_branch[(meta[code][2] or "", grades[code])][code] = total
-    rank_grade = {code: rank for group in by_grade.values() for code, rank in dense_ranks(group).items()}
-    rank_branch = {code: rank for group in by_branch.values() for code, rank in dense_ranks(group).items()}
-    rank_month = dense_ranks(latest_scores)
+        if meta[code][3]:
+            by_supervisor[(meta[code][3], grades[code])][code] = total
+    rank_grade = {code: rank for group in by_grade.values() for code, rank in _ranks_if_active(group).items()}
+    rank_branch = {code: rank for group in by_branch.values() for code, rank in _ranks_if_active(group).items()}
+    rank_supervisor = {code: rank for group in by_supervisor.values() for code, rank in _ranks_if_active(group).items()}
+    rank_month = _ranks_if_active(latest_scores)
 
     rows = []
-    for code, (month, name, branch) in meta.items():
+    for code, (month, name, branch, supervisor) in meta.items():
         months = months_by_code[code]
         tenure = len(months)
         total = totals[code]
+        paid_rank = national.get(code) if total > 0 else None
         rows.append({
-            "code": code, "name": name, "branch": branch, "grade": grades[code], "channel": channels[code],
+            "code": code, "name": name, "branch": branch, "supervisor": supervisor or None,
+            "grade": grades[code], "channel": channels[code],
             "tenure": tenure, "months": months, "total": total, "average": total / tenure if tenure else 0.0,
             "rank_national": national.get(code), "rank_grade": rank_grade.get(code),
-            "rank_branch": rank_branch.get(code), "rank_month_national": rank_month.get(code),
+            "rank_branch": rank_branch.get(code), "rank_supervisor": rank_supervisor.get(code),
+            "rank_month_national": rank_month.get(code),
             "provisional_month": ({"month": last_month, "score": latest_scores[code]}
                                   if last_month and last_month not in frozen_months_set and not completed.get(last_month) else None),
-            "prize": prize_for(cfg.prize_table, national.get(code)),
-            "payout": compute_payout(national.get(code), cfg.payout_table),
+            "prize": prize_for(cfg.prize_table, paid_rank),
+            "payout": compute_payout(paid_rank, cfg.payout_table),
         })
     rows.sort(key=lambda r: (-r["total"], r["code"]))
     return rows
@@ -377,14 +391,16 @@ def scorecard(plan: dict, code: str, month: str | None = None) -> dict:
             "ladder_max": sum(max(points for _, points in k.ladder) * k.weight for k in cfg.kpis)}
 
 
-def freeze_month(plan: dict, month: str, actor: str) -> dict:
-    """Compute and freeze immutable monthly scores for `month` in ladder_monthly_snapshots."""
+def freeze_month(plan: dict, month: str, actor: str, force: bool = False) -> dict:
+    """Compute and freeze immutable monthly scores for completed `month` in ladder_monthly_snapshots."""
     cfg = _config(plan)
     core_name = CORES[plan["core"]]
     overrides, _, _ = _load_overrides_and_frozen(plan)
     con = connect(read_only=True)
     try:
         last = D.last_sales_key(con, core_name)
+        if not force and not _completed([month], last).get(month):
+            raise ValueError(f"ماه {month} هنوز به پایان نرسیده است و قابل قفل کردن نیست")
         vms = D.load_visitor_months(con, core_name, [month], role=plan.get("role_level") or "visitor")
         averages = _grade_averages(con, core_name, _prior_months(plan["start_key"]))
     finally:
@@ -394,15 +410,15 @@ def freeze_month(plan: dict, month: str, actor: str) -> dict:
     totals = {vm.code: scores.get((vm.code, month), 0.0) for vm in vms}
     grades = {vm.code: overrides.get(vm.code, {}).get("grade") or grade_for(cfg.grade_bands, averages.get(vm.code, 0.0)) for vm in vms}
     channels = {vm.code: overrides.get(vm.code, {}).get("channel") or "عمده" for vm in vms}
-    rank_nat = dense_ranks(totals)
+    rank_nat = _ranks_if_active(totals)
     by_grade: dict[str, dict[str, float]] = defaultdict(dict)
     by_branch: dict[tuple[str, str], dict[str, float]] = defaultdict(dict)
     for vm in vms:
         by_grade[grades[vm.code]][vm.code] = totals[vm.code]
         by_branch[(vm.branch or "", grades[vm.code])][vm.code] = totals[vm.code]
-    rank_grade = {c: r for grp in by_grade.values() for c, r in dense_ranks(grp).items()}
-    rank_branch = {c: r for grp in by_branch.values() for c, r in dense_ranks(grp).items()}
-    payouts = {c: compute_payout(r, cfg.payout_table) for c, r in rank_nat.items()}
+    rank_grade = {c: r for grp in by_grade.values() for c, r in _ranks_if_active(grp).items()}
+    rank_branch = {c: r for grp in by_branch.values() for c, r in _ranks_if_active(grp).items()}
+    payouts = {c: compute_payout(r if totals.get(c, 0.0) > 0 else None, cfg.payout_table) for c, r in rank_nat.items()}
 
     now = datetime.now().isoformat(timespec="seconds")
     plan_id = plan["id"]

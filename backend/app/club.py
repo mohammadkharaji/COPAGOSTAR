@@ -123,16 +123,18 @@ def _plan_options(plans: list[dict], today: int | None = None) -> list[dict]:
                   p["start_key"] if p["status"] == "upcoming" else -p["start_key"], -p["id"]))
 
 
-def _sales_by_code(kind: str, core: str, start: int, end: int) -> dict[str, tuple[str, float]]:
+def _sales_by_code(kind: str, core: str, start: int, end: int, member_code: str | None = None) -> dict[str, tuple[str, float]]:
     """code -> (display name, net sales rial) for one core inside a Jalali date-key window."""
     col = KINDS[kind]
     name_col = "customer_name" if kind == "b2b" else "visitor"
+    m_sql = f" AND {col} = ?" if member_code is not None else ""
+    m_args = [member_code] if member_code is not None else []
     sales = _con()
     try:
         rows = sales.execute(
             f"SELECT {col}, MODE({name_col}), {NET_RIAL_SQL} FROM fact_sales "
-            f"WHERE core=? AND {col} IS NOT NULL AND {BASE_SALES} AND jdate_key >= ? AND jdate_key <= ? GROUP BY 1",
-            [_core_name(core), start, end]).fetchall()
+            f"WHERE core=? AND {col} IS NOT NULL{m_sql} AND {BASE_SALES} AND jdate_key >= ? AND jdate_key <= ? GROUP BY 1",
+            [_core_name(core), *m_args, start, end]).fetchall()
     finally:
         sales.close()
     return {r[0]: (r[1] or r[0], float(r[2])) for r in rows}
@@ -160,21 +162,24 @@ def _metric_value(con, metric: str, core: str, col: str, start: int, end: int, w
     return con.execute(f"SELECT {col}, {NET_RIAL_SQL} {base} AND {BASE_SALES} GROUP BY 1", qargs).fetchall()
 
 
-def _scores(plan: dict, kind: str) -> dict[str, dict]:
-    """code -> {name, sales_rial, points, breakdown} for a plan, honouring net sales and gamification rules."""
+def _scores(plan: dict, kind: str, member_code: str | None = None) -> dict[str, dict]:
+    """code -> {name, sales_rial, points, breakdown} for a plan, optionally filtered to one member_code."""
     if plan.get("plan_type") == "ladder":   # no rial_per_point; the ladder report scores these plans
         return {}
     col = KINDS[kind]
     name_col = "customer_name" if kind == "b2b" else "visitor"
     core = _core_name(plan["core"])
     rules = plan.get("rules") or []
+    m_sql = f" AND {col} = ?" if member_code is not None else ""
+    m_args = [member_code] if member_code is not None else []
     con = _con()
     try:
         names = {r[0]: r[1] for r in con.execute(
-            f"SELECT {col}, MODE({name_col}) FROM fact_sales WHERE core=? AND {col} IS NOT NULL GROUP BY 1", [core]).fetchall()}
+            f"SELECT {col}, MODE({name_col}) FROM fact_sales WHERE core=? AND {col} IS NOT NULL{m_sql} GROUP BY 1",
+            [core, *m_args]).fetchall()}
         sales = {r[0]: float(r[1]) for r in con.execute(
-            f"SELECT {col}, {NET_RIAL_SQL} FROM fact_sales WHERE core=? AND {col} IS NOT NULL AND {BASE_SALES} "
-            f"AND jdate_key>=? AND jdate_key<=? GROUP BY 1", [core, plan["start_key"], plan["end_key"]]).fetchall()}
+            f"SELECT {col}, {NET_RIAL_SQL} FROM fact_sales WHERE core=? AND {col} IS NOT NULL{m_sql} AND {BASE_SALES} "
+            f"AND jdate_key>=? AND jdate_key<=? GROUP BY 1", [core, *m_args, plan["start_key"], plan["end_key"]]).fetchall()}
         if not rules:
             price = plan["rial_per_point"]
             return {c: {"name": names.get(c, c), "sales_rial": v, "points": max(0, int(v // price)), "breakdown": []}
@@ -182,16 +187,16 @@ def _scores(plan: dict, kind: str) -> dict[str, dict]:
 
         # New-customer rules count only customers whose first active purchase in this core falls inside the window.
         new_codes = {r[0] for r in con.execute(
-            f"SELECT {col} FROM fact_sales WHERE core=? AND {col} IS NOT NULL AND {ACTIVE_SALES} "
+            f"SELECT {col} FROM fact_sales WHERE core=? AND {col} IS NOT NULL{m_sql} AND {ACTIVE_SALES} "
             f"GROUP BY 1 HAVING MIN(jdate_key) >= ? AND MIN(jdate_key) <= ?",
-            [core, plan["start_key"], plan["end_key"]]).fetchall()}
+            [core, *m_args, plan["start_key"], plan["end_key"]]).fetchall()}
         out: dict[str, dict] = {}
         for c, v in sales.items():
             out[c] = {"name": names.get(c, c), "sales_rial": v, "points": 0, "breakdown": []}
 
         for rule in rules:
             where, args = _rule_where(rule)
-            for code, raw in _metric_value(con, rule["metric"], core, col, plan["start_key"], plan["end_key"], where, args):
+            for code, raw in _metric_value(con, rule["metric"], core, col, plan["start_key"], plan["end_key"], where + m_sql, [*args, *m_args]):
                 if rule.get("new_customers") and code not in new_codes:
                     continue
                 raw_val = float(raw or 0)
@@ -261,7 +266,7 @@ def _routes(kind: str) -> None:
         with club_store.write_lock:
             con = club_store.connect()
             try:
-                new_id = con.execute("SELECT COALESCE(MAX(id), 0) + 1 FROM plans").fetchone()[0]
+                new_id = club_store.next_id(con, "plans", table="plans")
                 # Named columns: _migrate appends plan_type/config to files created before they existed, so the
                 # physical column count and order differ between a fresh and a migrated club.duckdb.
                 con.execute(
@@ -287,6 +292,7 @@ def _routes(kind: str) -> None:
                 found = con.execute("SELECT COUNT(*) FROM plans WHERE id=? AND kind=?", [plan_id, kind]).fetchone()[0]
                 if not found:
                     raise HTTPException(404, "طرح پیدا نشد")
+                con.execute("DELETE FROM ladder_monthly_snapshots WHERE plan_id=?", [plan_id])
                 con.execute("DELETE FROM points WHERE plan_id=? AND kind=?", [plan_id, kind])
                 con.execute("DELETE FROM plans WHERE id=? AND kind=?", [plan_id, kind])
             finally:
@@ -518,13 +524,13 @@ def my_club():
         if plan.get("plan_type") == "ladder":
             plans.append({"plan": plan, **_ladder_member_view(plan, code)})
             continue
-        mine = _scores(plan, kind).get(code)
+        mine = _scores(plan, kind, member_code=code).get(code)
         points = mine["points"] if mine else 0
         plans.append({"plan": plan, "points": points, "sales_rial": mine["sales_rial"] if mine else 0.0,
                       "breakdown": mine["breakdown"] if mine else [],
                       "tier": _tier(points, plan), "history": _monthly_points(plan, kind, code)})
     name = _sales_by_code(kind, plans[0]["plan"]["core"], plans[0]["plan"]["start_key"],
-                          plans[0]["plan"]["end_key"]).get(code, (code, 0))[0] if plans else code
+                          plans[0]["plan"]["end_key"], member_code=code).get(code, (code, 0))[0] if plans else code
     return {"kind": kind, "code": code, "name": name, "plans": plans}
 
 
@@ -582,15 +588,29 @@ def _team(plan: dict, visitor_code: str) -> list[dict]:
     return out
 
 
+def _resolve_sales_self(p: rbac.Principal) -> tuple[str, str]:
+    """Return (role_level, member_code) for visitor link, supervisor scope, or branch_manager scope."""
+    link = _link_for(p.user)
+    if link is not None:
+        if link[0] != "visitor":
+            raise HTTPException(403, "این صفحه فقط برای حساب تیم فروش است")
+        return "visitor", link[1]
+    if p.scope_mode == "supervisor" and p.supervisors:
+        return "supervisor", p.supervisors[0]
+    if p.scope_mode == "branch" and p.branches:
+        return "branch_manager", p.branches[0]
+    raise HTTPException(403, "این صفحه فقط برای حساب ویزیتور، سرپرست یا مدیر شعبه است")
+
+
 @router.get("/visitor/team")
 def my_team(plan_id: int | None = None, month: str | None = None):
-    """The visitor's own progress (matching admin view) plus customer portfolio leaderboard."""
+    """The visitor/supervisor/branch-manager's own progress plus customer portfolio leaderboard."""
     p = rbac.require()
-    link = _link_for(p.user)
-    if link is None or link[0] != "visitor":
-        raise HTTPException(403, "این صفحه فقط برای حساب ویزیتور است")
-    code = link[1]
-    plans = _plan_options(_plans("visitor"))
+    self_role, code = _resolve_sales_self(p)
+    all_plans = _plan_options(_plans("visitor"))
+    plans = [x for x in all_plans if (x.get("role_level") or "visitor") == self_role]
+    if not plans and self_role == "visitor":
+        plans = all_plans
     plan = next((x for x in plans if x["id"] == plan_id), None) if plan_id is not None else (plans[0] if plans else None)
     if plan_id is not None and plan is None:
         raise HTTPException(404, "طرح پیدا نشد")
@@ -614,7 +634,7 @@ def my_team(plan_id: int | None = None, month: str | None = None):
                 "plans": plans, "unavailable_reason": v.get("unavailable_reason")}
 
     # Unified Visitor Summary (aggregated across visitor_code directly with gamification rules)
-    v_score = _scores(plan, "visitor").get(code, {})
+    v_score = _scores(plan, "visitor", member_code=code).get(code, {})
     v_points = v_score.get("points", 0)
     v_sales = v_score.get("sales_rial", 0.0)
     v_name = v_score.get("name", code)

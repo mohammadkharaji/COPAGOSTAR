@@ -182,9 +182,10 @@ def month_score(
         score = ladder_score(kpi.ladder, ratio, kpi.direction, rel)
         weighted = score * kpi.weight
         total += weighted
+        actual_out = float(max(0, int(new_customers))) if kpi.metric == "new_customers" else actual
         kpis.append({
             "key": kpi.key, "label": kpi.label, "metric": kpi.metric, "direction": kpi.direction,
-            "target": target, "actual": actual, "ratio": ratio if ratio is not None else 0.0,
+            "target": target, "actual": actual_out, "ratio": ratio if ratio is not None else 0.0,
             "score": score, "weight": kpi.weight, "weighted": weighted, "ladder": kpi.ladder,
             "relaxation": rel, "threshold": kpi.threshold,
         })

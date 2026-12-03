@@ -38,4 +38,4 @@ def get_llm() -> ChatOpenAI:
     missing = [k for k, v in zip(_KEYS, (api_key, base_url, model)) if not v]
     if missing:
         raise RuntimeError("تنظیم نشده: " + " / ".join(missing))
-    return ChatOpenAI(api_key=api_key, base_url=base_url, model=model)
+    return ChatOpenAI(api_key=api_key, base_url=base_url, model=model, timeout=30.0, max_retries=2)

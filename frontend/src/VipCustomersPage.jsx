@@ -194,7 +194,7 @@ export default function VipCustomersPage({ core = 'kg', isAdmin = false, isVipSt
         {(isAdmin || isVipStaff) && (
           <div className="flex items-center justify-center gap-2">
             <a
-              href="/api/admin/vip/template"
+              href="/api/vip/template"
               download="vip_template.xlsx"
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors ${
                 isDark ? 'bg-white/5 hover:bg-white/10 text-cyan-300 border-cyan-500/20' : 'bg-cyan-50 hover:bg-cyan-100 text-cyan-700 border-cyan-200'
@@ -282,7 +282,7 @@ export default function VipCustomersPage({ core = 'kg', isAdmin = false, isVipSt
           {(isAdmin || isVipStaff) && (
             <div className="flex items-center gap-2">
               <a
-                href="/api/admin/vip/template"
+                href="/api/vip/template"
                 download="vip_template.xlsx"
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors ${
                   isDark ? 'bg-white/5 hover:bg-white/10 text-cyan-300 border-cyan-500/20' : 'bg-cyan-50 hover:bg-cyan-100 text-cyan-700 border-cyan-200'

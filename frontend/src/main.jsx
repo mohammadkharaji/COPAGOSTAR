@@ -1,12 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import '@fontsource/vazirmatn/300.css'
 import '@fontsource/vazirmatn/400.css'
 import '@fontsource/vazirmatn/500.css'
-import '@fontsource/vazirmatn/600.css'
 import '@fontsource/vazirmatn/700.css'
-import '@fontsource/vazirmatn/800.css'
-import '@fontsource/vazirmatn/900.css'
 import './styles.css'
 import './kokonut.css'
 import App from './App.jsx'
@@ -31,7 +27,16 @@ function Gate() {
     setState('out')
   }, [])
 
-  if (state === 'checking') return null
+  if (state === 'checking') {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#F5F5F7] dark:bg-[#090C0B] text-slate-500 text-xs" dir="rtl" role="status">
+        <div className="animate-pulse flex flex-col items-center gap-2">
+          <div className="w-10 h-10 rounded-2xl bg-emerald-500/20" />
+          <span>در حال آماده‌سازی سامانه…</span>
+        </div>
+      </div>
+    )
+  }
   if (state === 'out') return <LoginPage onSuccess={() => { setSession((n) => n + 1); setState('in') }} />
   return <App key={session} onLogout={signOut} />
 }

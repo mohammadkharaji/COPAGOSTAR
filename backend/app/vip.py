@@ -7,6 +7,7 @@ gross sales, returns (`is_return`), and net sales/cartons.
 from __future__ import annotations
 
 import io
+import logging
 import os
 import time
 from datetime import datetime
@@ -139,11 +140,13 @@ def build_vip_template_xlsx(include_current: bool = True) -> bytes:
         try:
             with _con() as con:
                 if _has_vip_table(con):
+                    v_sql, v_args = _vip_scope_clause("") if rbac.CURRENT.get() is not None else ("", [])
                     rows = [
                         list(r)
                         for r in con.execute(
-                            "SELECT vip_tier, branch, customer_name, customer_code, trade_supervisor, sales_supervisor "
-                            "FROM dim_vip_customer ORDER BY vip_tier DESC, branch, customer_name"
+                            f"SELECT vip_tier, branch, customer_name, customer_code, trade_supervisor, sales_supervisor "
+                            f"FROM dim_vip_customer WHERE 1=1{v_sql} ORDER BY vip_tier DESC, branch, customer_name",
+                            v_args,
                         ).fetchall()
                     ]
         except Exception:
@@ -768,7 +771,10 @@ def download_vip_template_roster():
 
 @router.post("/upload")
 async def upload_vip_excel_roster(request: Request):
-    """Excel upload for VIP-menu roles (دستیار VIP و...): same loader, non-admin route."""
+    """Excel upload for VIP manager role (مدیر VIP) or admin only."""
+    p = rbac.require()
+    if not (p.is_admin or p.role == "مدیر VIP"):
+        raise HTTPException(403, "بارگذاری اکسل VIP فقط برای مدیر سیستم یا مدیر VIP مجاز است")
     return await upload_vip_excel(request)
 
 
@@ -785,7 +791,8 @@ async def upload_vip_excel(request: Request):
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
     except Exception as exc:
-        raise HTTPException(400, f"خطا در خواندن فایل اکسل: {exc}") from exc
+        logging.getLogger("sr.vip").exception("vip excel upload failed")
+        raise HTTPException(400, "خطا در خواندن فایل اکسل؛ ساختار و فرمت فایل را بررسی کنید") from exc
     ip = request.client.host if request.client else ""
     rbac.audit(p.user, "vip.upload", "dim_vip_customer", "excel", {"count": count}, ip=ip)
     return {"ok": True, "count": count}

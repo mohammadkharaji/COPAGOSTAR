@@ -1,12 +1,20 @@
 import { Plus, Trash2 } from 'lucide-react'
+import { useAppearance } from '../AppearanceContext'
 import { faDigits } from '../format'
 import { formatLadder, parseLadder, validateConfig, weightSum } from './ladder'
 
-const INPUT = 'bg-white border border-black/[0.08] rounded-lg px-2.5 py-1.5 text-xs text-[#1D1D1F]'
-const METRICS = [['rial', 'ریالی'], ['coverage', 'پوشش'], ['basket', 'سبد فروشی'], ['new_customers', 'مشتری جدید'], ['cartons', 'تعداد کالا'], ['collection_days', 'دوره وصول (معکوس)']]
+const METRICS = [['rial', 'ریالی'], ['coverage', 'پوشش'], ['basket', 'سبد فروشی'], ['new_customers', 'مشتری جدید']]
 
 // Controlled editor for {kpis, grade_bands, prize_table}; every change returns a new object.
 export default function LadderPlanForm({ value, onChange }) {
+  const { isDark } = useAppearance()
+  const INPUT = isDark
+    ? 'bg-[#0F1412] border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-slate-100'
+    : 'bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-900'
+  const surface = isDark ? 'bg-[#0B100E]/80 border-emerald-500/20 text-slate-100' : 'bg-white border-slate-200 text-slate-900'
+  const rowSurface = isDark ? 'bg-white/[0.04]' : 'bg-slate-100/80'
+  const headingCls = isDark ? 'text-slate-100' : 'text-slate-900'
+
   const { kpis, grade_bands: bands, prize_table: prizes } = value
   const errors = validateConfig(value)
   const set = (patch) => onChange({ ...value, ...patch })
@@ -17,15 +25,15 @@ export default function LadderPlanForm({ value, onChange }) {
   const setBands = (b, a) => set({ grade_bands: [{ grade: 'C', min_rial: 0 }, { grade: 'B', min_rial: Number(b) || 0 }, { grade: 'A', min_rial: Number(a) || 0 }] })
 
   return (
-    <div className="p-4 rounded-2xl bg-white border border-black/[0.05] space-y-4">
+    <div className={`p-4 rounded-2xl border space-y-4 ${surface}`}>
       <div className="flex items-center justify-between">
-        <span className="text-xs font-bold text-[#1D1D1F]">شاخص‌ها و نردبان تحقق</span>
-        <span className={`text-xs font-semibold tabular-nums ${errors.length ? 'text-rose-600' : 'text-emerald-700'}`}>
+        <span className={`text-xs font-bold ${headingCls}`}>شاخص‌ها و نردبان تحقق</span>
+        <span className={`text-xs font-semibold tabular-nums ${errors.length ? 'text-rose-500' : 'text-emerald-600 dark:text-emerald-400'}`}>
           جمع ضرایب: {faDigits(weightSum(kpis).toFixed(2))}
         </span>
       </div>
       {kpis.map((k, i) => (
-        <div className="flex items-center gap-2 flex-wrap bg-[#F5F5F7] p-2.5 rounded-xl" key={k.key}>
+        <div className={`flex items-center gap-2 flex-wrap p-2.5 rounded-xl ${rowSurface}`} key={k.key}>
           <input className={INPUT} placeholder="عنوان" value={k.label} onChange={(e) => setKpi(i, { label: e.target.value })} />
           <select className={INPUT} value={k.metric} onChange={(e) => setKpi(i, { metric: e.target.value })}>
             {METRICS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
@@ -49,13 +57,13 @@ export default function LadderPlanForm({ value, onChange }) {
       </button>
 
       <div className="flex items-center gap-2 flex-wrap text-xs">
-        <span className="font-bold text-[#1D1D1F]">درجه‌بندی (میانگین ماهانه فروش سه ماه قبل):</span>
+        <span className={`font-bold ${headingCls}`}>درجه‌بندی (میانگین ماهانه فروش سه ماه قبل):</span>
         <label>B از <input className={`${INPUT} w-32`} inputMode="numeric" value={bandMin('B')} onChange={(e) => setBands(e.target.value, bandMin('A'))} /></label>
         <label>A از <input className={`${INPUT} w-32`} inputMode="numeric" value={bandMin('A')} onChange={(e) => setBands(bandMin('B'), e.target.value)} /></label>
       </div>
 
       <div className="space-y-2">
-        <span className="text-xs font-bold text-[#1D1D1F]">جدول جوایز (بر اساس رتبه کشوری)</span>
+        <span className={`text-xs font-bold ${headingCls}`}>جدول جوایز (بر اساس رتبه کشوری)</span>
         {prizes.map((p, i) => (
           <div className="flex items-center gap-2" key={i}>
             <input className={`${INPUT} w-20`} placeholder="از رتبه" inputMode="numeric" value={p.rank_from} onChange={(e) => setPrize(i, 'rank_from', e.target.value)} />

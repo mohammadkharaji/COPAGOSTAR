@@ -21,7 +21,9 @@ from .config import CORES, DEFAULT_CORE, HOLIDAYS, PROMO_KALA_SOURCES, RAW_DIR, 
 from .db import connect
 from .jalali import (JALALI_MONTHS, JALALI_WEEKDAYS, days_in_jalali_month, format_jdate, format_month_label,
                      gregorian_to_jalali, jalali_to_gregorian, jalali_weekday, parse_jdate)
+from . import analytics_alerts as _analytics_alerts  # noqa: E402
 from . import returns as _returns
+from . import target as _target
 from . import xlsx as _xlsx
 from .schema import LIMITATIONS
 
@@ -52,16 +54,19 @@ limiter = auth.LoginLimiter(store=rbac)
 
 import json as _json
 import logging as _logging
+import re as _re
 import secrets as _secrets
 import time as _time
 
 _api_logger = _logging.getLogger("sr.api")
+_REQ_ID_RE = _re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 
 
 @app.middleware("http")
 async def require_login(request: Request, call_next):
     path = request.url.path
-    req_id = request.headers.get("x-request-id") or _secrets.token_hex(6)
+    raw_req_id = request.headers.get("x-request-id", "")
+    req_id = raw_req_id if _REQ_ID_RE.match(raw_req_id) else _secrets.token_hex(6)
     t0 = _time.perf_counter()
     if path.startswith("/api/"):
         principal = None
@@ -185,7 +190,7 @@ CONSOLIDATION_STATUS = {
 }
 
 from .queries import METRICS_SQL, metrics_dict as _metrics, distinct_months as _distinct_months
-from .query_helpers import _con, _core, DIMS, _dims, _range, BREAKDOWN_BY, SALES_ONLY, cache_key, cache_get, cache_set
+from .query_helpers import _con, _core, DIMS, _dims, _jdate, _range, BREAKDOWN_BY, SALES_ONLY, cache_key, cache_get, cache_set
 
 
 @app.get("/api/health")
@@ -334,6 +339,56 @@ def overview(request: Request, core: str = DEFAULT_CORE, start: str | None = Que
     return res
 
 
+def _sub_request(request: Request, drop_keys: tuple[str, ...] = ()) -> Request:
+    """Create a synthetic Request inheriting headers/scope while omitting specified query keys."""
+    from urllib.parse import urlencode
+    drop = set(drop_keys)
+    pairs = [(k, v) for k, v in request.query_params.multi_items() if k not in drop]
+    scope = dict(request.scope)
+    scope["query_string"] = urlencode(pairs, doseq=True).encode("utf-8")
+    return Request(scope)
+
+
+@app.get("/api/overview/bundle")
+def overview_bundle(
+    request: Request,
+    core: str = DEFAULT_CORE,
+    month: str | None = None,
+    start: str | None = None,
+    end: str | None = None,
+):
+    """Single-roundtrip dashboard bundle combining overview + sub-panels according to caller RBAC."""
+    _core(core)
+    principal = rbac.require()
+    if month and not (start or end) and month.isdigit() and len(month) == 6:
+        jy, jm = int(month[:4]), int(month[4:6])
+        if 1 <= jm <= 12:
+            start = f"{jy:04d}/{jm:02d}/01"
+            end = f"{jy:04d}/{jm:02d}/{days_in_jalali_month(jy, jm):02d}"
+
+    req_ranged = _sub_request(request, drop_keys=("month",))
+    req_dims = _sub_request(request, drop_keys=("month", "start", "end"))
+
+    has_page = lambda pg: principal.is_admin or pg in principal.pages
+    return {
+        "overview": overview(req_ranged, core=core, start=start, end=end),
+        "holding": _analytics_alerts.compute_holding_summary(req_ranged, start=start, end=end),
+        "alerts": _analytics_alerts.compute_alerts_center(
+            req_dims, core=core, month=month,
+            include_target=has_page("target"),
+            include_vip=has_page("vip_customers"),
+        ),
+        "monthly": monthly(req_dims, core=core),
+        "growth": growth(req_dims, kind="month", core=core),
+        "pace": pace(req_dims, core=core, month=month),
+        "trend": trend(req_ranged, core=core, start=start, end=end) if has_page("trend") else None,
+        "invoice_lines": invoice_lines(req_ranged, core=core, start=start, end=end) if has_page("invoice") else None,
+        "target": _target.build_report(core, month=month) if has_page("target") else None,
+        "branch_targets": _target.build_report(core, month=month, by="branch") if has_page("target") else None,
+        "returns_summary": _returns.summary(req_ranged, core=core, start=start, end=end) if has_page("returns") else None,
+    }
+
+
 @app.get("/api/monthly")
 def monthly(request: Request, core: str = DEFAULT_CORE, start: str | None = None, end: str | None = None):
     name = _core(core)
@@ -368,6 +423,9 @@ def monthly(request: Request, core: str = DEFAULT_CORE, start: str | None = None
 @app.get("/api/trend")
 def trend(request: Request, core: str = DEFAULT_CORE, start: str | None = None, end: str | None = None):
     name = _core(core)
+    ck = cache_key("trend", request, core)
+    if (cached := cache_get(ck)) is not None:
+        return cached
     rng, args = _range(start, end)
     dim, dargs = _dims(request)
     con = _con()
@@ -377,8 +435,10 @@ def trend(request: Request, core: str = DEFAULT_CORE, start: str | None = None, 
                 FROM fact_sales WHERE core=?{rng}{dim} GROUP BY 1 ORDER BY 1""", [name, *args, *dargs]).fetchall()
     finally:
         con.close()
-    return [{"date": f"{k // 10000}/{k // 100 % 100:02d}/{k % 100:02d}", "sum_rial_vat": g or 0, "customers": c, "sum_qty": q or 0}
-            for k, g, c, q in rows if k]
+    out = [{"date": f"{k // 10000}/{k // 100 % 100:02d}/{k % 100:02d}", "sum_rial_vat": g or 0, "customers": c, "sum_qty": q or 0}
+           for k, g, c, q in rows if k]
+    cache_set(ck, out)
+    return out
 
 
 # Personal purchases (خرید پرسنلی in the Guild column) are not visitor sales: one total, not per-visitor ranks.
@@ -406,6 +466,11 @@ def filters(request: Request, core: str = DEFAULT_CORE):
     """Option lists. region/state/city are narrowed by the selected branch and by each other, and sub_group by the
     selected main_group (never by themselves)."""
     name = _core(core)
+    today = gregorian_to_jalali(date.today())
+    current = f"{today[0]}{today[1]:02d}"
+    ck = cache_key("filters", request, core, extra=(current,))
+    if (cached := cache_get(ck)) is not None:
+        return cached
     scope, sargs = rbac.scope_clause()
     con = _con()
     try:
@@ -500,6 +565,7 @@ def filters(request: Request, core: str = DEFAULT_CORE):
         out["supervisor_branches"] = sup_branches
     finally:
         con.close()
+    cache_set(ck, out)
     return out
 
 
@@ -653,6 +719,10 @@ def pareto(request: Request, by: str = "customer", core: str = DEFAULT_CORE, sta
             "visitor": ("visitor_code", "visitor"), "branch": ("branch", "branch"), "day": ("jdate_key", "jdate_key")}
     if by not in cols:
         raise HTTPException(400, "بعد پارتو نامعتبر است")
+    need = by if by in ("customer", "visitor") else None
+    principal = rbac.require()
+    if need and not principal.is_admin and need not in principal.pages:
+        raise HTTPException(403, "دسترسی به این بخش مجاز نیست")
     code, label = cols[by]
     name = _core(core)
     rng, args = _range(start, end)
@@ -681,13 +751,12 @@ def pareto(request: Request, by: str = "customer", core: str = DEFAULT_CORE, sta
             "pareto_count_percent": pareto_count / len(rows) if rows else 0, "threshold": threshold, "items": items}
 
 
-def _jdate(key) -> str | None:
-    return f"{key // 10000}/{key // 100 % 100:02d}/{key % 100:02d}" if key else None
-
-
 @app.get("/api/visitors")
 def visitors(request: Request, core: str = DEFAULT_CORE, start: str | None = None, end: str | None = None):
     name = _core(core)
+    ck = cache_key("visitors", request, core)
+    if (cached := cache_get(ck)) is not None:
+        return cached
     rng, args = _range(start, end)
     dim, dargs = _dims(request)
     con = _con()
@@ -726,7 +795,9 @@ def visitors(request: Request, core: str = DEFAULT_CORE, start: str | None = Non
                  discount_percent=(m["promison_rial"] / sales_only) if sales_only else 0,
                  last_sale=_jdate(r[13]))
         out.append(m)
-    return {"visitors": out, "personnel_visitors": personnel_visitors, "personnel_rial": personnel_rial}
+    res = {"visitors": out, "personnel_visitors": personnel_visitors, "personnel_rial": personnel_rial}
+    cache_set(ck, res)
+    return res
 
 
 @app.get("/api/visitor/{code}")
@@ -857,6 +928,9 @@ def growth(request: Request, kind: str = "month", core: str = DEFAULT_CORE, star
     filter_start, filter_end = start, end
     length = GROWTH_KINDS[kind]
     name = _core(core)
+    ck = cache_key("growth", request, core, extra=(kind,))
+    if (cached := cache_get(ck)) is not None:
+        return cached
     dim, dargs = _dims(request)
     scope, sargs = rbac.scope_clause()
     con = _con()
@@ -900,7 +974,9 @@ def growth(request: Request, kind: str = "month", core: str = DEFAULT_CORE, star
             it for it in periods
             if (not filter_start or it["end"] >= filter_start) and (not filter_end or it["start"] <= filter_end)
         ]
-    return {"kind": kind, "last_date": _jdate(last), "periods": periods}
+    res = {"kind": kind, "last_date": _jdate(last), "periods": periods}
+    cache_set(ck, res)
+    return res
 
 
 PROFILE_BY = {"branch": "branch", "brand": "brand", "group": "group_name", "product": "product_name"}
@@ -1033,823 +1109,6 @@ def customer_profile(code: str, request: Request, core: str = DEFAULT_CORE):
     }
 
 
-
-def _dim_customer_filters(
-    branch: str | None = None,
-    office: str | None = None,
-    region: str | None = None,
-    state: str | None = None,
-    city: str | None = None,
-    status: str | None = None,
-    grade: str | None = None,
-    sales_line: str | None = None,
-) -> tuple[list[str], list]:
-    """Build WHERE clauses and bound parameters for `dim_customer d`."""
-    where: list[str] = ["1=1"]
-    params: list = []
-    if branch:
-        where.append("d.branch = ?")
-        params.append(branch)
-    if office:
-        where.append("d.account_class = ?")
-        params.append(office)
-    if state:
-        where.append("d.region = ?")
-        params.append(state)
-    elif region:
-        where.append("(d.region = ? OR d.region LIKE ? OR d.region LIKE ?)")
-        params.extend([region, f"% {region}-%", f"%-{region}"])
-    if city:
-        where.append("d.region = ?")
-        params.append(city)
-    if status:
-        where.append("d.status = ?")
-        params.append(status)
-    if grade:
-        where.append("d.grade = ?")
-        params.append(grade)
-    if sales_line:
-        where.append("d.sales_line LIKE ?")
-        params.append(f"%{sales_line}%")
-    return where, params
-
-
-@app.get("/api/customer_status/summary")
-def customer_status_summary(
-    request: Request,
-    core: str = DEFAULT_CORE,
-    month: str | None = None,
-    branch: str | None = None,
-    office: str | None = None,
-    region: str | None = None,
-    state: str | None = None,
-    city: str | None = None,
-    status: str | None = None,
-    grade: str | None = None,
-    sales_line: str | None = None,
-    buying_status: str | None = None,
-):
-    name = _core(core)
-    ck = cache_key("customer_status_summary", request, core)
-    if (cached := cache_get(ck)) is not None:
-        return cached
-    scope, sargs = rbac.scope_clause()
-    cust_scope, cust_sargs = rbac.customer_scope_clause("d")
-    con = _con()
-    try:
-        has_table = con.execute("SELECT 1 FROM information_schema.tables WHERE table_name='dim_customer'").fetchone()
-        if not has_table:
-            return {"available": False, "reason": "جدول اطلاعات مشتریان هنوز بارگذاری نشده است."}
-
-        # Available months from fact_sales
-        months_rows = con.execute(
-            f"SELECT DISTINCT year_month FROM fact_sales WHERE core=? AND year_month IS NOT NULL{scope} ORDER BY year_month ASC",
-            [name, *sargs]
-        ).fetchall()
-        all_months = [r[0] for r in months_rows if r[0]]
-
-        target_month = month if (month and month in all_months) else (all_months[-1] if all_months else None)
-        earlier = [m for m in all_months if m < target_month] if target_month else []
-        prev_month = earlier[-1] if earlier else None
-
-        dim_where, dim_params = _dim_customer_filters(
-            branch=branch, office=office, region=region, state=state, city=city,
-            status=status, grade=grade, sales_line=sales_line,
-        )
-        dim_where_sql = " AND ".join(dim_where)
-        where = list(dim_where)
-        kpi_dim_params = list(dim_params)
-
-        if buying_status == "bought":
-            where.append("s.bought_in_month IS TRUE")
-        elif buying_status == "added":
-            where.append("s.first_month = ?")
-            kpi_dim_params.append(target_month or "")
-        elif buying_status == "churned":
-            where.append("s.bought_in_prev IS TRUE AND COALESCE(s.bought_in_month, false) IS FALSE")
-        elif buying_status == "never_bought":
-            where.append("s.customer_code IS NULL")
-        elif buying_status == "dormant_active":
-            where.append("d.status = 'فعال' AND COALESCE(s.bought_in_month, false) IS FALSE")
-
-        where_sql = " AND ".join(where)
-
-        t_m = target_month or ""
-        p_m = prev_month or ""
-        sales_cte = f"""
-            WITH sales_summary AS (
-                SELECT customer_code,
-                       SUM(CASE WHEN year_month = ? THEN rial_vat ELSE 0 END) as month_sales,
-                       COUNT(DISTINCT CASE WHEN year_month = ? THEN invoice_code ELSE NULL END) as month_invoices,
-                       SUM(rial_vat) as total_sales,
-                       COUNT(DISTINCT invoice_code) as total_invoices,
-                       MIN(year_month) as first_month,
-                       MAX(year_month) as last_month,
-                       BOOL_OR(year_month = ?) as bought_in_month,
-                       BOOL_OR(year_month = ?) as bought_in_prev
-                FROM fact_sales WHERE core=? AND {SALES_ONLY}{scope}
-                GROUP BY customer_code
-            )
-        """
-        cte_params = [t_m, t_m, t_m, p_m, name, *sargs]
-
-        kpi_row = con.execute(f"""
-            {sales_cte}
-            SELECT
-                COUNT(*) as total_customers,
-                COUNT(CASE WHEN d.status = 'فعال' THEN 1 END) as active_db,
-                COUNT(CASE WHEN d.status = 'ثبت موقت' THEN 1 END) as temp_registered,
-                COUNT(CASE WHEN d.status LIKE '%ویرایش%' OR d.status LIKE '%ويرايش%' THEN 1 END) as editing_db,
-                COUNT(CASE WHEN d.status IN ('غیرفعال', 'غيرفعال') THEN 1 END) as inactive_db,
-                COUNT(CASE WHEN s.bought_in_month THEN 1 END) as buyers_month,
-                COUNT(CASE WHEN s.first_month = ? THEN 1 END) as added_month,
-                COUNT(CASE WHEN s.bought_in_prev AND NOT COALESCE(s.bought_in_month, false) THEN 1 END) as churned_month,
-                COUNT(CASE WHEN d.status = 'فعال' AND NOT COALESCE(s.bought_in_month, false) THEN 1 END) as dormant_active,
-                COUNT(CASE WHEN s.customer_code IS NOT NULL THEN 1 END) as total_buyers_all_time,
-                COALESCE(SUM(s.month_sales), 0) as month_sales,
-                COALESCE(SUM(s.month_invoices), 0) as month_invoices,
-                COALESCE(SUM(s.total_sales), 0) as total_sales_all_time
-            FROM dim_customer d
-            LEFT JOIN sales_summary s ON d.customer_code = s.customer_code
-            WHERE {where_sql}{cust_scope}
-        """, [*cte_params, t_m, *kpi_dim_params, *cust_sargs]).fetchone()
-
-        (tot, act, temp, edit, inact, buy_m, add_m, churn_m, dorm_act, buy_all,
-         sales_m, invs_m, sales_all) = kpi_row
-
-        active_pct = (act / tot * 100.0) if tot else 0.0
-        temp_pct = (temp / tot * 100.0) if tot else 0.0
-        editing_pct = (edit / tot * 100.0) if tot else 0.0
-        inactive_pct = (inact / tot * 100.0) if tot else 0.0
-        coverage_pct = (buy_m / act * 100.0) if act else 0.0
-        total_db_coverage_pct = (buy_m / tot * 100.0) if tot else 0.0
-        year_coverage_pct = (buy_all / act * 100.0) if act else 0.0
-        dormant_active_pct = (dorm_act / act * 100.0) if act else 0.0
-        never_bought = max(0, tot - buy_all)
-        never_bought_pct = (never_bought / tot * 100.0) if tot else 0.0
-        avg_sales_per_buyer = (sales_m / buy_m) if buy_m else 0.0
-        avg_invoices_per_buyer = (invs_m / buy_m) if buy_m else 0.0
-        added_pct = (add_m / buy_m * 100.0) if buy_m else 0.0
-        churn_pct = (churn_m / (churn_m + buy_m) * 100.0) if (churn_m + buy_m) else 0.0
-
-        by_status = con.execute(f"""
-            SELECT d.status, COUNT(*) as cnt
-            FROM dim_customer d
-            WHERE d.status IS NOT NULL AND d.status != '' AND ({dim_where_sql}){cust_scope}
-            GROUP BY 1 ORDER BY 2 DESC
-        """, [*dim_params, *cust_sargs]).fetchall()
-
-        by_branch = con.execute(f"""
-            {sales_cte}
-            SELECT
-                d.branch,
-                COUNT(*) as total_customers,
-                COUNT(CASE WHEN d.status = 'فعال' THEN 1 END) as active_customers,
-                COUNT(CASE WHEN d.status = 'ثبت موقت' THEN 1 END) as temp_customers,
-                COUNT(CASE WHEN d.status IN ('غیرفعال', 'غيرفعال') THEN 1 END) as inactive_customers,
-                COUNT(CASE WHEN s.bought_in_month THEN 1 END) as buying_customers,
-                COUNT(CASE WHEN s.first_month = ? THEN 1 END) as added_customers,
-                COUNT(CASE WHEN s.bought_in_prev AND NOT COALESCE(s.bought_in_month, false) THEN 1 END) as churned_customers,
-                COALESCE(SUM(s.month_sales), 0) as branch_sales
-            FROM dim_customer d
-            LEFT JOIN sales_summary s ON d.customer_code = s.customer_code
-            WHERE d.branch IS NOT NULL AND d.branch != '' AND ({dim_where_sql}){cust_scope}
-            GROUP BY 1 ORDER BY total_customers DESC LIMIT 15
-        """, [*cte_params, t_m, *dim_params, *cust_sargs]).fetchall()
-
-        by_grade = con.execute(f"""
-            {sales_cte}
-            SELECT
-                COALESCE(NULLIF(d.grade, ''), 'بدون گرید') as gr,
-                COUNT(*) as total_customers,
-                COUNT(CASE WHEN s.bought_in_month THEN 1 END) as buying_customers
-            FROM dim_customer d
-            LEFT JOIN sales_summary s ON d.customer_code = s.customer_code
-            WHERE ({dim_where_sql}){cust_scope}
-            GROUP BY 1 ORDER BY 2 DESC
-        """, [*cte_params, *dim_params, *cust_sargs]).fetchall()
-
-        by_line = con.execute(f"""
-            {sales_cte}
-            SELECT
-                d.sales_line,
-                COUNT(*) as total_customers,
-                COUNT(CASE WHEN s.bought_in_month THEN 1 END) as buying_customers
-            FROM dim_customer d
-            LEFT JOIN sales_summary s ON d.customer_code = s.customer_code
-            WHERE d.sales_line IS NOT NULL AND d.sales_line != '' AND ({dim_where_sql}){cust_scope}
-            GROUP BY 1 ORDER BY 2 DESC LIMIT 10
-        """, [*cte_params, *dim_params, *cust_sargs]).fetchall()
-
-        by_guild = con.execute(f"""
-            SELECT
-                COALESCE(NULLIF(d.guild, ''), 'نامشخص') as g,
-                COUNT(*) as total_customers
-            FROM dim_customer d
-            WHERE ({dim_where_sql}){cust_scope}
-            GROUP BY 1 ORDER BY 2 DESC LIMIT 10
-        """, [*dim_params, *cust_sargs]).fetchall()
-
-        # Monthly flow (single-query aggregation across all months)
-        has_dim_filter = bool(dim_params or cust_sargs)
-        flow_dim_filter = (
-            f" AND customer_code IN (SELECT customer_code FROM dim_customer d WHERE ({dim_where_sql}){cust_scope})"
-            if has_dim_filter else ""
-        )
-        flow_dim_params = [*dim_params, *cust_sargs] if has_dim_filter else []
-        flow_rows = con.execute(f"""
-            WITH all_m AS (
-                SELECT year_month AS m,
-                       LAG(year_month) OVER (ORDER BY year_month) AS prev_m
-                FROM (
-                    SELECT DISTINCT year_month
-                    FROM fact_sales
-                    WHERE core=? AND year_month IS NOT NULL{scope}
-                )
-            ),
-            cust_months AS (
-                SELECT DISTINCT customer_code, year_month
-                FROM fact_sales
-                WHERE core=? AND year_month IS NOT NULL AND {SALES_ONLY}{scope}{flow_dim_filter}
-            ),
-            cust_first AS (
-                SELECT customer_code, MIN(year_month) AS first_m
-                FROM cust_months
-                GROUP BY customer_code
-            ),
-            buyers_added AS (
-                SELECT cm.year_month AS m,
-                       COUNT(*) AS buyers,
-                       COUNT(*) FILTER (WHERE cf.first_m = cm.year_month) AS added
-                FROM cust_months cm
-                JOIN cust_first cf ON cf.customer_code = cm.customer_code
-                GROUP BY cm.year_month
-            ),
-            churned AS (
-                SELECT am.m,
-                       COUNT(*) AS churned
-                FROM all_m am
-                JOIN cust_months prev_cm ON prev_cm.year_month = am.prev_m
-                LEFT JOIN cust_months cur_cm ON cur_cm.year_month = am.m AND cur_cm.customer_code = prev_cm.customer_code
-                WHERE am.prev_m IS NOT NULL AND cur_cm.customer_code IS NULL
-                GROUP BY am.m
-            )
-            SELECT am.m,
-                   COALESCE(ba.buyers, 0) AS buyers,
-                   COALESCE(ba.added, 0) AS added,
-                   COALESCE(ch.churned, 0) AS churned
-            FROM all_m am
-            LEFT JOIN buyers_added ba ON ba.m = am.m
-            LEFT JOIN churned ch ON ch.m = am.m
-            ORDER BY am.m ASC
-        """, [name, *sargs, name, *sargs, *flow_dim_params]).fetchall()
-        monthly_flow = [
-            {
-                "month": m,
-                "label": format_month_label(m),
-                "buyers": b_cnt,
-                "added": a_cnt,
-                "churned": c_cnt,
-            }
-            for m, b_cnt, a_cnt, c_cnt in flow_rows
-        ]
-
-        branches = [r[0] for r in con.execute(f"SELECT DISTINCT branch FROM dim_customer d WHERE d.branch IS NOT NULL AND d.branch != ''{cust_scope} ORDER BY 1", cust_sargs).fetchall()]
-        statuses = [r[0] for r in con.execute("SELECT DISTINCT status FROM dim_customer WHERE status IS NOT NULL AND status != '' ORDER BY 1").fetchall()]
-        grades = [r[0] for r in con.execute("SELECT DISTINCT grade FROM dim_customer WHERE grade IS NOT NULL AND grade != '' ORDER BY 1").fetchall()]
-        sales_lines = [r[0] for r in con.execute("SELECT DISTINCT sales_line FROM dim_customer WHERE sales_line IS NOT NULL AND sales_line != '' ORDER BY 1").fetchall()]
-
-    finally:
-        con.close()
-
-    res = {
-        "available": True,
-        "target_month": target_month,
-        "target_month_label": format_month_label(target_month) if target_month else "",
-        "prev_month": prev_month,
-        "prev_month_label": format_month_label(prev_month) if prev_month else "",
-        "kpis": {
-            "total_customers": tot,
-            "active_db": act,
-            "temp_registered": temp,
-            "editing_db": edit,
-            "inactive_db": inact,
-            "active_pct": round(active_pct, 1),
-            "temp_pct": round(temp_pct, 1),
-            "editing_pct": round(editing_pct, 2),
-            "inactive_pct": round(inactive_pct, 1),
-            "buying_customers": buy_m,
-            "added_customers": add_m,
-            "churned_customers": churn_m,
-            "dormant_active": dorm_act,
-            "total_buyers_all_time": buy_all,
-            "coverage_pct": round(coverage_pct, 1),
-            "total_db_coverage_pct": round(total_db_coverage_pct, 1),
-            "year_coverage_pct": round(year_coverage_pct, 1),
-            "dormant_active_pct": round(dormant_active_pct, 1),
-            "never_bought": never_bought,
-            "never_bought_pct": round(never_bought_pct, 1),
-            "avg_sales_per_buyer": round(avg_sales_per_buyer, 0),
-            "avg_invoices_per_buyer": round(avg_invoices_per_buyer, 2),
-            "added_pct": round(added_pct, 1),
-            "churn_pct": round(churn_pct, 1),
-            "month_sales_rial": sales_m,
-            "month_invoices": invs_m,
-            "total_sales_rial": sales_all,
-        },
-        "breakdowns": {
-            "by_status": [{"status": s, "count": c, "pct": round(c / tot * 100.0, 1) if tot else 0.0} for s, c in by_status],
-            "by_branch": [
-                {
-                    "branch": b,
-                    "total": t,
-                    "active": a,
-                    "temp": tmp,
-                    "inactive": inact_c,
-                    "buying": by,
-                    "added": ad,
-                    "churned": ch,
-                    "coverage_pct": round((by / a * 100.0), 1) if a else 0.0,
-                    "sales_rial": sr
-                }
-                for b, t, a, tmp, inact_c, by, ad, ch, sr in by_branch
-            ],
-            "by_grade": [{"grade": g, "total": t, "buying": by, "coverage_pct": round((by / t * 100.0), 1) if t else 0.0} for g, t, by in by_grade],
-            "by_sales_line": [{"line": l, "total": t, "buying": by, "coverage_pct": round((by / t * 100.0), 1) if t else 0.0} for l, t, by in by_line],
-            "by_guild": [{"guild": g, "count": c} for g, c in by_guild],
-            "monthly_flow": monthly_flow,
-        },
-        "filter_options": {
-            "months": [{"value": m, "label": format_month_label(m)} for m in all_months],
-            "branches": branches,
-            "statuses": statuses,
-            "grades": grades,
-            "sales_lines": sales_lines,
-        }
-    }
-    cache_set(ck, res)
-    return res
-
-
-@app.get("/api/customer_status/list")
-def customer_status_list(
-    request: Request,
-    core: str = DEFAULT_CORE,
-    month: str | None = None,
-    branch: str | None = None,
-    office: str | None = None,
-    region: str | None = None,
-    state: str | None = None,
-    city: str | None = None,
-    status: str | None = None,
-    grade: str | None = None,
-    sales_line: str | None = None,
-    buying_status: str | None = None,
-    search: str | None = None,
-    page: Annotated[int, Query(ge=1)] = 1,
-    page_size: Annotated[int, Query(ge=1, le=200)] = 40,
-    sort_by: str = "sales",
-    sort_dir: str = "desc",
-):
-    name = _core(core)
-    scope, sargs = rbac.scope_clause()
-    cust_scope, cust_sargs = rbac.customer_scope_clause("d")
-    con = _con()
-    try:
-        has_table = con.execute("SELECT 1 FROM information_schema.tables WHERE table_name='dim_customer'").fetchone()
-        if not has_table:
-            return {"items": [], "total_count": 0, "page": page, "page_size": page_size, "total_pages": 0}
-
-        months_rows = con.execute(
-            f"SELECT DISTINCT year_month FROM fact_sales WHERE core=? AND year_month IS NOT NULL{scope} ORDER BY year_month ASC",
-            [name, *sargs]
-        ).fetchall()
-        all_months = [r[0] for r in months_rows if r[0]]
-        target_month = month if (month and month in all_months) else (all_months[-1] if all_months else None)
-        earlier = [m for m in all_months if m < target_month] if target_month else []
-        prev_month = earlier[-1] if earlier else None
-
-        where, dim_params = _dim_customer_filters(
-            branch=branch, office=office, region=region, state=state, city=city,
-            status=status, grade=grade, sales_line=sales_line,
-        )
-
-        if buying_status == "bought":
-            where.append("s.bought_in_month IS TRUE")
-        elif buying_status == "added":
-            where.append("s.first_month = ?")
-            dim_params.append(target_month or "")
-        elif buying_status == "churned":
-            where.append("s.bought_in_prev IS TRUE AND COALESCE(s.bought_in_month, false) IS FALSE")
-        elif buying_status == "never_bought":
-            where.append("s.customer_code IS NULL")
-        elif buying_status == "dormant_active":
-            where.append("d.status = 'فعال' AND COALESCE(s.bought_in_month, false) IS FALSE")
-
-        if search:
-            search_pattern = f"%{search.strip()}%"
-            where.append("(d.customer_name LIKE ? OR d.customer_code LIKE ? OR d.route_no LIKE ?)")
-            dim_params.extend([search_pattern] * 3)
-
-        where_sql = " AND ".join(where)
-
-        t_m = target_month or ""
-        p_m = prev_month or ""
-        sales_cte = f"""
-            WITH sales_summary AS (
-                SELECT customer_code,
-                       SUM(CASE WHEN year_month = ? THEN rial_vat ELSE 0 END) as month_sales,
-                       COUNT(DISTINCT CASE WHEN year_month = ? THEN invoice_code ELSE NULL END) as month_invoices,
-                       SUM(rial_vat) as total_sales,
-                       COUNT(DISTINCT invoice_code) as total_invoices,
-                       MIN(year_month) as first_month,
-                       MAX(year_month) as last_month,
-                       MAX(jdate_key) as last_jdate,
-                       BOOL_OR(year_month = ?) as bought_in_month,
-                       BOOL_OR(year_month = ?) as bought_in_prev
-                FROM fact_sales WHERE core=? AND {SALES_ONLY}{scope}
-                GROUP BY customer_code
-            )
-        """
-        cte_params = [t_m, t_m, t_m, p_m, name, *sargs]
-
-        total_count = con.execute(f"""
-            {sales_cte}
-            SELECT COUNT(*) FROM dim_customer d
-            LEFT JOIN sales_summary s ON d.customer_code = s.customer_code
-            WHERE {where_sql}{cust_scope}
-        """, [*cte_params, *dim_params, *cust_sargs]).fetchone()[0]
-
-        order_dir = "DESC" if sort_dir.lower() == "desc" else "ASC"
-        order_cols = {
-            "sales": "COALESCE(s.month_sales, 0)",
-            "total_sales": "COALESCE(s.total_sales, 0)",
-            "invoices": "COALESCE(s.month_invoices, 0)",
-            "name": "d.customer_name",
-            "code": "d.customer_code",
-            "status": "d.status",
-            "grade": "d.grade",
-            "branch": "d.branch",
-            "last_purchase": "s.last_jdate",
-        }
-        order_expr = f"{order_cols.get(sort_by, 'COALESCE(s.month_sales, 0)')} {order_dir}"
-
-        offset = max(0, (page - 1) * page_size)
-        rows = con.execute(f"""
-            {sales_cte}
-            SELECT
-                d.customer_code,
-                d.customer_name,
-                d.branch,
-                d.sales_line,
-                d.status,
-                d.grade,
-                d.guild,
-                d.route_no,
-                COALESCE(s.month_sales, 0) as month_sales,
-                COALESCE(s.month_invoices, 0) as month_invoices,
-                COALESCE(s.total_sales, 0) as total_sales,
-                COALESCE(s.total_invoices, 0) as total_invoices,
-                s.first_month,
-                s.last_month,
-                s.last_jdate,
-                COALESCE(s.bought_in_month, false) as bought_m,
-                COALESCE(s.first_month = ?, false) as is_added,
-                COALESCE(s.bought_in_prev AND NOT COALESCE(s.bought_in_month, false), false) as is_churned
-            FROM dim_customer d
-            LEFT JOIN sales_summary s ON d.customer_code = s.customer_code
-            WHERE {where_sql}{cust_scope}
-            ORDER BY {order_expr}
-            LIMIT ? OFFSET ?
-        """, [*cte_params, t_m, *dim_params, *cust_sargs, page_size, offset]).fetchall()
-
-        items = []
-        for r in rows:
-            last = r[14]
-            items.append({
-                "customer_code": r[0],
-                "customer_name": r[1],
-                "branch": r[2],
-                "sales_line": r[3],
-                "status": r[4],
-                "grade": r[5],
-                "guild": r[6],
-                "route_no": r[7],
-                "month_sales_rial": r[8],
-                "month_invoices": r[9],
-                "total_sales_rial": r[10],
-                "total_invoices": r[11],
-                "first_month": r[12],
-                "first_month_label": format_month_label(r[12]) if r[12] else None,
-                "last_month": r[13],
-                "last_purchase_date": f"{last // 10000}/{last // 100 % 100:02d}/{last % 100:02d}" if last else None,
-                "bought_in_month": bool(r[15]),
-                "is_added": bool(r[16]),
-                "is_churned": bool(r[17]),
-            })
-
-        total_pages = (total_count + page_size - 1) // page_size if page_size else 0
-        return {
-            "items": items,
-            "total_count": total_count,
-            "page": page,
-            "page_size": page_size,
-            "total_pages": total_pages,
-            "target_month": target_month,
-        }
-    finally:
-        con.close()
-
-
-INACTIVE_DAYS = 60
-
-
-def _jtuple(key: int):
-    return key // 10000, key // 100 % 100, key % 100
-
-
-def _inactive_report(request: Request, core: str, days: int) -> dict:
-    """Customers with paid sales before the window and none inside it.
-
-    The window is the `days` days ending at the latest date loaded for the core (not today), so a late import does not
-    turn everyone inactive. A purchase is a sales row (not promotion, not return) with a positive Rial+Vat.
-    """
-    name = _core(core)
-    dim, dargs = _dims(request)
-    con = _con()
-    try:
-        l_scope, l_args = rbac.scope_clause()
-        latest = con.execute(f"SELECT MAX(jdate_key) FROM fact_sales WHERE core=? AND jdate_key IS NOT NULL{l_scope}",
-                             [name, *l_args]).fetchone()[0]
-        if latest is None:
-            return {"available": False, "days": days, "reason": "داده‌ای برای این هسته بارگذاری نشده است."}
-        latest_g = jalali_to_gregorian(*_jtuple(latest))
-        cutoff_key = int(format_jdate(*gregorian_to_jalali(latest_g - timedelta(days=days - 1))).replace("/", ""))
-        rows = con.execute(
-            f"""WITH paid AS (
-                    SELECT customer_code, customer_name, visitor_code, visitor, branch, city_name, grade, invoice_code,
-                           jdate_key, rial_vat,
-                           ROW_NUMBER() OVER (PARTITION BY customer_code ORDER BY jdate_key DESC, invoice_code DESC) AS rn
-                    FROM fact_sales
-                    WHERE core=? AND {SALES_ONLY} AND rial_vat > 0 AND customer_code IS NOT NULL
-                          AND jdate_key IS NOT NULL{dim}),
-                agg AS (
-                    SELECT customer_code, SUM(rial_vat) AS sales, COUNT(DISTINCT invoice_code) AS invoices,
-                           MIN(jdate_key) AS first_key, MAX(jdate_key) AS last_key
-                    FROM paid GROUP BY 1)
-                SELECT a.customer_code, p.customer_name, p.visitor_code, p.visitor, p.branch, p.city_name, p.grade,
-                       a.sales, a.invoices, a.first_key, a.last_key
-                FROM agg a JOIN paid p ON p.customer_code = a.customer_code AND p.rn = 1
-                ORDER BY a.sales DESC, a.customer_code""", [name, *dargs]).fetchall()
-    finally:
-        con.close()
-    total_customers = len(rows)
-    inactive = [r for r in rows if r[10] < cutoff_key]
-    lost = sum(r[7] for r in inactive)
-    items, by_visitor, by_branch = [], {}, {}
-    for rank, r in enumerate(inactive, 1):
-        code, cname, vcode, vname, branch, city, grade, sales, invoices, first_key, last_key = r
-        since = (latest_g - jalali_to_gregorian(*_jtuple(last_key))).days
-        items.append({"rank": rank, "code": code, "name": cname, "visitor_code": vcode, "visitor": vname, "branch": branch,
-                      "city": city, "grade": grade, "first_purchase": _jdate(first_key), "last_purchase": _jdate(last_key),
-                      "days_since": since, "invoices": invoices, "sales_rial": sales,
-                      "avg_invoice_rial": (sales / invoices) if invoices else None,
-                      "share": (sales / lost) if lost else 0})
-        v = by_visitor.setdefault(vcode or "", {"code": vcode, "name": vname, "customers": 0, "sales_rial": 0, "items": []})
-        v["customers"] += 1
-        v["sales_rial"] += sales
-        v["items"].append({"rank": rank, "code": code, "name": cname, "branch": branch, "city": city, "grade": grade, "days_since": since, "invoices": invoices, "sales_rial": sales})
-        b = by_branch.setdefault(branch or "", {"name": branch, "customers": 0, "sales_rial": 0})
-        b["customers"] += 1
-        b["sales_rial"] += sales
-    return {
-        "available": True, "days": days, "as_of": _jdate(latest), "window_start": _jdate(cutoff_key),
-        "total_customers": total_customers, "active_customers": total_customers - len(inactive),
-        "inactive_customers": len(inactive), "inactive_percent": (len(inactive) / total_customers) if total_customers else 0,
-        "lost_sales_rial": lost, "items": items,
-        "by_visitor": sorted(by_visitor.values(), key=lambda x: -x["sales_rial"]),
-        "by_branch": sorted(by_branch.values(), key=lambda x: -x["sales_rial"]),
-    }
-
-
-@app.get("/api/inactive-customers")
-def inactive_customers(request: Request, core: str = DEFAULT_CORE, days: int = Query(INACTIVE_DAYS, ge=7, le=365)):
-    return _inactive_report(request, core, days)
-
-
-@app.get("/api/inactive-customers/export")
-def inactive_customers_export(request: Request, core: str = DEFAULT_CORE, days: int = Query(INACTIVE_DAYS, ge=7, le=365)):
-    j = _inactive_report(request, core, days)
-    if not j["available"]:
-        raise HTTPException(404, j["reason"])
-    header = ["رتبه", "کد مشتری", "نام مشتری", "کد ویزیتور", "ویزیتور", "شعبه", "شهر", "گرید", "اولین خرید", "آخرین خرید",
-              "روز بدون خرید", "تعداد فاکتور", "فروش قبلی (ریال)", "میانگین فاکتور (ریال)", "سهم از فروش از دست‌رفته (٪)"]
-    rows = [[i["rank"], i["code"], i["name"], i["visitor_code"], i["visitor"], i["branch"], i["city"], i["grade"],
-             i["first_purchase"], i["last_purchase"], i["days_since"], i["invoices"], round(i["sales_rial"]),
-             round(i["avg_invoice_rial"]) if i["avg_invoice_rial"] is not None else None, round(i["share"] * 100, 2)]
-            for i in j["items"]]
-    summary = [["هسته", CORES[core] if core in CORES else core], ["بازه بدون خرید (روز)", j["days"]],
-               ["آخرین تاریخ دادهٔ بارگذاری‌شده", j["as_of"]], ["شروع بازه", j["window_start"]],
-               ["مشتریان دارای سابقهٔ خرید", j["total_customers"]], ["مشتریان فعال در بازه", j["active_customers"]],
-               ["مشتریان غیرفعال", j["inactive_customers"]], ["درصد غیرفعال (٪)", round(j["inactive_percent"] * 100, 2)],
-               ["فروش قبلی مشتریان غیرفعال (ریال)", round(j["lost_sales_rial"])],
-               ["تعریف خرید", "ردیف فروش عادی با مبلغ مثبت؛ پروموشن و مرجوعی خرید حساب نمی‌شود"]]
-    body = _xlsx.build_xlsx([
-        ("مشتریان غیرفعال", header, rows, [7, 14, 30, 12, 22, 18, 14, 10, 13, 13, 12, 11, 20, 20, 16]),
-        ("خلاصه", ["شاخص", "مقدار"], summary, [40, 60])])
-    stamp = (j["as_of"] or "").replace("/", "-")
-    return Response(body, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    headers={"Content-Disposition": f'attachment; filename="inactive-customers-{core}-{stamp}.xlsx"'})
-
-
-POTENTIAL_LAPSE_DAYS = 120
-POTENTIAL_MAX_INVOICES = 2
-
-
-def _key_of(g: date) -> int:
-    return int(format_jdate(*gregorian_to_jalali(g)).replace("/", ""))
-
-
-def _potential_report(request: Request, core: str, days: int, lapse_days: int, max_invoices: int) -> dict:
-    """Two groups of customers from paid sales, measured against the same window as the inactive report.
-
-    lapsed: last purchase before the window, but no earlier than `lapse_days` before the window starts (recoverable).
-    low_frequency: bought inside the window on at most `max_invoices` invoices.
-    """
-    name = _core(core)
-    dim, dargs = _dims(request)
-    con = _con()
-    try:
-        l_scope, l_args = rbac.scope_clause()
-        latest = con.execute(f"SELECT MAX(jdate_key) FROM fact_sales WHERE core=? AND jdate_key IS NOT NULL{l_scope}",
-                             [name, *l_args]).fetchone()[0]
-        if latest is None:
-            return {"available": False, "days": days, "reason": "داده‌ای برای این هسته بارگذاری نشده است."}
-        latest_g = jalali_to_gregorian(*_jtuple(latest))
-        cutoff_key = _key_of(latest_g - timedelta(days=days - 1))
-        lapse_key = _key_of(latest_g - timedelta(days=days - 1 + lapse_days))
-        rows = con.execute(
-            f"""WITH paid AS (
-                    SELECT customer_code, customer_name, visitor_code, visitor, branch, city_name, grade, invoice_code,
-                           jdate_key, rial_vat,
-                           ROW_NUMBER() OVER (PARTITION BY customer_code ORDER BY jdate_key DESC, invoice_code DESC) AS rn
-                    FROM fact_sales
-                    WHERE core=? AND {SALES_ONLY} AND rial_vat > 0 AND customer_code IS NOT NULL
-                          AND jdate_key IS NOT NULL{dim}),
-                agg AS (
-                    SELECT customer_code, SUM(rial_vat) AS sales, COUNT(DISTINCT invoice_code) AS invoices,
-                           MIN(jdate_key) AS first_key, MAX(jdate_key) AS last_key,
-                           COALESCE(SUM(rial_vat) FILTER (WHERE jdate_key >= ?), 0) AS win_sales,
-                           COUNT(DISTINCT invoice_code) FILTER (WHERE jdate_key >= ?) AS win_invoices
-                    FROM paid GROUP BY 1)
-                SELECT a.customer_code, p.customer_name, p.visitor_code, p.visitor, p.branch, p.city_name, p.grade,
-                       a.sales, a.invoices, a.first_key, a.last_key, a.win_sales, a.win_invoices
-                FROM agg a JOIN paid p ON p.customer_code = a.customer_code AND p.rn = 1
-                ORDER BY a.sales DESC, a.customer_code""", [name, *dargs, cutoff_key, cutoff_key]).fetchall()
-    finally:
-        con.close()
-    lapsed = [r for r in rows if lapse_key <= r[10] < cutoff_key]
-    low = [r for r in rows if 1 <= r[12] <= max_invoices]
-
-    def item(rank: int, r: tuple) -> dict:
-        code, cname, vcode, vname, branch, city, grade, sales, invoices, first_key, last_key, win_sales, win_invoices = r
-        return {"rank": rank, "code": code, "name": cname, "visitor_code": vcode, "visitor": vname, "branch": branch,
-                "city": city, "grade": grade, "first_purchase": _jdate(first_key), "last_purchase": _jdate(last_key),
-                "days_since": (latest_g - jalali_to_gregorian(*_jtuple(last_key))).days, "invoices": invoices,
-                "sales_rial": sales, "window_invoices": win_invoices, "window_sales_rial": win_sales,
-                "avg_invoice_rial": (sales / invoices) if invoices else None}
-
-    lapsed_items = [item(i, r) for i, r in enumerate(lapsed, 1)]
-    low_items = [item(i, r) for i, r in enumerate(low, 1)]
-    return {
-        "available": True, "days": days, "lapse_days": lapse_days, "max_invoices": max_invoices,
-        "as_of": _jdate(latest), "window_start": _jdate(cutoff_key), "lapse_start": _jdate(lapse_key),
-        "total_customers": len(rows),
-        "lapsed": {"count": len(lapsed_items), "sales_rial": sum(i["sales_rial"] for i in lapsed_items), "items": lapsed_items},
-        "low_frequency": {"count": len(low_items), "sales_rial": sum(i["window_sales_rial"] for i in low_items), "items": low_items},
-    }
-
-
-@app.get("/api/potential-customers")
-def potential_customers(request: Request, core: str = DEFAULT_CORE, days: int = Query(INACTIVE_DAYS, ge=7, le=365),
-                        lapse_days: int = Query(POTENTIAL_LAPSE_DAYS, ge=30, le=365),
-                        max_invoices: int = Query(POTENTIAL_MAX_INVOICES, ge=1, le=10)):
-    return _potential_report(request, core, days, lapse_days, max_invoices)
-
-
-@app.get("/api/invoice-bands")
-def invoice_bands(request: Request, core: str = DEFAULT_CORE, start: str | None = None, end: str | None = None,
-                  step: float = Query(10_000_000, gt=0)):
-    name = _core(core)
-    rng, args = _range(start, end)
-    dim, dargs = _dims(request)
-    con = _con()
-    try:
-        rows = con.execute(
-            f"""WITH inv AS (SELECT invoice_code, SUM(rial_vat) v, COALESCE(SUM(qty), 0) q FROM fact_sales
-                    WHERE core=? AND {SALES_ONLY} AND invoice_code IS NOT NULL{rng}{dim} GROUP BY 1 HAVING SUM(rial_vat) > 0)
-                SELECT CAST(FLOOR(v / ?) AS BIGINT) b, COUNT(*), SUM(v), SUM(q) FROM inv GROUP BY 1 ORDER BY 1""",
-            [name, *args, *dargs, step]).fetchall()
-    finally:
-        con.close()
-    total_n, total_v, total_q = sum(r[1] for r in rows), sum(r[2] for r in rows), sum(r[3] or 0 for r in rows)
-    cum_n = cum_v = 0.0
-    out = []
-    for b, n, v, q in rows:
-        cum_n += n
-        cum_v += v
-        q_val = q or 0
-        out.append({"from_rial": b * step, "to_rial": (b + 1) * step, "invoices": n, "sales_rial": v,
-                    "cartons": q_val, "carton_share": (q_val / total_q) if total_q else 0,
-                    "invoice_share": n / total_n, "sales_share": v / total_v,
-                    "cum_invoice_share": cum_n / total_n, "cum_sales_share": cum_v / total_v})
-    return {"step_rial": step, "total_invoices": total_n, "total_rial": total_v, "total_cartons": total_q, "bands": out}
-
-
-@app.get("/api/invoice-compare")
-def invoice_compare(request: Request, core: str = DEFAULT_CORE, day: str | None = None):
-    """Same day-of-month last month vs this month, from day 1: invoices, sales and average invoice (current filters)."""
-    name = _core(core)
-    dim, dargs = _dims(request)
-    con = _con()
-    try:
-        if not day:
-            scope, sargs = rbac.scope_clause()
-            last = con.execute(f"SELECT MAX(jdate_key) FROM fact_sales WHERE core=?{scope}", [name, *sargs]).fetchone()[0]
-            if not last:
-                return {"available": False}
-            day = f"{last // 10000}/{(last // 100) % 100:02d}/{last % 100:02d}"
-        digits = day.replace("/", "")
-        if not digits.isdigit() or len(digits) != 8:
-            raise HTTPException(400, "فرمت تاریخ باید 1405/07/27 باشد")
-        y, m, d = int(digits[:4]), int(digits[4:6]), int(digits[6:])
-        pm, py = (m - 1, y) if m > 1 else (12, y - 1)
-        cur_end, prev_end = y * 10000 + m * 100 + d, py * 10000 + pm * 100 + d
-        cur_start, prev_start = y * 10000 + m * 100 + 1, py * 10000 + pm * 100 + 1
-
-        def agg(start: int, end: int) -> dict:
-            n, v, q = con.execute(
-                f"""SELECT COUNT(DISTINCT invoice_code), COALESCE(SUM(rial_vat), 0), COALESCE(SUM(qty), 0) FROM fact_sales
-                    WHERE core=? AND {SALES_ONLY} AND invoice_code IS NOT NULL AND jdate_key BETWEEN ? AND ?{dim}""",
-                [name, start, end, *dargs]).fetchone()
-            return {"invoices": n, "sales_rial": v, "cartons": q,
-                    "avg_invoice_rial": (v / n) if n else 0,
-                    "avg_invoice_cartons": (q / n) if n else 0}
-
-        cur, prev = agg(cur_start, cur_end), agg(prev_start, prev_end)
-    finally:
-        con.close()
-
-    def change(a: float, b: float) -> float | None:
-        return (a - b) / b if b else None
-
-    return {"available": True, "day": day, "current": {"from": cur_start, "to": cur_end, **cur},
-            "previous": {"from": prev_start, "to": prev_end, **prev},
-            "change": {k: change(cur[k], prev[k]) for k in ("invoices", "sales_rial", "cartons", "avg_invoice_rial", "avg_invoice_cartons")}}
-
-
-LINE_BUCKET_MAX = 10
-
-
-@app.get("/api/invoice-lines")
-def invoice_lines(request: Request, core: str = DEFAULT_CORE, start: str | None = None, end: str | None = None):
-    """Invoice lines = fact rows of ordinary sales (no promotion / return rows); one row is one line of an invoice."""
-    name = _core(core)
-    rng, args = _range(start, end)
-    dim, dargs = _dims(request)
-    where = f"core=? AND {SALES_ONLY} AND invoice_code IS NOT NULL{rng}{dim}"
-    con = _con()
-    try:
-        buckets = con.execute(
-            f"""WITH inv AS (SELECT invoice_code, COUNT(*) n FROM fact_sales WHERE {where} GROUP BY 1)
-                SELECT LEAST(n, {LINE_BUCKET_MAX}) b, COUNT(*), SUM(n) FROM inv GROUP BY 1 ORDER BY 1""",
-            [name, *args, *dargs]).fetchall()
-        months = con.execute(
-            f"""SELECT year_month, COUNT(*), COUNT(DISTINCT invoice_code), COALESCE(SUM(rial_vat), 0), COALESCE(SUM(qty), 0) FROM fact_sales
-                WHERE {where} AND year_month IS NOT NULL GROUP BY 1 ORDER BY 1""",
-            [name, *args, *dargs]).fetchall()
-    finally:
-        con.close()
-    invoices, lines = sum(r[1] for r in buckets), sum(r[2] for r in buckets)
-    sales = sum(r[3] for r in months)
-    cartons = sum(r[4] for r in months)
-    cum, out = 0.0, []
-    for b, n, ln in buckets:
-        cum += n
-        out.append({"lines": b, "open_ended": b == LINE_BUCKET_MAX, "invoices": n, "line_count": ln,
-                    "invoice_share": n / invoices, "cum_invoice_share": cum / invoices})
-    return {
-        "total_invoices": invoices, "total_lines": lines, "sales_rial": sales, "total_cartons": cartons,
-        "avg_lines_per_invoice": (lines / invoices) if invoices else None,
-        "avg_rial_per_line": (sales / lines) if lines else None,
-        "avg_cartons_per_invoice": (cartons / invoices) if invoices else None,
-        "avg_cartons_per_line": (cartons / lines) if lines else None,
-        "buckets": out,
-        "months": [{"year_month": ym, "lines": ln, "invoices": inv, "sales_rial": v, "cartons": q,
-                    "avg_lines_per_invoice": (ln / inv) if inv else None} for ym, ln, inv, v, q in months],
-    }
-
-
 @app.get("/api/calendar")
 def calendar(on: str | None = Query(None, description="تاریخ شمسی، مثل 1405/07/19؛ پیش‌فرض امروز")):
     if on:
@@ -1871,6 +1130,7 @@ def calendar(on: str | None = Query(None, description="تاریخ شمسی، م�
 
     working = sum(is_working(d) for d in range(1, month_days + 1))
     passed = sum(is_working(d) for d in range(1, jd))
+    passed_inclusive = passed + (1 if is_working(jd) else 0)
     return {
         "jalali_date": format_jdate(jy, jm, jd),
         "weekday_name": JALALI_WEEKDAYS[weekday],
@@ -1880,14 +1140,19 @@ def calendar(on: str | None = Query(None, description="تاریخ شمسی، م�
         "working_days": working,
         "days_passed": passed,
         "days_remaining": working - passed,
+        "days_passed_inclusive": passed_inclusive,
+        "days_remaining_inclusive": working - passed_inclusive,
         "today_is_working": is_working(jd),
-        "rule": "جمعه‌ها و تعطیلات تعریف‌شده در SR_HOLIDAYS غیرکاری‌اند؛ روز رفته = روزهای کاری قبل از امروز",
+        "rule": "جمعه‌ها و تعطیلات تعریف‌شده در SR_HOLIDAYS غیرکاری‌اند؛ روز رفته = روزهای کاری قبل از امروز (days_passed_inclusive شامل خودِ روز جاری جهت تطبیق با Pace/Target)",
     }
 
 
 @app.get("/api/pace")
 def pace(request: Request, core: str = DEFAULT_CORE, month: str | None = None):
     name = _core(core)
+    ck = cache_key("pace", request, core, extra=(month or "",))
+    if (cached := cache_get(ck)) is not None:
+        return cached
     dim, dargs = _dims(request)
     scope, sargs = rbac.scope_clause()
     con = _con()
@@ -1908,26 +1173,34 @@ def pace(request: Request, core: str = DEFAULT_CORE, month: str | None = None):
             f"SELECT COALESCE(SUM(qty) FILTER (WHERE NOT is_promo), 0) FROM fact_sales WHERE core=? AND jdate_key>=? AND jdate_key<=?{dim}",
             [name, last // 100 * 100 + 1, last, *dargs],
         ).fetchone()[0]
+        jy, jm, jd = last // 10000, last // 100 % 100, last % 100
+
+        def is_working(day: int) -> bool:
+            return jalali_weekday(jalali_to_gregorian(jy, jm, day)) != 6 and format_jdate(jy, jm, day) not in HOLIDAYS
+
+        working = sum(is_working(d) for d in range(1, days_in_jalali_month(jy, jm) + 1))
+        elapsed = sum(is_working(d) for d in range(1, jd + 1))
+        m = _metrics(row)
+        eom_net = _analytics_alerts.weighted_eom_forecast(
+            con, name, f"{jy}{jm:02d}", m["net_rial"], working, elapsed, dim_sql=dim, dim_args=dargs
+        )
     finally:
         con.close()
-    jy, jm, jd = last // 10000, last // 100 % 100, last % 100
-
-    def is_working(day: int) -> bool:
-        return jalali_weekday(jalali_to_gregorian(jy, jm, day)) != 6 and format_jdate(jy, jm, day) not in HOLIDAYS
-
-    working = sum(is_working(d) for d in range(1, days_in_jalali_month(jy, jm) + 1))
-    elapsed = sum(is_working(d) for d in range(1, jd + 1))
-    m = _metrics(row)
     project = lambda v: v / elapsed * working if elapsed else None
-    return {
+    res = {
         "available": True, "year_month": f"{jy}{jm:02d}", "last_date": format_jdate(jy, jm, jd), "last_day": jd,
         "month_days": days_in_jalali_month(jy, jm), "working_days": working, "elapsed_working_days": elapsed, "remaining_working_days": working - elapsed,
         "sum_rial_vat": m["sum_rial_vat"], "net_rial": m["net_rial"],
         "projected_sum_rial_vat": project(m["sum_rial_vat"]), "projected_net_rial": project(m["net_rial"]),
+        "weighted_projected_net_rial": eom_net["weighted_projected_rial"],
+        "forecast_history_months": eom_net["history_months_used"],
+        "low_confidence": eom_net["low_confidence"],
         "sum_qty": m["sum_qty"], "sum_qty_net": qty_net,
         "projected_sum_qty": project(m["sum_qty"]), "projected_sum_qty_net": project(qty_net),
-        "method": "میانگین فروش هر روز کاری تا آخرین روز دارای داده، ضرب در کل روزهای کاری ماه",
+        "method": "میانگین فروش هر روز کاری تا آخرین روز دارای داده، ضرب در کل روزهای کاری ماه (به همراه پیش‌بینی وزن‌دار ۳ ماه اخیر)",
     }
+    cache_set(ck, res)
+    return res
 
 
 def _classify_manual_file(name: str) -> tuple[str, str]:
@@ -2075,8 +1348,30 @@ app.include_router(_vip.router)
 app.include_router(_vip.admin_router)
 from . import supervisor as _supervisor  # noqa: E402  (supervisor profiles: sales & trade/VIP; rbac.PREFIX gates them)
 app.include_router(_supervisor.router)
+from . import api_customer_status as _api_customer_status  # noqa: E402
+app.include_router(_api_customer_status.router)
+from . import api_inactive as _api_inactive  # noqa: E402
+app.include_router(_api_inactive.router)
+from . import api_invoice as _api_invoice  # noqa: E402
+app.include_router(_api_invoice.router)
+app.include_router(_analytics_alerts.router)
 customer_metrics = _analytics_metrics.customer_metrics
 product_metrics = _analytics_metrics.product_metrics
+_dim_customer_filters = _api_customer_status._dim_customer_filters
+customer_status_summary = _api_customer_status.customer_status_summary
+customer_status_list = _api_customer_status.customer_status_list
+INACTIVE_DAYS = _api_inactive.INACTIVE_DAYS
+POTENTIAL_LAPSE_DAYS = _api_inactive.POTENTIAL_LAPSE_DAYS
+POTENTIAL_MAX_INVOICES = _api_inactive.POTENTIAL_MAX_INVOICES
+_inactive_report = _api_inactive._inactive_report
+inactive_customers = _api_inactive.inactive_customers
+inactive_customers_export = _api_inactive.inactive_customers_export
+_potential_report = _api_inactive._potential_report
+potential_customers = _api_inactive.potential_customers
+LINE_BUCKET_MAX = _api_invoice.LINE_BUCKET_MAX
+invoice_bands = _api_invoice.invoice_bands
+invoice_compare = _api_invoice.invoice_compare
+invoice_lines = _api_invoice.invoice_lines
 
 
 # ---------- AI sales agent ----------
@@ -2098,8 +1393,12 @@ def chat(body: ChatBody):
         result = agent_run(body.question)
     except RuntimeError as exc:   # LLM env vars missing
         raise HTTPException(503, str(exc))
+    except TimeoutError:
+        raise HTTPException(504, "زمان پاسخ‌گویی مدل هوشمند به پایان رسید؛ لطفاً دوباره تلاش کنید.")
+    except Exception:
+        raise HTTPException(502, "خطا در ارتباط با سرویس مدل هوشمند")
     return {"answer": result["answer"], "used_memory": result.get("used_memory", False),
-            "used_db": result.get("used_db", False)}
+            "used_db": result.get("used_db", False), "tools_used": result.get("tools_used", [])}
 
 
 DIST = ROOT / "frontend" / "dist"

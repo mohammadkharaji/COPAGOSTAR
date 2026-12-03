@@ -1,9 +1,15 @@
+"""Tests for the redesigned RBAC-scoped Semantic AI Agent (AGENT-01..04)."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
+from test_phase1_security_and_fixes import _setup_multi_branch_db
 
-from app import api
+from app import api, config, db, rbac
 from app.agent import llm as llm_mod
 from app.agent import sales_tool
 from app.agent.graph import run
@@ -13,9 +19,11 @@ class FakeLLM:
     def __init__(self, text="پاسخ آزمون"):
         self.text = text
         self.calls = 0
+        self.last_messages = None
 
     def invoke(self, messages):
         self.calls += 1
+        self.last_messages = messages
         return SimpleNamespace(content=self.text)
 
 
@@ -23,30 +31,56 @@ def _insight(rule="افزایش فروش در مهر"):
     return SimpleNamespace(rule=rule, question="فروش")
 
 
-def test_memory_hit_skips_db(monkeypatch):
+def test_memory_hit_still_queries_semantic_db(monkeypatch):
+    """Regression for AGENT-02: matching memory keywords must NEVER skip live DuckDB tools."""
     monkeypatch.setattr("app.agent.db.search_memories", lambda q, limit=5: [_insight()])
-
-    def boom(*a, **k):
-        raise AssertionError("query_sales_db نباید صدا زده شود")
-
-    monkeypatch.setattr(sales_tool, "query_sales_db", boom)
-    out = run("فروش مهر", llm=FakeLLM())
+    called = []
+    monkeypatch.setattr(
+        sales_tool,
+        "dispatch_question",
+        lambda q: ([{"tool": "get_sales_overview", "net_rial": 5000}], json.dumps([{"tool": "get_sales_overview", "net_rial": 5000}])),
+    )
+    llm = FakeLLM()
+    out = run("فروش مهر چقدر بود؟", llm=llm)
     assert out["answer"] == "پاسخ آزمون"
     assert out["used_memory"] is True
-    assert not out.get("used_db")
-
-
-def test_memory_miss_queries_db(monkeypatch):
-    monkeypatch.setattr("app.agent.db.search_memories", lambda q, limit=5: [])
-    monkeypatch.setattr(sales_tool, "query_sales_db", lambda q: "sales_value_rial=1000 customers=5")
-    out = run("فروش مهر", llm=FakeLLM())
     assert out["used_db"] is True
-    assert out["answer"] == "پاسخ آزمون"
+    assert out["tools_used"] == ["get_sales_overview"]
+    assert llm.last_messages[0]["role"] == "system"
+    assert called == []
+
+
+def test_semantic_tools_query_duckdb_and_respect_rbac(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """Real temp DuckDB check: get_sales_overview computes canonical net_rial and enforces branch isolation."""
+    _setup_multi_branch_db(tmp_path, monkeypatch)
+
+    monkeypatch.setattr("app.agent.db.search_memories", lambda q, limit=5: [])
+    admin_p = rbac.Principal(user="admin", role="admin", is_admin=True, pages=("chat", "overview", "target"), cores=("kg", "ch"))
+    tehran_p = rbac.Principal(user="teh", role="branch", is_admin=False, pages=("overview", "target"), cores=("kg",), scope_mode="branch", branches=("شعبه تهران",))
+
+    c1 = rbac.CURRENT.set(admin_p)
+    try:
+        admin_res = sales_tool.get_sales_overview(core="kg", month="140508")
+        assert admin_res["available"] is True
+        assert admin_res["net_rial"] > 0
+        tgt_res = sales_tool.get_target_and_pace(core="kg", month="140508", by="branch")
+        assert tgt_res["available"] is True
+        assert len(tgt_res["top_rows"]) >= 2
+    finally:
+        rbac.CURRENT.reset(c1)
+
+    c2 = rbac.CURRENT.set(tehran_p)
+    try:
+        teh_res = sales_tool.get_sales_overview(core="kg", month="140508")
+        assert teh_res["net_rial"] < admin_res["net_rial"]
+        # Visitor ranking without visitor permission fails closed
+        vis_res = sales_tool.get_dimension_ranking(by="visitor", core="kg", month="140508")
+        assert vis_res["available"] is False
+    finally:
+        rbac.CURRENT.reset(c2)
 
 
 def test_llm_requires_env(monkeypatch, tmp_path):
-    """Missing settings fail loudly. The .env fallback is redirected, so a real backend/.env on the
-    developer's machine cannot make this pass silently."""
     monkeypatch.setattr(llm_mod, "ENV_FILE", tmp_path / "absent.env")
     for k in ("AGENT_LLM_API_KEY", "AGENT_LLM_BASE_URL", "AGENT_LLM_MODEL"):
         monkeypatch.delenv(k, raising=False)
@@ -54,36 +88,29 @@ def test_llm_requires_env(monkeypatch, tmp_path):
         llm_mod.get_llm()
 
 
-def test_llm_reads_backend_env(monkeypatch, tmp_path):
-    """backend/.env fills the gaps when the process environment has nothing (the real deployment path)."""
+def test_llm_reads_backend_env_and_sets_timeout_retry(monkeypatch, tmp_path):
     env = tmp_path / ".env"
-    env.write_text("AGENT_LLM_API_KEY=k\nAGENT_LLM_BASE_URL=https://example.test/v1\nAGENT_LLM_MODEL=m\n",
-                   encoding="utf-8")
+    env.write_text("AGENT_LLM_API_KEY=k\nAGENT_LLM_BASE_URL=https://example.test/v1\nAGENT_LLM_MODEL=m\n", encoding="utf-8")
     monkeypatch.setattr(llm_mod, "ENV_FILE", env)
     for k in ("AGENT_LLM_API_KEY", "AGENT_LLM_BASE_URL", "AGENT_LLM_MODEL"):
         monkeypatch.delenv(k, raising=False)
     built = llm_mod.get_llm()
     assert built.model_name == "m"
+    assert built.request_timeout == 30.0
+    assert built.max_retries == 2
 
 
-def test_chat_requires_login():
+def test_chat_auth_flag_and_timeout_handling(monkeypatch):
     client = TestClient(api.app, base_url="https://testserver")
-    r = client.post("/api/chat", json={"question": "فروش"})
-    assert r.status_code == 401
+    assert client.post("/api/chat", json={"question": "فروش"}).status_code == 401
 
-
-def test_chat_disabled_when_flag_false(monkeypatch):
-    from app import config, rbac
-    mock_admin = rbac.Principal(
-        user="admin", role="admin", is_admin=True,
-        pages=("chat",), cores=("kg",)
-    )
+    mock_admin = rbac.Principal(user="admin", role="admin", is_admin=True, pages=("chat",), cores=("kg",))
     monkeypatch.setattr(rbac, "principal_from_token", lambda tok: mock_admin)
     monkeypatch.setattr(rbac, "allowed", lambda p, m, path: True)
     monkeypatch.setattr(config, "ENABLE_EXPERIMENTAL_AGENT", False)
-    client = TestClient(api.app, base_url="https://testserver")
-    r = client.post("/api/chat", json={"question": "فروش"})
-    assert r.status_code == 404
+    assert client.post("/api/chat", json={"question": "فروش"}).status_code == 404
 
-
-
+    monkeypatch.setattr(config, "ENABLE_EXPERIMENTAL_AGENT", True)
+    import app.agent.graph as gmod
+    monkeypatch.setattr(gmod, "run", lambda q: (_ for _ in ()).throw(TimeoutError("slow")))
+    assert client.post("/api/chat", json={"question": "فروش"}).status_code == 504

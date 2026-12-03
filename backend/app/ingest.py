@@ -15,7 +15,7 @@ from duckdb import CatalogException
 
 from . import config
 from .config import CORES, RAW_DIR
-from .db import connect, safe_replace
+from .db import _STAGED_WRITE_LOCK, connect, safe_replace, sync_file_lock
 from .normalize import normalize_text
 
 logger = logging.getLogger("sr.ingest")
@@ -275,7 +275,7 @@ def apply_product_groups(con, chunk_ids: list[str] | None = None) -> None:
     try:
         con.execute(
             "UPDATE fact_sales SET "
-            "  qty = (fact_sales.qty / COALESCE(fact_sales.unit_multiplier, 1.0)) * COALESCE(TRY_CAST(d.sales_unit_multiplier AS DOUBLE), 1.0), "
+            "  qty = (fact_sales.qty / COALESCE(NULLIF(fact_sales.unit_multiplier, 0.0), 1.0)) * COALESCE(TRY_CAST(d.sales_unit_multiplier AS DOUBLE), 1.0), "
             "  unit_multiplier = COALESCE(TRY_CAST(d.sales_unit_multiplier AS DOUBLE), 1.0) "
             "FROM dim_product d WHERE fact_sales.unique_product_code = d.unique_product_code "
             f"AND d.sales_unit_multiplier IS NOT NULL{where}", args
@@ -443,54 +443,55 @@ def ingest_customer(con, path: Path) -> dict:
 def ingest_all(raw_dir: Path = RAW_DIR) -> list[dict]:
     active_db = config.DB_PATH
     active_db.parent.mkdir(parents=True, exist_ok=True)
-    staging_db = active_db.with_name(f"{active_db.stem}_ingest_staging{active_db.suffix}")
-    staging_wal = Path(str(staging_db) + ".wal")
-    staging_db.unlink(missing_ok=True)
-    staging_wal.unlink(missing_ok=True)
-    if active_db.exists():
-        shutil.copy2(active_db, staging_db)
-
-    con = duckdb.connect(str(staging_db), read_only=False)
-    try:
-        initialize(con)
-        results = []
-        customer = raw_dir / CUSTOMER_FILE
-        if customer.exists():
-            cust_res = ingest_customer(con, customer)
-            results.append(cust_res)
-        salesunit = raw_dir / SALESUNIT_FILE
-        salesunit_changed = False
-        if salesunit.exists():
-            su_res = ingest_salesunit(con, salesunit)
-            results.append(su_res)
-            salesunit_changed = su_res["status"] == "loaded"
-        product = raw_dir / PRODUCT_FILE
-        product_changed = False
-        if product.exists():
-            prod_res = ingest_product(con, product)
-            results.append(prod_res)
-            product_changed = prod_res["status"] == "loaded"
-        sales = [ingest_file(con, p) for p in sorted(raw_dir.glob("sr_*.tsv"))]
-        results += sales
-        results += [ingest_target(con, p) for p in sorted(raw_dir.glob(TARGET_GLOB))]
-        results += [ingest_returns(con, p) for p in sorted(raw_dir.glob(RETURN_GLOB))]
-        reapply_all = product_changed or salesunit_changed
-        apply_product_groups(con, None if reapply_all else [Path(r["file"]).stem for r in sales if r["status"] == "loaded"])
-    except Exception:
-        con.close()
+    with _STAGED_WRITE_LOCK, sync_file_lock(active_db.parent / "sync.lock"):
+        staging_db = active_db.with_name(f"{active_db.stem}_ingest_staging{active_db.suffix}")
+        staging_wal = Path(str(staging_db) + ".wal")
         staging_db.unlink(missing_ok=True)
         staging_wal.unlink(missing_ok=True)
-        raise
+        if active_db.exists():
+            shutil.copy2(active_db, staging_db)
 
-    con.close()
-    staging_wal.unlink(missing_ok=True)
-    any_changed = reapply_all or any(r.get("status") == "loaded" for r in results)
-    if active_db.exists() and not any_changed:
-        staging_db.unlink(missing_ok=True)
-    else:
-        safe_replace(staging_db, active_db)
-        Path(str(active_db) + ".wal").unlink(missing_ok=True)
-    return results
+        con = duckdb.connect(str(staging_db), read_only=False)
+        try:
+            initialize(con)
+            results = []
+            customer = raw_dir / CUSTOMER_FILE
+            if customer.exists():
+                cust_res = ingest_customer(con, customer)
+                results.append(cust_res)
+            salesunit = raw_dir / SALESUNIT_FILE
+            salesunit_changed = False
+            if salesunit.exists():
+                su_res = ingest_salesunit(con, salesunit)
+                results.append(su_res)
+                salesunit_changed = su_res["status"] == "loaded"
+            product = raw_dir / PRODUCT_FILE
+            product_changed = False
+            if product.exists():
+                prod_res = ingest_product(con, product)
+                results.append(prod_res)
+                product_changed = prod_res["status"] == "loaded"
+            sales = [ingest_file(con, p) for p in sorted(raw_dir.glob("sr_*.tsv"))]
+            results += sales
+            results += [ingest_target(con, p) for p in sorted(raw_dir.glob(TARGET_GLOB))]
+            results += [ingest_returns(con, p) for p in sorted(raw_dir.glob(RETURN_GLOB))]
+            reapply_all = product_changed or salesunit_changed
+            apply_product_groups(con, None if reapply_all else [Path(r["file"]).stem for r in sales if r["status"] == "loaded"])
+        except Exception:
+            con.close()
+            staging_db.unlink(missing_ok=True)
+            staging_wal.unlink(missing_ok=True)
+            raise
+
+        con.close()
+        staging_wal.unlink(missing_ok=True)
+        any_changed = reapply_all or any(r.get("status") == "loaded" for r in results)
+        if active_db.exists() and not any_changed:
+            staging_db.unlink(missing_ok=True)
+        else:
+            safe_replace(staging_db, active_db)
+            Path(str(active_db) + ".wal").unlink(missing_ok=True)
+        return results
 
 
 if __name__ == "__main__":

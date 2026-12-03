@@ -484,6 +484,10 @@ export function ClubPage({ kind, core, arg }) {
     const ringsData = kind === 'visitor' ? {
       points: totalPoints,
       tier_progress: totalMembers > 0 ? pointsCount / totalMembers : 0,
+      target_rial: totalRial > 0 ? totalRial : 1,
+      sales_rial: totalRial,
+      target_visits: totalMembers > 0 ? totalMembers : 1,
+      successful_visits: pointsCount,
     } : {
       points: totalPoints,
       tier_progress: totalMembers > 0 ? pointsCount / totalMembers : 0,
@@ -759,6 +763,8 @@ export function MyClub({ arg }) {
   if (me.error) return <div className="w-full max-w-[1600px] mx-auto px-6 p-6" role="alert" dir="rtl"><div className="rounded-[28px] bg-rose-50/90 border border-rose-200 text-rose-700 p-5 text-xs font-semibold">{me.error}</div></div>
   if (me.loading) return <div className="w-full max-w-[1600px] mx-auto px-6 p-6 text-center text-xs text-[#86868B]" dir="rtl">در حال بارگذاری…</div>
   const { code = '', name = '', plans = [] } = me.data || {}
+  const activePlans = plans.filter((p) => p.plan?.status === 'current' || p.plan?.active)
+  const kpiSource = activePlans.length ? activePlans : plans
   const plan = plans.length ? plans[Math.min(i, plans.length - 1)] : null
   const activeTier = plan?.tier
 
@@ -791,9 +797,9 @@ export function MyClub({ arg }) {
       {/* KPI Bento Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 w-full">
         <AppleKpiCard label="شناسه مشتری" value={faDigits(code)} unit="کد یکتای عضویت" icon={Store} tone="teal" />
-        <AppleKpiCard label="مجموع امتیازات کل طرح‌ها" value={fa(sum(plans, 'points'))} unit="امتیاز فعال کسب‌شده" icon={Award} tone="teal" />
-        <AppleKpiCard label="فروش خالص کل (کسر مرجوعی)" value={fa(sum(plans, 'sales_rial'))} unit="ریال خالص" icon={CircleDollarSign} tone="amber" />
-        <AppleKpiCard label="وضعیت سطح وفاداری" value={activeTier?.level || 'پله ۱'} unit={activeTier?.points_needed_label || 'فعال'} icon={Sparkles} tone="violet" />
+        <AppleKpiCard label="امتیاز طرح‌های جاری" value={fa(sum(kpiSource, 'points'))} unit={`${faDigits(kpiSource.length)} طرح فعال`} icon={Award} tone="teal" />
+        <AppleKpiCard label="فروش خالص طرح‌های جاری" value={fa(sum(kpiSource, 'sales_rial'))} unit="ریال خالص" icon={CircleDollarSign} tone="amber" />
+        <AppleKpiCard label="وضعیت سطح وفاداری" value={activeTier?.level || '—'} unit={activeTier?.points_needed_label || 'فعال'} icon={Sparkles} tone="violet" />
       </div>
 
       {/* Activity Rings for Customer Club B2B */}

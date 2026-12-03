@@ -35,8 +35,8 @@ export function AppleKpiCard({ label, value, unit, icon: Icon, tone = 'teal' }) 
         </div>
       </div>
       <div>
-        <div className={`text-base sm:text-xl font-sans font-bold tracking-tight tabular-nums truncate ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>{value}</div>
-        <div className={`text-[10px] sm:text-[11px] mt-0.5 truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{unit}</div>
+        <div className={`text-base sm:text-xl font-sans font-bold tracking-tight tabular-nums break-words leading-snug ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>{value}</div>
+        <div className={`text-[10px] sm:text-[11px] mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>{unit}</div>
       </div>
     </motion.div>
   )
@@ -209,22 +209,53 @@ export function Table({ columns, rows, onRow, highlight, rowClassName, name = '�
         </span>
         <button
           type="button"
-          className="tbl-export rounded-xl px-3.5 py-1.5 text-xs font-bold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 border border-emerald-500/20 transition-colors shadow-2xs cursor-pointer"
+          className="tbl-export min-h-[44px] rounded-xl px-3.5 py-2 text-xs font-bold bg-emerald-600/10 hover:bg-emerald-600/20 text-emerald-700 dark:text-emerald-400 border border-emerald-600/25 transition-colors shadow-2xs cursor-pointer"
           onClick={() => downloadCsv(name, columns, shown)}
         >
           خروجی CSV (اکسل)
         </button>
       </div>
 
-      <div className="table-wrap w-full overflow-x-auto exec-hover-scrollbar rounded-2xl" tabIndex={0} role="region" aria-label={`جدول ${name}`}>
-        <table className="w-full text-right border-collapse tabular-nums min-w-[900px]">
+      {/* Mobile card stack (<768px) to avoid 900px horizontal scrolling */}
+      <div className="md:hidden space-y-2.5">
+        {visible.map((r, i) => (
+          <div
+            key={i}
+            onClick={onRow ? () => onRow(r) : undefined}
+            className={`rounded-2xl border p-3.5 space-y-2 transition-colors border-slate-200/80 dark:border-white/10 bg-white/80 dark:bg-white/[0.03] ${
+              rowClassName ? rowClassName(r, i) : ''
+            } ${highlight?.(r) ? 'ring-1 ring-emerald-500/40' : ''} ${onRow ? 'cursor-pointer active:scale-[0.99]' : ''}`}
+          >
+            <div className="flex items-start justify-between gap-2 pb-2 border-b border-slate-200/70 dark:border-white/10">
+              <div className="text-xs font-extrabold text-slate-900 dark:text-slate-100">{columns[0]?.render(r)}</div>
+              {columns[1] && (
+                <div className="text-xs font-bold text-emerald-700 dark:text-emerald-400 text-left tabular-nums">
+                  {columns[1].render(r)}
+                </div>
+              )}
+            </div>
+            <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
+              {columns.slice(2).map((c) => (
+                <div key={c.label} className="min-w-0">
+                  <span className="block text-[11px] text-slate-500 dark:text-slate-400 truncate">{c.label}</span>
+                  <span className="font-semibold text-slate-800 dark:text-slate-200 tabular-nums break-words">{c.render(r)}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+        {!shown.length && <div className="empty text-center py-8 text-xs text-slate-600 dark:text-slate-400">ردیفی با این جستجو پیدا نشد.</div>}
+      </div>
+
+      <div className="hidden md:block table-wrap w-full overflow-x-auto exec-hover-scrollbar rounded-2xl" tabIndex={0} role="region" aria-label={`جدول ${name}`}>
+        <table className="w-full text-right border-collapse tabular-nums md:min-w-[820px]">
           <thead>
             <tr>
               {columns.map((c, i) => (
                 <th key={c.label} className="whitespace-nowrap select-none" aria-sort={sort?.i === i ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}>
-                  <button type="button" className="th-sort font-bold flex items-center gap-1 hover:text-emerald-400 transition-colors cursor-pointer" onClick={() => nextSort(i)}>
+                  <button type="button" className="th-sort min-h-[36px] font-bold flex items-center gap-1 hover:text-emerald-700 dark:hover:text-emerald-400 transition-colors cursor-pointer" onClick={() => nextSort(i)}>
                     <span>{c.label}</span>
-                    <span aria-hidden="true" className="text-emerald-400">{sort?.i === i ? (sort.dir === 'asc' ? ' ▲' : ' ▼') : ''}</span>
+                    <span aria-hidden="true" className="text-emerald-700 dark:text-emerald-400">{sort?.i === i ? (sort.dir === 'asc' ? ' ▲' : ' ▼') : ''}</span>
                   </button>
                 </th>
               ))}
@@ -249,18 +280,18 @@ export function Table({ columns, rows, onRow, highlight, rowClassName, name = '�
             </tfoot>
           )}
         </table>
-        {!shown.length && <div className="empty text-center py-8 text-xs text-[#86868B]">ردیفی با این جستجو پیدا نشد.</div>}
+        {!shown.length && <div className="empty text-center py-8 text-xs text-slate-600 dark:text-slate-400">ردیفی با این جستجو پیدا نشد.</div>}
       </div>
 
       {pageSize && shown.length > pageSize && (
         <div className="toolbar flex items-center justify-between gap-3 mt-4 pt-3 border-t border-black/[0.04] dark:border-white/5">
-          <button className="btn ghost text-xs px-3 py-1.5 rounded-xl border border-black/[0.08] dark:border-white/10" type="button" disabled={cur === 0} onClick={() => setPage(cur - 1)}>
+          <button className="btn ghost min-h-[44px] text-xs px-3.5 py-2 rounded-xl border border-black/[0.08] dark:border-white/10" type="button" disabled={cur === 0} onClick={() => setPage(cur - 1)}>
             صفحهٔ قبل
           </button>
-          <span className="tbl-count text-xs text-[#86868B] dark:text-[#98989D] tabular-nums" role="status" aria-live="polite">
+          <span className="tbl-count text-xs text-slate-600 dark:text-[#98989D] tabular-nums" role="status" aria-live="polite">
             صفحهٔ {fa(cur + 1)} از {fa(pages)} · ردیف {fa(cur * pageSize + 1)} تا {fa(Math.min((cur + 1) * pageSize, shown.length))} از {fa(shown.length)}
           </span>
-          <button className="btn ghost text-xs px-3 py-1.5 rounded-xl border border-black/[0.08] dark:border-white/10" type="button" disabled={cur + 1 >= pages} onClick={() => setPage(cur + 1)}>
+          <button className="btn ghost min-h-[44px] text-xs px-3.5 py-2 rounded-xl border border-black/[0.08] dark:border-white/10" type="button" disabled={cur + 1 >= pages} onClick={() => setPage(cur + 1)}>
             صفحهٔ بعد
           </button>
         </div>

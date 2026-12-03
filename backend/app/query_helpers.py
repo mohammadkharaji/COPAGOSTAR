@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import copy
+import sys
 import threading
 from collections import OrderedDict
 from fastapi import HTTPException, Request
@@ -13,28 +14,61 @@ _CACHE_LOCK = threading.Lock()
 _READ_CACHE: OrderedDict[tuple, object] = OrderedDict()
 _MAX_CACHE = 512
 _CACHE_PARAMS = frozenset({
-    "core", "start", "end", "by", "limit", "month", "status", "grade",
-    "sales_line", "buying_status", "target_month", "lookback",
+    "core", "start", "end", "by", "limit", "offset", "month", "status", "grade",
+    "sales_line", "buying_status", "target_month", "lookback", "kind",
+    "days", "lapse_days", "max_invoices", "include_visitor_items",
     "compare", "top_n",
     "sales_type", "region", "state", "city", "branch", "office", "manager", "supervisor",
     "brand", "group", "visitor", "main_group", "sub_group", "product",
 })
 
 
-def db_version() -> tuple[int, int]:
-    """O(1) cache-buster key from sr.duckdb mtime_ns + size (invalidates automatically on atomic swap/ingest)."""
+def db_version() -> tuple[int, int, int, int]:
+    """O(1) cache-buster key from sr.duckdb (+ .wal) mtime_ns + size."""
     try:
         st = config.DB_PATH.stat()
-        return (st.st_mtime_ns, st.st_size)
+        wal = config.DB_PATH.with_name(config.DB_PATH.name + ".wal")
+        wst = wal.stat() if wal.exists() else None
+        return (st.st_mtime_ns, st.st_size, wst.st_mtime_ns if wst else 0, wst.st_size if wst else 0)
     except OSError:
-        return (0, 0)
+        return (0, 0, 0, 0)
 
 
 def cache_key(endpoint: str, request: Request, core: str, extra: tuple = ()) -> tuple:
     p = rbac.require()
-    scope_sig = (p.scope_mode, p.branches, p.supervisors, p.offices)
+    scope_sig = (
+        getattr(p, "scope_mode", "all"),
+        tuple(getattr(p, "branches", ()) or ()),
+        tuple(getattr(p, "supervisors", ()) or ()),
+        tuple(getattr(p, "offices", ()) or ()),
+        tuple(getattr(p, "trade_supervisors", ()) or ()),
+    )
     params = tuple(sorted((k, v) for k, v in request.query_params.multi_items() if k in _CACHE_PARAMS))
     return (db_version(), endpoint, core, scope_sig, params, extra)
+
+
+def api_con():
+    """Return a DuckDB connection, honoring any test monkeypatch on `app.api._con`."""
+    mod = sys.modules.get("app.api")
+    fn = getattr(mod, "_con", None) if mod is not None else None
+    return fn() if callable(fn) else _con()
+
+
+def api_cache_get(key: tuple):
+    """Read cache while honoring any test monkeypatch on `app.api.cache_get`."""
+    mod = sys.modules.get("app.api")
+    fn = getattr(mod, "cache_get", None) if mod is not None else None
+    return fn(key) if callable(fn) else cache_get(key)
+
+
+def api_cache_set(key: tuple, value: object) -> None:
+    """Write cache while honoring any test monkeypatch on `app.api.cache_set`."""
+    mod = sys.modules.get("app.api")
+    fn = getattr(mod, "cache_set", None) if mod is not None else None
+    if callable(fn):
+        fn(key, value)
+    else:
+        cache_set(key, value)
 
 
 def cache_get(key: tuple):
@@ -118,3 +152,8 @@ def _range(start: str | None, end: str | None) -> tuple[str, list]:
 
 BREAKDOWN_BY = {**DIMS, "month": "year_month", "day": "jdate_key", "product": "product_name", "customer": "customer_name"}
 SALES_ONLY = "NOT is_promo AND NOT is_return"
+
+
+def _jdate(key) -> str | None:
+    return f"{key // 10000}/{key // 100 % 100:02d}/{key % 100:02d}" if key else None
+

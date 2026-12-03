@@ -79,9 +79,8 @@ export function HeroSalesCard({ rows = [], period, o, growth, growthLabel }) {
   const { isDark } = useAppearance()
 
   const sparklineData = useMemo(() => {
-    const raw = (rows && rows.length >= 2)
-      ? rows.map((r) => Number(r.net_rial ?? r.sum_rial_vat ?? 0))
-      : [32, 45, 38, 58, 52, 68, 75, 92]
+    if (!rows || rows.length < 2) return null
+    const raw = rows.map((r) => Number(r.net_rial ?? r.sum_rial_vat ?? 0))
     return buildSparklinePath(raw)
   }, [rows])
 
@@ -98,18 +97,20 @@ export function HeroSalesCard({ rows = [], period, o, growth, growthLabel }) {
         isDark ? 'bg-teal-500/10' : 'bg-teal-500/15'
       }`} />
 
-      <div className={`absolute inset-x-0 bottom-0 h-24 sm:h-28 pointer-events-none z-0 ${isDark ? 'opacity-50' : 'opacity-35'}`}>
-        <svg className="w-full h-full" viewBox="0 0 300 70" preserveAspectRatio="none">
-          <defs>
-            <linearGradient id="heroSparklineGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#10B981" stopOpacity="0.4" />
-              <stop offset="100%" stopColor="#10B981" stopOpacity="0.0" />
-            </linearGradient>
-          </defs>
-          <path d={sparklineData.fillPath} fill="url(#heroSparklineGrad)" className="opacity-25" />
-          <path d={sparklineData.linePath} fill="none" stroke="#10B981" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      </div>
+      {sparklineData && (
+        <div className={`absolute inset-x-0 bottom-0 h-24 sm:h-28 pointer-events-none z-0 ${isDark ? 'opacity-50' : 'opacity-35'}`}>
+          <svg className="w-full h-full" viewBox="0 0 300 70" preserveAspectRatio="none">
+            <defs>
+              <linearGradient id="heroSparklineGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#10B981" stopOpacity="0.4" />
+                <stop offset="100%" stopColor="#10B981" stopOpacity="0.0" />
+              </linearGradient>
+            </defs>
+            <path d={sparklineData.fillPath} fill="url(#heroSparklineGrad)" className="opacity-25" />
+            <path d={sparklineData.linePath} fill="none" stroke="#10B981" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </div>
+      )}
 
       <div className="relative z-10 flex items-center justify-between flex-wrap gap-2">
         <span className={`font-bold px-3.5 py-1 rounded-full text-xs border ${
@@ -354,9 +355,8 @@ export function CartonHeroCard({ rows = [], period, o, growth, growthLabel }) {
   const { isDark } = useAppearance()
 
   const sparklineData = useMemo(() => {
-    const raw = (rows && rows.length >= 2)
-      ? rows.map((r) => Number(r.sum_qty_net ?? r.sum_qty ?? 0))
-      : [28, 36, 33, 48, 44, 57, 63, 74]
+    if (!rows || rows.length < 2) return null
+    const raw = rows.map((r) => Number(r.sum_qty_net ?? r.sum_qty ?? 0))
     return buildSparklinePath(raw)
   }, [rows])
 
@@ -380,18 +380,20 @@ export function CartonHeroCard({ rows = [], period, o, growth, growthLabel }) {
         isDark ? 'bg-indigo-500/10' : 'bg-indigo-500/15'
       }`} />
 
-      <div className={`absolute inset-x-0 bottom-0 h-24 sm:h-28 pointer-events-none z-0 ${isDark ? 'opacity-50' : 'opacity-35'}`}>
-        <svg className="w-full h-full" viewBox="0 0 300 70" preserveAspectRatio="none">
-          <defs>
-            <linearGradient id="cartonSparklineGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#8B5CF6" stopOpacity="0.4" />
-              <stop offset="100%" stopColor="#8B5CF6" stopOpacity="0.0" />
-            </linearGradient>
-          </defs>
-          <path d={sparklineData.fillPath} fill="url(#cartonSparklineGrad)" className="opacity-25" />
-          <path d={sparklineData.linePath} fill="none" stroke="#8B5CF6" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      </div>
+      {sparklineData && (
+        <div className={`absolute inset-x-0 bottom-0 h-24 sm:h-28 pointer-events-none z-0 ${isDark ? 'opacity-50' : 'opacity-35'}`}>
+          <svg className="w-full h-full" viewBox="0 0 300 70" preserveAspectRatio="none">
+            <defs>
+              <linearGradient id="cartonSparklineGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#8B5CF6" stopOpacity="0.4" />
+                <stop offset="100%" stopColor="#8B5CF6" stopOpacity="0.0" />
+              </linearGradient>
+            </defs>
+            <path d={sparklineData.fillPath} fill="url(#cartonSparklineGrad)" className="opacity-25" />
+            <path d={sparklineData.linePath} fill="none" stroke="#8B5CF6" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </div>
+      )}
 
       <div className="relative z-10 flex items-center justify-between flex-wrap gap-2">
         <span className={`inline-flex items-center gap-1.5 font-bold px-3.5 py-1 rounded-full text-xs border ${

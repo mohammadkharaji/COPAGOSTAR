@@ -191,6 +191,55 @@ export default function EgmClubPanel({ arg, kind = 'visitor' }) {
           </div>
         </div>
       )}
+
+      {/* Active Rules Formula Transparency & Member Redemption Tracking (CLUB-06 / CLUB-07) */}
+      {(data.redemptions?.length > 0 || data.active_rules?.length > 0) && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          {data.redemptions?.length > 0 && (
+            <div className={`rounded-2xl sm:rounded-3xl border p-4 sm:p-6 space-y-3 ${card}`}>
+              <h3 className="text-sm sm:text-base font-bold">پیگیری درخواست‌های دریافت جایزه</h3>
+              <div className="space-y-2 max-h-60 overflow-y-auto">
+                {data.redemptions.map((rd) => {
+                  const statusMap = {
+                    pending: { lbl: 'در انتظار تایید', cls: 'bg-amber-500/15 text-amber-700 dark:text-amber-300' },
+                    fulfilled: { lbl: 'تحویل‌شده', cls: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' },
+                    cancelled: { lbl: 'لغو و بازگشت سکه', cls: 'bg-rose-500/15 text-rose-700 dark:text-rose-300' },
+                  }
+                  const st = statusMap[rd.status] || statusMap.pending
+                  return (
+                    <div key={rd.id} className={`flex items-center justify-between gap-2 p-2.5 rounded-xl border text-xs ${isDark ? 'bg-white/[0.02] border-white/10' : 'bg-slate-50 border-slate-200'}`}>
+                      <div>
+                        <div className="font-bold">{rd.reward_title}</div>
+                        <div className={`text-[10px] ${sub}`}>{fa(rd.coin_spent)} Coin · {rd.created_at?.slice(0, 10) || '—'}</div>
+                      </div>
+                      <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${st.cls}`}>{st.lbl}</span>
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+
+          {data.active_rules?.length > 0 && (
+            <div className={`rounded-2xl sm:rounded-3xl border p-4 sm:p-6 space-y-3 ${card}`}>
+              <h3 className="text-sm sm:text-base font-bold">قوانین شفاف کسب امتیاز و سکه</h3>
+              <div className="space-y-2 max-h-60 overflow-y-auto">
+                {data.active_rules.map((rl) => (
+                  <div key={rl.id} className={`flex items-center justify-between gap-2 p-2.5 rounded-xl border text-xs ${isDark ? 'bg-white/[0.02] border-white/10' : 'bg-slate-50 border-slate-200'}`}>
+                    <div>
+                      <div className="font-bold">{rl.name}</div>
+                      <div className={`text-[10px] ${sub}`}>رویداد: {rl.event_type} · ضریب ×{fa(rl.multiplier)}</div>
+                    </div>
+                    <div className="font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
+                      +{fa(rl.xp_delta)} XP / +{fa(rl.coin_delta)} Coin
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   )
 }

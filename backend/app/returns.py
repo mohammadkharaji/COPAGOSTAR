@@ -83,7 +83,7 @@ def _filters(request: Request, include_status: bool = True) -> tuple[str, list, 
     for key in UNSUPPORTED:
         if any(request.query_params.getlist(key)):
             ignored.append(key)
-    scope, sargs = rbac.scope_clause()   # the user's branch scope, always applied
+    scope, sargs = rbac.branch_supervisor_scope_clause()   # fact_returns has branch & supervisor, no account_class
     return sql + scope, args + sargs, ignored
 
 
@@ -126,7 +126,7 @@ def summary(request: Request, core: str = "kg", start: str | None = None, end: s
     try:
         if not _table_exists(con):
             return {**UNAVAILABLE, "core": core}
-        scope, sargs = rbac.scope_clause()
+        scope, sargs = rbac.branch_supervisor_scope_clause()
         have = con.execute(f"SELECT COUNT(*), MIN(jdate_key), MAX(jdate_key) FROM fact_returns WHERE core=?{scope}",
                            [name, *sargs]).fetchone()
         if not have[0]:
@@ -209,7 +209,7 @@ def _reason_clause(reason: str | None) -> tuple[str, list]:
 def _profile(con, name: str, col_sql: str, args: list, rng: str, rargs: list, reason: str | None = None) -> dict | None:
     if not _table_exists(con):
         return None
-    scope, sargs = rbac.scope_clause()
+    scope, sargs = rbac.branch_supervisor_scope_clause()
     rsql, rsargs = _reason_clause(reason)
     where = f"core=? AND {col_sql}{rng}{rsql}{scope}"
     base = [name, *args, *rargs, *rsargs, *sargs]
@@ -230,6 +230,12 @@ def _profile(con, name: str, col_sql: str, args: list, rng: str, rargs: list, re
 def customer_returns(con, name: str, code: str, start: str | None = None, end: str | None = None, reason: str | None = None) -> dict | None:
     rng, rargs = _range(start, end)
     return _profile(con, name, "customer_code=?", [code], rng, rargs, reason)
+
+
+def supervisor_returns(con, name: str, supervisor: str, start: str | None = None, end: str | None = None, reason: str | None = None) -> dict | None:
+    """Returns of one sales supervisor, matched directly on `fact_returns.supervisor`."""
+    rng, rargs = _range(start, end)
+    return _profile(con, name, "supervisor=?", [supervisor], rng, rargs, reason)
 
 
 def visitor_returns(con, name: str, code: str, start: str | None = None, end: str | None = None, reason: str | None = None) -> dict | None:

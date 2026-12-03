@@ -422,9 +422,12 @@ export default function KnowledgeBasePage({ isAdmin = false }) {
                         مهم
                       </span>
                     )}
-                    <span className={`inline-flex items-center gap-1 text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                    <span className={`inline-flex items-center gap-1 text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
                       <Clock size={12} />
-                      به‌روزرسانی: {activeArticle.updated_at?.slice(0, 10) || '—'}
+                      به‌روزرسانی: {activeArticle.updated_at ? (() => {
+                        const d = new Date(activeArticle.updated_at)
+                        return Number.isNaN(d.getTime()) ? activeArticle.updated_at.slice(0, 10) : new Intl.DateTimeFormat('fa-IR-u-ca-persian', { year: 'numeric', month: '2-digit', day: '2-digit' }).format(d)
+                      })() : '—'}
                     </span>
                   </div>
                   <h1 className="text-xl font-bold leading-8">{activeArticle.title}</h1>
@@ -512,14 +515,14 @@ export default function KnowledgeBasePage({ isAdmin = false }) {
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" role="dialog" aria-modal="true">
           <div className={`${cardCls} w-full max-w-2xl rounded-2xl p-6 space-y-4 max-h-[90vh] overflow-y-auto`}>
-            <div className="flex items-center justify-between pb-3 border-b border-white/[0.08]">
+            <div className={`flex items-center justify-between pb-3 border-b ${isDark ? 'border-white/[0.08]' : 'border-slate-200'}`}>
               <h2 className="text-base font-bold">
                 {editingId ? 'ویرایش مقاله پایگاه دانش' : 'ایجاد مقاله جدید در پایگاه دانش'}
               </h2>
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                className="p-1.5 rounded-lg hover:bg-white/10 cursor-pointer"
+                className={`p-2 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg cursor-pointer ${isDark ? 'hover:bg-white/10' : 'hover:bg-slate-100'}`}
                 aria-label="بستن"
               >
                 <X size={18} />
@@ -527,7 +530,9 @@ export default function KnowledgeBasePage({ isAdmin = false }) {
             </div>
 
             {formError && (
-              <div className="flex items-center gap-2 p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs">
+              <div className={`flex items-center gap-2 p-3 rounded-xl border text-xs ${
+                isDark ? 'bg-rose-500/15 border-rose-500/30 text-rose-300' : 'bg-rose-50 border-rose-200 text-rose-800'
+              }`}>
                 <AlertCircle size={15} />
                 {formError}
               </div>
@@ -536,7 +541,7 @@ export default function KnowledgeBasePage({ isAdmin = false }) {
             <form onSubmit={saveArticle} className="space-y-3.5">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <label className="space-y-1 block">
-                  <span className="text-xs font-semibold text-slate-300">عنوان مقاله *</span>
+                  <span className={`text-xs font-semibold ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>عنوان مقاله *</span>
                   <input
                     type="text"
                     required
@@ -549,7 +554,7 @@ export default function KnowledgeBasePage({ isAdmin = false }) {
                 </label>
 
                 <label className="space-y-1 block">
-                  <span className="text-xs font-semibold text-slate-300">دسته‌بندی *</span>
+                  <span className={`text-xs font-semibold ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>دسته‌بندی *</span>
                   <select
                     value={form.category}
                     onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))}
@@ -565,7 +570,7 @@ export default function KnowledgeBasePage({ isAdmin = false }) {
               </div>
 
               <label className="space-y-1 block">
-                <span className="text-xs font-semibold text-slate-300">خلاصه کوتاه</span>
+                <span className={`text-xs font-semibold ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>خلاصه کوتاه</span>
                 <input
                   type="text"
                   value={form.summary}
@@ -577,8 +582,8 @@ export default function KnowledgeBasePage({ isAdmin = false }) {
               </label>
 
               <label className="space-y-1 block">
-                <span className="text-xs font-semibold text-slate-300">
-                  متن مقاله * <span className="text-[10px] font-normal text-slate-400">(پشتیبانی از ## تیتر، - لیست، **بولد** و `کد`)</span>
+                <span className={`text-xs font-semibold ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
+                  متن مقاله * <span className={`text-[10px] font-normal ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>(پشتیبانی از ## تیتر، - لیست، **بولد** و `کد`)</span>
                 </span>
                 <textarea
                   rows={10}
@@ -593,7 +598,7 @@ export default function KnowledgeBasePage({ isAdmin = false }) {
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
                 <label className="space-y-1 block sm:col-span-2">
-                  <span className="text-xs font-semibold text-slate-300">برچسب‌ها (جداشده با ویرگول)</span>
+                  <span className={`text-xs font-semibold ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>برچسب‌ها (جداشده با ویرگول)</span>
                   <input
                     type="text"
                     value={form.tagsText}
@@ -605,18 +610,18 @@ export default function KnowledgeBasePage({ isAdmin = false }) {
                   />
                 </label>
 
-                <label className="flex items-center gap-2 py-2 cursor-pointer">
+                <label className="flex items-center gap-2 py-2 cursor-pointer min-h-[44px]">
                   <input
                     type="checkbox"
                     checked={form.is_pinned}
                     onChange={(e) => setForm((f) => ({ ...f, is_pinned: e.target.checked }))}
-                    className="rounded accent-emerald-500"
+                    className="rounded accent-emerald-600"
                   />
                   <span className="text-xs font-semibold">پین در بالای فهرست</span>
                 </label>
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-white/[0.08]">
+              <div className={`flex items-center justify-end gap-2 pt-3 border-t ${isDark ? 'border-white/[0.08]' : 'border-slate-200'}`}>
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}

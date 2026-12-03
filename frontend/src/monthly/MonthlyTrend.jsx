@@ -14,7 +14,7 @@ import {
   Cell,
   Legend,
 } from 'recharts'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion, AnimatePresence } from 'motion/react'
 import {
   CircleDollarSign,
   Calendar,
@@ -739,84 +739,47 @@ export default function MonthlyTrendPage({ p, branch = '', branches = [], onBran
               </div>
             </div>
 
-            <div className="h-60 sm:h-68 w-full mt-2" dir="ltr">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={d} margin={{ top: 8, right: 12, left: 12, bottom: 0 }} barGap={5}>
-                  <defs>
-                    <linearGradient id="amberMonthlyInvoice" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#F59E0B" />
-                      <stop offset="100%" stopColor="#D97706" />
-                    </linearGradient>
-                    <linearGradient id="cyanMonthlyCust" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#06B6D4" />
-                      <stop offset="100%" stopColor="#0891B2" />
-                    </linearGradient>
-                    <linearGradient id="violetMonthlyQtyBar" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#8B5CF6" />
-                      <stop offset="100%" stopColor="#6D28D9" />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid
-                    vertical={false}
-                    stroke={isDark ? 'rgba(255,255,255,0.06)' : '#E2E8F0'}
-                    strokeDasharray="3 3"
-                  />
-                  <XAxis
-                    dataKey="year_month"
-                    reversed
-                    tickFormatter={monthName}
-                    tickLine={false}
-                    axisLine={false}
-                    tick={{ fill: isDark ? '#94A3B8' : '#64748B', fontSize: 12, fontFamily: 'Vazirmatn' }}
-                  />
-                  <YAxis
-                    yAxisId="right"
-                    orientation="right"
-                    tickFormatter={(v) => fa(v)}
-                    tickLine={false}
-                    axisLine={false}
-                    width={52}
-                    tick={{ fill: isDark ? '#94A3B8' : '#64748B', fontSize: 11, fontFamily: 'Vazirmatn' }}
-                  />
-                  <YAxis
-                    yAxisId="left"
-                    orientation="left"
-                    tickFormatter={(v) => fa(Math.round(v))}
-                    tickLine={false}
-                    axisLine={false}
-                    width={58}
-                    tick={{ fill: isDark ? '#A78BFA' : '#7C3AED', fontSize: 11, fontFamily: 'Vazirmatn' }}
-                  />
-                  <Tooltip
-                    content={<MonthlyChartTooltip isDark={isDark} />}
-                    cursor={{ fill: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)', radius: 8 }}
-                  />
-                  <Bar
-                    yAxisId="right"
-                    dataKey="invoiceCount"
-                    name="تعداد فاکتور"
-                    fill="url(#amberMonthlyInvoice)"
-                    radius={[8, 8, 2, 2]}
-                    maxBarSize={24}
-                  />
-                  <Bar
-                    yAxisId="right"
-                    dataKey="activeCust"
-                    name="مشتری فعال"
-                    fill="url(#cyanMonthlyCust)"
-                    radius={[8, 8, 2, 2]}
-                    maxBarSize={24}
-                  />
-                  <Bar
-                    yAxisId="left"
-                    dataKey="sumQty"
-                    name="تعداد کالا"
-                    fill="url(#violetMonthlyQtyBar)"
-                    radius={[8, 8, 2, 2]}
-                    maxBarSize={24}
-                  />
-                </BarChart>
-              </ResponsiveContainer>
+            {/* Stacked Small Multiples: Invoices/Customers + Carton Qty (Zero Dual-Axis) */}
+            <div className="space-y-3 mt-2">
+              <div className="h-44 w-full" dir="ltr">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={d} margin={{ top: 8, right: 12, left: 12, bottom: 0 }} barGap={5}>
+                    <defs>
+                      <linearGradient id="amberMonthlyInvoice" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#F59E0B" />
+                        <stop offset="100%" stopColor="#D97706" />
+                      </linearGradient>
+                      <linearGradient id="cyanMonthlyCust" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#06B6D4" />
+                        <stop offset="100%" stopColor="#0891B2" />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid vertical={false} stroke={isDark ? 'rgba(255,255,255,0.06)' : '#E2E8F0'} strokeDasharray="3 3" />
+                    <XAxis dataKey="year_month" reversed hide />
+                    <YAxis orientation="right" tickFormatter={(v) => fa(v)} tickLine={false} axisLine={false} width={54} tick={{ fill: isDark ? '#94A3B8' : '#475569', fontSize: 11, fontFamily: 'Vazirmatn' }} />
+                    <Tooltip content={<MonthlyChartTooltip isDark={isDark} />} cursor={{ fill: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)', radius: 8 }} />
+                    <Bar dataKey="invoiceCount" name="تعداد فاکتور" fill="url(#amberMonthlyInvoice)" radius={[8, 8, 2, 2]} maxBarSize={24} />
+                    <Bar dataKey="activeCust" name="مشتری فعال" fill="url(#cyanMonthlyCust)" radius={[8, 8, 2, 2]} maxBarSize={24} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+              <div className="h-36 w-full" dir="ltr">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={d} margin={{ top: 4, right: 12, left: 12, bottom: 0 }}>
+                    <defs>
+                      <linearGradient id="violetMonthlyQtyBar" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#8B5CF6" />
+                        <stop offset="100%" stopColor="#6D28D9" />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid vertical={false} stroke={isDark ? 'rgba(255,255,255,0.06)' : '#E2E8F0'} strokeDasharray="3 3" />
+                    <XAxis dataKey="year_month" reversed tickFormatter={monthName} tickLine={false} axisLine={false} tick={{ fill: isDark ? '#94A3B8' : '#475569', fontSize: 12, fontFamily: 'Vazirmatn' }} />
+                    <YAxis orientation="right" tickFormatter={(v) => fa(Math.round(v))} tickLine={false} axisLine={false} width={54} tick={{ fill: isDark ? '#A78BFA' : '#6D28D9', fontSize: 11, fontFamily: 'Vazirmatn' }} />
+                    <Tooltip content={<MonthlyChartTooltip isDark={isDark} />} cursor={{ fill: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)', radius: 8 }} />
+                    <Bar dataKey="sumQty" name="تعداد کالا" fill="url(#violetMonthlyQtyBar)" radius={[8, 8, 2, 2]} maxBarSize={24} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
             </div>
           </div>
 

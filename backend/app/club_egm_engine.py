@@ -287,7 +287,8 @@ def sync_sales_events(sales_con, club_con, core_name: str, member_code: str, lim
                COALESCE(SUM(ABS(qty)), 0) AS cartons,
                COUNT(DISTINCT main_group) AS group_count,
                ANY_VALUE(brand) AS brand,
-               ANY_VALUE(main_group) AS main_group
+               ANY_VALUE(main_group) AS main_group,
+               COALESCE(SUM(ABS(qty)) FILTER (WHERE brand = 'کوپا'), 0) AS copa_cartons
         FROM fact_sales
         WHERE core=? AND {col}=? AND NOT is_promo AND invoice_code IS NOT NULL AND jdate_key IS NOT NULL
         GROUP BY 1, 2, 3
@@ -298,22 +299,26 @@ def sync_sales_events(sales_con, club_con, core_name: str, member_code: str, lim
     ).fetchall()
 
     written = 0
-    for inv, jkey, is_ret, rial, cartons, grp_cnt, brand, mgrp in rows:
-        if kind == "b2b":
-            if is_ret:
-                etype = "invoice_return"
-            elif int(grp_cnt or 0) >= 4:
-                etype = "basket_diversity"
-            elif brand == "کوپا" and float(cartons or 0) >= 5:
-                etype = "strategic_brand"
-            else:
-                etype = "purchase_rial"
+    for inv, jkey, is_ret, rial, cartons, grp_cnt, brand, mgrp, copa_cartons in rows:
+        if is_ret:
+            etypes = ["invoice_return"]
+        elif kind == "b2b":
+            etypes = ["purchase_rial"]
+            if int(grp_cnt or 0) >= 4:
+                etypes.append("basket_diversity")
+            if float(copa_cartons or 0) >= 5:
+                etypes.append("strategic_brand")
         else:
-            etype = "invoice_return" if is_ret else ("strategic_product" if int(grp_cnt or 0) >= 3 else "invoice_sale")
-        ev_id = f"{kind}:{etype}:{core_name}:{member_code}:{inv}:{jkey}"
-        payload = {"invoice_code": inv, "rial_vat": float(rial or 0), "cartons": float(cartons or 0),
-                   "group_count": int(grp_cnt or 0), "brand": brand, "main_group": mgrp}
-        res = record_event(club_con, ev_id, member_code, etype, int(jkey), payload, rules, coin_mult, kind=kind)
-        if res["status"] == "processed":
-            written += 1
+            etypes = ["invoice_sale"]
+            if int(grp_cnt or 0) >= 3:
+                etypes.append("strategic_product")
+        for etype in etypes:
+            ev_id = f"{kind}:{etype}:{core_name}:{member_code}:{inv}:{jkey}"
+            row_brand = "کوپا" if etype == "strategic_brand" else brand
+            row_cartons = float(copa_cartons or 0) if etype == "strategic_brand" else float(cartons or 0)
+            payload = {"invoice_code": inv, "rial_vat": float(rial or 0), "cartons": row_cartons,
+                       "group_count": int(grp_cnt or 0), "brand": row_brand, "main_group": mgrp}
+            res = record_event(club_con, ev_id, member_code, etype, int(jkey), payload, rules, coin_mult, kind=kind)
+            if res["status"] == "processed":
+                written += 1
     return written

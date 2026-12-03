@@ -57,6 +57,7 @@ import {
   KpiGrid12,
 } from './OverviewKPICards'
 import { MonthlySalesChart, SalesShareCard, MonthCompareCard, DailyTrendCard } from './OverviewCharts'
+import HoldingAndAlertsSection from './HoldingAndAlertsSection'
 
 const pct = (v) => (v == null ? '—' : `${new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 1 }).format(v * 100)}٪`)
 
@@ -79,20 +80,22 @@ export default function SalesOverview({
   const { isDark } = useAppearance()
   const { month: _m, start: _s, end: _e, ...activeDims } = p
 
-  // Real API hooks (identical queries to original dashboard)
-  const ov = useApi('/overview', p)
-  const invoiceLines = useApi('/invoice-lines', p)
-  const growth = useApi('/growth', { ...activeDims, kind: 'month' })
-  const monthly = useApi('/monthly', { ...activeDims })
-  const trend = useApi('/trend', p)
-  const pace = useApi('/pace', { ...activeDims, ...(month ? { month } : {}) })
-  const target = useApi('/target', { core: p.core, ...(month ? { month } : {}) })
-  const ret = useApi('/returns/summary', p)
-
-  const o = ov.data
-  const rows = monthly.data ?? []
-  const days = trend.data ?? []
-  const retTotal = ret.data?.available ? ret.data.total : null
+  // Consolidated single-roundtrip overview bundle
+  const bundle = useApi('/overview/bundle', {
+    ...activeDims,
+    ...(month ? { month } : {}),
+    ...(p.start ? { start: p.start } : {}),
+    ...(p.end ? { end: p.end } : {}),
+  })
+  const b = bundle.data
+  const o = b?.overview ?? null
+  const invoiceLines = { data: b?.invoice_lines ?? null, loading: bundle.loading }
+  const growth = { data: b?.growth ?? null, loading: bundle.loading }
+  const rows = b?.monthly ?? []
+  const days = b?.trend ?? []
+  const pace = { data: b?.pace ?? null, loading: bundle.loading, error: bundle.error }
+  const target = { data: b?.target ?? null, loading: bundle.loading }
+  const retTotal = b?.returns_summary?.available ? b.returns_summary.total : null
 
   // Growth calculations
   const lastPeriod = growth.data?.periods?.at(-1)
@@ -105,6 +108,8 @@ export default function SalesOverview({
   // Target achievement
   const targetAchieved = target.data?.summary?.achieved_pct ?? null
   const targetTotal = target.data?.summary?.target_rial ?? null
+  const targetStatus = target.data?.summary?.status ?? null
+  const targetTone = targetStatus === 'on_track' ? 'emerald' : targetStatus === 'watch' ? 'amber' : 'red'
 
   // AOV, ARPU & Carton KPIs
   const aov = (o && o.invoice_count) ? Math.round(o.net_rial / o.invoice_count) : null
@@ -179,7 +184,7 @@ export default function SalesOverview({
     },
     {
       icon: Target,
-      tone: 'red',
+      tone: targetTone,
       label: 'درصد تحقق تارگت',
       value: targetAchieved != null ? pct(targetAchieved) : (target.loading ? '…' : '—'),
       unit: targetTotal ? `از تارگت ${billions1(targetTotal)} م.ر` : 'از هدف فروش دوره',
@@ -277,6 +282,14 @@ export default function SalesOverview({
         <ForecastCard pace={pace} />
       </div>
 
+      <HoldingAndAlertsSection
+        holding={b?.holding}
+        alerts={b?.alerts}
+        branchTargets={b?.branch_targets}
+        pace={b?.pace}
+        onNavigate={onNavigate}
+      />
+
       <section aria-label="آمار فروش تعدادی" className="my-5">
         <div className="flex items-center justify-between gap-2 mb-3 px-1">
           <div className="flex items-center gap-2">
@@ -357,7 +370,7 @@ export default function SalesOverview({
           <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
             isDark ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20' : 'text-emerald-800 bg-emerald-50 border-emerald-200'
           }`}>
-            مدل Power Pivot
+            تحلیل عملکرد جامع
           </span>
         </div>
 

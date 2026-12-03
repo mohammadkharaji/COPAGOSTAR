@@ -21,11 +21,45 @@ def connect(read_only: bool = False):
 
 
 @contextmanager
+def sync_file_lock(lock_path: Path | None = None, timeout: float = 30.0):
+    """Cross-process advisory lock on `<data_dir>/sync.lock` so staged writers never race."""
+    path = lock_path or (config.DB_PATH.parent / "sync.lock")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    f = open(path, "a+b")
+    deadline = time.monotonic() + timeout
+    try:
+        while True:
+            try:
+                if os.name == "nt":
+                    import msvcrt
+                    f.seek(0)
+                    msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+                else:
+                    import fcntl
+                    fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except OSError:
+                if time.monotonic() >= deadline:
+                    raise TimeoutError(f"Timed out waiting for write lock on {path}")
+                time.sleep(0.05)
+        yield f
+    finally:
+        if os.name == "nt":
+            try:
+                import msvcrt
+                f.seek(0)
+                msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+            except OSError:
+                pass
+        f.close()
+
+
+@contextmanager
 def staged_connect(target_db: Path | None = None):
     """Open a writable staging copy of target_db and atomically replace it on clean exit."""
     dst = target_db or config.DB_PATH
     dst.parent.mkdir(parents=True, exist_ok=True)
-    with _STAGED_WRITE_LOCK:
+    with _STAGED_WRITE_LOCK, sync_file_lock(dst.parent / "sync.lock"):
         staging_db = dst.with_name(f"{dst.stem}_staging_{uuid.uuid4().hex[:8]}{dst.suffix}")
         staging_wal = Path(str(staging_db) + ".wal")
         staging_db.unlink(missing_ok=True)

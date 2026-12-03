@@ -105,7 +105,9 @@ def _pulse(request: Request | None = None, core: str | None = None, month: str |
     # 1. Visitor Role View (Sales Power Club linked accounts)
     if visitor_code:
         plans = club._plans("visitor")
-        ladder_plans = club._plan_options([pl for pl in plans if pl.get("plan_type") == "ladder"])
+        ladder_plans = club._plan_options([
+            pl for pl in plans if pl.get("plan_type") == "ladder" and (pl.get("role_level") or "visitor") == "visitor"
+        ])
         active_plan = ladder_plans[0] if ladder_plans else None
 
         if not active_plan:

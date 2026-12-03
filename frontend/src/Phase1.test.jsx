@@ -48,24 +48,20 @@ describe('Modular 3-Pillar Architecture', () => {
     }
   })
 
-  it('contains the 3 required sub-items in Customer Club B2B pillar', () => {
+  it('contains the primary dashboard item in Customer Club B2B pillar', () => {
     const b2bPillar = MODULAR_PILLARS.find((p) => p.id === 'club_b2b')
-    expect(b2bPillar.items).toHaveLength(3)
+    expect(b2bPillar.items).toHaveLength(1)
 
     const labels = b2bPillar.items.map((i) => i.label)
     expect(labels).toContain('داشبورد Customer Club')
-    expect(labels).toContain('سطوح وفاداری (برنزی، نقره‌ای، طلایی)')
-    expect(labels).toContain('امتیازات و جوایز')
   })
 
-  it('contains the 3 required sub-items in Visitor Club pillar', () => {
+  it('contains the primary dashboard item in Visitor Club pillar', () => {
     const visitorPillar = MODULAR_PILLARS.find((p) => p.id === 'club_visitor')
-    expect(visitorPillar.items).toHaveLength(3)
+    expect(visitorPillar.items).toHaveLength(1)
 
     const labels = visitorPillar.items.map((i) => i.label)
     expect(labels).toContain('داشبورد Sales Power Club')
-    expect(labels).toContain('تحقق تارگت و پورسانت')
-    expect(labels).toContain('رتبه‌بندی و چالش‌ها')
   })
 
   it('contains utility items above footer', () => {

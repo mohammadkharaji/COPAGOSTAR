@@ -42,6 +42,7 @@ import { motion } from 'motion/react'
 import { useApi } from './api'
 import { useAppearance } from './AppearanceContext'
 import { billions, fa, fa2, faDigits } from './format'
+import CohortRfmChurnPanel from './customers/CohortRfmChurnPanel'
 
 const METRIC_OPTIONS = [
   { id: 'churn_rate', label: 'نرخ ریزش', en: 'Churn Rate', unit: '٪', isPercent: true, higherIsBad: true, icon: TrendingDown, color: '#F43F5E' },
@@ -56,7 +57,7 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
   const { isDark, isSolid } = useAppearance()
 
   // Local state & filters
-  const [targetMonth, setTargetMonth] = useState('140508')
+  const [targetMonth, setTargetMonth] = useState('')
   const [lookback, setLookback] = useState('prev_1m')
   const [branch, setBranch] = useState('')
   const [geoMode, setGeoMode] = useState('branch') // 'branch' or 'region'
@@ -242,12 +243,7 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
               <div className={`p-0.5 rounded-xl flex items-center gap-1 border ${
                 isDark ? 'bg-black/30 border-white/5' : 'bg-slate-100 border-slate-200'
               }`}>
-                {(data?.available_months || [
-                  { value: '140508', label: 'آبان ۱۴۰۵' },
-                  { value: '140507', label: 'مهر ۱۴۰۵' },
-                  { value: '140506', label: 'شهریور ۱۴۰۵' },
-                  { value: '140505', label: 'مرداد ۱۴۰۵' },
-                ]).map((m) => (
+                {(data?.available_months || []).map((m) => (
                   <button
                     key={m.value}
                     type="button"
@@ -316,15 +312,17 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
               </div>
             )}
 
-            {(branch || lookback !== 'prev_1m' || targetMonth !== '140508') && (
+            {(branch || lookback !== 'prev_1m' || Boolean(targetMonth)) && (
               <button
                 type="button"
                 onClick={() => {
                   setBranch('')
                   setLookback('prev_1m')
-                  setTargetMonth('140508')
+                  setTargetMonth('')
                 }}
-                className="text-xs font-bold text-emerald-400 hover:text-emerald-300 transition-colors flex items-center gap-1 cursor-pointer"
+                className={`text-xs font-bold transition-colors flex items-center gap-1 cursor-pointer min-h-[44px] ${
+                  isDark ? 'text-emerald-400 hover:text-emerald-300' : 'text-emerald-700 hover:text-emerald-800'
+                }`}
               >
                 <RefreshCw size={12} />
                 <span>بازنشانی</span>
@@ -632,7 +630,7 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
           <motion.div whileHover={{ y: -2 }} className={`rounded-2xl p-4 sm:p-5 flex flex-col justify-between transition-all ${glassCard}`}>
             <div>
               <div className="flex items-center justify-between mb-3">
-                <span className={`text-xs font-bold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>میانگین حجم فاکتور (AOV)</span>
+                <span className={`text-xs font-bold ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>میانگین تعداد اقلام در فاکتور</span>
                 <div className="w-9 h-9 rounded-xl bg-purple-500/15 text-purple-400 flex items-center justify-center shrink-0">
                   <ShoppingBag className="w-5 h-5" />
                 </div>
@@ -800,9 +798,10 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={isDark ? '#2D3748' : '#E2E8F0'} opacity={0.5} />
                   <XAxis
                     dataKey="name"
+                    reversed
                     interval={0}
                     angle={productChartData.length > 5 ? -30 : 0}
-                    textAnchor={productChartData.length > 5 ? 'end' : 'middle'}
+                    textAnchor={productChartData.length > 5 ? 'start' : 'middle'}
                     height={productChartData.length > 5 ? 65 : 35}
                     tick={{
                       fill: isDark ? '#E2E8F0' : '#1E293B',
@@ -813,9 +812,10 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
                     tickLine={false}
                   />
                   <YAxis
+                    orientation="right"
                     domain={activeMetricObj.isPercent ? [0, 100] : [0, 'auto']}
                     ticks={activeMetricObj.isPercent ? [0, 25, 50, 75, 100] : undefined}
-                    tick={{ fill: isDark ? '#A0AEC0' : '#64748B', fontSize: 10.5 }}
+                    tick={{ fill: isDark ? '#A0AEC0' : '#475569', fontSize: 10.5 }}
                     axisLine={false}
                     tickLine={false}
                     unit={activeMetricObj.unit === '٪' ? '٪' : ''}
@@ -829,8 +829,8 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
                         <div className={`p-3 rounded-2xl border shadow-2xl backdrop-blur-xl ${
                           isDark ? 'bg-[#0B100E]/95 border-emerald-500/30 text-white' : 'bg-white/95 border-slate-200 text-slate-900'
                         }`} dir="rtl">
-                          <div className="font-bold text-xs mb-1 text-slate-300">
-                            {prodMode === 'brand' ? 'برند:' : 'گروه کالا:'} <span className="text-white font-extrabold">{item.name}</span>
+                          <div className={`font-bold text-xs mb-1 ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
+                            {prodMode === 'brand' ? 'برند:' : 'گروه کالا:'} <span className={`font-extrabold ${isDark ? 'text-white' : 'text-slate-900'}`}>{item.name}</span>
                           </div>
                           <div className="flex items-center justify-between gap-4 text-xs">
                             <span className="text-slate-400">{activeMetricObj.label}:</span>
@@ -983,6 +983,13 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
           </div>
         </div>
       </div>
+
+      <CohortRfmChurnPanel
+        cohortRetention={data?.cohort_retention || []}
+        rfmSegments={data?.rfm_segments || []}
+        earlyChurnRisk={data?.early_churn_risk || []}
+        openCustomer={openCustomer}
+      />
     </div>
   )
 }

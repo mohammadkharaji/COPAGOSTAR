@@ -1,7 +1,7 @@
 import { Component, lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { get, post, postJson, useApi } from './api'
 import { monthLabel, monthRange } from './format'
-import ExecutiveDashboard, { ExecShell, NAV } from './ExecutiveDashboard'
+import ExecutiveDashboard, { ExecShell, NAV, WORKSPACES } from './ExecutiveDashboard'
 const BranchRegionPage = lazy(() => import('./branch/BranchRegionPage'))
 const CustomerPage = lazy(() => import('./CustomerPage').then((m) => ({ default: m.CustomerPage })))
 const CustomerStatusPage = lazy(() => import('./CustomerStatusPage'))
@@ -9,6 +9,7 @@ const GrowthPage = lazy(() => import('./growth/GrowthAnalysis'))
 const HealthPage = lazy(() => import('./HealthPage').then((m) => ({ default: m.HealthPage })))
 const InactiveCustomersPage = lazy(() => import('./InactiveCustomersPage').then((m) => ({ default: m.InactiveCustomersPage })))
 const InvoicePage = lazy(() => import('./InvoicePage').then((m) => ({ default: m.InvoicePage })))
+const MeetingReportPage = lazy(() => import('./MeetingReportPage'))
 const MonthlyTrendPage = lazy(() => import('./monthly/MonthlyTrend'))
 const PotentialCustomersPage = lazy(() => import('./InactiveCustomersPage').then((m) => ({ default: m.PotentialCustomersPage })))
 const QuantityPage = lazy(() => import('./pages').then((m) => ({ default: m.QuantityPage })))
@@ -35,16 +36,27 @@ const pageLoading = <div className="banner" dir="rtl" role="status">در حال 
 
 const CORES = { kg: 'کوپا گستر', ch: 'زنجیره‌ای' }
 const SHARED_KEYS = ['month', 'branch', 'office', 'manager', 'supervisor', 'region', 'state', 'city', 'brand', 'group', 'grade', 'sales_type', 'main_group', 'sub_group', 'product', 'reason']
-const PAGE_IDS = [...NAV.map(([k]) => k), 'admin', 'widget']
+const PAGE_IDS = [...NAV.map(([k]) => k), 'admin', 'widget', ...WORKSPACES.map((w) => w.alias).filter(Boolean)]
 const CLUB_KIND = { club_b2b: 'b2b', club_visitor: 'visitor' }
 
-export function getDefaultLandingPage(allowedPages = [], isAdmin = false) {
+export function resolveWorkspaceRoute(rawPage, canOpenFn) {
+  if (!rawPage) return null
+  if (canOpenFn(rawPage)) return rawPage
+  const ws = WORKSPACES.find((w) => w.alias === rawPage || w.id === rawPage)
+  if (!ws) return null
+  return ws.tabs.find((t) => canOpenFn(t)) ?? null
+}
+
+export function getDefaultLandingPage(allowedPages = [], isAdmin = false, scopeMode = 'all') {
   const hasOverview = allowedPages.includes('overview')
+  if (hasOverview) return 'overview'
+  if (scopeMode === 'supervisor' && allowedPages.includes('supervisor')) return 'supervisor'
+  if (allowedPages.includes('vip_customers') && !allowedPages.includes('club_visitor') && !allowedPages.includes('club_b2b')) {
+    return 'vip_customers'
+  }
   const clubPage = NAV.find(([k]) => CLUB_KIND[k] && allowedPages.includes(k))?.[0]
   const firstAllowedNav = NAV.find(([k]) => allowedPages.includes(k))?.[0]
-  return hasOverview
-    ? 'overview'
-    : (clubPage ?? firstAllowedNav ?? (isAdmin ? 'admin' : null))
+  return clubPage ?? firstAllowedNav ?? (isAdmin ? 'admin' : null)
 }
 // An unknown page is '' here; App turns it (and any page the user may not open) into the first page they can access.
 const parseHash = () => {
@@ -151,11 +163,12 @@ export default function App({ onLogout }) {
   // 2. Only fall back to club_b2b or club_visitor if the logged-in user's role strictly lacks access to 'overview'
   //    (such as a B2B customer account or a visitor account).
   // 3. Otherwise fall back to the first allowed page in NAV (or 'admin' for pure admins).
-  const home = getDefaultLandingPage(allowedPages, isAdmin)
+  const home = getDefaultLandingPage(allowedPages, isAdmin, principal?.scope_mode)
   // 'widget' is paused: a direct #widget link falls back to the user's landing page.
   const canOpen = (pg) => (pg === 'widget' ? false : pg === 'admin' ? isAdmin : allowedPages.includes(pg))
-  // A hash for a page the user may not open falls back to their first allowed page.
-  const page = principal ? (canOpen(route.page) ? route.page : home) : null
+  // A hash for a workspace alias or page maps cleanly onto the permitted tab.
+  const resolvedRoutePage = principal ? resolveWorkspaceRoute(route.page, canOpen) : null
+  const page = principal ? (resolvedRoutePage || home) : null
   const arg = page === route.page ? route.arg : ''
   const reports = Boolean(principal) && page !== 'admin' && allowedCores.includes(core)
   const options = useApi('/filters', {
@@ -173,15 +186,23 @@ export default function App({ onLogout }) {
     ...(dims.product && { product: dims.product }),
   }, reports)
   const [tick, setTick] = useState(0)
-  const biSync = useApi('/bi-sync/status', { t: tick })
+  const [tabVisible, setTabVisible] = useState(() => (typeof document === 'undefined' ? true : !document.hidden))
+  useEffect(() => {
+    if (typeof document === 'undefined') return undefined
+    const onVis = () => setTabVisible(!document.hidden)
+    document.addEventListener('visibilitychange', onVis)
+    return () => document.removeEventListener('visibilitychange', onVis)
+  }, [])
+  const biSync = useApi('/bi-sync/status', { t: tick }, Boolean(principal) && tabVisible)
   const biData = biSync.data
   const running = biData?.state === 'running' || biData?.state === 'staging'
   const syncState = running ? 'running' : (biData?.last_successful_sync ? 'ok' : 'never')
   const prevSync = useRef(syncState)
   useEffect(() => {
+    if (!tabVisible) return undefined
     const t = setInterval(() => setTick((n) => n + 1), running ? 3000 : 30000)
     return () => clearInterval(t)
-  }, [running])
+  }, [running, tabVisible])
   useEffect(() => {
     if (prevSync.current === 'running' && syncState === 'ok') {
       setVer((n) => n + 1)
@@ -319,8 +340,35 @@ export default function App({ onLogout }) {
       month={month} setMonth={setMonth} filters={options.data ?? {}} dims={dims} onFilterChange={setDim}
       onReset={() => { setMonth(''); setDims({}) }} showFilters={reports && !['health', 'customer', 'target', 'chat', 'knowledge_base', 'club_b2b', 'club_visitor', 'customer_metrics', 'vip_customers'].includes(page)} hideMonth={['inactive', 'potential', 'customer_metrics', 'vip_customers', 'chat', 'knowledge_base', 'club_b2b', 'club_visitor', 'target'].includes(page)}
       error={error} partial={partial} lastDataDate={health?.last_data_date} syncState={syncState} syncNotice={syncNotice} syncMessage={biData?.message} syncProgress={biData?.progress} onDismissNotice={() => setSyncNotice('')} onRefresh={startSync} onLogout={onLogout} user={principal.user}
-      allowedPages={allowedPages} isAdmin={isAdmin} canSync={isAdmin}
+      allowedPages={allowedPages} isAdmin={isAdmin} scopeMode={principal?.scope_mode || 'all'} canSync={isAdmin}
     >
+      {(() => {
+        const ws = WORKSPACES.find((w) => w.tabs.includes(page))
+        const wsTabs = ws ? ws.tabs.filter((t) => canOpen(t)) : []
+        if (wsTabs.length < 2) return null
+        return (
+          <nav aria-label={`زیربخش‌های ${ws.label}`} className="mb-4 flex items-center gap-1.5 flex-wrap px-1">
+            {wsTabs.map((tId) => {
+              const label = tId === 'admin' ? 'مدیریت کاربران و نقش‌ها' : (NAV.find(([k]) => k === tId)?.[1] ?? tId)
+              const active = page === tId
+              return (
+                <button
+                  key={tId}
+                  type="button"
+                  onClick={() => go(tId)}
+                  className={`min-h-[40px] px-3.5 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                    active
+                      ? 'bg-[#047857] text-white border-[#047857] shadow-xs'
+                      : 'bg-white/80 dark:bg-white/[0.04] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-white/10 hover:border-emerald-500/40'
+                  }`}
+                >
+                  {label}
+                </button>
+              )
+            })}
+          </nav>
+        )
+      })()}
       <ErrorBoundary key={page}>
         <Suspense fallback={pageLoading}>
         {page === 'admin' && isAdmin && <AdminPage />}

@@ -13,7 +13,7 @@ from . import rbac
 from .config import DEFAULT_CORE, PROMO_KALA_SOURCES
 from .queries import METRICS_SQL, metrics_dict
 from .query_helpers import _con, _core, _dims, _range, SALES_ONLY
-from .returns import visitor_returns
+from .returns import supervisor_returns
 from .vip import VIP_PRODUCT_GROUPS, _has_vip_table, _vip_scope_clause
 
 router = APIRouter(prefix="/api/supervisor", tags=["supervisor"])
@@ -135,7 +135,8 @@ def supervisor_profile(kind: str, name: str, request: Request, core: str = DEFAU
             if not con.execute(f"SELECT COUNT(*) FROM dim_vip_customer v WHERE v.trade_supervisor = ?{v_sql}",
                                [name, *v_args]).fetchone()[0]:
                 raise HTTPException(404, "سرپرست یافت نشد")
-            pred, pargs, scope, sargs, dim, dargs = f"customer_code IN ({members})", [name, *v_args], "", [], "", []
+            scope, sargs = rbac.scope_clause()
+            pred, pargs, dim, dargs = f"customer_code IN ({members})", [name, *v_args], "", []
         else:
             scope, sargs = rbac.scope_clause()
             if not con.execute(f"SELECT COUNT(*) FROM fact_sales WHERE core=? AND supervisor=?{scope}",
@@ -219,7 +220,7 @@ def supervisor_profile(kind: str, name: str, request: Request, core: str = DEFAU
                                        "coverage_pct": (buy / total * 100) if total else 0,
                                        "net_rial": float(net), "return_rial": float(ret), "net_qty": float(nq)})
 
-        dispatch_returns = visitor_returns(con, core_name, name, start, end, request.query_params.get("reason") or None) \
+        dispatch_returns = supervisor_returns(con, core_name, name, start, end, request.query_params.get("reason") or None) \
             if kind == "sales" else None
     finally:
         con.close()

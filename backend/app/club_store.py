@@ -80,7 +80,21 @@ DDL = (
     "role_level VARCHAR NOT NULL DEFAULT 'visitor', member_code VARCHAR NOT NULL, grade VARCHAR NOT NULL, "
     "custom_coverage_target DOUBLE, updated_by VARCHAR, updated_at VARCHAR NOT NULL, "
     "PRIMARY KEY (core, role_level, member_code))",
+    "CREATE TABLE IF NOT EXISTS club_sequences (name VARCHAR PRIMARY KEY, last_id INTEGER NOT NULL)",
 )
+
+
+def next_id(con: duckdb.DuckDBPyConnection, name: str, table: str | None = None) -> int:
+    """Strictly monotonic ID generator backed by club_sequences so deleted plan/rule IDs are never reused."""
+    con.execute("CREATE TABLE IF NOT EXISTS club_sequences (name VARCHAR PRIMARY KEY, last_id INTEGER NOT NULL)")
+    cur = con.execute("SELECT last_id FROM club_sequences WHERE name=?", [name]).fetchone()
+    last = int(cur[0]) if cur else 0
+    if table:
+        tbl_max = con.execute(f"SELECT COALESCE(MAX(id), 0) FROM {table}").fetchone()[0] or 0
+        last = max(last, int(tbl_max))
+    nxt = last + 1
+    con.execute("INSERT OR REPLACE INTO club_sequences (name, last_id) VALUES (?, ?)", [name, nxt])
+    return nxt
 
 
 def _migrate(con: duckdb.DuckDBPyConnection) -> None:

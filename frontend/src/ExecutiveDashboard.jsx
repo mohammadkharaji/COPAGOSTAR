@@ -50,7 +50,6 @@ import { postJson, useApi } from './api'
 import { billions1, dayLabel, fa, fa2, faDigits, monthLabel, monthName } from './format'
 import { Table } from './ui'
 import { motion, AnimatePresence } from 'motion/react'
-import { HeroMetricCard, ForecastRings, CalendarGlass, KpiSpotlight, ShareTabsCard, CompareBento } from './overview/kokonut-overview'
 import SalesOverview, { OverviewHeader } from './overview/SalesOverview'
 import { useAppearance } from './AppearanceContext'
 import AmbientCanvas from './AmbientCanvas'
@@ -68,6 +67,54 @@ export const NAV = [
   ['health', 'سلامت داده', HeartPulse], ['tickets', 'تیکت‌ها', MessageSquare], ['chat', 'دستیار هوشمند', Sparkles], ['knowledge_base', 'پایگاه دانش', BookOpen],
   ['club_b2b', 'Customer Club', Store], ['club_visitor', 'Sales Power Club', Medal],
 ]
+
+export const WORKSPACES = [
+  { id: 'overview', label: 'داشبورد اجرایی و هشدارها', tabs: ['overview'] },
+  { id: 'sales_ws', alias: 'sales', label: 'تحلیل فروش و روندها', tabs: ['trend', 'monthly', 'growth', 'invoice'] },
+  { id: 'target_ws', label: 'بودجه و تارگت', tabs: ['target'] },
+  { id: 'org_ws', alias: 'organization', label: 'شعب، مناطق و کادر فروش', tabs: ['branch', 'supervisor', 'visitor', 'profile'] },
+  { id: 'products_ws', alias: 'products', label: 'کالا، برند و حجم', tabs: ['product', 'quantity', 'pareto'] },
+  { id: 'customers_ws', alias: 'customers', label: 'مرکز مشتریان و رشد', tabs: ['customer_status', 'customer_metrics', 'inactive', 'potential', 'vip_customers', 'customer'] },
+  { id: 'returns_ws', label: 'عملیات توزیع و مرجوعی', tabs: ['returns'] },
+  { id: 'meeting_ws', label: 'گزارش جلسات مدیریت', tabs: ['meeting_report'] },
+  { id: 'clubs_ws', alias: 'clubs', label: 'باشگاه مشتریان و فروش', tabs: ['club_b2b', 'club_visitor'] },
+  { id: 'system_ws', alias: 'system', label: 'امکانات و سامانه', tabs: ['knowledge_base', 'tickets', 'chat', 'admin', 'health'] },
+]
+
+export function getDockTabs(allowedPages = [], isAdmin = false, scopeMode = 'all') {
+  const can = (id) => (id === 'admin' ? isAdmin : isAdmin || allowedPages.includes(id))
+  const hasOv = can('overview')
+  let candidates
+  if (!hasOv && can('club_visitor')) {
+    candidates = [
+      { id: 'club_visitor', label: 'باشگاه من', icon: Medal },
+      { id: 'inactive', label: 'راکدهای مسیر', icon: UserX },
+      { id: 'knowledge_base', label: 'راهنما', icon: BookOpen },
+    ]
+  } else if (!hasOv && can('club_b2b')) {
+    candidates = [
+      { id: 'club_b2b', label: 'امتیاز من', icon: Store },
+      { id: 'tickets', label: 'پشتیبانی', icon: MessageSquare },
+      { id: 'knowledge_base', label: 'راهنما', icon: BookOpen },
+    ]
+  } else if (scopeMode === 'supervisor') {
+    candidates = [
+      { id: 'supervisor', label: 'تیم من', icon: UserCheck },
+      { id: 'target', label: 'تارگت', icon: Target },
+      { id: 'inactive', label: 'راکدها', icon: UserX },
+      { id: 'returns', label: 'مرجوعی', icon: Undo2 },
+    ]
+  } else {
+    candidates = [
+      { id: 'overview', label: 'نمای کلی', icon: LayoutDashboard },
+      { id: 'target', label: 'تارگت', icon: Target },
+      { id: 'branch', label: 'شعب', icon: MapPin },
+      { id: 'vip_customers', label: 'VIP و مشتریان', icon: Crown },
+    ]
+  }
+  const filtered = candidates.filter((c) => can(c.id))
+  return filtered.length > 0 ? filtered : [{ id: 'overview', label: 'نمای کلی', icon: LayoutDashboard }]
+}
 
 export const ADMIN_NAV = ['admin', 'مدیریت کاربران و نقش‌ها', ShieldCheck]
 
@@ -186,7 +233,7 @@ export function isItemActive(item, currentPage, currentArg = '') {
 /* ---------- پوستهٔ مشترک همهٔ صفحه‌ها ---------- */
 export function ExecShell({
   page, arg = '', onNavigate, core, cores, setCore, title, subtitle, month, setMonth, filters = {}, dims = {}, onFilterChange, onReset,
-  showFilters = true, hideMonth = false, error, partial, lastDataDate, syncState = 'never', syncNotice, syncMessage = '', syncProgress = 0, onDismissNotice, onRefresh, onLogout, user, allowedPages = null, isAdmin = false, canSync = false, children,
+  showFilters = true, hideMonth = false, error, partial, lastDataDate, syncState = 'never', syncNotice, syncMessage = '', syncProgress = 0, onDismissNotice, onRefresh, onLogout, user, allowedPages = null, isAdmin = false, scopeMode = 'all', canSync = false, children,
 }) {
   const { mode, isDark, isSolid, isLight } = useAppearance()
   const [pwOpen, setPwOpen] = useState(false)
@@ -240,22 +287,22 @@ export function ExecShell({
 
   // Accordion state for the 3 independent subgroups under 'sales'
   const [openSubgroups, setOpenSubgroups] = useState(() => ({
-    sales_perf: !page || page === 'overview' || ['overview', 'trend', 'monthly', 'growth', 'target'].includes(page),
+    sales_perf: !page || ['overview', 'trend', 'monthly', 'growth', 'target', 'meeting_report'].includes(page),
     branches_products: ['branch', 'product', 'profile', 'pareto', 'returns', 'quantity'].includes(page),
-    customers_invoices: ['customer_status', 'customer_metrics', 'vip_customers', 'inactive', 'potential', 'invoice', 'customer', 'visitor'].includes(page),
+    customers_invoices: ['customer_status', 'customer_metrics', 'vip_customers', 'inactive', 'potential', 'invoice', 'customer', 'visitor', 'supervisor'].includes(page),
   }))
 
   // Auto-expand pillar and the specific subgroup that contains the active page
   const [menuQuery, setMenuQuery] = useState('')
 
   useEffect(() => {
-    if (['overview', 'trend', 'monthly', 'growth', 'target'].includes(page) || !page) {
+    if (['overview', 'trend', 'monthly', 'growth', 'target', 'meeting_report'].includes(page) || !page) {
       setOpenPillars((s) => ({ ...s, sales: true }))
       setOpenSubgroups((s) => ({ ...s, sales_perf: true }))
     } else if (['branch', 'product', 'profile', 'pareto', 'returns', 'quantity'].includes(page)) {
       setOpenPillars((s) => ({ ...s, sales: true }))
       setOpenSubgroups((s) => ({ ...s, branches_products: true }))
-    } else if (['customer_status', 'customer_metrics', 'vip_customers', 'inactive', 'potential', 'invoice', 'customer', 'visitor'].includes(page)) {
+    } else if (['customer_status', 'customer_metrics', 'vip_customers', 'inactive', 'potential', 'invoice', 'customer', 'visitor', 'supervisor'].includes(page)) {
       setOpenPillars((s) => ({ ...s, sales: true }))
       setOpenSubgroups((s) => ({ ...s, customers_invoices: true }))
     } else if (page === 'club_b2b') {
@@ -274,12 +321,7 @@ export function ExecShell({
     return found ? found[1] : (title || 'صفحه اصلی')
   }, [page, title])
 
-  const DOCK_TABS = [
-    { id: 'overview', label: 'نمای کلی', icon: LayoutDashboard },
-    { id: 'trend', label: 'روند روزانه', icon: Activity },
-    { id: 'target', label: 'تارگت', icon: Target },
-    { id: 'profile', label: 'تحلیل', icon: Building2 },
-  ]
+  const DOCK_TABS = useMemo(() => getDockTabs(allowedPages ?? [], isAdmin, scopeMode), [allowedPages, isAdmin, scopeMode])
   const isMoreActive = mobileMenuOpen || !DOCK_TABS.some((t) => t.id === page)
 
   // Color & active token themes per pillar
@@ -421,7 +463,9 @@ export function ExecShell({
           <b className={`text-sm font-bold tracking-tight shrink-0 ${isDark ? 'text-[#F5F5F7]' : 'text-[#1D1D1F]'}`}>
             نبض فروش
           </b>
-          <span className="text-[11px] font-semibold text-emerald-400 bg-emerald-500/15 border border-emerald-500/25 px-2.5 py-0.5 rounded-full truncate max-w-[130px]">
+          <span className={`text-[11px] font-semibold border px-2.5 py-0.5 rounded-full truncate max-w-[130px] ${
+            isDark ? 'text-emerald-400 bg-emerald-500/15 border-emerald-500/25' : 'text-emerald-800 bg-emerald-50 border-emerald-200'
+          }`}>
             {currentPageLabel}
           </span>
         </div>
@@ -1011,11 +1055,11 @@ export function ExecShell({
                 setMobileMenuOpen(false)
                 onNavigate(tab.id)
               }}
-              style={active ? { backgroundColor: '#10B981', color: '#FFFFFF' } : {}}
-              className={`flex items-center gap-1.5 transition-all duration-200 outline-none ${
+              style={active ? { backgroundColor: '#047857', color: '#FFFFFF' } : {}}
+              className={`flex items-center min-h-[44px] gap-1.5 transition-all duration-200 outline-none ${
                 active
-                  ? 'active !bg-[#10B981] !text-white rounded-2xl px-3 py-1.5 shadow-[0_4px_14px_rgba(16,185,129,0.35)]'
-                  : 'flex-col justify-center text-[#86868B] hover:text-[#1D1D1F] py-1 px-2'
+                  ? 'active !bg-[#047857] !text-white rounded-2xl px-3 py-1.5 shadow-[0_4px_14px_rgba(4,120,87,0.35)]'
+                  : 'flex-col justify-center text-slate-600 dark:text-slate-300 hover:text-slate-900 py-1 px-2'
               }`}
             >
               <Icon size={active ? 16 : 18} style={active ? { color: '#FFFFFF' } : {}} className={active ? '!text-white' : undefined} />
@@ -1033,11 +1077,11 @@ export function ExecShell({
         <button
           type="button"
           onClick={() => setMobileMenuOpen((v) => !v)}
-          style={isMoreActive ? { backgroundColor: '#10B981', color: '#FFFFFF' } : {}}
-          className={`flex items-center gap-1.5 transition-all duration-200 outline-none ${
+          style={isMoreActive ? { backgroundColor: '#047857', color: '#FFFFFF' } : {}}
+          className={`flex items-center min-h-[44px] gap-1.5 transition-all duration-200 outline-none ${
             isMoreActive
-              ? 'active !bg-[#10B981] !text-white rounded-2xl px-3 py-1.5 shadow-[0_4px_14px_rgba(16,185,129,0.35)]'
-              : 'flex-col justify-center text-[#86868B] hover:text-[#1D1D1F] py-1 px-2'
+              ? 'active !bg-[#047857] !text-white rounded-2xl px-3 py-1.5 shadow-[0_4px_14px_rgba(4,120,87,0.35)]'
+              : 'flex-col justify-center text-slate-600 dark:text-slate-300 hover:text-slate-900 py-1 px-2'
           }`}
           aria-expanded={mobileMenuOpen}
           aria-label="سایر منوها"

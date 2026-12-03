@@ -308,10 +308,11 @@ def update_role(role_id: int, body: RolePatch, request: Request):
 
 
 _CLUB_PAGES = ("club_b2b", "club_visitor")
-_SCOPED_PAGES = [p for p in rbac.PAGES if p != "health" and p not in _CLUB_PAGES]
+_FULL_REPORT_PAGES = [p for p in rbac.PAGES if p not in rbac.ADMIN_ONLY_PAGES]
+_SCOPED_PAGES = [p for p in _FULL_REPORT_PAGES if p not in _CLUB_PAGES]
 DEFAULT_ROLES = (
-    ("مدیرعامل", "دسترسی به همهٔ گزارش‌ها و هسته‌ها", list(rbac.PAGES), "all"),
-    ("معاونت فروش", "دسترسی به همهٔ گزارش‌ها و هسته‌ها", list(rbac.PAGES), "all"),
+    ("مدیرعامل", "دسترسی به همهٔ گزارش‌ها و هسته‌ها", _FULL_REPORT_PAGES, "all"),
+    ("معاونت فروش", "دسترسی به همهٔ گزارش‌ها و هسته‌ها", _FULL_REPORT_PAGES, "all"),
     ("مدیر شعبه", "گزارش‌های شعبه‌های واگذارشده", _SCOPED_PAGES, "branch"),
     ("سرپرست شعبه", "گزارش‌های سرپرست‌های زیرمجموعه", _SCOPED_PAGES, "supervisor"),
     ("CustomerClub", "Customer Club: مشاهدهٔ امتیاز و طرح‌های فعال خود", ["club_b2b"], "all"),

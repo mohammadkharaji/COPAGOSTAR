@@ -428,11 +428,21 @@ def fresh(client):
     return TestClient(api.app, base_url="https://testserver")
 
 
+def _all_api_paths(routes):
+    out = set()
+    for r in routes:
+        p = getattr(r, "path", None)
+        if isinstance(p, str) and p.startswith("/api/") and p != "/api/auth/login" and "{" not in p:
+            out.add(p)
+        elif hasattr(r, "original_router"):
+            out.update(_all_api_paths(r.original_router.routes))
+    return out
+
+
 def test_every_api_route_requires_login(client):
     from app import api
     anon = fresh(client)
-    paths = sorted({r.path for r in api.app.routes if getattr(r, "path", "").startswith("/api/")
-                    and r.path != "/api/auth/login" and "{" not in r.path})
+    paths = sorted(_all_api_paths(api.app.routes))
     assert "/api/overview" in paths and "/api/invoice-lines" in paths
     for path in paths:
         for method in ("get", "post"):

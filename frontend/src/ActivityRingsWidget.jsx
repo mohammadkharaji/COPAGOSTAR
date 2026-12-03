@@ -90,37 +90,37 @@ export default function ActivityRingsWidget({
     return [
       {
         id: 'tier_progress',
-        label: 'فاصله تا سطح بعدی (برنزی ➔ نقره‌ای ➔ طلایی)',
-        value: data.tier?.level || 'نقره‌ای',
-        target: 'طلایی',
+        label: 'فاصله تا سطح بعدی وفاداری',
+        value: data.tier?.level || '—',
+        target: data.tier?.next_level || 'بالاترین سطح',
         progress: tierProgress,
         percentage: Math.round(tierProgress * 100),
         color: '#D97706',
         colorEnd: '#F59E0B',
         icon: Award,
       },
-      {
+      ...(hasSku ? [{
         id: 'sku_diversity',
         label: 'تنوع کالایی (برندها و لاین‌ها)',
-        value: hasSku ? `${fa(Math.round(skuDiversity * 12))} برند` : '—',
+        value: `${fa(Math.round(skuDiversity * 12))} برند`,
         target: '۱۲ برند',
         progress: skuDiversity,
         percentage: Math.round(skuDiversity * 100),
         color: '#8B5CF6',
         colorEnd: '#C084FC',
         icon: Sparkles,
-      },
-      {
+      }] : []),
+      ...(hasFreq ? [{
         id: 'purchase_freq',
         label: 'تکرار خرید ماهانه (وفاداری دوره)',
-        value: hasFreq ? `${fa(Math.round(frequency * 5))} بار در ماه` : '—',
+        value: `${fa(Math.round(frequency * 5))} بار در ماه`,
         target: '۵ بار',
         progress: frequency,
         percentage: Math.round(frequency * 100),
         color: '#0071E3',
         colorEnd: '#60A5FA',
         icon: TrendingUp,
-      },
+      }] : []),
     ]
   }, [type, data, customRings])
 

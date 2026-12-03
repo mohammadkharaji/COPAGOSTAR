@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from datetime import datetime
 import json
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
@@ -16,10 +16,12 @@ from . import club, club_egm_engine as engine, club_ladder_report, club_store, r
 from .config import CORES, DB_PATH, DEFAULT_CORE
 from .db import connect
 from .jalali import gregorian_to_jalali
+from .query_helpers import db_version
 
 router = APIRouter(prefix="/api/club/visitor/egm")
 b2b_router = APIRouter(prefix="/api/club/b2b/egm")
 admin_router = APIRouter(prefix="/api/admin/club/visitor")
+_EGM_SYNC_CACHE: set[tuple] = set()
 
 
 def _today_jdate() -> int:
@@ -93,15 +95,20 @@ def _register_egm_routes(rtr: APIRouter, kind: str) -> None:
         with club_store.write_lock:
             ccon = club_store.connect()
             try:
-                if DB_PATH.exists():
+                sync_key = (db_version(), str(club_store.path()), core_name, kind, mcode)
+                if DB_PATH.exists() and sync_key not in _EGM_SYNC_CACHE:
                     scon = connect(read_only=True)
                     try:
                         engine.sync_sales_events(scon, ccon, core_name, mcode, kind=kind)
+                        if len(_EGM_SYNC_CACHE) > 2048:
+                            _EGM_SYNC_CACHE.clear()
+                        _EGM_SYNC_CACHE.add(sync_key)
                     finally:
                         scon.close()
 
                 xp_sum, coin_sum, last_jdate = ccon.execute(
-                    "SELECT COALESCE(SUM(xp_delta), 0), COALESCE(SUM(coin_delta), 0), MAX(jdate_key) "
+                    "SELECT COALESCE(SUM(xp_delta), 0), COALESCE(SUM(coin_delta), 0), "
+                    "MAX(jdate_key) FILTER (WHERE COALESCE(entry_type, 'earn') <> 'redeem') "
                     "FROM egm_ledger WHERE COALESCE(kind, 'visitor')=? AND visitor_code=?",
                     [kind, mcode],
                 ).fetchone()
@@ -162,6 +169,16 @@ def _register_egm_routes(rtr: APIRouter, kind: str) -> None:
                      "status": r[3], "created_at": r[4]}
                     for r in red_rows
                 ]
+                rules_rows = ccon.execute(
+                    "SELECT id, name, event_type, xp_delta, coin_delta, multiplier "
+                    "FROM egm_rules WHERE COALESCE(kind, 'visitor')=? AND active=TRUE ORDER BY id",
+                    [kind],
+                ).fetchall()
+                active_rules = [
+                    {"id": int(r[0]), "name": r[1], "event_type": r[2],
+                     "xp_delta": float(r[3]), "coin_delta": float(r[4]), "multiplier": float(r[5])}
+                    for r in rules_rows
+                ]
             finally:
                 ccon.close()
 
@@ -177,6 +194,7 @@ def _register_egm_routes(rtr: APIRouter, kind: str) -> None:
             "ledger": ledger,
             "rewards": rewards,
             "redemptions": redemptions,
+            "active_rules": active_rules,
         }
 
     @rtr.post("/redeem")
@@ -204,8 +222,8 @@ def _register_egm_routes(rtr: APIRouter, kind: str) -> None:
                 if float(coin_bal) < cost:
                     raise HTTPException(400, "موجودی سکه (Coin) کافی نیست")
 
-                lid = ccon.execute("SELECT COALESCE(MAX(id), 0) + 1 FROM egm_ledger").fetchone()[0]
-                rid = ccon.execute("SELECT COALESCE(MAX(id), 0) + 1 FROM egm_redemptions").fetchone()[0]
+                lid = club_store.next_id(ccon, "egm_ledger", "egm_ledger")
+                rid = club_store.next_id(ccon, "egm_redemptions", "egm_redemptions")
                 ccon.execute(
                     "INSERT INTO egm_ledger (id, visitor_code, event_id, rule_id, entry_type, xp_delta, coin_delta, jdate_key, description, created_at, kind) "
                     "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
@@ -239,7 +257,7 @@ def _register_egm_routes(rtr: APIRouter, kind: str) -> None:
 
     @rtr.get("/rules")
     def list_rules():
-        rbac.require()
+        p = rbac.require()
         ccon = club_store.connect()
         try:
             rows = ccon.execute(
@@ -254,7 +272,8 @@ def _register_egm_routes(rtr: APIRouter, kind: str) -> None:
                 {"id": int(r[0]), "name": r[1], "event_type": r[2],
                  "condition": engine.parse_json_dict(r[3]), "xp_delta": float(r[4]), "coin_delta": float(r[5]),
                  "multiplier": float(r[6]), "daily_cap": float(r[7]) if r[7] is not None else None,
-                 "anti_fraud": engine.parse_json_dict(r[8]), "active": bool(r[9]), "created_at": r[10]}
+                 "anti_fraud": engine.parse_json_dict(r[8]) if p.is_admin else {},
+                 "active": bool(r[9]), "created_at": r[10]}
                 for r in rows
             ]
         }
@@ -268,7 +287,7 @@ def _register_egm_routes(rtr: APIRouter, kind: str) -> None:
         with club_store.write_lock:
             ccon = club_store.connect()
             try:
-                nid = ccon.execute("SELECT COALESCE(MAX(id), 0) + 1 FROM egm_rules").fetchone()[0]
+                nid = club_store.next_id(ccon, "egm_rules", "egm_rules")
                 ccon.execute(
                     "INSERT INTO egm_rules (id, name, event_type, condition_json, xp_delta, coin_delta, multiplier, daily_cap, anti_fraud_json, active, created_at, kind) "
                     "VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
@@ -278,6 +297,7 @@ def _register_egm_routes(rtr: APIRouter, kind: str) -> None:
                 )
             finally:
                 ccon.close()
+        _EGM_SYNC_CACHE.clear()
         return {"id": int(nid)}
 
     @rtr.delete("/rules/{rule_id}")
@@ -291,6 +311,7 @@ def _register_egm_routes(rtr: APIRouter, kind: str) -> None:
                 ccon.execute("DELETE FROM egm_rules WHERE id=? AND COALESCE(kind, 'visitor')=?", [rule_id, kind])
             finally:
                 ccon.close()
+        _EGM_SYNC_CACHE.clear()
         return {"ok": True}
 
     @rtr.get("/missions")
@@ -323,7 +344,7 @@ def _register_egm_routes(rtr: APIRouter, kind: str) -> None:
         with club_store.write_lock:
             ccon = club_store.connect()
             try:
-                nid = ccon.execute("SELECT COALESCE(MAX(id), 0) + 1 FROM egm_missions").fetchone()[0]
+                nid = club_store.next_id(ccon, "egm_missions", "egm_missions")
                 ccon.execute(
                     "INSERT INTO egm_missions (id, title, period_type, event_type, target_count, xp_reward, coin_reward, start_key, end_key, active, created_at, kind) "
                     "VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
@@ -376,7 +397,7 @@ def _register_egm_routes(rtr: APIRouter, kind: str) -> None:
         with club_store.write_lock:
             ccon = club_store.connect()
             try:
-                nid = ccon.execute("SELECT COALESCE(MAX(id), 0) + 1 FROM egm_rewards").fetchone()[0]
+                nid = club_store.next_id(ccon, "egm_rewards", "egm_rewards")
                 ccon.execute(
                     "INSERT INTO egm_rewards (id, title, category, coin_cost, stock, active, created_at, kind) "
                     "VALUES (?,?,?,?,?,?,?,?)",
@@ -430,7 +451,10 @@ def freeze_snapshot(body: SnapshotBody):
         raise HTTPException(404, "طرح نردبانی پیدا نشد")
     if body.month not in club_ladder_report.plan_months(plan):
         raise HTTPException(400, "ماه خارج از بازه طرح است")
-    res = club_ladder_report.freeze_month(plan, body.month, p.user)
+    try:
+        res = club_ladder_report.freeze_month(plan, body.month, p.user)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
     rbac.audit(p.user, "club.snapshot.freeze", "club_plan", str(body.plan_id), {"month": body.month})
     return res
 
@@ -507,3 +531,71 @@ def delete_override(core: str, visitor_code: str):
             ccon.close()
     club_ladder_report.clear_cache()
     return {"ok": True}
+
+
+class RedemptionStatusBody(BaseModel):
+    status: Literal["fulfilled", "cancelled"]
+    note: str = Field("", max_length=240)
+
+
+@admin_router.get("/redemptions")
+def list_redemptions_admin(kind: str = "visitor"):
+    p = rbac.require()
+    if not p.is_admin:
+        raise HTTPException(403, "فقط مدیر به لیست درخواست‌های جایزه دسترسی دارد")
+    if kind not in ("visitor", "b2b"):
+        raise HTTPException(400, "نوع باشگاه نامعتبر است")
+    ccon = club_store.connect()
+    try:
+        rows = ccon.execute(
+            "SELECT rd.id, rd.visitor_code, COALESCE(rw.title, 'جایزه'), rd.coin_spent, rd.status, rd.created_at, rd.reward_id "
+            "FROM egm_redemptions rd LEFT JOIN egm_rewards rw ON rw.id = rd.reward_id "
+            "WHERE COALESCE(rd.kind, 'visitor')=? ORDER BY rd.id DESC LIMIT 200",
+            [kind],
+        ).fetchall()
+    finally:
+        ccon.close()
+    return {
+        "redemptions": [
+            {"id": int(r[0]), "member_code": r[1], "reward_title": r[2], "coin_spent": float(r[3]),
+             "status": r[4], "created_at": r[5], "reward_id": int(r[6]) if r[6] is not None else None}
+            for r in rows
+        ]
+    }
+
+
+@admin_router.post("/redemptions/{rid}/status")
+def update_redemption_status(rid: int, body: RedemptionStatusBody, kind: str = "visitor"):
+    p = rbac.require()
+    if not p.is_admin:
+        raise HTTPException(403, "فقط مدیر می‌تواند وضعیت درخواست جایزه را تغییر دهد")
+    if kind not in ("visitor", "b2b"):
+        raise HTTPException(400, "نوع باشگاه نامعتبر است")
+    now = datetime.now().isoformat(timespec="seconds")
+    today = _today_jdate()
+    with club_store.write_lock:
+        ccon = club_store.connect()
+        try:
+            row = ccon.execute(
+                "SELECT visitor_code, reward_id, coin_spent, status FROM egm_redemptions WHERE id=? AND COALESCE(kind, 'visitor')=?",
+                [rid, kind],
+            ).fetchone()
+            if not row:
+                raise HTTPException(404, "درخواست جایزه یافت نشد")
+            mcode, reward_id, spent, cur_status = row[0], int(row[1]), float(row[2]), row[3]
+            if cur_status != "pending":
+                raise HTTPException(400, f"درخواست قبلاً در وضعیت {cur_status} نهایی شده است")
+            ccon.execute("UPDATE egm_redemptions SET status=? WHERE id=?", [body.status, rid])
+            if body.status == "cancelled":
+                lid = club_store.next_id(ccon, "egm_ledger", "egm_ledger")
+                desc = f"بازگشت سکه لغو جایزه #{rid}" + (f" ({body.note})" if body.note else "")
+                ccon.execute(
+                    "INSERT INTO egm_ledger (id, visitor_code, event_id, rule_id, entry_type, xp_delta, coin_delta, jdate_key, description, created_at, kind) "
+                    "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                    [lid, mcode, None, None, "refund", 0.0, spent, today, desc, now, kind],
+                )
+                ccon.execute("UPDATE egm_rewards SET stock = stock + 1 WHERE id=?", [reward_id])
+        finally:
+            ccon.close()
+    rbac.audit(p.user, f"club.redemption.{body.status}", "egm_redemption", str(rid), {"kind": kind, "note": body.note})
+    return {"ok": True, "id": rid, "status": body.status}

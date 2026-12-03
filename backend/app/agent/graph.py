@@ -1,4 +1,4 @@
-"""LangGraph StateGraph: recall -> (answer | tool -> answer)."""
+"""LangGraph StateGraph: recall (glossary context only) -> semantic_tools -> grounded answer."""
 from __future__ import annotations
 
 from typing import TypedDict
@@ -9,11 +9,19 @@ from . import db as memdb
 from . import llm as lllm
 from . import sales_tool
 
+SYSTEM_PROMPT = """شما دستیار تحلیلی فروش هلدینگ آماده لذیذ (کوپا گستر و چیتا) هستید.
+قوانین قطعی:
+۱. هرگز هیچ عدد، تاریخ یا نام شعبه/کالایی را حدس نزنید یا از حافظه خود تولید نکنید؛ فقط از خروجی JSON ابزارهای معنایی استفاده کنید.
+۲. واحد مبالغ همواره «ریال» و واحد تعدادی «کارتن» است و سال مالی بر مبنای تقویم هجری شمسی است.
+۳. همیشه نام هسته، بازه/ماه و محدوده دسترسی داده‌های گزارش‌شده را صراحتاً ذکر کنید.
+۴. اگر ابزار مقداری را ناموجود (`available: false`) اعلام کرد، شفاف بگویید داده موجود نیست یا دسترسی مجاز نیست."""
+
 
 class AgentState(TypedDict, total=False):
     question: str
     memories: list[str]
     db_result: str | None
+    tools_used: list[str]
     used_memory: bool
     used_db: bool
     answer: str
@@ -24,35 +32,40 @@ def _recall(state: AgentState) -> AgentState:
     return {"memories": [r.rule or r.question for r in rows], "used_memory": bool(rows)}
 
 
-def _should_query(state: AgentState) -> str:
-    return "tool" if not state.get("memories") else "answer"
-
-
 def _tool(state: AgentState) -> AgentState:
-    return {"db_result": sales_tool.query_sales_db(state["question"]), "used_db": True}
+    results, payload = sales_tool.dispatch_question(state["question"])
+    return {
+        "db_result": payload,
+        "tools_used": [r.get("tool", "semantic") for r in results],
+        "used_db": True,
+    }
 
 
 def _build_answer(llm):
     def _answer(state: AgentState) -> AgentState:
         prompt = (
             f"سؤال کاربر: {state['question']}\n"
-            f"حافظه موجود: {state.get('memories') or '-'}\n"
-            + (f"نتیجه دیتابیس: {state['db_result']}\n" if state.get("db_result") else "")
-            + "به فارسی پاسخ بده."
+            f"قواعد و نکات حافظه دامنه‌ای: {state.get('memories') or '-'}\n"
+            f"داده‌های تاییدشده از لایه معنایی دیتابیس (JSON): {state.get('db_result') or '[]'}\n"
+            "با تکیه انحصاری بر داده‌های JSON بالا به فارسی دقیق و مختصر پاسخ بده."
         )
-        out = llm.invoke([{"role": "user", "content": prompt}])
+        out = llm.invoke([
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": prompt},
+        ])
         return {"answer": out.content if hasattr(out, "content") else str(out)}
     return _answer
 
 
 def build_graph(llm=None):
+    """Build deterministic StateGraph that NEVER skips DuckDB verification on memory hits."""
     llm = llm or lllm.get_llm()
     g = StateGraph(AgentState)
     g.add_node("recall", _recall)
     g.add_node("tool", _tool)
     g.add_node("answer", _build_answer(llm))
     g.add_edge(START, "recall")
-    g.add_conditional_edges("recall", _should_query, {"tool": "tool", "answer": "answer"})
+    g.add_edge("recall", "tool")
     g.add_edge("tool", "answer")
     g.add_edge("answer", END)
     return g.compile()

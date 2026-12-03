@@ -314,7 +314,7 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
               )}
               <div className={`flex items-center gap-3 text-xs mt-1.5 flex-wrap ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                 <span>
-                  سرور: <code className="font-mono text-[11px] text-emerald-400">185.119.242.128:1433</code>
+                  منبع: <b className={isDark ? 'text-emerald-400' : 'text-emerald-700'}>سرور BI مرکزی</b>
                 </span>
                 <span>•</span>
                 <span>

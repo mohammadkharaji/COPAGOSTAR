@@ -269,7 +269,7 @@ def _check_and_recover_stale_lock() -> bool:
         t.name == "bi-sync-worker" and t.is_alive() for t in threading.enumerate()
     )
 
-    if not has_active_worker and (is_timed_out or state in ("running", "staging")):
+    if not has_active_worker and is_timed_out:
         logger.warning(
             "Auto-recovering stale BI sync lock (timed_out=%s, active_thread=%s, started_at=%s)",
             is_timed_out, has_active_worker, started_at_str
@@ -600,7 +600,7 @@ def execute_bi_sync(months: Optional[List[str]] = None) -> Dict[str, Any]:
                 UPDATE fact_sales_staging
                 SET main_group = p.main_group,
                     sub_group = p.sub_group,
-                    qty = (fact_sales_staging.qty / COALESCE(fact_sales_staging.unit_multiplier, 1.0)) * COALESCE(TRY_CAST(p.sales_unit_multiplier AS DOUBLE), 1.0),
+                    qty = (fact_sales_staging.qty / COALESCE(NULLIF(fact_sales_staging.unit_multiplier, 0.0), 1.0)) * COALESCE(TRY_CAST(p.sales_unit_multiplier AS DOUBLE), 1.0),
                     unit_multiplier = COALESCE(TRY_CAST(p.sales_unit_multiplier AS DOUBLE), 1.0)
                 FROM dim_product p
                 WHERE fact_sales_staging.unique_product_code = p.unique_product_code;
@@ -701,7 +701,8 @@ def execute_bi_sync(months: Optional[List[str]] = None) -> Dict[str, Any]:
             "promo_rial": promo_total,
             "returns_vat_rial": returns_vat_total,
             "max_invoice_date": max_date,
-            "reconciliation_accuracy": "100.00%",
+            "reconciliation_diff_rial": round(float(stg_net_rial or 0) - float(net_combined_rial), 2),
+            "reconciliation_verified": abs(float(stg_net_rial or 0) - float(net_combined_rial)) <= 1.0,
             "formula": "SRSalesProcedure1405 (+) + SRPromotionsProcedure1405 (+) - SRDatedSalesReturnProcedurewithVAT1405 (-)",
         }
 

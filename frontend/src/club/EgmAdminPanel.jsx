@@ -11,6 +11,7 @@ export default function EgmAdminPanel({ core = 'kg', kind = 'visitor' }) {
   const rules = useApi(`/club/${kind}/egm/rules`, { v: tick })
   const missions = useApi(`/club/${kind}/egm/missions`, { v: tick })
   const rewards = useApi(`/club/${kind}/egm/rewards`, { v: tick })
+  const redemptions = useApi('/admin/club/redemptions', { kind, v: tick })
   const overrides = useApi('/admin/club/visitor/overrides', { core, v: tick }, kind === 'visitor')
   const plans = useApi('/club/visitor/plans', { core, v: tick }, kind === 'visitor')
 
@@ -18,8 +19,10 @@ export default function EgmAdminPanel({ core = 'kg', kind = 'visitor' }) {
     name: '', event_type: kind === 'b2b' ? 'purchase_rial' : 'invoice_sale', xp_delta: '10', coin_delta: '5',
     multiplier: '1', daily_cap: '200', condition_json: '{}', anti_fraud_json: '{}',
   })
+  const [missionForm, setMissionForm] = useState({ title: '', period_type: 'monthly', event_type: kind === 'b2b' ? 'purchase_rial' : 'invoice_sale', target_count: '5', xp_reward: '50', coin_reward: '20', start_key: '', end_key: '' })
+  const [rewardForm, setRewardForm] = useState({ title: '', category: 'کالا / بن تخفیف', coin_cost: '50', stock: '10' })
   const [ovForm, setOvForm] = useState({ visitor_code: '', grade: 'A', channel: 'عمده', custom_coverage_target: '' })
-  const [snapForm, setSnapForm] = useState({ plan_id: '', month: '140508', reason: '' })
+  const [snapForm, setSnapForm] = useState({ plan_id: '', month: '', reason: '' })
 
   const card = isDark
     ? 'bg-[#0B100E]/75 backdrop-blur-2xl border-emerald-500/15 text-slate-100'
@@ -59,6 +62,59 @@ export default function EgmAdminPanel({ core = 'kg', kind = 'visitor' }) {
   const removeItem = async (itemKind, id) => {
     await send('DELETE', `/club/${kind}/egm/${itemKind}/${id}`)
     setTick((n) => n + 1)
+  }
+
+  const createMission = async (e) => {
+    e.preventDefault()
+    setMsg('')
+    try {
+      await postJson(`/club/${kind}/egm/missions`, {
+        title: missionForm.title,
+        period_type: missionForm.period_type,
+        event_type: missionForm.event_type,
+        target_count: Number(missionForm.target_count) || 1,
+        xp_reward: Number(missionForm.xp_reward) || 0,
+        coin_reward: Number(missionForm.coin_reward) || 0,
+        start_key: Number(missionForm.start_key) || 14050101,
+        end_key: Number(missionForm.end_key) || 14051229,
+        active: true,
+      })
+      setMissionForm((f) => ({ ...f, title: '' }))
+      setMsg('ماموریت جدید ثبت شد.')
+      setTick((n) => n + 1)
+    } catch (err) {
+      setMsg(err.message || 'خطا در ثبت ماموریت')
+    }
+  }
+
+  const createReward = async (e) => {
+    e.preventDefault()
+    setMsg('')
+    try {
+      await postJson(`/club/${kind}/egm/rewards`, {
+        title: rewardForm.title,
+        category: rewardForm.category,
+        coin_cost: Number(rewardForm.coin_cost) || 1,
+        stock: Number(rewardForm.stock) || 0,
+        active: true,
+      })
+      setRewardForm((f) => ({ ...f, title: '' }))
+      setMsg('جایزه جدید به کاتالوگ اضافه شد.')
+      setTick((n) => n + 1)
+    } catch (err) {
+      setMsg(err.message || 'خطا در ثبت جایزه')
+    }
+  }
+
+  const handleRedemptionStatus = async (rid, status) => {
+    setMsg('')
+    try {
+      await postJson(`/admin/club/redemptions/${rid}/status?kind=${encodeURIComponent(kind)}`, { status, note: '' })
+      setMsg(status === 'fulfilled' ? `درخواست #${rid} تایید و تحویل شد.` : `درخواست #${rid} لغو و سکه عودت داده شد.`)
+      setTick((n) => n + 1)
+    } catch (err) {
+      setMsg(err.message || 'خطا در تغییر وضعیت جایزه')
+    }
   }
 
   const saveOverride = async (e) => {
@@ -194,25 +250,70 @@ export default function EgmAdminPanel({ core = 'kg', kind = 'visitor' }) {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-white/10">
-        <div className="space-y-2">
+        <div className="space-y-2.5">
           <div className="text-xs font-bold">ماموریت‌های فعال ({faDigits((missions.data?.missions ?? []).length)})</div>
+          <form onSubmit={createMission} className="grid grid-cols-2 gap-2">
+            <input className={input} placeholder="عنوان ماموریت" value={missionForm.title} onChange={(e) => setMissionForm({ ...missionForm, title: e.target.value })} required />
+            <input className={input} type="number" min="1" placeholder="تعداد هدف" value={missionForm.target_count} onChange={(e) => setMissionForm({ ...missionForm, target_count: e.target.value })} required />
+            <input className={input} type="number" min="0" placeholder="پاداش XP" value={missionForm.xp_reward} onChange={(e) => setMissionForm({ ...missionForm, xp_reward: e.target.value })} />
+            <div className="flex gap-1.5">
+              <input className={input} type="number" min="0" placeholder="سکه" value={missionForm.coin_reward} onChange={(e) => setMissionForm({ ...missionForm, coin_reward: e.target.value })} />
+              <button type="submit" className="px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-700 text-white shrink-0 cursor-pointer"><Plus size={14} /></button>
+            </div>
+          </form>
           {(missions.data?.missions ?? []).map((m) => (
             <div key={m.id} className={`flex items-center justify-between p-2.5 rounded-xl border text-xs ${isDark ? 'bg-white/[0.03] border-white/10' : 'bg-slate-50 border-slate-200'}`}>
               <span>{m.title} ({fa(m.target_count)}× {m.event_type})</span>
-              <button type="button" onClick={() => removeItem('missions', m.id)} className="text-rose-400 p-1 cursor-pointer"><Trash2 size={14} /></button>
+              <button type="button" onClick={() => removeItem('missions', m.id)} className="text-rose-500 p-1 cursor-pointer"><Trash2 size={14} /></button>
             </div>
           ))}
         </div>
-        <div className="space-y-2">
+        <div className="space-y-2.5">
           <div className="text-xs font-bold">جوایز کاتالوگ ({faDigits((rewards.data?.rewards ?? []).length)})</div>
+          <form onSubmit={createReward} className="grid grid-cols-2 gap-2">
+            <input className={input} placeholder="عنوان جایزه" value={rewardForm.title} onChange={(e) => setRewardForm({ ...rewardForm, title: e.target.value })} required />
+            <input className={input} type="number" min="1" placeholder="هزینه سکه" value={rewardForm.coin_cost} onChange={(e) => setRewardForm({ ...rewardForm, coin_cost: e.target.value })} required />
+            <input className={input} placeholder="دسته" value={rewardForm.category} onChange={(e) => setRewardForm({ ...rewardForm, category: e.target.value })} />
+            <div className="flex gap-1.5">
+              <input className={input} type="number" min="0" placeholder="موجودی" value={rewardForm.stock} onChange={(e) => setRewardForm({ ...rewardForm, stock: e.target.value })} required />
+              <button type="submit" className="px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-600 text-white shrink-0 cursor-pointer"><Plus size={14} /></button>
+            </div>
+          </form>
           {(rewards.data?.rewards ?? []).map((rw) => (
             <div key={rw.id} className={`flex items-center justify-between p-2.5 rounded-xl border text-xs ${isDark ? 'bg-white/[0.03] border-white/10' : 'bg-slate-50 border-slate-200'}`}>
               <span>{rw.title} ({fa(rw.coin_cost)} Coin · موجودی {fa(rw.stock)})</span>
-              <button type="button" onClick={() => removeItem('rewards', rw.id)} className="text-rose-400 p-1 cursor-pointer"><Trash2 size={14} /></button>
+              <button type="button" onClick={() => removeItem('rewards', rw.id)} className="text-rose-500 p-1 cursor-pointer"><Trash2 size={14} /></button>
             </div>
           ))}
         </div>
       </div>
+
+      {/* Redemption Approval Queue (CLUB-06) */}
+      {(redemptions.data?.redemptions ?? []).length > 0 && (
+        <div className="pt-3 border-t border-white/10 space-y-2.5">
+          <div className="text-xs font-bold">صف تایید و تحویل جوایز درخواستی ({faDigits(redemptions.data.redemptions.length)})</div>
+          <div className="space-y-2 max-h-64 overflow-y-auto">
+            {redemptions.data.redemptions.map((rd) => (
+              <div key={rd.id} className={`flex items-center justify-between gap-3 flex-wrap p-2.5 rounded-xl border text-xs ${isDark ? 'bg-white/[0.03] border-white/10' : 'bg-slate-50 border-slate-200'}`}>
+                <div>
+                  <span className="font-bold">#{faDigits(rd.id)} · {rd.reward_title}</span>
+                  <span className={`mx-2 ${sub}`}>عضو: {rd.member_code} · {fa(rd.coin_spent)} Coin</span>
+                </div>
+                {rd.status === 'pending' ? (
+                  <div className="flex items-center gap-1.5">
+                    <button type="button" onClick={() => handleRedemptionStatus(rd.id, 'fulfilled')} className="px-2.5 py-1 rounded-lg bg-emerald-700 text-white font-bold cursor-pointer">تحویل شد</button>
+                    <button type="button" onClick={() => handleRedemptionStatus(rd.id, 'cancelled')} className="px-2.5 py-1 rounded-lg bg-rose-600 text-white font-bold cursor-pointer">لغو و بازگشت</button>
+                  </div>
+                ) : (
+                  <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${rd.status === 'fulfilled' ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-rose-500/15 text-rose-700 dark:text-rose-300'}`}>
+                    {rd.status === 'fulfilled' ? 'تحویل‌شده' : 'لغوشده'}
+                  </span>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
       {/* Snapshot Freeze / Unfreeze & Visitor Grade/Channel Overrides */}
       {kind === 'visitor' && <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-3 border-t border-white/10">
         <div className="space-y-3">
@@ -227,7 +328,7 @@ export default function EgmAdminPanel({ core = 'kg', kind = 'visitor' }) {
             </div>
             <div>
               <label className={lbl}>سال‌ماه (YYYYMM)</label>
-              <input className={input} dir="ltr" placeholder="140508" value={snapForm.month} onChange={(e) => setSnapForm({ ...snapForm, month: e.target.value })} />
+              <input className={input} dir="ltr" placeholder="مثال: 140508" value={snapForm.month} onChange={(e) => setSnapForm({ ...snapForm, month: e.target.value })} />
             </div>
             <div>
               <label className={lbl}>علت بازنگری (اختیاری)</label>

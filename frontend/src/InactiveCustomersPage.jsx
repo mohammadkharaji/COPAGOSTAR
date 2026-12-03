@@ -29,7 +29,7 @@ export function PotentialCustomersPage({ p, openCustomer, openVisitor }) {
   const { isDark } = useAppearance()
   const [days, setDays] = useState('60')
   const { month: _m, start: _s, end: _e, v: _v, ...query } = p
-  const r = useApi('/potential-customers', { ...query, days, v: p.v })
+  const r = useApi('/potential-customers', { ...query, days, limit: 500, v: p.v })
   return (
     <div className="w-full max-w-[1600px] mx-auto space-y-5">
       {/* Dark Emerald Floating Filter Bar */}
@@ -149,7 +149,7 @@ export function InactiveCustomersPage({ p, openCustomer, openVisitor }) {
     if (selVisitor !== null) listRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }, [selVisitor])
   const { month: _m, start: _s, end: _e, v: _v, ...query } = p
-  const r = useApi('/inactive-customers', { ...query, days, v: p.v })
+  const r = useApi('/inactive-customers', { ...query, days, limit: 500, v: p.v })
   const exportQs = new URLSearchParams(Object.entries({ ...query, days }).flatMap(([k, v]) => (Array.isArray(v) ? v.map((x) => [k, x]) : v ? [[k, v]] : []))).toString()
 
   return (
@@ -247,6 +247,7 @@ export function InactiveCustomersPage({ p, openCustomer, openVisitor }) {
             {selVisitor !== null && (() => {
               const v = j.by_visitor.find((x) => String(x.code ?? '') === selVisitor)
               if (!v) return null
+              const visitorItems = v.items ?? (j.items ?? []).filter((x) => String(x.visitor_code ?? '') === selVisitor)
               return (
                 <div ref={listRef}>
                   <AppleCard
@@ -265,7 +266,7 @@ export function InactiveCustomersPage({ p, openCustomer, openVisitor }) {
                       </button>
                     }
                   >
-                    <Table name={`غیرفعال-ویزیتور-${selVisitor || 'بدون-کد'}`} rows={v.items} pageSize={INACTIVE_PAGE_SIZE} onRow={(x) => openCustomer(x.code)} columns={[
+                    <Table name={`غیرفعال-ویزیتور-${selVisitor || 'بدون-کد'}`} rows={visitorItems} pageSize={INACTIVE_PAGE_SIZE} onRow={(x) => openCustomer(x.code)} columns={[
                       { label: 'رتبه', render: (x) => fa(x.rank), value: (x) => x.rank },
                       { label: 'کد مشتری', render: (x) => x.code, value: (x) => String(x.code) },
                       { label: 'مشتری', render: (x) => <ProfileLink onClick={() => openCustomer(x.code)}>{x.name ?? x.code}</ProfileLink>, value: (x) => String(x.name ?? '') },
@@ -278,6 +279,20 @@ export function InactiveCustomersPage({ p, openCustomer, openVisitor }) {
                 </div>
               )
             })()}
+
+            {Array.isArray(j.by_route) && j.by_route.length > 0 && (
+              <AppleCard
+                title="مسیرهای توزیع (Route) با بیشترین مشتری غیرفعال"
+                subtitle="کمک به هدایت روزانه ویزیتور بر اساس شماره مسیر ثبت‌شده"
+                badge={`${j.by_route.length} مسیر`}
+              >
+                <Table name="غیرفعال-مسیر" rows={j.by_route} pageSize={10} columns={[
+                  { label: 'شماره مسیر', render: (x) => <b className="font-bold">{x.route_no}</b>, value: (x) => x.route_no },
+                  { label: 'مشتری غیرفعال', render: (x) => fa(x.customers), value: (x) => x.customers },
+                  { label: 'فروش قبلی (ریال)', render: (x) => <span className={`tabular-nums font-bold ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>{rial(x.sales_rial)}</span>, value: (x) => x.sales_rial },
+                ]} />
+              </AppleCard>
+            )}
 
             {/* Master Inactive Customers Table Bento */}
             <AppleCard
@@ -292,6 +307,7 @@ export function InactiveCustomersPage({ p, openCustomer, openVisitor }) {
                 { label: 'ویزیتور', render: (x) => (x.visitor_code ? <ProfileLink onClick={() => openVisitor(x.visitor_code)}>{x.visitor ?? x.visitor_code}</ProfileLink> : '—'), value: (x) => String(x.visitor ?? '') },
                 { label: 'شعبه', render: (x) => x.branch ?? '—', value: (x) => String(x.branch ?? '') },
                 { label: 'شهر', render: (x) => x.city ?? '—', value: (x) => String(x.city ?? '') },
+                { label: 'مسیر', render: (x) => x.route_no ?? '—', value: (x) => String(x.route_no ?? '') },
                 { label: 'گرید', render: (x) => x.grade ?? '—', value: (x) => String(x.grade ?? '') },
                 { label: 'آخرین خرید', render: (x) => x.last_purchase, value: (x) => x.last_purchase },
                 { label: 'روز بدون خرید', render: (x) => fa(x.days_since), value: (x) => x.days_since },

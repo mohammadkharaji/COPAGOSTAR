@@ -8,6 +8,16 @@ const reject = async (res) => {
   throw Object.assign(new Error(detailOf(data.detail) || `${res.status}`), { status: res.status })
 }
 
+const GET_CACHE = new Map()
+const INFLIGHT = new Map()
+const GET_TTL_MS = 15000
+
+const buildUrl = (path, params = {}) => {
+  const pairs = Object.entries(params).filter(([, v]) => v !== '' && v != null).flatMap(([k, v]) => (Array.isArray(v) ? v.map((x) => [k, x]) : [[k, v]]))
+  const qs = new URLSearchParams(pairs).toString()
+  return `/api${path}${qs ? `?${qs}` : ''}`
+}
+
 /**
  * @template T
  * @param {string} path
@@ -15,12 +25,25 @@ const reject = async (res) => {
  * @returns {Promise<T>}
  */
 export async function get(path, params = {}, signal) {
-  // array values become repeated query parameters (?visitor=a&visitor=b)
-  const pairs = Object.entries(params).filter(([, v]) => v !== '' && v != null).flatMap(([k, v]) => (Array.isArray(v) ? v.map((x) => [k, x]) : [[k, v]]))
-  const qs = new URLSearchParams(pairs).toString()
-  const res = await fetch(`/api${path}${qs ? `?${qs}` : ''}`, signal ? { signal } : undefined)
-  if (!res.ok) await reject(res)
-  return res.json()
+  const url = buildUrl(path, params)
+  const hit = GET_CACHE.get(url)
+  if (hit && Date.now() - hit.ts < GET_TTL_MS && path !== '/bi-sync/status' && path !== '/sync-status') {
+    return hit.data
+  }
+  if (!signal && INFLIGHT.has(url)) return INFLIGHT.get(url)
+  const req = fetch(url, signal ? { signal } : undefined).then(async (res) => {
+    if (!res.ok) await reject(res)
+    const data = await res.json()
+    if (path !== '/bi-sync/status' && path !== '/sync-status') {
+      if (GET_CACHE.size > 120) GET_CACHE.delete(GET_CACHE.keys().next().value)
+      GET_CACHE.set(url, { data, ts: Date.now() })
+    }
+    return data
+  }).finally(() => {
+    if (!signal) INFLIGHT.delete(url)
+  })
+  if (!signal) INFLIGHT.set(url, req)
+  return req
 }
 
 // JSON mutation (POST/PATCH/DELETE). Errors keep the backend `detail` text as the message; 401 signs the user out like get().
@@ -29,7 +52,10 @@ export async function send(method, path, body, { tolerate409 = false } = {}) {
     method,
     ...(body !== undefined && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
   })
-  if (res.ok) return res.json().catch(() => ({}))
+  if (res.ok) {
+    GET_CACHE.clear()
+    return res.json().catch(() => ({}))
+  }
   if (tolerate409 && res.status === 409) return res
   return reject(res)
 }

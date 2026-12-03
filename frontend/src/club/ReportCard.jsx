@@ -1,7 +1,7 @@
 import { Bar, BarChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Sparkles, Target, Users } from 'lucide-react'
 import { useAppearance } from '../AppearanceContext'
-import { fa, faDigits, monthLabel } from '../format'
+import { fa, fa2, faDigits, monthLabel } from '../format'
 import { Table } from '../ui'
 
 const RING = {
@@ -48,7 +48,7 @@ export function linearRings(summary, target) {
 }
 
 const ladderRule = (ladder = [], metric) =>
-  ladder.map(([t, s]) => `از ${metric === 'basket' ? `${fa(t)} گروه` : `${faDigits(Math.round(t * 100))}٪ تحقق`} ${fa(s)} امتیاز`).join(' · ')
+  ladder.map(([t, s]) => `از ${metric === 'basket' ? `${fa(t)} گروه` : metric === 'new_customers' ? `${fa(t)} مشتری` : `${faDigits(Math.round(t * 100))}٪ تحقق`} ${fa2(s)} امتیاز`).join(' · ')
 
 export default function ReportCard({ scorecard, months = [], month, onMonth }) {
   const { isDark } = useAppearance()
@@ -83,10 +83,38 @@ export default function ReportCard({ scorecard, months = [], month, onMonth }) {
         {scorecard.data_cutoff && <p>آخرین تاریخ فروش در داده: {faDigits(scorecard.data_cutoff)}</p>}
         <p>
           وضعیت ماه: {scorecard.month_frozen ? 'قفل‌شده (اسنپ‌شات قطعی)' : scorecard.month_provisional ? 'در جریان (امتیاز موقت)' : 'ماه پایان‌یافته؛ قابل بازنگری'}
-          {' · '}کانال: {scorecard.channel || 'عمده'}
+          {' · '}کانال: {scorecard.channel || 'عمومی'}
+          {scorecard.rank_supervisor != null ? ` · رتبه سرپرستی: ${faDigits(scorecard.rank_supervisor)}` : ''}
           {' · '}جمع ماه‌های پایان‌یافته: {fa(Number((scorecard.total ?? 0).toFixed(2)))}
         </p>
       </div>
+
+      {/* First-fold Next Step Action Card for Visitor Mobile UX (CLUB-09) */}
+      {rows.length > 0 && <section aria-label="قدم بعدی" className={`space-y-2 border rounded-xl p-3 ${isDark ? 'border-emerald-500/25 bg-emerald-500/[0.05]' : 'border-emerald-200 bg-emerald-50/70'}`}>
+        <h3 className="text-sm font-bold">قدم بعدی برای ارتقای امتیاز</h3>
+        {rows.map((k) => (
+          <div key={k.key} className="text-xs leading-relaxed space-y-1">
+            <p>
+              {k.label}
+              {k.target_estimated ? <span className="mx-1.5 text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300">تارگت برآوردی</span> : null}:{' '}
+              {k.target_missing ? 'هدف ثبت نشده؛ ابتدا هدف این شاخص باید تکمیل شود.'
+                : k.next_step ? (
+                  <>
+                    {k.next_step.remaining_pct != null ? `با ${faDigits(k.next_step.remaining_pct)}٪ بیشتر (` : ''}
+                    {fa(Math.ceil(k.next_step.additional))} {k.metric === 'basket' ? 'گروه' : k.metric === 'coverage' || k.metric === 'new_customers' ? 'مشتری' : k.metric === 'collection_days' ? 'روز کاهش' : 'ریال'} تا پله بعد
+                    {k.next_step.remaining_pct != null ? ')' : ''}؛ {fa(Number(k.next_step.weighted_gain.toFixed(2)))} امتیاز وزنی بیشتر
+                  </>
+                ) : 'بالاترین پلهٔ امتیازی این شاخص محقق شده است.'}
+            </p>
+            {k.metric === 'basket' && k.near_threshold_groups?.length > 0 && (
+              <p className={`text-[11px] ${tone}`}>
+                گروه‌های نزدیک به ۷۰٪: {k.near_threshold_groups.slice(0, 3).map((g) => `${g.group} (${faDigits(Math.round(g.ratio * 100))}٪)`).join(' · ')}
+              </p>
+            )}
+          </div>
+        ))}
+        <p className={`text-xs ${tone}`}>این فاصله با ثابت ماندن هدف و سایر داده‌ها محاسبه می‌شود؛ مرجوعی یا اصلاح هدف می‌تواند نتیجه را تغییر دهد.</p>
+      </section>}
 
       {history.length > 0 && (
         <div className="h-56 w-full" dir="ltr">
@@ -110,43 +138,18 @@ export default function ReportCard({ scorecard, months = [], month, onMonth }) {
       ) : (
         <Table name="شاخص‌های کارنامه" rows={rows.map((k) => ({ ...k, _key: k.key }))} columns={[
           { label: 'شاخص', render: (r) => <b className={`font-bold ${primaryText}`}>{r.label}</b>, value: (r) => r.label },
-          { label: 'هدف', render: (r) => r.metric === 'basket' ? `${fa(Math.max(...r.ladder.map(([t]) => t)))} گروه` : (r.target == null ? '—' : <span className="tabular-nums">{fa(Math.round(r.target))}</span>), value: (r) => r.target ?? 0 },
-          { label: 'واقعی', render: (r) => <span className="tabular-nums">{r.metric === 'basket' ? `${fa(r.ratio)} گروه` : fa(Math.round(r.actual))}</span>, value: (r) => r.metric === 'basket' ? r.ratio : r.actual },
-          { label: 'تحقق', render: (r) => <span className="tabular-nums">{r.metric === 'basket' ? `${fa(r.ratio)} گروه` : `${faDigits(Math.round((r.ratio ?? 0) * 100))}٪`}</span>, value: (r) => r.ratio },
-          { label: 'امتیاز', render: (r) => <span className={`tabular-nums font-bold ${primaryText}`}>{fa(r.score)}</span>, value: (r) => r.score },
-          { label: 'ضریب', render: (r) => <span className="tabular-nums">{fa(r.weight)}</span>, value: (r) => r.weight },
-          { label: 'امتیاز وزنی', render: (r) => <span className={`tabular-nums font-extrabold ${isDark ? 'text-sky-400' : 'text-[#0071E3]'}`}>{fa(Number((r.weighted ?? 0).toFixed(2)))}</span>, value: (r) => r.weighted },
+          { label: 'هدف', render: (r) => r.metric === 'basket' ? `${fa(Math.max(...(r.ladder ?? [[0]]).map(([t]) => t)))} گروه` : r.metric === 'new_customers' ? `${fa(Math.max(...(r.ladder ?? [[0]]).map(([t]) => t)))} مشتری` : (r.target == null ? '—' : <span className="tabular-nums">{fa(Math.round(r.target))}</span>), value: (r) => r.target ?? 0 },
+          { label: 'واقعی', render: (r) => <span className="tabular-nums">{r.metric === 'basket' ? `${fa(r.ratio)} گروه` : r.metric === 'new_customers' ? `${fa(Math.round(r.actual ?? r.ratio ?? 0))} مشتری` : fa(Math.round(r.actual))}</span>, value: (r) => (r.metric === 'basket' || r.metric === 'new_customers') ? r.ratio : r.actual },
+          { label: 'تحقق', render: (r) => <span className="tabular-nums">{r.metric === 'basket' ? `${fa(r.ratio)} گروه` : r.metric === 'new_customers' ? `${fa(r.ratio)} مشتری` : `${faDigits(Math.round((r.ratio ?? 0) * 100))}٪`}</span>, value: (r) => r.ratio },
+          { label: 'امتیاز', render: (r) => <span className={`tabular-nums font-bold ${primaryText}`}>{fa2(r.score)}</span>, value: (r) => r.score },
+          { label: 'ضریب', render: (r) => <span className="tabular-nums">{fa2(r.weight)}</span>, value: (r) => r.weight },
+          { label: 'امتیاز وزنی', render: (r) => <span className={`tabular-nums font-extrabold ${isDark ? 'text-sky-400' : 'text-[#0071E3]'}`}>{fa2(Number((r.weighted ?? 0).toFixed(2)))}</span>, value: (r) => r.weighted },
         ]} />
       )}
 
       {rows.filter((k) => k.ladder?.length).map((k) => (
         <p key={k.key} className={`text-[11px] leading-relaxed ${tone}`}>قاعده نردبان {k.label}: {ladderRule(k.ladder, k.metric)}</p>
       ))}
-      {rows.length > 0 && <section aria-label="قدم بعدی" className={`space-y-2 border rounded-xl p-3 ${isDark ? 'border-white/10 bg-white/[0.02]' : 'border-black/[0.08]'}`}>
-        <h3 className="text-sm font-bold">قدم بعدی برای ارتقای امتیاز</h3>
-        {rows.map((k) => (
-          <div key={k.key} className="text-xs leading-relaxed space-y-1">
-            <p>
-              {k.label}
-              {k.target_estimated ? <span className="mx-1.5 text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-400">تارگت برآوردی</span> : null}:{' '}
-              {k.target_missing ? 'هدف ثبت نشده؛ ابتدا هدف این شاخص باید تکمیل شود.'
-                : k.next_step ? (
-                  <>
-                    {k.next_step.remaining_pct != null ? `با ${faDigits(k.next_step.remaining_pct)}٪ بیشتر (` : ''}
-                    {fa(Math.ceil(k.next_step.additional))} {k.metric === 'basket' ? 'گروه' : k.metric === 'coverage' || k.metric === 'new_customers' ? 'مشتری' : k.metric === 'collection_days' ? 'روز کاهش' : 'ریال'} تا پله بعد
-                    {k.next_step.remaining_pct != null ? ')' : ''}؛ {fa(Number(k.next_step.weighted_gain.toFixed(2)))} امتیاز وزنی بیشتر
-                  </>
-                ) : 'بالاترین پلهٔ امتیازی این شاخص محقق شده است.'}
-            </p>
-            {k.metric === 'basket' && k.near_threshold_groups?.length > 0 && (
-              <p className={`text-[11px] ${tone}`}>
-                گروه‌های نزدیک به ۷۰٪: {k.near_threshold_groups.slice(0, 3).map((g) => `${g.group} (${faDigits(Math.round(g.ratio * 100))}٪)`).join(' · ')}
-              </p>
-            )}
-          </div>
-        ))}
-        <p className={`text-xs ${tone}`}>این فاصله با ثابت ماندن هدف و سایر داده‌ها محاسبه می‌شود؛ مرجوعی یا اصلاح هدف می‌تواند نتیجه را تغییر دهد.</p>
-      </section>}
     </div>
   )
 }

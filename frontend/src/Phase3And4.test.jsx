@@ -1,0 +1,113 @@
+import { render, screen } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+import { AppearanceProvider } from './AppearanceContext'
+import { getDefaultLandingPage, resolveWorkspaceRoute } from './App'
+import CohortRfmChurnPanel from './customers/CohortRfmChurnPanel'
+import { getDockTabs, WORKSPACES } from './ExecutiveDashboard'
+import HoldingAndAlertsSection from './overview/HoldingAndAlertsSection'
+import EgmClubPanel from './club/EgmClubPanel'
+import * as apiMod from './api'
+
+describe('Phase 3 & 4 Workspaces, Role Landing & Dock', () => {
+  it('defines 10 workspaces covering all analytics and club tabs', () => {
+    expect(WORKSPACES).toHaveLength(10)
+    const allTabs = WORKSPACES.flatMap((w) => w.tabs)
+    for (const req of ['overview', 'trend', 'monthly', 'growth', 'invoice', 'target', 'branch', 'supervisor', 'visitor', 'product', 'customer_status', 'customer_metrics', 'returns', 'meeting_report', 'club_b2b', 'club_visitor', 'admin', 'health']) {
+      expect(allTabs).toContain(req)
+    }
+  })
+
+  it('resolves legacy hashes and workspace aliases according to permissions', () => {
+    const can = (t) => ['overview', 'branch', 'supervisor', 'customer_metrics'].includes(t)
+    expect(resolveWorkspaceRoute('trend', can)).toBeNull()
+    expect(resolveWorkspaceRoute('organization', can)).toBe('branch')
+    expect(resolveWorkspaceRoute('customers', can)).toBe('customer_metrics')
+    expect(resolveWorkspaceRoute('overview', can)).toBe('overview')
+  })
+
+  it('picks role-based landing page and mobile dock tabs', () => {
+    expect(getDefaultLandingPage(['supervisor', 'target'], false, 'supervisor')).toBe('supervisor')
+    expect(getDefaultLandingPage(['vip_customers', 'returns'], false, 'all')).toBe('vip_customers')
+    expect(getDefaultLandingPage(['club_visitor', 'inactive'], false, 'all')).toBe('club_visitor')
+    expect(getDefaultLandingPage(['club_b2b'], false, 'all')).toBe('club_b2b')
+
+    const visDock = getDockTabs(['club_visitor', 'inactive', 'knowledge_base'], false, 'all')
+    expect(visDock.map((t) => t.id)).toEqual(['club_visitor', 'inactive', 'knowledge_base'])
+
+    const supDock = getDockTabs(['supervisor', 'target', 'inactive', 'returns'], false, 'supervisor')
+    expect(supDock.map((t) => t.id)).toEqual(['supervisor', 'target', 'inactive', 'returns'])
+  })
+})
+
+describe('Phase 3 & 4 Analytical & Club UI Components', () => {
+  it('renders merged kg+ch holding, weighted EOM, alerts, and branch target pace', () => {
+    render(
+      <AppearanceProvider>
+        <HoldingAndAlertsSection
+          holding={{
+            available: true,
+            net_rial: 3_000_000_000,
+            active_customers: 450,
+            cores: [
+              { core: 'kg', label: 'کوپا گستر', target_available: true, net_rial: 2_000_000_000, net_share: 0.667 },
+              { core: 'ch', label: 'زنجیره‌ای', target_available: false, net_rial: 1_000_000_000, net_share: 0.333 },
+            ],
+          }}
+          pace={{ weighted_projected_net_rial: 3_500_000_000, low_confidence: true }}
+          alerts={{
+            summary: { total: 1, critical: 1, warning: 0 },
+            alerts: [{ id: 'vip:1', category: 'vip_drop', severity: 'critical', title: 'افت خرید VIP', detail: 'مشتری نمونه' }],
+          }}
+          branchTargets={{
+            rows: [{ key: 'شعبه تهران', label: 'شعبه تهران', synthetic: false, target_rial: 1_000_000_000, achieved_pct: 0.72, status: 'behind', needed_per_day_rial: 50_000_000 }],
+          }}
+        />
+      </AppearanceProvider>,
+    )
+    expect(screen.getByText(/کوپا گستر \+ چیتا/)).toBeInTheDocument()
+    expect(screen.getByText('بدون تارگت رسمی')).toBeInTheDocument()
+    expect(screen.getByText('افت خرید VIP')).toBeInTheDocument()
+    expect(screen.getByText(/کم‌اتکا/)).toBeInTheDocument()
+  })
+
+  it('renders Cohort retention matrix, RFM segments, and early churn risk table', () => {
+    render(
+      <AppearanceProvider>
+        <CohortRfmChurnPanel
+          cohortRetention={[{ cohort_month: '140507', cohort_label: 'مهر ۱۴۰۵', size: 100, periods: [{ offset: 0, buyers: 100, retention_pct: 100 }, { offset: 1, buyers: 45, retention_pct: 45 }] }]}
+          rfmSegments={[{ segment: 'Champions', count: 25, pct: 25, sales_rial: 500000 }]}
+          earlyChurnRisk={[{ customer_code: 'C99', customer_name: 'فروشگاه البرز', branch: 'تهران', invoices: 4, avg_cycle_days: 10, days_since_last: 25, risk_ratio: 2.5, total_sales_rial: 900000 }]}
+        />
+      </AppearanceProvider>,
+    )
+    expect(screen.getByText(/ماتریس ماندگاری کوهورت/)).toBeInTheDocument()
+    expect(screen.getAllByText(/فروشگاه البرز/).length).toBeGreaterThanOrEqual(1)
+  })
+
+  it('renders EGM member redemption statuses and active rules transparently', () => {
+    vi.spyOn(apiMod, 'useApi').mockReturnValue({
+      loading: false,
+      error: null,
+      data: {
+        xp: 120,
+        coin: 40,
+        tier: { tier_name: 'silver', tier_label: 'نقره‌ای', decay_applied: false },
+        tiers: [],
+        missions: [],
+        rewards: [],
+        ledger: [],
+        redemptions: [{ id: 1, reward_title: 'بن کالا', coin_spent: 20, status: 'pending', created_at: '2026-12-01' }],
+        active_rules: [{ id: 1, name: 'امتیاز خرید', event_type: 'purchase_rial', xp_delta: 10, coin_delta: 5, multiplier: 1 }],
+      },
+    })
+    render(
+      <AppearanceProvider>
+        <EgmClubPanel kind="b2b" />
+      </AppearanceProvider>,
+    )
+    expect(screen.getByText('پیگیری درخواست‌های دریافت جایزه')).toBeInTheDocument()
+    expect(screen.getByText('در انتظار تایید')).toBeInTheDocument()
+    expect(screen.getByText('قوانین شفاف کسب امتیاز و سکه')).toBeInTheDocument()
+    vi.restoreAllMocks()
+  })
+})

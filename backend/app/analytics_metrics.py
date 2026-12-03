@@ -4,7 +4,16 @@ from fastapi import APIRouter, Query, Request
 
 from . import rbac
 from .config import CORES, DEFAULT_CORE
-from .jalali import format_month_label
+from .jalali import format_month_label, jalali_to_gregorian
+
+
+def _jdate_span(min_jk: int | None, max_jk: int | None) -> int:
+    """Exact elapsed days between two YYYYMMDD Jalali keys, accurate across Jalali years and leap years."""
+    if not min_jk or not max_jk or max_jk <= min_jk:
+        return 0
+    d1 = jalali_to_gregorian(min_jk // 10000, (min_jk // 100) % 100, min_jk % 100)
+    d2 = jalali_to_gregorian(max_jk // 10000, (max_jk // 100) % 100, max_jk % 100)
+    return max(0, (d2 - d1).days)
 from .queries import distinct_branches as _distinct_branches, distinct_months as _distinct_months
 from .query_helpers import _con, _core, _dims, _range, BREAKDOWN_BY, SALES_ONLY, cache_key, cache_get, cache_set
 
@@ -531,6 +540,112 @@ def customer_metrics(request: Request, core: str = DEFAULT_CORE, target_month: s
 
         available_branches = _distinct_branches(con, name, l_scope, l_args)
 
+        # Phase 4: Cohort Retention Matrix, RFM Segments & Personal-Cycle Early Churn Risk (R06 / N05)
+        cohort_rows = con.execute(
+            f"""WITH cm AS (
+                    SELECT DISTINCT customer_code, year_month
+                    FROM fact_sales
+                    WHERE core=? AND NOT is_promo AND NOT is_return AND rial_vat > 0
+                          AND customer_code IS NOT NULL AND year_month IS NOT NULL{dim}
+                ),
+                first_m AS (
+                    SELECT customer_code, MIN(year_month) AS cohort_month
+                    FROM cm GROUP BY 1
+                )
+                SELECT f.cohort_month, cm.year_month, COUNT(DISTINCT cm.customer_code)
+                FROM cm JOIN first_m f ON f.customer_code = cm.customer_code
+                GROUP BY 1, 2 ORDER BY 1 ASC, 2 ASC""",
+            [name, *dargs],
+        ).fetchall()
+        month_pos = {m: i for i, m in enumerate(all_months)}
+        cohort_map: dict[str, dict[int, int]] = {}
+        for cm_month, act_month, cnt in cohort_rows:
+            if cm_month in month_pos and act_month in month_pos:
+                offset = month_pos[act_month] - month_pos[cm_month]
+                if offset >= 0:
+                    cohort_map.setdefault(cm_month, {})[offset] = int(cnt)
+        cohort_retention = []
+        for cm_month in sorted(cohort_map.keys())[-6:]:
+            size = cohort_map[cm_month].get(0, 0)
+            if size <= 0:
+                continue
+            cohort_retention.append({
+                "cohort_month": cm_month,
+                "cohort_label": format_month_label(cm_month),
+                "size": size,
+                "periods": [
+                    {"offset": off, "buyers": cnt, "retention_pct": round(cnt / size * 100.0, 1)}
+                    for off, cnt in sorted(cohort_map[cm_month].items()) if off <= 6
+                ],
+            })
+
+        last_jk = con.execute(
+            f"SELECT MAX(jdate_key) FROM fact_sales WHERE core=? AND jdate_key IS NOT NULL{dim}",
+            [name, *dargs],
+        ).fetchone()[0]
+        rfm_rows = con.execute(
+            f"""SELECT customer_code, MAX(customer_name), MAX(branch),
+                       COUNT(DISTINCT invoice_code) AS freq,
+                       COALESCE(SUM(rial_vat), 0) AS mon,
+                       MIN(jdate_key) AS min_jk,
+                       MAX(jdate_key) AS max_jk
+                FROM fact_sales
+                WHERE core=? AND NOT is_promo AND NOT is_return AND rial_vat > 0
+                      AND customer_code IS NOT NULL AND jdate_key IS NOT NULL{dim}
+                GROUP BY 1""",
+            [name, *dargs],
+        ).fetchall()
+        rfm_counts = {"Champions": [0, 0.0], "Loyal": [0, 0.0], "Potential": [0, 0.0], "AtRisk": [0, 0.0], "Hibernating": [0, 0.0]}
+        early_churn_risk = []
+        if rfm_rows and last_jk:
+            recs = [_jdate_span(r[6], last_jk) for r in rfm_rows]
+            sorted_r = sorted(recs)
+            sorted_f = sorted(r[3] for r in rfm_rows)
+            sorted_m = sorted(r[4] for r in rfm_rows)
+            med_r = sorted_r[len(sorted_r) // 2]
+            med_f = max(2, sorted_f[len(sorted_f) // 2])
+            med_m = sorted_m[len(sorted_m) // 2]
+            for ccode, cname, br, freq, mon, min_jk, max_jk in rfm_rows:
+                rec = _jdate_span(max_jk, last_jk)
+                if rec <= med_r and freq >= med_f and mon >= med_m:
+                    seg = "Champions"
+                elif rec <= max(30, med_r * 1.2) and freq >= med_f:
+                    seg = "Loyal"
+                elif rec <= max(35, med_r):
+                    seg = "Potential"
+                elif freq >= 2 and rec > max(45, med_r):
+                    seg = "AtRisk"
+                else:
+                    seg = "Hibernating"
+                rfm_counts[seg][0] += 1
+                rfm_counts[seg][1] += float(mon or 0.0)
+                if freq >= 3:
+                    avg_cycle = _jdate_span(min_jk, max_jk) / (freq - 1)
+                    if avg_cycle >= 3 and rec >= avg_cycle * 2.0:
+                        early_churn_risk.append({
+                            "customer_code": ccode,
+                            "customer_name": cname,
+                            "branch": br,
+                            "invoices": int(freq),
+                            "days_since_last": rec,
+                            "avg_cycle_days": round(avg_cycle, 1),
+                            "risk_ratio": round(rec / avg_cycle, 2),
+                            "total_sales_rial": float(mon or 0.0),
+                        })
+            early_churn_risk.sort(key=lambda x: (-x["total_sales_rial"], -x["risk_ratio"]))
+            early_churn_risk = early_churn_risk[:20]
+
+        tot_rfm_cust = len(rfm_rows)
+        rfm_segments = [
+            {
+                "segment": seg,
+                "count": cnt,
+                "pct": round(cnt / tot_rfm_cust * 100.0, 1) if tot_rfm_cust else 0.0,
+                "sales_rial": round(val),
+            }
+            for seg, (cnt, val) in rfm_counts.items()
+        ]
+
         res = {
             "available": True,
             "core": core,
@@ -575,6 +690,9 @@ def customer_metrics(request: Request, core: str = DEFAULT_CORE, target_month: s
             "by_category": breakdown_category,
             "by_branch": breakdown_branch,
             "by_region": breakdown_region,
+            "cohort_retention": cohort_retention,
+            "rfm_segments": rfm_segments,
+            "early_churn_risk": early_churn_risk,
         }
         cache_set(ck, res)
         return res
@@ -636,34 +754,27 @@ def product_metrics(
 
         # 2. Customer Purchase Frequency Pattern (الگوی تناوب خرید مشتریان)
         freq_rows = con.execute(
-            f"""WITH cust_agg AS (
-                SELECT 
-                    customer_code,
-                    COUNT(DISTINCT invoice_code) as inv_count,
-                    MIN((jdate_key % 10000 // 100 - 1) * 31 - (CASE WHEN jdate_key % 10000 // 100 > 7 THEN jdate_key % 10000 // 100 - 7 ELSE 0 END) + (jdate_key % 100)) as min_jday,
-                    MAX((jdate_key % 10000 // 100 - 1) * 31 - (CASE WHEN jdate_key % 10000 // 100 > 7 THEN jdate_key % 10000 // 100 - 7 ELSE 0 END) + (jdate_key % 100)) as max_jday
+            f"""SELECT customer_code, COUNT(DISTINCT invoice_code), MIN(jdate_key), MAX(jdate_key)
                 FROM fact_sales
                 {where_scoped} AND customer_code IS NOT NULL
-                GROUP BY customer_code
-            ),
-            cust_buckets AS (
-                SELECT 
-                    customer_code,
-                    CASE 
-                        WHEN inv_count <= 1 OR max_jday = min_jday THEN 'تک خرید'
-                        WHEN (max_jday - min_jday) * 1.0 / (inv_count - 1) < 7 THEN 'کمتر از ۷ روز'
-                        WHEN (max_jday - min_jday) * 1.0 / (inv_count - 1) <= 14 THEN '۷ تا ۱۴ روز'
-                        ELSE '۱۵ تا ۳۰ روز'
-                    END as bucket
-                FROM cust_agg
-            )
-            SELECT bucket, COUNT(*) as cust_count
-            FROM cust_buckets
-            GROUP BY bucket""",
+                GROUP BY customer_code""",
             scoped_args,
         ).fetchall()
 
-        freq_dict = {r[0]: r[1] for r in freq_rows}
+        freq_dict: dict[str, int] = {}
+        for _, inv_count, min_jk, max_jk in freq_rows:
+            span = _jdate_span(min_jk, max_jk)
+            if inv_count <= 1 or span == 0:
+                bucket = "تک خرید"
+            else:
+                avg_gap = span / (inv_count - 1)
+                if avg_gap < 7:
+                    bucket = "کمتر از ۷ روز"
+                elif avg_gap <= 14:
+                    bucket = "۷ تا ۱۴ روز"
+                else:
+                    bucket = "۱۵ تا ۳۰ روز"
+            freq_dict[bucket] = freq_dict.get(bucket, 0) + 1
         total_freq_custs = sum(freq_dict.values()) or 1
         frequency_pattern = [
             {
@@ -741,47 +852,119 @@ def product_metrics(
 
         # 5. Item average repurchase cycle
         item_cycle_rows = con.execute(
-            f"""WITH cust_items AS (
-                SELECT 
-                    {col} as itm,
-                    customer_code,
-                    COUNT(DISTINCT invoice_code) as inv_count,
-                    MIN((jdate_key % 10000 // 100 - 1) * 31 - (CASE WHEN jdate_key % 10000 // 100 > 7 THEN jdate_key % 10000 // 100 - 7 ELSE 0 END) + (jdate_key % 100)) as min_jday,
-                    MAX((jdate_key % 10000 // 100 - 1) * 31 - (CASE WHEN jdate_key % 10000 // 100 > 7 THEN jdate_key % 10000 // 100 - 7 ELSE 0 END) + (jdate_key % 100)) as max_jday
+            f"""SELECT {col}, COUNT(DISTINCT invoice_code), MIN(jdate_key), MAX(jdate_key)
                 FROM fact_sales
                 WHERE core=? AND NOT is_promo AND NOT is_return AND rial_vat > 0 AND {col} IS NOT NULL{dim}{rng}
-                GROUP BY {col}, customer_code
-            )
-            SELECT 
-                itm,
-                ROUND(AVG((max_jday - min_jday) * 1.0 / (inv_count - 1)), 1) as avg_cycle
-            FROM cust_items
-            WHERE inv_count > 1 AND max_jday > min_jday
-            GROUP BY itm""",
+                GROUP BY {col}, customer_code""",
             [name, *dargs, *rargs],
         ).fetchall()
 
-        item_cycles = {str(r[0]): float(r[1]) for r in item_cycle_rows if r[0] is not None}
+        item_cycles_acc: dict[str, list[float]] = {}
+        for itm, inv_count, min_jk, max_jk in item_cycle_rows:
+            if itm is None or inv_count <= 1:
+                continue
+            span = _jdate_span(min_jk, max_jk)
+            if span > 0:
+                item_cycles_acc.setdefault(str(itm), []).append(span / (inv_count - 1))
+        item_cycles = {k: round(sum(v) / len(v), 1) for k, v in item_cycles_acc.items()}
 
         # Overall summary cycle
-        summary_cycle_row = con.execute(
-            f"""WITH cust_summary AS (
-                SELECT 
-                    customer_code,
-                    COUNT(DISTINCT invoice_code) as inv_count,
-                    MIN((jdate_key % 10000 // 100 - 1) * 31 - (CASE WHEN jdate_key % 10000 // 100 > 7 THEN jdate_key % 10000 // 100 - 7 ELSE 0 END) + (jdate_key % 100)) as min_jday,
-                    MAX((jdate_key % 10000 // 100 - 1) * 31 - (CASE WHEN jdate_key % 10000 // 100 > 7 THEN jdate_key % 10000 // 100 - 7 ELSE 0 END) + (jdate_key % 100)) as max_jday
-                FROM fact_sales
-                {where_scoped} AND customer_code IS NOT NULL
-                GROUP BY customer_code
-            )
-            SELECT ROUND(AVG((max_jday - min_jday) * 1.0 / (inv_count - 1)), 1)
-            FROM cust_summary
-            WHERE inv_count > 1 AND max_jday > min_jday""",
-            scoped_args,
-        ).fetchone()
+        summary_cycles = [
+            _jdate_span(min_jk, max_jk) / (inv_count - 1)
+            for _, inv_count, min_jk, max_jk in freq_rows
+            if inv_count > 1 and _jdate_span(min_jk, max_jk) > 0
+        ]
+        summary_cycle = round(sum(summary_cycles) / len(summary_cycles), 1) if summary_cycles else None
 
-        summary_cycle = float(summary_cycle_row[0]) if summary_cycle_row and summary_cycle_row[0] is not None else None
+        # 6. SKU / Item velocity anomalies (N04) & Market Basket co-occurrence (N07 / R06)
+        sku_anomalies = []
+        latest_prod_jk = con.execute(
+            f"SELECT MAX(jdate_key) FROM fact_sales WHERE core=? AND jdate_key IS NOT NULL{dim}{rng}",
+            [name, *dargs, *rargs],
+        ).fetchone()[0]
+        if latest_prod_jk:
+            cur_ym = str(latest_prod_jk // 100)
+            as_of_d = latest_prod_jk % 100
+            prev_pms = [
+                r[0]
+                for r in con.execute(
+                    f"SELECT DISTINCT year_month FROM fact_sales WHERE core=? AND year_month < ?{dim} ORDER BY 1 DESC LIMIT 3",
+                    [name, cur_ym, *dargs],
+                ).fetchall()
+                if r[0]
+            ]
+            if prev_pms:
+                ph = ",".join("?" * len(prev_pms))
+                arows = con.execute(
+                    f"""WITH cur AS (
+                            SELECT product_name, MAX(brand) AS brand, COALESCE(SUM(rial_vat), 0) AS cv
+                            FROM fact_sales
+                            WHERE core=? AND year_month=? AND NOT is_promo AND NOT is_return AND product_name IS NOT NULL{dim}
+                            GROUP BY 1
+                        ),
+                        prev AS (
+                            SELECT product_name, COALESCE(SUM(rial_vat), 0) / ? AS pv
+                            FROM fact_sales
+                            WHERE core=? AND year_month IN ({ph}) AND (jdate_key % 100) <= ?
+                                  AND NOT is_promo AND NOT is_return AND product_name IS NOT NULL{dim}
+                            GROUP BY 1
+                        )
+                        SELECT COALESCE(c.product_name, p.product_name), c.brand, COALESCE(c.cv, 0), COALESCE(p.pv, 0)
+                        FROM cur c FULL OUTER JOIN prev p ON c.product_name = p.product_name
+                        WHERE COALESCE(p.pv, 0) > 0""",
+                    [name, cur_ym, *dargs, len(prev_pms), name, *prev_pms, as_of_d, *dargs],
+                ).fetchall()
+                for pname, pbrand, cv, pv in arows:
+                    delta = (cv - pv) / pv
+                    if delta <= -0.3 or delta >= 1.0:
+                        sku_anomalies.append({
+                            "product_name": pname,
+                            "brand": pbrand,
+                            "current_rial": round(cv),
+                            "baseline_rial": round(pv),
+                            "delta_pct": round(delta * 100.0, 1),
+                            "direction": "drop" if delta < 0 else "spike",
+                        })
+                sku_anomalies.sort(key=lambda x: -abs(x["current_rial"] - x["baseline_rial"]))
+                sku_anomalies = sku_anomalies[:12]
+
+        basket_col = "main_group" if by in ("brand", "main_group", "sub_group", "product") else col
+        total_baskets = con.execute(
+            f"SELECT COUNT(DISTINCT invoice_code) FROM fact_sales WHERE core=? AND NOT is_promo AND NOT is_return AND invoice_code IS NOT NULL AND {basket_col} IS NOT NULL{dim}{rng}",
+            [name, *dargs, *rargs],
+        ).fetchone()[0]
+        market_basket = []
+        if total_baskets:
+            pair_rows = con.execute(
+                f"""WITH inv_items AS (
+                        SELECT DISTINCT invoice_code, {basket_col} AS grp
+                        FROM fact_sales
+                        WHERE core=? AND NOT is_promo AND NOT is_return AND invoice_code IS NOT NULL AND {basket_col} IS NOT NULL{dim}{rng}
+                    ),
+                    counts AS (SELECT grp, COUNT(*) AS c FROM inv_items GROUP BY 1)
+                    SELECT a.grp, b.grp, COUNT(*) AS both_cnt, ca.c, cb.c
+                    FROM inv_items a
+                    JOIN inv_items b ON a.invoice_code = b.invoice_code AND a.grp < b.grp
+                    JOIN counts ca ON ca.grp = a.grp
+                    JOIN counts cb ON cb.grp = b.grp
+                    GROUP BY 1, 2, 4, 5
+                    ORDER BY both_cnt DESC
+                    LIMIT 12""",
+                [name, *dargs, *rargs],
+            ).fetchall()
+            for ga, gb, both_c, ca_c, cb_c in pair_rows:
+                support = both_c / total_baskets
+                conf = both_c / ca_c if ca_c else 0.0
+                prob_b = cb_c / total_baskets
+                lift = (conf / prob_b) if prob_b else 0.0
+                market_basket.append({
+                    "item_a": ga,
+                    "item_b": gb,
+                    "co_invoices": int(both_c),
+                    "support_pct": round(support * 100.0, 1),
+                    "confidence_pct": round(conf * 100.0, 1),
+                    "lift": round(lift, 2),
+                })
 
         return {
             "available": True,
@@ -794,6 +977,8 @@ def product_metrics(
             "monthly_discount": monthly_discount,
             "item_cycles": item_cycles,
             "summary_cycle": summary_cycle,
+            "sku_anomalies": sku_anomalies,
+            "market_basket": market_basket,
         }
     finally:
         con.close()

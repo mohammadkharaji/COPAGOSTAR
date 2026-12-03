@@ -56,18 +56,11 @@ CUSTOMER_COLS = [
     "route_no",
     "region",
     "guild",
-    "phone",
-    "mobile",
-    "address",
-    "address_title",
-    "longitude",
-    "latitude",
-    "national_code",
     "exceptional",
     "introducer",
 ]
 
-# Standard Excel column positions in 'اطلاعات کامل مشتریان.xlsx':
+# Standard Excel column positions in 'اطلاعات کامل مشتریان.xlsx' (PII columns excluded per ADR-02):
 COL_MAP = {
     "B": "sales_line",
     "C": "exceptional",
@@ -79,14 +72,7 @@ COL_MAP = {
     "I": "route_step",
     "J": "route_no",
     "K": "region",
-    "L": "phone",
-    "M": "mobile",
-    "N": "longitude",
-    "O": "latitude",
-    "P": "address",
-    "Q": "address_title",
     "R": "guild",
-    "S": "national_code",
     "T": "customer_name",
     "U": "customer_code",
     "V": "customer_id",
@@ -104,6 +90,19 @@ def clean_val(val: str | None) -> str:
     return s.strip()
 
 
+def _load_shared_strings(z: zipfile.ZipFile) -> list[str]:
+    if "xl/sharedStrings.xml" not in z.namelist():
+        return []
+    strings: list[str] = []
+    with z.open("xl/sharedStrings.xml") as ss_xml:
+        for _, elem in ET.iterparse(ss_xml, events=("end",)):
+            if elem.tag == f"{{{NS}}}si":
+                parts = [t.text for t in elem.iter(f"{{{NS}}}t") if t.text]
+                strings.append("".join(parts))
+                elem.clear()
+    return strings
+
+
 def parse_customers_stream(xlsx_path: Path):
     """Memory-efficient streaming parser for large Customer XLSX files."""
     with zipfile.ZipFile(xlsx_path, "r") as z:
@@ -111,6 +110,7 @@ def parse_customers_stream(xlsx_path: Path):
         sheet_file = "xl/worksheets/sheet1.xml"
         if sheet_file not in z.namelist():
             raise ValueError(f"Expected worksheet {sheet_file} not found in {xlsx_path.name}")
+        shared_strings = _load_shared_strings(z)
 
         with z.open(sheet_file) as sheet_xml:
             for event, elem in ET.iterparse(sheet_xml, events=("end",)):
@@ -122,13 +122,22 @@ def parse_customers_stream(xlsx_path: Path):
                             ref = c.attrib.get("r", "")
                             col_letter = "".join([ch for ch in ref if ch.isalpha()])
                             if col_letter in COL_MAP:
-                                is_tag = c.find(f"{{{NS}}}is")
-                                if is_tag is not None:
-                                    t_tag = is_tag.find(f"{{{NS}}}t")
-                                    val = t_tag.text if t_tag is not None and t_tag.text else ""
-                                else:
+                                c_type = c.attrib.get("t", "")
+                                if c_type == "inlineStr":
+                                    is_tag = c.find(f"{{{NS}}}is")
+                                    val = "".join(t.text for t in is_tag.iter(f"{{{NS}}}t") if t.text) if is_tag is not None else ""
+                                elif c_type == "s":
                                     v_tag = c.find(f"{{{NS}}}v")
-                                    val = v_tag.text if v_tag is not None and v_tag.text else ""
+                                    idx_str = v_tag.text if v_tag is not None and v_tag.text else ""
+                                    val = shared_strings[int(idx_str)] if idx_str.isdigit() and int(idx_str) < len(shared_strings) else ""
+                                else:
+                                    is_tag = c.find(f"{{{NS}}}is")
+                                    if is_tag is not None:
+                                        t_tag = is_tag.find(f"{{{NS}}}t")
+                                        val = t_tag.text if t_tag is not None and t_tag.text else ""
+                                    else:
+                                        v_tag = c.find(f"{{{NS}}}v")
+                                        val = v_tag.text if v_tag is not None and v_tag.text else ""
                                 row_dict[COL_MAP[col_letter]] = clean_val(val)
 
                         # Only yield if row has customer_code
@@ -226,22 +235,21 @@ def upload(path: Path, server: str, key: str | None, remote: str, port: int | No
     subprocess.run(ssh + [server, f"chown sr:sr {q}.part && mv -f {q}.part {q}"], check=True)
     print(f"[OK] Uploaded successfully to {server}:{dest}")
 
-    # Trigger server sync & ingest
-    print("Triggering DuckDB customer ingest on the server...")
+    # Trigger staged atomic ingest with zero API downtime (uses sync.lock + staged_connect)
+    print("Triggering DuckDB customer staged ingest on the server...")
     remote_script = (
+        "su -s /bin/sh sr -c '"
         "cd /opt/sr/backend && "
-        "systemctl stop sr-api sr-sync && "
-        "status=0; "
         "/opt/sr/backend/.venv/bin/python -c \""
-        "import duckdb; from app.ingest import ingest_customer; "
         "from pathlib import Path; "
-        "con = duckdb.connect('/opt/sr/data/sr.duckdb'); "
-        "res = ingest_customer(con, Path('/opt/sr/data/raw/customer.tsv')); "
-        "print('Ingest result:', res); "
-        "con.close()\" || status=$?; "
-        "chown sr:sr /opt/sr/data/sr.duckdb; "
-        "systemctl start sr-api sr-sync; "
-        "exit $status"
+        "from app.db import staged_connect; "
+        "from app.ingest import ingest_customer; "
+        "cm = staged_connect(Path(\"/opt/sr/data/sr.duckdb\")); "
+        "con = cm.__enter__(); "
+        "res = ingest_customer(con, Path(\"/opt/sr/data/raw/customer.tsv\")); "
+        "print(\"Ingest result:\", res); "
+        "cm.__exit__(None, None, None)"
+        "\"'"
     )
     subprocess.run(ssh + [server, remote_script], check=True)
 

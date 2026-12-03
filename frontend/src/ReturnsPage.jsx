@@ -584,17 +584,19 @@ function MonthlyReturnTrend({ rows = [] }) {
               <CartesianGrid strokeDasharray="3 3" stroke={isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)'} vertical={false} />
               <XAxis
                 dataKey="month"
+                reversed
                 tick={{ fontSize: 11, fill: isDark ? '#98989D' : '#64748B' }}
                 interval={0}
                 angle={-30}
-                textAnchor="end"
+                textAnchor="start"
               />
               <YAxis
+                orientation="right"
                 tick={{ fontSize: 10, fill: isDark ? '#98989D' : '#64748B' }}
                 tickFormatter={(v) => `${(v / 1e9).toFixed(0)} م.ر`}
                 axisLine={false}
                 tickLine={false}
-                width={55}
+                width={58}
               />
               <Tooltip content={<MonthlyTrendTip total={stats?.total || 0} />} cursor={{ fill: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.04)' }} />
               <Bar

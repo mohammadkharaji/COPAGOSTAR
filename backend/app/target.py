@@ -16,6 +16,7 @@ from . import rbac, target_sales
 from .config import CORES, DB_PATH, HOLIDAYS
 from .db import connect
 from .jalali import days_in_jalali_month, format_jdate, is_working_day
+from .query_helpers import cache_get, cache_key, cache_set
 
 router = APIRouter(prefix="/api/target")
 
@@ -29,7 +30,7 @@ OTHER = "__other__"          # sales of visitors that have no target
 NO_SUPERVISOR, NO_MANAGER = "بدون سرپرست در فایل تارگت", "بدون مدیر در فایل تارگت"
 NO_TARGET = "__no_target__"  # sales of products whose category has no target (counted in actual, shown apart)
 
-T = namedtuple("T", "branch line category group code name supervisor manager rial")
+T = namedtuple("T", "branch line category group code name supervisor manager rial coverage", defaults=(0.0,))
 A = namedtuple("A", "branch line code category day amount customer")
 
 
@@ -71,7 +72,15 @@ def _filters(request: Request) -> dict[str, set[str]]:
 
 @router.get("")
 def target_report(request: Request, core: str = "kg", month: str | None = Query(None), by: str = "branch"):
-    return build_report(core, month, by, _filters(request))
+    rbac.check_core(core) if core in CORES else None
+    flt = _filters(request)
+    extra = (month or "", by, tuple(sorted((k, tuple(sorted(flt[k]))) for k in flt)), tuple(HOLIDAYS))
+    ck = cache_key("target", request, core, extra=extra)
+    if (cached := cache_get(ck)) is not None:
+        return cached
+    res = build_report(core, month, by, flt)
+    cache_set(ck, res)
+    return res
 
 
 def build_report(core: str, month: str | None = None, by: str = "branch",
@@ -109,7 +118,8 @@ def build_report(core: str, month: str | None = None, by: str = "branch",
             raise HTTPException(400, "ماه تارگت نامعتبر است")
         b_scope, b_sargs = _target_scope_clause()
         trows = [T(*r) for r in con.execute(
-            f"""SELECT branch, line, target_category, product_group, visitor_code, visitor_name, supervisor, manager, target_rial
+            f"""SELECT branch, line, target_category, product_group, visitor_code, visitor_name, supervisor, manager,
+                       target_rial, COALESCE(target_coverage, 0)
                FROM fact_target WHERE core=? AND month=?{b_scope}""", [name, ym, *b_sargs]).fetchall()]
         s_scope, s_sargs = rbac.scope_clause("s")
         plain_s_scope, plain_s_args = rbac.scope_clause()
@@ -118,6 +128,17 @@ def build_report(core: str, month: str | None = None, by: str = "branch",
         last = con.execute(
             f"SELECT MAX(jdate_key) FROM fact_sales WHERE core=?{plain_s_scope}", [name, *plain_s_args]
         ).fetchone()[0]
+        from .analytics_alerts import weighted_eom_forecast
+        eom_preview_actual = sum(r[5] or 0 for r in sales)
+        jy_tmp, jm_tmp = int(ym[:4]), int(ym[4:])
+        md_tmp = days_in_jalali_month(jy_tmp, jm_tmp)
+        l_ym, l_day = (last // 100, last % 100) if last else (0, 0)
+        as_of_tmp = max(0, min(l_day if int(ym) == l_ym else md_tmp if int(ym) < l_ym else 0, md_tmp))
+        w_tot = sum(_is_working(jy_tmp, jm_tmp, d) for d in range(1, md_tmp + 1))
+        w_el = sum(_is_working(jy_tmp, jm_tmp, d) for d in range(1, as_of_tmp + 1))
+        eom_forecast = weighted_eom_forecast(
+            con, name, ym, eom_preview_actual, w_tot, w_el, dim_sql=plain_s_scope, dim_args=plain_s_args
+        )
     finally:
         con.close()
 
@@ -186,27 +207,37 @@ def build_report(core: str, month: str | None = None, by: str = "branch",
                 "supervisor": at["supervisor"] or NO_SUPERVISOR, "group": at["group"], "category": a.category,
                 "visitor": a.code if a.code in codes else OTHER}[by]
 
-    agg: dict[str, list[float]] = defaultdict(lambda: [0.0, 0.0])
+    agg: dict[str, list[float]] = defaultdict(lambda: [0.0, 0.0, 0.0])
     for t in tsel:
         agg[key_t(t)][0] += t.rial
+        agg[key_t(t)][2] += float(t.coverage or 0.0)
     for a, at in asel:
         agg[key_a(a, at)][1] += a.amount
 
+    hist_share = eom_forecast.get("historical_cumulative_share")
+    low_confidence = bool(elapsed < 4)
+
     def metrics(target, actual):
         expected = target * exp_pct
+        linear_proj = actual / elapsed * working if elapsed else None
+        weighted_proj = (actual / hist_share) if (elapsed and hist_share) else linear_proj
         return {
             "target_rial": target, "actual_rial": actual, "achieved_pct": actual / target if target else None,
             "expected_rial": expected, "gap_rial": actual - expected,
             "actual_per_day_rial": (actual / elapsed) if elapsed else None,
             "needed_per_day_rial": (max(target - actual, 0) / remaining) if remaining > 0 and target else None,
-            "projected_rial": actual / elapsed * working if elapsed else None,
-            "projected_pct": (actual / elapsed * working / target) if elapsed and target else None,
+            "projected_rial": linear_proj,
+            "weighted_projected_rial": weighted_proj,
+            "projected_pct": (linear_proj / target) if linear_proj is not None and target else None,
+            "weighted_projected_pct": (weighted_proj / target) if weighted_proj is not None and target else None,
+            "low_confidence": low_confidence,
             "status": _status(actual, expected) if target else None,
         }
 
     rows = []
-    for key, (target, actual) in sorted(agg.items(), key=lambda kv: (-kv[1][0], -kv[1][1])):
+    for key, (target, actual, cov_target) in sorted(agg.items(), key=lambda kv: (-kv[1][0], -kv[1][1])):
         row = {"key": key, "label": label(key), "synthetic": key in (NO_CODE, OTHER, NO_TARGET, NO_SUPERVISOR, NO_MANAGER),
+               "target_coverage": round(cov_target, 1) if cov_target else None,
                **metrics(target, actual)}
         if row["synthetic"]:
             row["status"] = None
@@ -221,6 +252,9 @@ def build_report(core: str, month: str | None = None, by: str = "branch",
         **metrics(total_target, total_actual),
         "targeted_actual_rial": targeted_actual,
         "targeted_achieved_pct": (targeted_actual / total_target) if total_target else None,
+        "target_coverage_total": sum(float(t.coverage or 0.0) for t in tsel) or None,
+        "forecast_history_months": eom_forecast.get("history_months_used", 0),
+        "historical_cumulative_share": hist_share,
     }
     by_day: dict[int, float] = defaultdict(float)
     for a, _ in asel:

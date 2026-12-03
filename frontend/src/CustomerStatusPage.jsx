@@ -691,8 +691,8 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
                       margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
                     >
                       <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#ffffff10' : '#00000010'} />
-                      <XAxis dataKey="label" stroke={isDark ? '#94A3B8' : '#64748B'} fontSize={11} tickLine={false} />
-                      <YAxis stroke={isDark ? '#94A3B8' : '#64748B'} fontSize={11} tickFormatter={(v) => `${(v/1000).toFixed(0)}k`} />
+                      <XAxis dataKey="label" reversed stroke={isDark ? '#94A3B8' : '#475569'} fontSize={11} tickLine={false} />
+                      <YAxis orientation="right" stroke={isDark ? '#94A3B8' : '#475569'} fontSize={11} width={48} tickFormatter={(v) => `${(v/1000).toFixed(0)}k`} />
                       <Tooltip
                         contentStyle={{
                           backgroundColor: isDark ? '#121A16' : '#ffffff',
@@ -808,8 +808,8 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
                       margin={{ top: 10, right: 10, left: -20, bottom: 25 }}
                     >
                       <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#ffffff10' : '#00000010'} />
-                      <XAxis dataKey="branch" stroke={isDark ? '#94A3B8' : '#64748B'} fontSize={10} interval={0} angle={-25} textAnchor="end" />
-                      <YAxis stroke={isDark ? '#94A3B8' : '#64748B'} fontSize={11} tickFormatter={(v) => `${(v/1000).toFixed(0)}k`} />
+                      <XAxis dataKey="branch" reversed stroke={isDark ? '#94A3B8' : '#475569'} fontSize={10} interval={0} angle={-25} textAnchor="start" />
+                      <YAxis orientation="right" stroke={isDark ? '#94A3B8' : '#475569'} fontSize={11} width={48} tickFormatter={(v) => `${(v/1000).toFixed(0)}k`} />
                       <Tooltip
                         contentStyle={{
                           backgroundColor: isDark ? '#121A16' : '#ffffff',

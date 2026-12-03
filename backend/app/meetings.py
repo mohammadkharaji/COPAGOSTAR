@@ -299,9 +299,9 @@ def meeting_report(
             if visitors:
                 t_where += f" AND visitor_name IN ({','.join('?' * len(visitors))})"
                 t_args += visitors
-            if principal.scope_mode == "branch" and principal.branches:
-                t_where += f" AND branch IN ({','.join('?' * len(principal.branches))})"
-                t_args += list(principal.branches)
+            t_scope, t_sargs = rbac.branch_supervisor_scope_clause()
+            t_where += t_scope
+            t_args += t_sargs
             t_row = con.execute(f"SELECT COALESCE(SUM(target_rial), 0) FROM fact_target WHERE {t_where}", t_args).fetchone()
             target_rial = float(t_row[0] or 0)
             if target_rial > 0:
@@ -352,9 +352,9 @@ def meeting_report(
                 if vals:
                     r_where += f" AND {col} IN ({','.join('?' * len(vals))})"
                     r_args += vals
-            if principal.scope_mode == "branch" and principal.branches:
-                r_where += f" AND branch IN ({','.join('?' * len(principal.branches))})"
-                r_args += list(principal.branches)
+            r_scope, r_sargs = rbac.branch_supervisor_scope_clause()
+            r_where += r_scope
+            r_args += r_sargs
             rr = con.execute(
                 f"SELECT COUNT(*) FILTER (WHERE return_status <> 'none'), COALESCE(SUM(return_rial), 0) FROM fact_returns WHERE {r_where}",
                 r_args,

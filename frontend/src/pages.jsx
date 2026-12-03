@@ -252,40 +252,56 @@ function QuantityGrowth({ p }) {
         </div>
       }
     >
-      <div className="h-80 w-full mt-2" dir="ltr">
-        <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={data} margin={{ top: 15, right: 24, left: 8, bottom: 0 }}>
-            <defs>
-              <linearGradient id="emeraldQtyBar" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#10B981" stopOpacity={0.95} />
-                <stop offset="100%" stopColor="#047857" stopOpacity={0.75} />
-              </linearGradient>
-              <linearGradient id="peakQtyBar" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#34D399" stopOpacity={1} />
-                <stop offset="100%" stopColor="#059669" stopOpacity={0.9} />
-              </linearGradient>
-            </defs>
-            <CartesianGrid vertical={false} stroke={isDark ? 'rgba(255,255,255,0.06)' : '#E5E5EA'} strokeDasharray="3 3" />
-            <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fill: isDark ? '#94A3B8' : '#86868B', fontSize: 12, fontFamily: 'Vazirmatn' }} />
-            <YAxis yAxisId="qty" orientation="right" tickFormatter={(v) => fa(v)} tickLine={false} axisLine={false} width={80} tick={{ fill: isDark ? '#94A3B8' : '#86868B', fontSize: 12, fontFamily: 'Vazirmatn' }} />
-            <YAxis yAxisId="pct" orientation="left" tickFormatter={(v) => `${v}٪`} tickLine={false} axisLine={false} width={56} tick={{ fill: isDark ? '#94A3B8' : '#86868B', fontSize: 12, fontFamily: 'Vazirmatn' }} />
-            <Tooltip content={<QuantityMonthTip />} cursor={{ fill: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)' }} />
-            <Legend wrapperStyle={{ fontFamily: 'Vazirmatn', paddingTop: '10px' }} />
-            <Bar yAxisId="qty" dataKey="net_qty" name="تعداد خالص" fill="url(#emeraldQtyBar)" radius={[8, 8, 2, 2]} maxBarSize={36}>
-              {data.map((d) => {
-                const isPeak = peak && d.month === peak.month
-                return (
-                  <Cell
-                    key={d.month}
-                    fill={isPeak ? 'url(#peakQtyBar)' : 'url(#emeraldQtyBar)'}
-                    style={{ filter: isPeak ? 'drop-shadow(0 0 10px rgba(16,185,129,0.5))' : 'none' }}
-                  />
-                )
-              })}
-            </Bar>
-            <Line yAxisId="pct" dataKey="growth" name="رشد ٪ نسبت به ماه قبل" stroke="#38BDF8" strokeWidth={2.5} dot={{ r: 4, fill: '#38BDF8', stroke: isDark ? '#0F172A' : '#FFFFFF', strokeWidth: 2 }} connectNulls={false} />
-          </BarChart>
-        </ResponsiveContainer>
+      {/* Split Small Multiples: Volume (Net Qty) + Monthly Growth % (No Dual Y Axes) */}
+      <div className="grid grid-cols-1 gap-4 mt-2">
+        <div className="h-52 w-full" dir="ltr">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={data} margin={{ top: 10, right: 20, left: 8, bottom: 0 }}>
+              <defs>
+                <linearGradient id="emeraldQtyBar" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#10B981" stopOpacity={0.95} />
+                  <stop offset="100%" stopColor="#047857" stopOpacity={0.75} />
+                </linearGradient>
+                <linearGradient id="peakQtyBar" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#34D399" stopOpacity={1} />
+                  <stop offset="100%" stopColor="#059669" stopOpacity={0.9} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid vertical={false} stroke={isDark ? 'rgba(255,255,255,0.06)' : '#E5E5EA'} strokeDasharray="3 3" />
+              <XAxis dataKey="label" reversed hide />
+              <YAxis orientation="right" tickFormatter={(v) => fa(v)} tickLine={false} axisLine={false} width={76} tick={{ fill: isDark ? '#94A3B8' : '#475569', fontSize: 11, fontFamily: 'Vazirmatn' }} />
+              <Tooltip content={<QuantityMonthTip />} cursor={{ fill: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)' }} />
+              <Bar dataKey="net_qty" name="تعداد خالص" fill="url(#emeraldQtyBar)" radius={[8, 8, 2, 2]} maxBarSize={36}>
+                {data.map((d) => {
+                  const isPeak = peak && d.month === peak.month
+                  return (
+                    <Cell
+                      key={d.month}
+                      fill={isPeak ? 'url(#peakQtyBar)' : 'url(#emeraldQtyBar)'}
+                      style={{ filter: isPeak ? 'drop-shadow(0 0 10px rgba(16,185,129,0.5))' : 'none' }}
+                    />
+                  )
+                })}
+              </Bar>
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+
+        <div className="h-40 w-full" dir="ltr">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={data} margin={{ top: 6, right: 20, left: 8, bottom: 0 }}>
+              <CartesianGrid vertical={false} stroke={isDark ? 'rgba(255,255,255,0.06)' : '#E5E5EA'} strokeDasharray="3 3" />
+              <XAxis dataKey="label" reversed tickLine={false} axisLine={false} tick={{ fill: isDark ? '#94A3B8' : '#475569', fontSize: 11, fontFamily: 'Vazirmatn' }} />
+              <YAxis orientation="right" tickFormatter={(v) => `${v}٪`} tickLine={false} axisLine={false} width={76} tick={{ fill: isDark ? '#38BDF8' : '#0284C7', fontSize: 11, fontFamily: 'Vazirmatn' }} />
+              <Tooltip content={<ChartTip valueFn={(v) => `${v}٪`} />} />
+              <Bar dataKey="growth" name="رشد ٪ نسبت به ماه قبل" radius={[6, 6, 2, 2]} maxBarSize={28}>
+                {data.map((d) => (
+                  <Cell key={d.month} fill={(d.growth ?? 0) >= 0 ? '#0284C7' : '#E11D48'} />
+                ))}
+              </Bar>
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
       </div>
     </AppleCard>
   )

@@ -11,7 +11,7 @@ import {
   Pie,
   Cell,
 } from 'recharts'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion, AnimatePresence } from 'motion/react'
 import {
   MapPin,
   Building2,
@@ -269,6 +269,8 @@ export default function BranchRegionPage({ p, openProfile, openVisitor }) {
   }, [p, sel, by, activeChild])
 
   const r = useApi('/breakdown', query)
+  const targetRes = useApi('/target', { core: p.core || 'kg', ...(p.month ? { month: p.month } : {}), by: 'branch' }, by === 'branch' && !sel)
+  const branchTargets = (targetRes.data?.available ? targetRes.data.rows : []).filter((row) => !row.synthetic)
 
   const activeLabel = sel ? `${sel.key} به تفکیک ${DIM_OPTIONS.find(([k]) => k === activeChild)?.[1]}` : (DIM_OPTIONS.find(([k]) => k === by)?.[1] ?? 'واحد')
 
@@ -339,6 +341,44 @@ export default function BranchRegionPage({ p, openProfile, openVisitor }) {
           />
         </div>
       </div>
+
+      {/* Branch Target & Pace Comparison (BI-03) */}
+      {by === 'branch' && !sel && branchTargets.length > 0 && (
+        <div className={`rounded-2xl sm:rounded-3xl p-4 sm:p-5 border ${
+          isDark ? 'bg-[#0F1412] border-white/[0.06] text-slate-100' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
+        }`}>
+          <div className="flex items-center justify-between gap-2 flex-wrap mb-3">
+            <div>
+              <h3 className="text-sm font-bold">رتبه‌بندی شعب بر اساس تحقق تارگت و Pace ماهانه</h3>
+              <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+                مقایسه تحقق فعلی، انتظار زمانی ({fa(Math.round((targetRes.data?.expected_pct || 0) * 100))}٪) و سهمیه روزانه باقیمانده
+              </p>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            {branchTargets.slice(0, 9).map((bt) => {
+              const achPct = bt.achieved_pct != null ? Math.round(bt.achieved_pct * 100) : 0
+              const clr = bt.status === 'on_track' ? 'text-emerald-700 dark:text-emerald-400' : bt.status === 'watch' ? 'text-amber-700 dark:text-amber-400' : 'text-rose-600 dark:text-rose-400'
+              const barCls = bt.status === 'on_track' ? 'bg-emerald-600' : bt.status === 'watch' ? 'bg-amber-500' : 'bg-rose-600'
+              return (
+                <div key={bt.key} className={`p-3 rounded-xl border ${isDark ? 'bg-white/[0.03] border-white/10' : 'bg-slate-50 border-slate-200'}`}>
+                  <div className="flex items-center justify-between text-xs font-bold mb-1">
+                    <span>{bt.label}</span>
+                    <span className={`tabular-nums ${clr}`}>{fa(achPct)}٪</span>
+                  </div>
+                  <div className={`h-1.5 rounded-full overflow-hidden mb-1.5 ${isDark ? 'bg-black/40' : 'bg-slate-200'}`}>
+                    <div className={`h-full rounded-full ${barCls}`} style={{ width: `${Math.min(100, Math.max(0, achPct))}%` }} />
+                  </div>
+                  <div className={`text-[11px] flex items-center justify-between ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+                    <span>تارگت: {fa(Math.round((bt.target_rial || 0) / 1e9))} م.ر</span>
+                    {bt.needed_per_day_rial != null && <span>روزانه: {fa(Math.round(bt.needed_per_day_rial))}</span>}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      )}
 
       {/* ── 2. Drill-down Breadcrumb Banner (if item is clicked) ── */}
       <AnimatePresence>

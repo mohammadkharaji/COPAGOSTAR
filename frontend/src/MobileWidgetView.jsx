@@ -351,7 +351,7 @@ export default function MobileWidgetView({ principal, core, month = '', filters,
         isNegative: diff < 0,
       }
     }
-    return { trendValue: '-۱.۹۷٪', isNegative: true }
+    return { trendValue: '—', isNegative: false }
   }, [isVisitor, data])
 
   return (
@@ -625,14 +625,14 @@ export default function MobileWidgetView({ principal, core, month = '', filters,
               <div className="pt-3 border-t border-white/15 flex items-center justify-between text-xs text-white/90">
                 {isVisitor ? (
                   <>
-                    <span className="font-bold text-amber-300">گرید {data.grade || 'A'}</span>
-                    <span>رتبه کشوری: {data.rank_national ? fa(data.rank_national) : '۱۲'}</span>
-                    <span className="text-emerald-300">پوشش: {fa(data.rings?.coverage || 88)}٪</span>
+                    <span className="font-bold text-amber-300">گرید {data.grade || '—'}</span>
+                    <span>رتبه کشوری: {data.rank_national ? fa(data.rank_national) : '—'}</span>
+                    <span className="text-emerald-300">پوشش: {data.rings?.coverage != null ? `${fa(data.rings.coverage)}٪` : '—'}</span>
                   </>
                 ) : (
                   <>
                     <div className="flex items-center gap-1 text-emerald-300 font-bold">
-                      <span>تحقق: {data.target_achievement_pct != null ? fa1(data.target_achievement_pct) : '۹۴'}٪</span>
+                      <span>تحقق: {data.target_achievement_pct != null ? `${fa1(data.target_achievement_pct)}٪` : '—'}</span>
                     </div>
                     <span className="text-white/80">
                       {data.active_customers_count ? `${fa(data.active_customers_count)} خریدار` : '—'}

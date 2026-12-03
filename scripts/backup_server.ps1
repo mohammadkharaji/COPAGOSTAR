@@ -1,7 +1,8 @@
 # Full backup of the production SR server: app, DuckDB data, raw extracts, config and secrets, downloaded and checksum-verified.
 # Briefly stops sr-api and sr-sync so the database is copied in a consistent state, then starts them again.
 param(
-  [string]$Server = 'root@194.5.205.59',
+  [string]$Server = 'root@178.252.136.184',
+  [int]$Port = 2222,
   [string]$KeyFile = (Join-Path $env:USERPROFILE '.ssh\sr_deploy'),
   [string]$OutDir = (Join-Path (Split-Path -Parent $PSScriptRoot) 'backups'),
   [switch]$KeepServicesRunning
@@ -11,7 +12,8 @@ $ErrorActionPreference = 'Stop'
 $Stamp = Get-Date -Format 'yyyyMMdd_HHmmss'
 $Name = "sr-backup-$Stamp"
 $RemoteDir = '/var/backups/sr'
-$SshOpts = @('-i', $KeyFile, '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=20')
+$SshOpts = @('-i', $KeyFile, '-p', "$Port", '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=20')
+$ScpOpts = @('-i', $KeyFile, '-P', "$Port", '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=20')
 
 function Fail([string]$Message) { throw $Message }
 
@@ -52,7 +54,7 @@ if ($RemoteHash -notmatch '^[0-9a-f]{64}$') { Fail "unexpected checksum output f
 
 $LocalArchive = Join-Path $OutDir "$Name.tar.gz"
 Write-Host 'downloading archive'
-& scp @SshOpts "${Server}:$RemoteDir/$Name.tar.gz" $LocalArchive
+& scp @ScpOpts "${Server}:$RemoteDir/$Name.tar.gz" $LocalArchive
 if ($LASTEXITCODE -ne 0) { Fail "download failed; archive kept on server at $RemoteDir/$Name.tar.gz" }
 
 $LocalHash = (Get-FileHash -LiteralPath $LocalArchive -Algorithm SHA256).Hash.ToLowerInvariant()
