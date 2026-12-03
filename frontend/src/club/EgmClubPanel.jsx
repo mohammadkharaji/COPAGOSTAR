@@ -77,7 +77,9 @@ export default function EgmClubPanel({ arg, kind = 'visitor' }) {
         <div className="space-y-1.5">
           <div className="flex justify-between text-xs font-semibold">
             <span>پیشرفت سطح {curTier.label} {nextTier ? `به ${nextTier.label}` : ''}</span>
-            <span className={`tabular-nums font-bold ${isDark ? 'text-[#30D158]' : 'text-[#16A34A]'}`}>{faDigits(pct)}٪</span>
+            <span className={`tabular-nums font-bold ${isDark ? 'text-[#30D158]' : 'text-[#16A34A]'}`}>
+              {nextTier && tier.xp_needed != null ? `${fa(tier.xp_needed)} XP تا سطح بعد · ` : ''}{faDigits(pct)}٪
+            </span>
           </div>
           <div className={`h-2.5 rounded-full overflow-hidden glass-inset`}>
             <div className="h-full rounded-full bg-gradient-to-r from-[#BF5AF2] via-[#0A84FF] to-[#30D158] transition-all duration-700" style={{ width: `${pct}%` }} />

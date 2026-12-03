@@ -2,7 +2,7 @@ import { Bar, BarChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Toolt
 import { Sparkles, Target, Users } from 'lucide-react'
 import { useAppearance } from '../AppearanceContext'
 import { fa, fa2, faDigits, monthLabel } from '../format'
-import { Table } from '../ui'
+import { Table, GLASS_TOOLTIP_STYLE } from '../ui'
 
 const RING = {
   rial: { color: '#30D158', colorEnd: '#16A34A', icon: Target, label: 'ریالی کل' },
@@ -26,6 +26,9 @@ export function ringsFromScorecard(scorecard) {
       id: metric, label: kpi.label || style.label,
       value: metric === 'basket' ? `${fa(kpi.ratio)} گروه` : fa(Math.round(kpi.actual)),
       target: metric === 'basket' ? `${fa(basketTarget)} گروه` : kpi.target == null ? '—' : fa(Math.round(kpi.target)),
+      remaining: metric === 'basket'
+        ? `${fa(Math.max(basketTarget - kpi.ratio, 0))} گروه`
+        : kpi.target == null ? null : fa(Math.max(Math.round(kpi.target - kpi.actual), 0)),
       progress, percentage: Math.round(Math.max(ratio, 0) * 100),
       color: style.color, colorEnd: style.colorEnd, icon: style.icon,
     }
@@ -128,16 +131,7 @@ export default function ReportCard({ scorecard, months = [], month, onMonth }) {
               <YAxis orientation="right" tickFormatter={fa} tickLine={false} axisLine={false} width={44} tick={{ fill: isDark ? '#94A3B8' : '#475569', fontSize: 11, fontFamily: 'Vazirmatn' }} />
               <Tooltip
                 formatter={(v) => [fa(v), 'امتیاز']}
-                contentStyle={{
-                  background: isDark ? 'rgba(22, 27, 38, 0.88)' : 'rgba(255, 255, 255, 0.92)',
-                  backdropFilter: 'blur(20px)',
-                  borderRadius: '16px',
-                  border: isDark ? '1px solid rgba(255,255,255,0.12)' : '1px solid rgba(15,23,42,0.08)',
-                  color: isDark ? '#F8FAFC' : '#0F172A',
-                  fontSize: '12px',
-                  direction: 'rtl',
-                  fontFamily: 'Vazirmatn, sans-serif',
-                }}
+                contentStyle={GLASS_TOOLTIP_STYLE}
               />
               {scorecard.ladder_max ? <ReferenceLine y={scorecard.ladder_max} stroke="#FF9F0A" strokeDasharray="4 4" /> : null}
               <Bar dataKey="points" name="امتیاز" fill="#0A84FF" radius={[8, 8, 0, 0]} maxBarSize={34} />

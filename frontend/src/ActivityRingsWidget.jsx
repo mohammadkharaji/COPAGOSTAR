@@ -260,6 +260,11 @@ export default function ActivityRingsWidget({
                   <span>عملکرد: <strong className="text-[var(--text-primary)]">{ring.value}</strong></span>
                   <span>هدف: <strong>{ring.target}</strong></span>
                 </div>
+                {ring.remaining != null && (
+                  <div className="text-[11px] text-[var(--text-secondary)] mt-1 tabular-nums">
+                    باقی‌مانده تا هدف: <strong className="text-[var(--text-primary)]">{ring.remaining}</strong>
+                  </div>
+                )}
               </div>
             )
           })}
