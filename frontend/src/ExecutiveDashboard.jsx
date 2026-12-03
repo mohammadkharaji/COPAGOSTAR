@@ -60,7 +60,7 @@ export const NAV = [
   ['overview', 'نمای کلی', LayoutDashboard], ['trend', 'روند روزانه', Activity], ['monthly', 'روند ماهانه', BarChart3],
   ['growth', 'آنالیز رشد و افت', Percent], ['target', 'تارگت', Target], ['meeting_report', 'گزارش تحلیلی جلسات مدیریت', FileText],
   ['branch', 'شعب و مناطق', MapPin], ['product', 'کالا و برند', ShoppingBag], ['profile', 'تحلیل شعبه و برند', Building2],
-  ['pareto', 'تحلیل پارتو', TrendingUp], ['customer_status', 'تحلیل وضعیت مشتریان دیتابیس', UserCheck], ['customer_metrics', 'آنالیز شاخصهای خرید مشتریان', Users], ['vip_customers', 'مشتریان VIP', Crown], ['inactive', 'مشتریان غیرفعال', UserX], ['potential', 'مشتریان بالقوه', UserPlus], ['returns', 'برگشتی حواله', Undo2],
+  ['pareto', 'تحلیل پارتو', TrendingUp], ['customer_status', 'وضعیت مشتریان دیتابیس', UserCheck], ['customer_metrics', 'آنالیز شاخصهای خرید مشتریان', Users], ['vip_customers', 'مشتریان VIP', Crown], ['inactive', 'مشتریان غیرفعال', UserX], ['potential', 'مشتریان بالقوه', UserPlus], ['returns', 'برگشتی حواله', Undo2],
   ['quantity', 'تحلیل تعداد کالا', PackageSearch],
   ['invoice', 'تحلیل فاکتور', FileText], ['customer', 'پروفایل مشتری', UserRound], ['visitor', 'پروفایل ویزیتور', UserCheck],
   ['supervisor', 'پروفایل سرپرست', UserCheck],
@@ -159,7 +159,7 @@ export const MODULAR_PILLARS = [
         label: 'مشتریان و فاکتورها',
         icon: Users,
         items: [
-          { id: 'customer_status', label: 'تحلیل وضعیت مشتریان دیتابیس', icon: UserCheck },
+          { id: 'customer_status', label: 'وضعیت مشتریان دیتابیس', icon: UserCheck },
           { id: 'customer_metrics', label: 'آنالیز شاخصهای خرید مشتریان', icon: Users },
           { id: 'vip_customers', label: 'مشتریان VIP', icon: Crown },
           { id: 'inactive', label: 'مشتریان غیرفعال', icon: UserX },

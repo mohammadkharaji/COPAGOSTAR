@@ -87,7 +87,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .brand small { color: var(--ink-dim); }
 .orbit { width: 34px; height: 34px; border-radius: 50%; border: 3px solid var(--saffron); position: relative; flex: none; }
 .orbit::after { content: ''; position: absolute; inset: 7px; border-radius: 50%; background: var(--teal); }
-nav { display: flex; flex-direction: column; gap: 4px; }
+.side nav { display: flex; flex-direction: column; gap: 4px; }
 .nav { background: none; border: 0; text-align: right; padding: 10px 14px; border-radius: 10px; color: #b8c7d6; }
 .nav:hover { background: rgba(255, 255, 255, .06); }
 .nav.on { background: rgba(228, 165, 58, .16); color: #fff; font-weight: 700; box-shadow: inset -3px 0 0 var(--saffron); }
@@ -1891,5 +1891,14 @@ html:not(.dark) .exec-hover-scrollbar:hover::-webkit-scrollbar-thumb:hover {
   }
   .meeting-report-root tr {
     page-break-inside: avoid;
+  }
+}
+
+@media (max-width: 767px) {
+  .exec-main button:not([data-compact-mobile]),
+  .exec-main [role="tab"],
+  .exec-main select,
+  [data-mobile-sheet] button {
+    min-height: 44px;
   }
 }

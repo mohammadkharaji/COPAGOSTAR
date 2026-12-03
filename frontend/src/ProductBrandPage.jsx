@@ -33,7 +33,7 @@ import {
 import { motion, AnimatePresence } from 'motion/react'
 import { useApi } from './api'
 import { useAppearance } from './AppearanceContext'
-import { fa, fa1, fa2, monthLabel } from './format'
+import { billions1, fa, fa1, fa2, monthLabel } from './format'
 import { Table, pct, rial } from './ui'
 
 const DIM_LABELS = { brand: 'برند', main_group: 'گروه کالا', product: 'کالا', sales_type: 'نوع فروش' }
@@ -246,7 +246,7 @@ export function ProductBrandPage({ p, openProfile }) {
             </span>
           </div>
 
-          <div className={`flex items-center gap-1 p-1 rounded-2xl border ${
+          <div className={`flex items-center gap-1 p-1 rounded-2xl border flex-wrap ${
             isDark ? 'bg-white/[0.04] border-white/[0.06]' : 'bg-slate-100 border-slate-200'
           }`} role="tablist">
             {[['brand', 'برند'], ['main_group', 'گروه کالا'], ['product', 'کالا'], ['sales_type', 'نوع فروش']].map(([k, label]) => {
@@ -258,7 +258,7 @@ export function ProductBrandPage({ p, openProfile }) {
                   role="tab"
                   aria-selected={active}
                   onClick={() => changeBy(k)}
-                  className={`relative shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all select-none cursor-pointer ${
+                  className={`relative min-h-[44px] sm:min-h-0 shrink-0 px-3.5 py-2 sm:py-1.5 rounded-xl text-xs font-bold transition-all select-none cursor-pointer ${
                     active
                       ? 'text-[#090C0B]'
                       : isDark
@@ -680,9 +680,9 @@ export function ProductBrandPage({ p, openProfile }) {
           </span>
         </div>
 
-        <div className="h-[250px] w-full mt-2" dir="ltr">
+        <div className="h-[290px] w-full mt-2" dir="ltr">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={top20Rows} margin={{ top: 20, right: 10, left: 0, bottom: 25 }}>
+            <BarChart data={top20Rows} margin={{ top: 20, right: 16, left: 10, bottom: 52 }}>
               <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={isDark ? 'rgba(255,255,255,0.06)' : '#E2E8F0'} />
               <XAxis
                 dataKey="key"
@@ -690,17 +690,22 @@ export function ProductBrandPage({ p, openProfile }) {
                 tickLine={false}
                 axisLine={false}
                 interval={0}
-                angle={top20Rows.length > 8 ? -30 : 0}
-                textAnchor={top20Rows.length > 8 ? 'start' : 'middle'}
+                height={62}
+                tickFormatter={(v) => {
+                  const s = String(v ?? '')
+                  return s.length > 15 ? `${s.slice(0, 14)}…` : s
+                }}
+                angle={top20Rows.length > 6 ? -28 : 0}
+                textAnchor={top20Rows.length > 6 ? 'start' : 'middle'}
                 tick={{ fill: isDark ? '#94A3B8' : '#475569', fontSize: 10, fontFamily: 'Vazirmatn' }}
               />
               <YAxis
                 orientation="right"
                 tickLine={false}
                 axisLine={false}
-                tickFormatter={(v) => rial(v)}
+                tickFormatter={(v) => `${billions1(v)} م.ر`}
                 tick={{ fill: isDark ? '#94A3B8' : '#64748B', fontSize: 10, fontFamily: 'Vazirmatn' }}
-                width={72}
+                width={86}
               />
               <Tooltip
                 content={<ChartTooltip isDark={isDark} formatter={(val) => rial(val)} />}

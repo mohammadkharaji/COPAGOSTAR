@@ -87,15 +87,18 @@ export function useApi(path, params, enabled = true) {
   const key = path + JSON.stringify(params)
   useEffect(() => {
     if (!enabled || !path) return undefined
-    const controller = new AbortController()
+    let cancelled = false
     setState((s) => ({ ...s, loading: true }))
-    get(path, params, controller.signal)
-      .then((data) => !controller.signal.aborted && setState({ data, error: null, errorStatus: null, loading: false }))
-      .catch((e) => {
-        if (controller.signal.aborted || e?.name === 'AbortError') return
-        setState((s) => ({ data: s.data, error: e.message, errorStatus: e.status ?? null, loading: false }))
+    get(path, params)
+      .then((data) => {
+        if (!cancelled) setState({ data, error: null, errorStatus: null, loading: false })
       })
-    return () => controller.abort()
+      .catch((e) => {
+        if (!cancelled) {
+          setState((s) => ({ data: s.data, error: e.message, errorStatus: e.status ?? null, loading: false }))
+        }
+      })
+    return () => { cancelled = true }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, enabled])
   return state

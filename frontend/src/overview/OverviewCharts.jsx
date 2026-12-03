@@ -135,7 +135,7 @@ export function SalesShareCard({ p }) {
                 role="tab"
                 aria-selected={active}
                 onClick={() => setBy(k)}
-                className={`relative px-2.5 py-1 rounded-lg text-xs font-semibold transition-all shrink-0 ${
+                className={`relative min-h-[44px] sm:min-h-0 px-3 sm:px-2.5 py-2 sm:py-1 rounded-lg text-xs font-semibold transition-all shrink-0 cursor-pointer flex items-center ${
                   active
                     ? 'bg-emerald-600 text-white shadow-xs'
                     : (isDark ? 'text-slate-400 hover:text-slate-200' : 'text-slate-600 hover:text-slate-900')

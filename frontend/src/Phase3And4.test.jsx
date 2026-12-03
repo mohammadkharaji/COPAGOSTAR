@@ -18,10 +18,14 @@ describe('Phase 3 & 4 Workspaces, Role Landing & Dock', () => {
   })
 
   it('resolves legacy hashes and workspace aliases according to permissions', () => {
-    const can = (t) => ['overview', 'branch', 'supervisor', 'customer_metrics'].includes(t)
+    const can = (t) => ['overview', 'branch', 'supervisor', 'customer_metrics', 'pareto', 'club_b2b', 'profile'].includes(t)
     expect(resolveWorkspaceRoute('trend', can)).toBeNull()
     expect(resolveWorkspaceRoute('organization', can)).toBe('branch')
     expect(resolveWorkspaceRoute('customers', can)).toBe('customer_metrics')
+    expect(resolveWorkspaceRoute('pareto-prod', can)).toBe('pareto')
+    expect(resolveWorkspaceRoute('pareto-cust', can)).toBe('pareto')
+    expect(resolveWorkspaceRoute('club', can)).toBe('club_b2b')
+    expect(resolveWorkspaceRoute('branch_brand', can)).toBe('profile')
     expect(resolveWorkspaceRoute('overview', can)).toBe('overview')
   })
 

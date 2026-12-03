@@ -166,7 +166,7 @@ export default function DynamicIslandHeader({
                       key={k}
                       type="button"
                       onClick={(e) => handleCoreSwitch(e, k)}
-                      className={`px-3 py-1 rounded-full text-[11px] font-bold transition-all cursor-pointer ${
+                      className={`min-h-[44px] sm:min-h-0 px-3 py-1 rounded-full text-[11px] font-bold transition-all cursor-pointer flex items-center ${
                         active
                           ? 'bg-gradient-to-l from-emerald-600 to-teal-500 text-white shadow-sm shadow-emerald-500/25'
                           : isDark
@@ -230,7 +230,7 @@ export default function DynamicIslandHeader({
                   title="به‌روزرسانی داده‌ها از سرور BI"
                   onClick={onRefresh}
                   disabled={running}
-                  className={`p-1.5 rounded-full transition-all cursor-pointer ${
+                  className={`min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:p-1.5 flex items-center justify-center rounded-full transition-all cursor-pointer ${
                     running ? 'cursor-wait opacity-60' : ''
                   } ${
                     isDark
@@ -245,7 +245,7 @@ export default function DynamicIslandHeader({
                 type="button"
                 onClick={() => setExpanded(true)}
                 aria-label="باز کردن دیده‌بان"
-                className={`p-1 rounded-full cursor-pointer transition-colors ${
+                className={`min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:p-1 flex items-center justify-center rounded-full cursor-pointer transition-colors ${
                   isDark ? 'hover:bg-white/10 text-slate-400' : 'hover:bg-slate-100 text-slate-500'
                 }`}
               >

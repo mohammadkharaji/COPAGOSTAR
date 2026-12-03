@@ -239,27 +239,27 @@ export function ForecastCard({ pace }) {
         </div>
 
         <div className="space-y-1.5 flex-1 min-w-0">
-          <p className={`text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>ریال خالص برآوردی پایان ماه</p>
-          <div className="flex items-baseline gap-1.5 mt-0.5">
-            <span className={`text-base sm:text-lg xl:text-xl font-extrabold tabular-nums whitespace-nowrap font-sans ${
+          <p className={`text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>ریال خالص برآوردی پایان ماه</p>
+          <div className="flex flex-wrap items-baseline gap-1.5 mt-0.5">
+            <span className={`text-base sm:text-lg font-extrabold tabular-nums font-sans ${
               isDark ? 'text-emerald-400' : 'text-emerald-700'
             }`}>
               {projected != null ? billions1(projected) : '—'}
             </span>
-            <span className={`text-[11px] sm:text-xs font-semibold whitespace-nowrap ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+            <span className={`text-[11px] font-semibold ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
               میلیارد ریال
             </span>
           </div>
 
           <div className={`pt-2 mt-2 space-y-1.5 border-t text-xs ${isDark ? 'border-white/[0.08]' : 'border-slate-100'}`}>
-            <div className="flex justify-between items-center">
-              <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>ناخالص واقعی:</span>
-              <span className={`tabular-nums font-bold whitespace-nowrap text-xs sm:text-sm font-sans ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
-                {billions1(d.sum_rial_vat)} <span className="text-[10px] font-normal text-slate-400">م.ر</span>
+            <div className="flex justify-between items-center gap-2">
+              <span className={isDark ? 'text-slate-400' : 'text-slate-600'}>ناخالص واقعی:</span>
+              <span className={`tabular-nums font-bold whitespace-nowrap text-xs font-sans ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
+                {billions1(d.sum_rial_vat)} <span className="text-[10px] font-normal text-slate-500">م.ر</span>
               </span>
             </div>
-            <div className="flex justify-between items-center">
-              <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>روز باقی‌مانده:</span>
+            <div className="flex justify-between items-center gap-2">
+              <span className={isDark ? 'text-slate-400' : 'text-slate-600'}>روز باقی‌مانده:</span>
               <strong className={`tabular-nums whitespace-nowrap font-sans ${isDark ? 'text-amber-400' : 'text-amber-700 font-bold'}`}>{fa(d.remaining_working_days)} روز</strong>
             </div>
           </div>
@@ -317,9 +317,9 @@ export function KpiGrid12({ items = [] }) {
                   : `bg-white hover:bg-slate-50/80 border-slate-200/90 hover:border-emerald-400 shadow-[0_2px_12px_rgba(15,23,42,0.03)] text-slate-900`
               }`}
             >
-              <div className="flex items-center justify-between gap-2 mb-2 sm:mb-3">
-                <span className={`text-xs sm:text-[13px] font-semibold leading-snug truncate ${
-                  isDark ? 'text-slate-400 group-hover:text-slate-300' : 'text-slate-500 group-hover:text-slate-700'
+              <div className="flex items-start justify-between gap-2 mb-2 sm:mb-3">
+                <span className={`text-xs sm:text-[13px] font-semibold leading-snug break-words ${
+                  isDark ? 'text-slate-400 group-hover:text-slate-300' : 'text-slate-600 group-hover:text-slate-800'
                 }`}>
                   {m.label}
                 </span>
@@ -329,7 +329,7 @@ export function KpiGrid12({ items = [] }) {
               </div>
 
               <div className="my-1 min-w-0">
-                <div className={`text-lg sm:text-xl xl:text-2xl font-black tracking-tight tabular-nums font-sans truncate ${
+                <div className={`text-lg sm:text-xl xl:text-2xl font-black tracking-tight tabular-nums font-sans break-words ${
                   isDark ? 'text-slate-100' : 'text-slate-900'
                 }`}>
                   {m.value}
@@ -337,8 +337,8 @@ export function KpiGrid12({ items = [] }) {
               </div>
 
               <div className="mt-1 min-w-0">
-                <span className={`text-[10.5px] sm:text-[11.5px] font-medium truncate block ${
-                  isDark ? 'text-slate-400' : 'text-slate-500'
+                <span className={`text-[10.5px] sm:text-[11.5px] font-medium leading-relaxed block break-words ${
+                  isDark ? 'text-slate-400' : 'text-slate-600'
                 }`}>
                   {m.unit}
                 </span>

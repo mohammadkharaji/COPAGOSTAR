@@ -128,7 +128,6 @@ const podiumClass = (i) => (i === 0 ? 'podium-gold' : i === 1 ? 'podium-silver' 
 
 const aggCols = (first) => [
   first,
-  first,
   { label: 'تعداد حواله', render: (r) => fa(r.orders), value: (r) => r.orders },
   { label: 'حواله برگشتی', render: (r) => fa(r.returned_orders), value: (r) => r.returned_orders },
   { label: 'مبلغ حواله (ریال)', render: (r) => rial(r.order_rial), value: (r) => r.order_rial },

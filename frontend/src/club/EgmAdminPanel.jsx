@@ -289,9 +289,13 @@ export default function EgmAdminPanel({ core = 'kg', kind = 'visitor' }) {
       </div>
 
       {/* Redemption Approval Queue (CLUB-06) */}
-      {(redemptions.data?.redemptions ?? []).length > 0 && (
-        <div className="pt-3 border-t border-white/10 space-y-2.5">
-          <div className="text-xs font-bold">صف تایید و تحویل جوایز درخواستی ({faDigits(redemptions.data.redemptions.length)})</div>
+      <div className="pt-3 border-t border-white/10 space-y-2.5">
+        <div className="text-xs font-bold">
+          صف تایید و تحویل جوایز درخواستی ({faDigits((redemptions.data?.redemptions ?? []).length)})
+        </div>
+        {(redemptions.data?.redemptions ?? []).length === 0 ? (
+          <p className={`text-xs ${sub}`}>درخواست جایزه‌ای در صف ثبت نشده است.</p>
+        ) : (
           <div className="space-y-2 max-h-64 overflow-y-auto">
             {redemptions.data.redemptions.map((rd) => (
               <div key={rd.id} className={`flex items-center justify-between gap-3 flex-wrap p-2.5 rounded-xl border text-xs ${isDark ? 'bg-white/[0.03] border-white/10' : 'bg-slate-50 border-slate-200'}`}>
@@ -301,8 +305,8 @@ export default function EgmAdminPanel({ core = 'kg', kind = 'visitor' }) {
                 </div>
                 {rd.status === 'pending' ? (
                   <div className="flex items-center gap-1.5">
-                    <button type="button" onClick={() => handleRedemptionStatus(rd.id, 'fulfilled')} className="px-2.5 py-1 rounded-lg bg-emerald-700 text-white font-bold cursor-pointer">تحویل شد</button>
-                    <button type="button" onClick={() => handleRedemptionStatus(rd.id, 'cancelled')} className="px-2.5 py-1 rounded-lg bg-rose-600 text-white font-bold cursor-pointer">لغو و بازگشت</button>
+                    <button type="button" onClick={() => handleRedemptionStatus(rd.id, 'fulfilled')} className="min-h-[44px] sm:min-h-0 px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-bold cursor-pointer">تحویل شد</button>
+                    <button type="button" onClick={() => handleRedemptionStatus(rd.id, 'cancelled')} className="min-h-[44px] sm:min-h-0 px-3 py-1.5 rounded-lg bg-rose-600 text-white font-bold cursor-pointer">لغو و بازگشت</button>
                   </div>
                 ) : (
                   <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${rd.status === 'fulfilled' ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-rose-500/15 text-rose-700 dark:text-rose-300'}`}>
@@ -312,8 +316,8 @@ export default function EgmAdminPanel({ core = 'kg', kind = 'visitor' }) {
               </div>
             ))}
           </div>
-        </div>
-      )}
+        )}
+      </div>
       {/* Snapshot Freeze / Unfreeze & Visitor Grade/Channel Overrides */}
       {kind === 'visitor' && <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-3 border-t border-white/10">
         <div className="space-y-3">

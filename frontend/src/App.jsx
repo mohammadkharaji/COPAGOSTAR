@@ -36,13 +36,20 @@ const pageLoading = <div className="banner" dir="rtl" role="status">در حال 
 
 const CORES = { kg: 'کوپا گستر', ch: 'زنجیره‌ای' }
 const SHARED_KEYS = ['month', 'branch', 'office', 'manager', 'supervisor', 'region', 'state', 'city', 'brand', 'group', 'grade', 'sales_type', 'main_group', 'sub_group', 'product', 'reason']
-const PAGE_IDS = [...NAV.map(([k]) => k), 'admin', 'widget', ...WORKSPACES.map((w) => w.alias).filter(Boolean)]
+const LEGACY_HASH_REDIRECTS = {
+  'pareto-prod': 'pareto',
+  'pareto-cust': 'pareto',
+  club: 'club_b2b',
+  branch_brand: 'profile',
+}
+const PAGE_IDS = [...NAV.map(([k]) => k), 'admin', 'widget', ...WORKSPACES.map((w) => w.alias).filter(Boolean), ...Object.keys(LEGACY_HASH_REDIRECTS)]
 const CLUB_KIND = { club_b2b: 'b2b', club_visitor: 'visitor' }
 
 export function resolveWorkspaceRoute(rawPage, canOpenFn) {
   if (!rawPage) return null
-  if (canOpenFn(rawPage)) return rawPage
-  const ws = WORKSPACES.find((w) => w.alias === rawPage || w.id === rawPage)
+  const mapped = LEGACY_HASH_REDIRECTS[rawPage] || rawPage
+  if (canOpenFn(mapped)) return mapped
+  const ws = WORKSPACES.find((w) => w.alias === mapped || w.id === mapped)
   if (!ws) return null
   return ws.tabs.find((t) => canOpenFn(t)) ?? null
 }
@@ -347,7 +354,7 @@ export default function App({ onLogout }) {
         const wsTabs = ws ? ws.tabs.filter((t) => canOpen(t)) : []
         if (wsTabs.length < 2) return null
         return (
-          <nav aria-label={`زیربخش‌های ${ws.label}`} className="mb-4 flex items-center gap-1.5 flex-wrap px-1">
+          <nav aria-label={`زیربخش‌های ${ws.label}`} className="mb-4 flex flex-row items-center gap-1.5 flex-wrap px-1">
             {wsTabs.map((tId) => {
               const label = tId === 'admin' ? 'مدیریت کاربران و نقش‌ها' : (NAV.find(([k]) => k === tId)?.[1] ?? tId)
               const active = page === tId
@@ -356,7 +363,7 @@ export default function App({ onLogout }) {
                   key={tId}
                   type="button"
                   onClick={() => go(tId)}
-                  className={`min-h-[40px] px-3.5 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                  className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
                     active
                       ? 'bg-[#047857] text-white border-[#047857] shadow-xs'
                       : 'bg-white/80 dark:bg-white/[0.04] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-white/10 hover:border-emerald-500/40'

@@ -362,7 +362,9 @@ function PointsView({ kind, core, chosenPlanId, onPlanChange }) {
               </span>
               <div>
                 <h3 className="text-sm font-bold">{selectedSeller.name}</h3>
-                <span className="text-xs text-slate-400" dir="ltr">کد مشتری: {selectedSeller.code}</span>
+                <span className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-600'}`} dir="ltr">
+                  {kind === 'visitor' ? 'کد ویزیتور' : 'کد مشتری'}: {selectedSeller.code}
+                </span>
               </div>
             </div>
             <div className="flex items-center gap-2">
@@ -388,9 +390,9 @@ function PointsView({ kind, core, chosenPlanId, onPlanChange }) {
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
             <div className="p-3 rounded-xl bg-black/5 dark:bg-white/5 border border-black/5 dark:border-white/5">
-              <span className="text-slate-400 block mb-1">فروش خالص ریالی:</span>
-              <span className="font-extrabold text-sm tabular-nums">{billions1(selectedSeller.sales_rial)}</span>
-              <span className="text-[10px] text-slate-400 block mt-0.5 tabular-nums">{fa(selectedSeller.sales_rial)} ریال</span>
+              <span className={`block mb-1 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>فروش خالص ریالی:</span>
+              <span className="font-extrabold text-sm tabular-nums">{billions1(selectedSeller.sales_rial)} میلیارد ریال</span>
+              <span className={`text-[10px] block mt-0.5 tabular-nums ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>{fa(selectedSeller.sales_rial)} ریال</span>
             </div>
             <div className="p-3 rounded-xl bg-black/5 dark:bg-white/5 border border-black/5 dark:border-white/5">
               <span className="text-slate-400 block mb-1">امتیاز کسب‌شده:</span>
@@ -591,7 +593,7 @@ export function ClubPage({ kind, core, arg }) {
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`relative px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                className={`relative min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
                   active
                     ? isB2b
                       ? 'bg-gradient-to-l from-amber-500 to-orange-500 text-white shadow-sm shadow-amber-500/25'
@@ -613,22 +615,22 @@ export function ClubPage({ kind, core, arg }) {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 w-full">
         <AppleKpiCard
           label={isB2b ? 'تعداد کل مشتریان عضو' : 'تعداد ویزیتورهای طرح'}
-          value={fa(totalMembers)}
+          value={points.loading && !points.data ? '—' : fa(totalMembers)}
           unit={isB2b ? 'فروشگاه / خریدار عمده' : 'بازاریاب فعال در طرح'}
           icon={Users}
           tone="teal"
         />
         <AppleKpiCard
           label="مجموع امتیازات اعطا شده"
-          value={fa(totalPoints)}
+          value={points.loading && !points.data ? '—' : fa(totalPoints)}
           unit={isB2b ? 'امتیاز فعال باشگاه' : 'امتیاز تجمیعی تیم فروش'}
           icon={Award}
           tone="amber"
         />
         <AppleKpiCard
           label={isB2b ? 'فروش خالص ریالی اعضا' : 'فروش خالص تیم در طرح'}
-          value={billions1(totalRial)}
-          unit={`${fa(totalRial)} ریال`}
+          value={points.loading && !points.data ? '—' : `${billions1(totalRial)} م.ر`}
+          unit={points.loading && !points.data ? 'در حال محاسبه…' : `${fa(totalRial)} ریال`}
           icon={CircleDollarSign}
           tone="blue"
         />
@@ -682,8 +684,8 @@ export function ClubPage({ kind, core, arg }) {
                             </span>
                             <div className="min-w-0">
                               <div className="text-xs font-extrabold truncate">{m.name || m.code}</div>
-                              <div className={`text-[10.5px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                                فروش خالص: {billions1(rial)}
+                              <div className={`text-[10.5px] ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+                                فروش خالص: {billions1(rial)} میلیارد ریال
                               </div>
                             </div>
                           </div>
