@@ -77,8 +77,20 @@ export function GlassKpiCard({
   delta,
   deltaLabel,
   onClick,
+  rial: rialAmount, // Rial figure: compact single-line headline, exact figure in the subtitle
 }) {
   const { isDark } = useAppearance()
+  const isRial = rialAmount !== undefined
+  if (isRial) {
+    value = rialAmount == null ? '—' : `${new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 1 }).format(rialAmount / 1e9)} م.ر`
+    const plain = !unit || unit === 'ریال' || String(unit).includes('میلیارد ریال')
+    unit = (
+      <>
+        {rialAmount != null && <span className="block">{fa(rialAmount)} ریال</span>}
+        {!plain && <span className="block">{unit}</span>}
+      </>
+    )
+  }
   const iconTone = (TONE_MAP[tone] || TONE_MAP.blue)[isDark ? 'dark' : 'light']
   const Tag = onClick ? 'button' : 'div'
 
@@ -107,7 +119,7 @@ export function GlassKpiCard({
         </div>
 
         <div className="my-1 min-w-0">
-          <div className={`text-2xl sm:text-3xl font-bold tracking-tight tabular-nums break-words leading-snug ${isDark ? 'text-[#F8FAFC]' : 'text-[#0F172A]'}`}>
+          <div className={`font-bold tracking-tight tabular-nums leading-snug ${isRial ? 'text-xl sm:text-2xl whitespace-nowrap' : 'text-2xl sm:text-3xl break-words'} ${isDark ? 'text-[#F8FAFC]' : 'text-[#0F172A]'}`}>
             {value}
           </div>
         </div>
@@ -118,7 +130,7 @@ export function GlassKpiCard({
               {delta >= 0 ? '+' : ''}{typeof delta === 'number' ? pct(delta) : delta}
             </GlassBadge>
           )}
-          <span className={`text-[11px] font-medium truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+          <span className={`text-[11px] font-medium ${isRial ? 'tabular-nums' : 'truncate'} ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
             {deltaLabel || unit}
           </span>
         </div>

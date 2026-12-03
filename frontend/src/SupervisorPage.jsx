@@ -25,9 +25,9 @@ export function SupervisorList({ p, openSupervisor }) {
           <>
             <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-2.5 sm:gap-3 w-full">
               <AppleKpiCard label="تعداد سرپرست فروش" value={fa(rows.length)} unit="نفر" icon={Users} tone="teal" />
-              <AppleKpiCard label="جمع فروش عادی" value={rial(sales)} unit="ریال" icon={CircleDollarSign} tone="green" />
+              <AppleKpiCard label="جمع فروش عادی" rial={sales} unit="ریال" icon={CircleDollarSign} tone="green" />
               <AppleKpiCard label="جمع تعداد کالا" value={fa(Math.round(rows.reduce((s, x) => s + (x.sum_qty || 0), 0)))} unit="قلم کالا" icon={Package} tone="violet" />
-              <AppleKpiCard label="میانگین فروش هر سرپرست" value={rows.length ? rial(sales / rows.length) : '—'} unit="ریال" icon={TrendingUp} tone="blue" />
+              <AppleKpiCard label="میانگین فروش هر سرپرست" rial={rows.length ? sales / rows.length : null} unit="ریال" icon={TrendingUp} tone="blue" />
               <AppleKpiCard label="تعداد ویزیتورهای فعال" value={fa(rows.reduce((s, x) => s + (x.visitor_count || 0), 0))} unit="ویزیتور" icon={UserRound} tone="amber" />
               <AppleKpiCard label="مشتریان خریدار" value={fa(rows.reduce((s, x) => s + (x.buying_customers || 0), 0))} unit="مشتری" icon={Award} tone="pink" />
             </div>
@@ -88,7 +88,7 @@ const tradeColumns = [
   { label: 'خرید کرده', render: (x) => <span className="tabular-nums">{fa(x.buying_vips)}</span>, value: (x) => x.buying_vips },
   { label: 'پوشش', render: (x) => <span className="tabular-nums text-[#0A84FF] font-semibold">{fa(Math.round(x.coverage_pct))}٪</span>, value: (x) => x.coverage_pct },
   { label: 'فروش ناخالص', render: (x) => <MoneyCell value={x.gross_rial} />, value: (x) => x.gross_rial },
-  { label: 'مرجوعی', render: (x) => <span className="tabular-nums text-[#FF453A]">{billions(x.return_rial).toFixed(1)}</span>, value: (x) => x.return_rial },
+  { label: 'مرجوعی', render: (x) => <span className="tabular-nums text-[#FF453A]">{billions1(x.return_rial)}</span>, value: (x) => x.return_rial },
   { label: 'فروش خالص', render: (x) => <MoneyCell value={x.net_rial} />, value: (x) => x.net_rial },
 ]
 
@@ -175,7 +175,7 @@ function MoneyCell({ value }) {
   const { isDark } = useAppearance()
   return (
     <span className={`tabular-nums font-bold ${isDark ? 'text-[#30D158]' : 'text-[#16A34A]'}`} title={`${fa(value)} ریال`}>
-      {billions(value).toFixed(1)}
+      {billions1(value)}
       <span className="text-[10px] font-normal opacity-70"> م.ر</span>
     </span>
   )
@@ -308,7 +308,7 @@ export function SupervisorProfile({ p, kind, code, back, openCustomer, openRetur
                     <div>
                       <span className="text-[10px] block font-medium text-[var(--text-secondary)]">فروش عادی دوره</span>
                       <span className={`text-base font-black tabular-nums ${posText}`}>
-                        {billions(j.sales_rial).toFixed(1)} <span className="text-xs font-normal">میلیارد ریال</span>
+                        {billions1(j.sales_rial)} <span className="text-xs font-normal">میلیارد ریال</span>
                       </span>
                     </div>
                   </div>
@@ -367,8 +367,8 @@ export function SupervisorProfile({ p, kind, code, back, openCustomer, openRetur
 
             {/* KPI cards */}
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-2.5 sm:gap-3.5 w-full">
-              <AppleKpiCard label="فروش عادی" value={rial(j.sales_rial)} unit={`${billions(j.sales_rial).toFixed(1)} میلیارد ریال`} icon={CircleDollarSign} tone="teal" />
-              <AppleKpiCard label="ریال خالص" value={rial(j.net_rial)} unit="خالص از پروموشن و تخفیف" icon={Award} tone="green" />
+              <AppleKpiCard label="فروش عادی" rial={j.sales_rial} unit={`${billions1(j.sales_rial)} میلیارد ریال`} icon={CircleDollarSign} tone="teal" />
+              <AppleKpiCard label="ریال خالص" rial={j.net_rial} unit="خالص از پروموشن و تخفیف" icon={Award} tone="green" />
               <AppleKpiCard label="تعداد کالا" value={fa(Math.round(j.sum_qty || 0))} unit="قلم کالا معادل فروش" icon={Package} tone="violet" />
               <AppleKpiCard label="فاکتور فروش" value={fa(j.invoices)} unit="فقره" icon={Calendar} tone="teal" />
               <AppleKpiCard label="مشتری خریدار" value={fa(j.buying_customers)} unit="مشتری یکتا" icon={Users} tone="green" />
@@ -473,9 +473,9 @@ export function SupervisorProfile({ p, kind, code, back, openCustomer, openRetur
               <AppleCard title="خلاصهٔ VIP زیرمجموعه" subtitle="بر اساس فهرست مشتریان VIP">
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <AppleKpiCard label="تعداد مشتری VIP" value={fa(j.vip_summary.vips)} unit="مشتری" tone="amber" />
-                  <AppleKpiCard label="فروش ناخالص VIP" value={rial(j.vip_summary.gross_rial)} unit="ریال" tone="green" />
-                  <AppleKpiCard label="فروش خالص VIP" value={rial(j.vip_summary.net_rial)} unit="ریال" tone="teal" />
-                  <AppleKpiCard label="مرجوعی VIP" value={rial(j.vip_summary.return_rial)} unit="ریال" tone="red" />
+                  <AppleKpiCard label="فروش ناخالص VIP" rial={j.vip_summary.gross_rial} unit="ریال" tone="green" />
+                  <AppleKpiCard label="فروش خالص VIP" rial={j.vip_summary.net_rial} unit="ریال" tone="teal" />
+                  <AppleKpiCard label="مرجوعی VIP" rial={j.vip_summary.return_rial} unit="ریال" tone="red" />
                 </div>
               </AppleCard>
             )}

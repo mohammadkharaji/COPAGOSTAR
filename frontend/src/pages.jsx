@@ -4,7 +4,7 @@ import { motion } from 'motion/react'
 import { CircleDollarSign, Calendar, TrendingUp, TrendingDown, Users, Award, BarChart3, PieChart as PieIcon, Activity, FileText, Send, UserRound, UserCheck, Layers, Store, ShoppingBag, Package, RotateCcw, CheckCircle2, RefreshCw, Server, Clock, Database, ChevronDown, ChevronUp, Search, MapPin, Percent } from 'lucide-react'
 import { postJson, useApi } from './api'
 import { useAppearance } from './AppearanceContext'
-import { dayLabel, fa, fa2, monthLabel, monthName } from './format'
+import { billions1, dayLabel, fa, fa2, monthLabel, monthName } from './format'
 import { AppleCard, AppleKpiCard, ChartTip, Kpi, Panel, Status, Table, Toggle, pct, rial } from './ui'
 import { ReturnsProfileCard, returnsArg } from './ReturnsPage'
 
@@ -54,7 +54,7 @@ function QuantityMonthTip({ active, payload }) {
         {d.net_rial > 0 && (
           <div className="flex items-center justify-between text-[var(--text-secondary)] text-[11px] gap-2">
             <span>فروش خالص:</span>
-            <span className="font-extrabold text-[#FF9F0A] tabular-nums whitespace-nowrap">{billions(d.net_rial).toFixed(1)} میلیارد ریال</span>
+            <span className="font-extrabold text-[#FF9F0A] tabular-nums whitespace-nowrap">{billions1(d.net_rial)} میلیارد ریال</span>
           </div>
         )}
       </div>
@@ -155,7 +155,7 @@ function QuantityHeroCard({ p }) {
                     ? 'bg-[#30D158]/15 text-[#30D158] border-[#30D158]/25'
                     : 'bg-[#16A34A]/10 text-[#16A34A] border-[#16A34A]/25'
                 }`}>
-                  ارزش معادل: {billions(last.net_rial).toFixed(1)} میلیارد ریال
+                  ارزش معادل: {billions1(last.net_rial)} میلیارد ریال
                 </span>
               )}
             </div>

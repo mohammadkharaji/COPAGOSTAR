@@ -3,7 +3,7 @@ import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Too
 import { Award, Calendar, CircleDollarSign, FileText, Layers, Package, RotateCcw, TrendingUp, UserCheck, Users } from 'lucide-react'
 import { useApi } from './api'
 import { useAppearance } from './AppearanceContext'
-import { dayLabel, fa, fa2, monthName } from './format'
+import { billions1, dayLabel, fa, fa2, monthName } from './format'
 import { AppleCard, AppleKpiCard, ChartTip, pct, rial, Status, Table } from './ui'
 import { SplitPie } from './VisitorPage'
 
@@ -65,8 +65,8 @@ export function ProfileCommon({ j, back, openCustomer, openVisitor }) {
 
       {/* 12 Compact Apple Glass KPI Cards in Symmetrical Rows */}
       <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-3 w-full">
-        <AppleKpiCard label="فروش عادی" value={rial(j.sales_rial)} unit="ریال" icon={CircleDollarSign} tone="teal" />
-        <AppleKpiCard label="ریال خالص" value={rial(j.net_rial)} unit="خالص از پروموشن" icon={Award} tone="green" />
+        <AppleKpiCard label="فروش عادی" rial={j.sales_rial} unit="ریال" icon={CircleDollarSign} tone="teal" />
+        <AppleKpiCard label="ریال خالص" rial={j.net_rial} unit="خالص از پروموشن" icon={Award} tone="green" />
         <AppleKpiCard label="تعداد کالا فروش" value={fa(totalCartons)} unit={`سهم ${pct(j.carton_share ?? 0, 1)} از کل هسته`} icon={Package} tone="violet" />
         <AppleKpiCard label="میانگین تعداد هر فاکتور" value={j.avg_invoice_cartons == null ? '—' : fa2(j.avg_invoice_cartons)} unit="عدد در هر فاکتور" icon={Package} tone="amber" />
         <AppleKpiCard label="فاکتور فروش" value={fa(j.sales_invoices)} unit="فقره فاکتور" icon={FileText} tone="blue" />
@@ -249,7 +249,7 @@ export function ProfileDirectory({ p, openProfile }) {
         return (
           <div className="space-y-5">
             <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-3 w-full">
-              <AppleKpiCard label="جمع فروش عادی" value={rial(totalSales)} unit={`${billions(totalSales).toFixed(1)} میلیارد ریال`} icon={CircleDollarSign} tone="teal" />
+              <AppleKpiCard label="جمع فروش عادی" rial={totalSales} unit={`${billions1(totalSales)} میلیارد ریال`} icon={CircleDollarSign} tone="teal" />
               <AppleKpiCard label="جمع تعداد کالا" value={fa(Math.round(totalCartons))} unit="قلم کالا معادل فروش" icon={Package} tone="violet" />
               <AppleKpiCard label="تعداد فاکتورها" value={fa(totalInvoices)} unit={`${fa(rows.length)} ${labels[by]}`} icon={FileText} tone="blue" />
               <AppleKpiCard label="میانگین تعداد هر فاکتور" value={fa2(avgCartonsPerInvoice)} unit="عدد در هر فاکتور" icon={TrendingUp} tone="amber" />

@@ -2,7 +2,7 @@ import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, Res
 import { Award, Calendar, CircleDollarSign, FileText, Layers, Package, Percent, PieChart as PieIcon, RotateCcw, TrendingUp, UserCheck, UserRound, Users } from 'lucide-react'
 import { useApi } from './api'
 import { useAppearance } from './AppearanceContext'
-import { dayLabel, fa, fa2, monthName } from './format'
+import { billions1, dayLabel, fa, fa2, monthName } from './format'
 import { AppleCard, AppleKpiCard, ChartTip, pct, rial, Status, Table, GLASS_TOOLTIP_STYLE } from './ui'
 import { ReturnsProfileCard, returnsArg } from './ReturnsPage'
 
@@ -48,7 +48,7 @@ export function SplitPie({ title, rows }) {
             <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center">
               <span className="text-[10px] font-medium text-[var(--text-secondary)]">مجموع</span>
               <span className={`text-xs font-black tabular-nums ${posText}`}>
-                {billions(total) >= 1 ? `${billions(total).toFixed(1)} م.ر` : `${fa(Math.round(total / 1e6))} م.ر`}
+                {billions(total) >= 1 ? `${billions1(total)} م.ر` : `${fa(Math.round(total / 1e6))} م.ر`}
               </span>
             </div>
           </div>
@@ -100,11 +100,11 @@ export function VisitorList({ p, openVisitor }) {
             {/* 6 Compact Apple Glass KPI Cards */}
             <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-2.5 sm:gap-3 w-full">
               <AppleKpiCard label="تعداد ویزیتور دارای فروش" value={fa(rows.length)} unit="کد ویزیتور" icon={UserCheck} tone="teal" />
-              <AppleKpiCard label="جمع فروش عادی" value={rial(sales)} unit="ریال" icon={CircleDollarSign} tone="green" />
+              <AppleKpiCard label="جمع فروش عادی" rial={sales} unit="ریال" icon={CircleDollarSign} tone="green" />
               <AppleKpiCard label="جمع تعداد کالا" value={fa(Math.round(cartons))} unit="قلم کالا" icon={Package} tone="violet" />
-              <AppleKpiCard label="میانگین فروش هر ویزیتور" value={rows.length ? rial(sales / rows.length) : '—'} unit="ریال" icon={TrendingUp} tone="blue" />
-              <AppleKpiCard label="خرید پرسنلی" value={rial(j.personnel_rial ?? 0)} unit={`${fa(j.personnel_visitors ?? 0)} ویزیتور`} icon={Award} tone="amber" />
-              <AppleKpiCard label="Rial+Vat بدون کد ویزیتور" value={unassigned == null ? '…' : rial(unassigned)} unit="ریال" icon={FileText} tone="pink" />
+              <AppleKpiCard label="میانگین فروش هر ویزیتور" rial={rows.length ? sales / rows.length : null} unit="ریال" icon={TrendingUp} tone="blue" />
+              <AppleKpiCard label="خرید پرسنلی" rial={j.personnel_rial ?? 0} unit={`${fa(j.personnel_visitors ?? 0)} ویزیتور`} icon={Award} tone="amber" />
+              <AppleKpiCard label="فروش بدون کد ویزیتور" rial={unassigned} unit="ریال" icon={FileText} tone="pink" />
             </div>
 
             {/* Top Visitors Chart Bento */}
@@ -231,7 +231,7 @@ export function VisitorProfile({ p, code, back, openCustomer, openReturns }) {
                     <div>
                       <span className="text-[10px] block font-medium text-[var(--text-secondary)]">فروش عادی دوره</span>
                       <span className={`text-base font-black tabular-nums ${posText}`}>
-                        {billions(j.sales_rial).toFixed(1)} <span className="text-xs font-normal">میلیارد ریال</span>
+                        {billions1(j.sales_rial)} <span className="text-xs font-normal">میلیارد ریال</span>
                       </span>
                     </div>
                   </div>
@@ -317,8 +317,8 @@ export function VisitorProfile({ p, code, back, openCustomer, openReturns }) {
 
             {/* 12 Bento KPI Cards in 2 Symmetrical Rows of 6 */}
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-2.5 sm:gap-3.5 w-full">
-              <AppleKpiCard label="فروش عادی" value={rial(j.sales_rial)} unit={`${billions(j.sales_rial).toFixed(1)} میلیارد ریال`} icon={CircleDollarSign} tone="teal" />
-              <AppleKpiCard label="ریال خالص" value={rial(j.net_rial)} unit="خالص از پروموشن و تخفیف" icon={Award} tone="green" />
+              <AppleKpiCard label="فروش عادی" rial={j.sales_rial} unit={`${billions1(j.sales_rial)} میلیارد ریال`} icon={CircleDollarSign} tone="teal" />
+              <AppleKpiCard label="ریال خالص" rial={j.net_rial} unit="خالص از پروموشن و تخفیف" icon={Award} tone="green" />
               <AppleKpiCard label="تعداد کالا" value={fa(Math.round(j.sum_qty || 0))} unit="قلم کالا معادل فروش" icon={Package} tone="violet" />
               <AppleKpiCard label="رتبه بین ویزیتورها" value={j.rank ? fa(j.rank) : '—'} unit={j.rank ? `از ${fa(j.visitor_count)} ویزیتور فعال` : '—'} icon={Award} tone="amber" />
               <AppleKpiCard label="سهم از کل فروش" value={pct(j.share, 2)} unit="سهم از فروش عادی کل" icon={PieIcon} tone="blue" />
@@ -435,7 +435,7 @@ export function VisitorProfile({ p, code, back, openCustomer, openReturns }) {
                         <div className="flex flex-col">
                           <span className={`tabular-nums font-bold ${posText}`}>{rial(x.sales_rial)}</span>
                           <span className="text-[10px] tabular-nums font-normal text-[var(--text-muted)]">
-                            {billions(x.sales_rial).toFixed(1)} م.ر
+                            {billions1(x.sales_rial)} م.ر
                           </span>
                         </div>
                       ),
@@ -477,7 +477,7 @@ export function VisitorProfile({ p, code, back, openCustomer, openReturns }) {
                         <div className="flex flex-col">
                           <span className={`tabular-nums font-bold ${posText}`}>{rial(x.sales_rial)}</span>
                           <span className="text-[10px] tabular-nums font-normal text-[var(--text-muted)]">
-                            {billions(x.sales_rial).toFixed(1)} م.ر
+                            {billions1(x.sales_rial)} م.ر
                           </span>
                         </div>
                       ),

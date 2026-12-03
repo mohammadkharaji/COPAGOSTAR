@@ -3,7 +3,7 @@ import { BarChart, Bar, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 import { Award, Calendar, CircleDollarSign, Download, FileText, Layers, Package, Search, Store, TrendingUp, UserRound, X } from 'lucide-react'
 import { useApi } from './api'
 import { useAppearance } from './AppearanceContext'
-import { fa, monthName } from './format'
+import { billions1, fa, monthName } from './format'
 import { AppleCard, AppleKpiCard, ChartTip, pct, rial, Status } from './ui'
 import { ReturnsProfileCard, returnsArg } from './ReturnsPage'
 
@@ -179,7 +179,7 @@ export function CustomerPage({ core, code, setCode, openReturns }) {
                       <div>
                         <span className="text-[10px] block font-medium text-[var(--text-secondary)]">مجموع خرید دوره</span>
                         <span className={`text-base font-black tabular-nums ${posText}`}>
-                          {billions(total).toFixed(1)} <span className="text-xs font-normal">میلیارد ریال</span>
+                          {billions1(total)} <span className="text-xs font-normal">میلیارد ریال</span>
                         </span>
                       </div>
                     </div>
@@ -253,17 +253,17 @@ export function CustomerPage({ core, code, setCode, openReturns }) {
 
               {/* 5 Symmetrical Apple Bento KPI Cards */}
               <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-2.5 sm:gap-3.5 w-full">
-                <AppleKpiCard label="جمع خرید عادی" value={rial(total)} unit={`${billions(total).toFixed(1)} میلیارد ریال`} icon={CircleDollarSign} tone="teal" />
+                <AppleKpiCard label="جمع خرید عادی" rial={total} unit={`${billions1(total)} میلیارد ریال`} icon={CircleDollarSign} tone="teal" />
                 <AppleKpiCard label="تعداد فاکتور" value={fa(invoices)} unit="فقره فاکتور موفق" icon={FileText} tone="blue" />
-                <AppleKpiCard label="میانگین هر فاکتور" value={avgInvoice > 0 ? rial(avgInvoice) : '—'} unit="ریال به ازای هر خرید" icon={TrendingUp} tone="green" />
-                <AppleKpiCard label="مجموع تخفیف‌ها" value={rial(totalDiscounts)} unit={total > 0 ? `${pct(totalDiscounts / total, 1)} تخفیف موثر` : 'ریال'} icon={Award} tone="amber" />
+                <AppleKpiCard label="میانگین هر فاکتور" rial={avgInvoice > 0 ? avgInvoice : null} unit="ریال به ازای هر خرید" icon={TrendingUp} tone="green" />
+                <AppleKpiCard label="مجموع تخفیف‌ها" rial={totalDiscounts} unit={total > 0 ? `${pct(totalDiscounts / total, 1)} تخفیف موثر` : 'ریال'} icon={Award} tone="amber" />
                 <AppleKpiCard label="تاریخ آخرین خرید" value={j.last_purchase ?? '—'} unit="آخرین ثبت فاکتور" icon={Calendar} tone="violet" />
               </div>
 
               {/* Monthly Pattern Bar Chart Bento */}
               <AppleCard
                 title="الگوی ماهانه خرید مشتری"
-                subtitle={maxMonth && maxMonth.sales_rial > 0 ? `فروش ناخالص به میلیارد ریال • اوج خرید در ${monthName(maxMonth.year_month)} (${billions(maxMonth.sales_rial).toFixed(1)} م.ر)` : 'فروش ناخالص به میلیارد ریال'}
+                subtitle={maxMonth && maxMonth.sales_rial > 0 ? `فروش ناخالص به میلیارد ریال • اوج خرید در ${monthName(maxMonth.year_month)} (${billions1(maxMonth.sales_rial)} م.ر)` : 'فروش ناخالص به میلیارد ریال'}
                 badge="روند ماهانه"
               >
                 <div className="h-72 w-full mt-2" dir="ltr">
@@ -408,7 +408,7 @@ export function CustomerPage({ core, code, setCode, openReturns }) {
 
                                   <div className="text-left shrink-0">
                                     <div className={`text-xs sm:text-sm font-black tabular-nums ${posText}`}>
-                                      {billions(x.sales_rial).toFixed(1)} م.ر
+                                      {billions1(x.sales_rial)} م.ر
                                     </div>
                                     <div className="text-[10px] tabular-nums text-[var(--text-secondary)]">
                                       {rial(x.sales_rial)} ریال
@@ -496,7 +496,7 @@ export function CustomerPage({ core, code, setCode, openReturns }) {
 
                               <div className="text-left shrink-0">
                                 <div className={`text-xs font-black tabular-nums ${posText}`}>
-                                  {billions(x.sales_rial).toFixed(1)} م.ر
+                                  {billions1(x.sales_rial)} م.ر
                                 </div>
                                 <div className="text-[10px] tabular-nums text-[var(--text-secondary)]">
                                   {rial(x.sales_rial)} ریال

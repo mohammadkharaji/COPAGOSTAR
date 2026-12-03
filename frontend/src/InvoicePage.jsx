@@ -3,7 +3,7 @@ import { BarChart, Bar, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 import { BarChart3, CircleDollarSign, FileText, Layers, Package, TrendingUp } from 'lucide-react'
 import { useApi } from './api'
 import { useAppearance } from './AppearanceContext'
-import { fa, fa2, monthName } from './format'
+import { billions1, fa, fa2, monthName } from './format'
 import { AppleCard, AppleKpiCard, ChartTip, pct, rial, Status, Table } from './ui'
 
 const billions = (v) => v / 1e9
@@ -29,9 +29,9 @@ export function InvoiceCompare({ p }) {
     {
       label: 'جمع فروش فاکتورها',
       current: rial(r.data.current.sales_rial),
-      curUnit: `${billions(r.data.current.sales_rial).toFixed(1)} میلیارد ریال`,
+      curUnit: `${billions1(r.data.current.sales_rial)} میلیارد ریال`,
       previous: rial(r.data.previous.sales_rial),
-      prevUnit: `${billions(r.data.previous.sales_rial).toFixed(1)} م.ر`,
+      prevUnit: `${billions1(r.data.previous.sales_rial)} م.ر`,
       change: r.data.change.sales_rial,
       icon: CircleDollarSign,
       curRaw: r.data.current.sales_rial,
@@ -277,7 +277,7 @@ export function InvoiceLinesSection({ p, linesState }) {
                     <div className="flex flex-col">
                       <span className={`tabular-nums font-bold ${posText}`}>{rial(m.sales_rial)}</span>
                       <span className="text-[10px] tabular-nums font-normal text-[var(--text-muted)]">
-                        {billions(m.sales_rial).toFixed(1)} م.ر
+                        {billions1(m.sales_rial)} م.ر
                       </span>
                     </div>
                   ),
@@ -316,10 +316,10 @@ export function InvoicePage({ p }) {
             {/* 8 Unified Symmetrical Apple Bento KPI Cards */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-3.5 w-full">
               <AppleKpiCard label="تعداد فاکتور فروش" value={fa(totalInvoices)} unit="فقره فاکتور صادرشده" icon={FileText} tone="blue" />
-              <AppleKpiCard label="جمع فروش فاکتورها" value={rial(totalRial)} unit={`${billions(totalRial).toFixed(1)} میلیارد ریال`} icon={CircleDollarSign} tone="teal" />
+              <AppleKpiCard label="جمع فروش فاکتورها" rial={totalRial} unit={`${billions1(totalRial)} میلیارد ریال`} icon={CircleDollarSign} tone="teal" />
               <AppleKpiCard label="تعداد کالا فروش" value={fa(Math.round(totalCartons))} unit="قلم کالا معادل فاکتورها" icon={Package} tone="violet" />
               <AppleKpiCard label="میانگین تعداد هر فاکتور" value={fa2(avgCartonsPerInvoice)} unit="قلم کالا در هر سبد" icon={Package} tone="amber" />
-              <AppleKpiCard label="میانگین هر فاکتور" value={avgInvoice ? rial(avgInvoice) : '—'} unit="ریال به ازای هر خرید" icon={TrendingUp} tone="green" />
+              <AppleKpiCard label="میانگین هر فاکتور" rial={avgInvoice ? avgInvoice : null} unit="ریال به ازای هر خرید" icon={TrendingUp} tone="green" />
               <AppleKpiCard label="تعداد سطر فاکتور" value={lines ? fa(lines.total_lines) : '…'} unit="سطر بدون پروموشن و مرجوعی" icon={Layers} tone="amber" />
               <AppleKpiCard label="میانگین سطر هر فاکتور" value={lines ? fa2(lines.avg_lines_per_invoice) : '…'} unit="قلم کالا در هر سبد خرید" icon={Package} tone="teal" />
               <AppleKpiCard label="میانگین ریال هر سطر" value={lines?.avg_rial_per_line != null ? rial(lines.avg_rial_per_line) : '…'} unit="ریال به ازای هر سطر" icon={BarChart3} tone="green" />
@@ -415,7 +415,7 @@ export function InvoicePage({ p }) {
                     <div className="flex flex-col">
                       <span className={`tabular-nums font-bold ${posText}`}>{rial(b.sales_rial)}</span>
                       <span className="text-[10px] tabular-nums font-normal text-[var(--text-muted)]">
-                        {billions(b.sales_rial).toFixed(1)} م.ر
+                        {billions1(b.sales_rial)} م.ر
                       </span>
                     </div>
                   ),

@@ -1,6 +1,8 @@
 import { AlertTriangle, Bell, Building2, Layers, Target, TrendingDown, TrendingUp } from 'lucide-react'
 import { useAppearance } from '../AppearanceContext'
-import { billions1, fa } from '../format'
+import { billions1, fa, faDigits } from '../format'
+
+const faText = (t) => faDigits(t).replace(/(?<=[۰-۹])\.(?=[۰-۹])/g, '٫').replace(/%/g, '٪').replace(/(?<=[۰-۹]),(?=[۰-۹])/g, '٬')
 
 const pct = (v) => (v == null ? '—' : `${new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 1 }).format(v * 100)}٪`)
 
@@ -107,8 +109,8 @@ export default function HoldingAndAlertsSection({ holding, alerts, branchTargets
                   >
                     <AlertTriangle size={15} className="shrink-0 mt-0.5" />
                     <div className="min-w-0 flex-1">
-                      <div className="text-xs font-bold">{a.title}</div>
-                      <div className="text-[11px] opacity-90 mt-0.5">{a.detail}</div>
+                      <div className="text-xs font-bold">{faText(a.title)}</div>
+                      <div className="text-[11px] opacity-90 mt-0.5">{faText(a.detail)}</div>
                     </div>
                   </button>
                 ))}
