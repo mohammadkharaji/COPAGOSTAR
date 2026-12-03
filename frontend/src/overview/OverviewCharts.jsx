@@ -19,7 +19,7 @@ import { useAppearance } from '../AppearanceContext'
 import { fa, monthLabel, monthName, dayLabel } from '../format'
 
 const pct = (v) => (v == null ? '—' : `${new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 1 }).format(v * 100)}٪`)
-const PIE_COLORS = ['#10B981', '#06B6D4', '#3B82F6', '#8B5CF6', '#EC4899', '#F59E0B', '#14B8A6', '#6366F1', '#64748B']
+const PIE_COLORS = ['#0A84FF', '#30D158', '#BF5AF2', '#FF9F0A', '#38BDF8', '#FF453A', '#14B8A6', '#6366F1', '#64748B']
 const PIE_BY = [['branch', 'شعبه'], ['region', 'منطقه'], ['brand', 'برند'], ['main_group', 'گروه کالا'], ['grade', 'گرید مشتری']]
 
 export function MonthlySalesChart({ rows = [] }) {
@@ -31,26 +31,22 @@ export function MonthlySalesChart({ rows = [] }) {
   }))
 
   return (
-    <div className={`rounded-[24px] p-5 sm:p-6 flex flex-col justify-between h-full border transition-colors ${
-      isDark
-        ? 'bg-[#0F1412] border-white/[0.06] shadow-[0_8px_30px_rgba(0,0,0,0.35)] text-slate-100'
-        : 'bg-white border-slate-200/90 shadow-[0_4px_24px_rgba(15,23,42,0.05)] text-slate-900'
-    }`}>
-      <div className={`flex items-center justify-between pb-3 border-b ${isDark ? 'border-white/[0.06]' : 'border-slate-100'}`}>
+    <div className="glass-surface rounded-3xl p-5 sm:p-6 flex flex-col justify-between h-full transition-colors">
+      <div className={`flex items-center justify-between pb-3 border-b ${isDark ? 'border-white/[0.08]' : 'border-slate-200/60'}`}>
         <div>
           <div className="flex items-center gap-2">
-            <BarChart3 size={16} className={isDark ? 'text-emerald-400' : 'text-emerald-600'} />
-            <h2 className={`text-base font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>روند فروش ماهانه</h2>
+            <BarChart3 size={16} className="text-[#0A84FF]" />
+            <h2 className={`text-base font-bold ${isDark ? 'text-[#F8FAFC]' : 'text-[#0F172A]'}`}>روند فروش ماهانه</h2>
           </div>
-          <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>ریال خالص و فروش ناخالص · میلیارد ریال</p>
+          <p className={`text-xs mt-0.5 ${isDark ? 'text-[#94A3B8]' : 'text-[#475569]'}`}>ریال خالص و فروش ناخالص · میلیارد ریال</p>
         </div>
         <div className="flex items-center gap-4 text-xs">
           <div className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#10B981]" />
+            <span className="w-2.5 h-2.5 rounded-full bg-[#0A84FF]" />
             <span className={isDark ? 'text-slate-300' : 'text-slate-700'}>ریال خالص</span>
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#06B6D4]" />
+            <span className="w-2.5 h-2.5 rounded-full bg-[#BF5AF2]" />
             <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>فروش ناخالص</span>
           </div>
         </div>
@@ -61,34 +57,35 @@ export function MonthlySalesChart({ rows = [] }) {
           <BarChart data={data} margin={{ top: 12, right: 10, left: -10, bottom: 0 }} barGap={6}>
             <defs>
               <linearGradient id="barNetGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#10B981" />
-                <stop offset="100%" stopColor="#059669" />
+                <stop offset="0%" stopColor="#0A84FF" stopOpacity="0.95" />
+                <stop offset="100%" stopColor="#0A84FF" stopOpacity="0.45" />
               </linearGradient>
               <linearGradient id="barGrossGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#22D3EE" />
-                <stop offset="100%" stopColor="#0891B2" />
+                <stop offset="0%" stopColor="#BF5AF2" stopOpacity="0.9" />
+                <stop offset="100%" stopColor="#BF5AF2" stopOpacity="0.4" />
               </linearGradient>
             </defs>
-            <CartesianGrid vertical={false} stroke={isDark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.06)'} strokeDasharray="3 3" />
-            <XAxis dataKey="year_month" reversed tickFormatter={monthName} axisLine={false} tickLine={false} tick={{ fill: isDark ? '#64748B' : '#475569', fontSize: 11, fontFamily: 'Vazirmatn' }} />
-            <YAxis orientation="right" axisLine={false} tickLine={false} tickFormatter={(v) => fa(v)} width={50} tick={{ fill: isDark ? '#64748B' : '#475569', fontSize: 11, fontFamily: 'Vazirmatn' }} />
+            <CartesianGrid vertical={false} stroke="rgba(148, 163, 184, 0.12)" strokeDasharray="3 3" />
+            <XAxis dataKey="year_month" reversed tickFormatter={monthName} axisLine={false} tickLine={false} tick={{ fill: isDark ? '#94A3B8' : '#475569', fontSize: 11, fontFamily: 'Vazirmatn' }} />
+            <YAxis orientation="right" axisLine={false} tickLine={false} tickFormatter={(v) => fa(v)} width={50} tick={{ fill: isDark ? '#94A3B8' : '#475569', fontSize: 11, fontFamily: 'Vazirmatn' }} />
             <Tooltip
               formatter={(v, n) => [`${fa(v)} میلیارد ریال`, n]}
               labelFormatter={monthLabel}
-              cursor={{ fill: isDark ? 'rgba(255, 255, 255, 0.04)' : 'rgba(0, 0, 0, 0.03)', radius: 8 }}
+              cursor={{ fill: isDark ? 'rgba(255, 255, 255, 0.04)' : 'rgba(10, 132, 255, 0.05)', radius: 8 }}
               contentStyle={{
-                backgroundColor: isDark ? 'rgba(15, 20, 18, 0.95)' : '#FFFFFF',
-                border: isDark ? '1px solid rgba(255, 255, 255, 0.1)' : '1px solid #E2E8F0',
-                borderRadius: '12px',
-                color: isDark ? '#F1F5F9' : '#0F172A',
+                backgroundColor: isDark ? 'rgba(22, 27, 38, 0.88)' : 'rgba(255, 255, 255, 0.88)',
+                backdropFilter: 'blur(20px)',
+                border: isDark ? '1px solid rgba(255, 255, 255, 0.12)' : '1px solid rgba(15, 23, 42, 0.08)',
+                borderRadius: '16px',
+                color: isDark ? '#F8FAFC' : '#0F172A',
                 fontSize: '12px',
                 direction: 'rtl',
                 fontFamily: 'Vazirmatn',
-                boxShadow: isDark ? 'none' : '0 10px 25px -5px rgba(0,0,0,0.1)',
+                boxShadow: '0 12px 32px rgba(0,0,0,0.18)',
               }}
             />
-            <Bar dataKey="net" name="ریال خالص" fill="url(#barNetGrad)" radius={[6, 6, 2, 2]} maxBarSize={26} />
-            <Bar dataKey="value" name="فروش ناخالص" fill="url(#barGrossGrad)" radius={[6, 6, 2, 2]} maxBarSize={26} />
+            <Bar dataKey="net" name="ریال خالص" fill="url(#barNetGrad)" radius={[8, 8, 2, 2]} maxBarSize={26} />
+            <Bar dataKey="value" name="فروش ناخالص" fill="url(#barGrossGrad)" radius={[8, 8, 2, 2]} maxBarSize={26} />
           </BarChart>
         </ResponsiveContainer>
       </div>
@@ -112,19 +109,15 @@ export function SalesShareCard({ p }) {
   const total = slices.reduce((s, x) => s + x.value, 0)
 
   return (
-    <div className={`rounded-[24px] p-5 sm:p-6 flex flex-col justify-between h-full border transition-colors ${
-      isDark
-        ? 'bg-[#0F1412] border-white/[0.06] shadow-[0_8px_30px_rgba(0,0,0,0.35)] text-slate-100'
-        : 'bg-white border-slate-200/90 shadow-[0_4px_24px_rgba(15,23,42,0.05)] text-slate-900'
-    }`}>
+    <div className="glass-surface rounded-3xl p-5 sm:p-6 flex flex-col justify-between h-full transition-colors">
       <div>
         <div className="flex items-center justify-between mb-3 gap-2">
-          <h2 className={`text-base font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>سهم از فروش</h2>
-          <span className={`text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>۸ مورد برتر و بقیه در «سایر»</span>
+          <h2 className={`text-base font-bold ${isDark ? 'text-[#F8FAFC]' : 'text-[#0F172A]'}`}>سهم از فروش</h2>
+          <span className={`text-[11px] ${isDark ? 'text-[#94A3B8]' : 'text-[#475569]'}`}>۸ مورد برتر و بقیه در «سایر»</span>
         </div>
 
-        <div className={`flex items-center gap-1 p-1 rounded-xl overflow-x-auto no-scrollbar mb-3 border ${
-          isDark ? 'bg-white/[0.04] border-white/[0.06]' : 'bg-slate-100 border-slate-200/80'
+        <div className={`flex items-center gap-1 p-1 rounded-full overflow-x-auto no-scrollbar mb-3 border ${
+          isDark ? 'bg-white/[0.05] border-white/[0.08]' : 'bg-slate-900/[0.04] border-slate-900/[0.06]'
         }`} role="tablist">
           {PIE_BY.map(([k, label]) => {
             const active = by === k
@@ -135,9 +128,9 @@ export function SalesShareCard({ p }) {
                 role="tab"
                 aria-selected={active}
                 onClick={() => setBy(k)}
-                className={`relative min-h-[44px] sm:min-h-0 px-3 sm:px-2.5 py-2 sm:py-1 rounded-lg text-xs font-semibold transition-all shrink-0 cursor-pointer flex items-center ${
+                className={`relative min-h-[38px] sm:min-h-0 px-3 sm:px-2.5 py-1.5 rounded-full text-xs font-semibold transition-all shrink-0 cursor-pointer flex items-center ${
                   active
-                    ? 'bg-emerald-600 text-white shadow-xs'
+                    ? 'bg-[#0A84FF] text-white shadow-[0_2px_10px_rgba(10,132,255,0.35)]'
                     : (isDark ? 'text-slate-400 hover:text-slate-200' : 'text-slate-600 hover:text-slate-900')
                 }`}
               >
@@ -168,21 +161,22 @@ export function SalesShareCard({ p }) {
               <Tooltip
                 formatter={(v, n) => [`${fa(v)} ریال (${pct(v / total)})`, n]}
                 contentStyle={{
-                  background: isDark ? 'rgba(15, 20, 18, 0.95)' : '#FFFFFF',
-                  borderRadius: '12px',
-                  border: isDark ? '1px solid rgba(255, 255, 255, 0.1)' : '1px solid #E2E8F0',
-                  color: isDark ? '#FFFFFF' : '#0F172A',
+                  backgroundColor: isDark ? 'rgba(22, 27, 38, 0.88)' : 'rgba(255, 255, 255, 0.88)',
+                  backdropFilter: 'blur(20px)',
+                  borderRadius: '16px',
+                  border: isDark ? '1px solid rgba(255, 255, 255, 0.12)' : '1px solid rgba(15, 23, 42, 0.08)',
+                  color: isDark ? '#F8FAFC' : '#0F172A',
                   fontSize: '12px',
                   direction: 'rtl',
                   fontFamily: 'Vazirmatn',
-                  boxShadow: isDark ? 'none' : '0 10px 25px -5px rgba(0,0,0,0.1)',
+                  boxShadow: '0 12px 32px rgba(0,0,0,0.18)',
                 }}
               />
             </PieChart>
           </ResponsiveContainer>
           <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
             <span className={`text-[10px] font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>مجموع سهم</span>
-            <span className={`text-base font-extrabold tabular-nums font-sans mt-0.5 ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
+            <span className={`text-base font-extrabold tabular-nums mt-0.5 ${isDark ? 'text-[#F8FAFC]' : 'text-[#0F172A]'}`}>
               {fa(Math.round(total / 1e9))}
             </span>
             <span className={`text-[10px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>میلیارد ریال</span>
@@ -191,7 +185,7 @@ export function SalesShareCard({ p }) {
       </div>
 
       <ul className={`space-y-2 mt-3 pt-3 border-t max-h-44 overflow-y-auto exec-hover-scrollbar w-full px-1 pl-2 ${
-        isDark ? 'border-white/[0.06]' : 'border-slate-100'
+        isDark ? 'border-white/[0.08]' : 'border-slate-200/60'
       }`}>
         {slices.map((s, i) => (
           <li key={s.name} className="flex items-center justify-between gap-2 text-xs w-full px-1">
@@ -200,8 +194,8 @@ export function SalesShareCard({ p }) {
               <span className={`text-xs font-medium truncate ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>{s.name}</span>
             </div>
             <div className="flex items-center gap-2 shrink-0">
-              <span className={`text-xs font-semibold tabular-nums font-sans ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>{pct(s.value / total)}</span>
-              <span aria-hidden="true" className={`w-12 h-1.5 rounded-full overflow-hidden shrink-0 ${isDark ? 'bg-white/[0.06]' : 'bg-slate-200'}`}>
+              <span className={`text-xs font-semibold tabular-nums ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>{pct(s.value / total)}</span>
+              <span aria-hidden="true" className={`w-12 h-1.5 rounded-full overflow-hidden shrink-0 ${isDark ? 'bg-white/[0.08]' : 'bg-slate-200/80'}`}>
                 <span
                   className="block h-full rounded-full"
                   style={{
@@ -222,12 +216,15 @@ const prevMonthKey = (ym) => (Number(ym.slice(4)) > 1 ? `${ym.slice(0, 4)}${Stri
 const spanOf = (ym, lastDay) => ({ start: `${ym.slice(0, 4)}/${ym.slice(4)}/01`, end: `${ym.slice(0, 4)}/${ym.slice(4)}/${String(lastDay).padStart(2, '0')}` })
 
 export function DeltaBadge({ cur, prev }) {
+  const { isDark } = useAppearance()
   if (!(prev > 0)) return <span className="text-slate-400">—</span>
   const d = cur / prev - 1
   const up = d >= 0
   return (
-    <span className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-md border tabular-nums font-sans ${
-      up ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' : 'bg-red-500/10 text-red-400 border-red-500/20'
+    <span className={`inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full border tabular-nums ${
+      up
+        ? (isDark ? 'bg-[#30D158]/16 text-[#30D158] border-[#30D158]/30' : 'bg-[#16A34A]/10 text-[#16A34A] border-[#16A34A]/25')
+        : (isDark ? 'bg-[#FF453A]/16 text-[#FF6961] border-[#FF453A]/30' : 'bg-[#FF453A]/10 text-[#DC2626] border-[#FF453A]/25')
     }`}>
       {up ? <TrendingUp size={12} /> : <TrendingDown size={12} />}
       {pct(Math.abs(d))}
@@ -248,6 +245,7 @@ export function MonthCompareCard({ dims, month, pace, months = [] }) {
   const c = ready ? cur.data : null
   const b = ready ? prev.data : null
   const span = partial ? ` (۱ تا ${fa(lastDay)})` : ''
+
   const items = [
     ['ریال خالص', 'net_rial', false],
     ['فروش ناخالص', 'sum_rial_vat', false],
@@ -257,20 +255,16 @@ export function MonthCompareCard({ dims, month, pace, months = [] }) {
   ]
 
   return (
-    <div className={`rounded-[24px] p-5 sm:p-6 flex flex-col justify-between h-full border transition-colors ${
-      isDark
-        ? 'bg-[#0F1412] border-white/[0.06] shadow-[0_8px_30px_rgba(0,0,0,0.35)] text-slate-100'
-        : 'bg-white border-slate-200/90 shadow-[0_4px_24px_rgba(15,23,42,0.05)] text-slate-900'
-    }`}>
-      <div className={`flex items-center justify-between pb-3 border-b ${isDark ? 'border-white/[0.06]' : 'border-slate-100'}`}>
+    <div className="glass-surface rounded-3xl p-5 sm:p-6 flex flex-col justify-between h-full transition-colors">
+      <div className={`flex items-center justify-between pb-3 border-b ${isDark ? 'border-white/[0.08]' : 'border-slate-200/60'}`}>
         <div>
-          <h2 className={`text-base font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>مقایسه با ماه قبل</h2>
-          <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+          <h2 className={`text-base font-bold ${isDark ? 'text-[#F8FAFC]' : 'text-[#0F172A]'}`}>مقایسه با ماه قبل</h2>
+          <p className={`text-xs mt-0.5 ${isDark ? 'text-[#94A3B8]' : 'text-[#475569]'}`}>
             {ready ? `${monthLabel(ym)}${span} در برابر ${monthLabel(pym)}${span}` : 'برای مقایسه به دو ماه متوالی داده نیاز است'}
           </p>
         </div>
         <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
-          isDark ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20' : 'text-emerald-800 bg-emerald-50 border-emerald-200'
+          isDark ? 'text-[#60A5FA] bg-[#0A84FF]/15 border-[#0A84FF]/30' : 'text-[#0A84FF] bg-[#0A84FF]/10 border-[#0A84FF]/20'
         }`}>
           {partial ? 'هم‌بازه' : 'ماه کامل'}
         </span>
@@ -282,16 +276,16 @@ export function MonthCompareCard({ dims, month, pace, months = [] }) {
             {ready ? 'در حال بارگذاری…' : 'ماه قبلِ این دوره در داده موجود نیست.'}
           </div>
         ) : (
-          <div className={`divide-y ${isDark ? 'divide-white/[0.05]' : 'divide-slate-100'}`}>
+          <div className={`divide-y ${isDark ? 'divide-white/[0.06]' : 'divide-slate-200/50'}`}>
             {items.map(([label, key, roundInt]) => {
               const curVal = roundInt && c[key] != null ? Math.round(c[key]) : c[key]
               const prevVal = roundInt && b[key] != null ? Math.round(b[key]) : b[key]
               return (
-                <div key={key} className="py-2.5 flex items-center justify-between text-xs">
+                <div key={key} className="py-3 flex items-center justify-between text-xs">
                   <span className={`font-medium ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>{label}</span>
                   <div className="flex items-center gap-4">
-                    <span className={`font-bold tabular-nums font-sans ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>{fa(curVal)}</span>
-                    <span className={`tabular-nums font-sans text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{fa(prevVal)}</span>
+                    <span className={`font-bold tabular-nums ${isDark ? 'text-[#F8FAFC]' : 'text-[#0F172A]'}`}>{fa(curVal)}</span>
+                    <span className={`tabular-nums text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{fa(prevVal)}</span>
                     <DeltaBadge cur={c[key]} prev={b[key]} />
                   </div>
                 </div>
@@ -302,7 +296,7 @@ export function MonthCompareCard({ dims, month, pace, months = [] }) {
       </div>
 
       {partial && (
-        <p className={`text-[10px] pt-2 border-t ${isDark ? 'text-slate-400 border-white/[0.06]' : 'text-slate-500 border-slate-100'}`}>
+        <p className={`text-[10.5px] pt-2 border-t ${isDark ? 'text-slate-400 border-white/[0.06]' : 'text-slate-500 border-slate-200/60'}`}>
           ماه جاری کامل نیست؛ برای انصاف، همان روزهای ابتدای ماه قبل مقایسه می‌شود.
         </p>
       )}
@@ -315,23 +309,19 @@ export function DailyTrendCard({ days = [], month }) {
   const data = days.map((r) => ({ ...r, value: (r.sum_rial_vat || 0) / 1e9 }))
 
   return (
-    <div className={`rounded-[24px] p-5 sm:p-6 flex flex-col justify-between h-full border transition-colors ${
-      isDark
-        ? 'bg-[#0F1412] border-white/[0.06] shadow-[0_8px_30px_rgba(0,0,0,0.35)] text-slate-100'
-        : 'bg-white border-slate-200/90 shadow-[0_4px_24px_rgba(15,23,42,0.05)] text-slate-900'
-    }`}>
-      <div className={`flex items-center justify-between pb-3 border-b ${isDark ? 'border-white/[0.06]' : 'border-slate-100'}`}>
+    <div className="glass-surface rounded-3xl p-5 sm:p-6 flex flex-col justify-between h-full transition-colors">
+      <div className={`flex items-center justify-between pb-3 border-b ${isDark ? 'border-white/[0.08]' : 'border-slate-200/60'}`}>
         <div>
           <div className="flex items-center gap-2">
-            <Activity size={16} className={isDark ? 'text-emerald-400' : 'text-emerald-600'} />
-            <h2 className={`text-base font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>روند فروش روزانه</h2>
+            <Activity size={16} className="text-[#0A84FF]" />
+            <h2 className={`text-base font-bold ${isDark ? 'text-[#F8FAFC]' : 'text-[#0F172A]'}`}>روند فروش روزانه</h2>
           </div>
-          <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+          <p className={`text-xs mt-0.5 ${isDark ? 'text-[#94A3B8]' : 'text-[#475569]'}`}>
             {month ? `روزهای ${monthLabel(month)} · میلیارد ریال` : 'روزهای دورهٔ انتخاب‌شده · میلیارد ریال'}
           </p>
         </div>
         <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
-          isDark ? 'text-slate-400 bg-white/[0.04] border-white/[0.06]' : 'text-slate-600 bg-slate-100 border-slate-200'
+          isDark ? 'text-slate-300 bg-white/[0.06] border-white/[0.09]' : 'text-slate-600 bg-slate-900/[0.04] border-slate-200/70'
         }`}>
           Rial+Vat
         </span>
@@ -342,35 +332,36 @@ export function DailyTrendCard({ days = [], month }) {
           <AreaChart data={data} margin={{ top: 12, right: 10, left: -10, bottom: 0 }}>
             <defs>
               <linearGradient id="dailyAreaGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#10B981" stopOpacity="0.35" />
-                <stop offset="100%" stopColor="#10B981" stopOpacity="0.01" />
+                <stop offset="0%" stopColor="#0A84FF" stopOpacity="0.35" />
+                <stop offset="100%" stopColor="#0A84FF" stopOpacity="0.0" />
               </linearGradient>
             </defs>
-            <CartesianGrid vertical={false} stroke={isDark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.06)'} strokeDasharray="3 3" />
-            <XAxis dataKey="date" reversed tickFormatter={dayLabel} axisLine={false} tickLine={false} minTickGap={30} tick={{ fill: isDark ? '#64748B' : '#475569', fontSize: 11, fontFamily: 'Vazirmatn' }} />
-            <YAxis orientation="right" axisLine={false} tickLine={false} tickFormatter={(v) => fa(v)} width={50} tick={{ fill: isDark ? '#64748B' : '#475569', fontSize: 11, fontFamily: 'Vazirmatn' }} />
+            <CartesianGrid vertical={false} stroke="rgba(148, 163, 184, 0.12)" strokeDasharray="3 3" />
+            <XAxis dataKey="date" reversed tickFormatter={dayLabel} axisLine={false} tickLine={false} minTickGap={30} tick={{ fill: isDark ? '#94A3B8' : '#475569', fontSize: 11, fontFamily: 'Vazirmatn' }} />
+            <YAxis orientation="right" axisLine={false} tickLine={false} tickFormatter={(v) => fa(v)} width={50} tick={{ fill: isDark ? '#94A3B8' : '#475569', fontSize: 11, fontFamily: 'Vazirmatn' }} />
             <Tooltip
               formatter={(v) => [`${fa(v)} میلیارد ریال`, 'فروش']}
               labelFormatter={dayLabel}
               contentStyle={{
-                backgroundColor: isDark ? 'rgba(15, 20, 18, 0.95)' : '#FFFFFF',
-                border: isDark ? '1px solid rgba(255, 255, 255, 0.1)' : '1px solid #E2E8F0',
-                borderRadius: '12px',
-                color: isDark ? '#F1F5F9' : '#0F172A',
+                backgroundColor: isDark ? 'rgba(22, 27, 38, 0.88)' : 'rgba(255, 255, 255, 0.88)',
+                backdropFilter: 'blur(20px)',
+                border: isDark ? '1px solid rgba(255, 255, 255, 0.12)' : '1px solid rgba(15, 23, 42, 0.08)',
+                borderRadius: '16px',
+                color: isDark ? '#F8FAFC' : '#0F172A',
                 fontSize: '12px',
                 direction: 'rtl',
                 fontFamily: 'Vazirmatn',
-                boxShadow: isDark ? 'none' : '0 10px 25px -5px rgba(0,0,0,0.1)',
+                boxShadow: '0 12px 32px rgba(0,0,0,0.18)',
               }}
             />
             <Area
               type="monotone"
               dataKey="value"
-              stroke="#10B981"
+              stroke="#0A84FF"
               fill="url(#dailyAreaGrad)"
               strokeWidth={2.5}
               strokeLinejoin="round"
-              activeDot={{ r: 5, fill: '#10B981', stroke: isDark ? '#090C0B' : '#FFFFFF', strokeWidth: 2 }}
+              activeDot={{ r: 5, fill: '#0A84FF', stroke: isDark ? '#07090E' : '#FFFFFF', strokeWidth: 2 }}
             />
           </AreaChart>
         </ResponsiveContainer>

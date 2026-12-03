@@ -1,77 +1,162 @@
 import { useEffect, useMemo, useState } from 'react'
 import { motion } from 'motion/react'
+import { Search, Download, ChevronLeft, ChevronRight } from 'lucide-react'
 import { fa } from './format'
 import { useAppearance } from './AppearanceContext'
 
 export const pct = (v, d = 1) => (v == null ? '—' : `${new Intl.NumberFormat('fa-IR', { maximumFractionDigits: d }).format(v * 100)}٪`)
 export const rial = (v) => fa(v)
 
-export function AppleKpiCard({ label, value, unit, icon: Icon, tone = 'teal' }) {
-  const { isDark, isSolid } = useAppearance()
-  const tones = {
-    blue: isDark ? 'bg-sky-500/15 text-sky-400 border border-sky-500/25' : 'bg-sky-50 text-sky-700',
-    teal: isDark ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/25' : 'bg-emerald-50 text-emerald-700',
-    amber: isDark ? 'bg-amber-500/15 text-amber-400 border border-amber-500/25' : 'bg-amber-50 text-amber-700',
-    violet: isDark ? 'bg-purple-500/15 text-purple-400 border border-purple-500/25' : 'bg-purple-50 text-purple-700',
-    pink: isDark ? 'bg-pink-500/15 text-pink-400 border border-pink-500/25' : 'bg-pink-50 text-pink-700',
-    green: isDark ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/25' : 'bg-emerald-50 text-emerald-700',
-    red: isDark ? 'bg-rose-500/15 text-rose-400 border border-rose-500/25' : 'bg-rose-50 text-rose-700',
-  }
+const TONE_MAP = {
+  blue: {
+    light: 'bg-[#0A84FF]/10 text-[#0A84FF] border border-[#0A84FF]/20',
+    dark: 'bg-[#0A84FF]/18 text-[#60A5FA] border border-[#0A84FF]/30',
+  },
+  teal: {
+    light: 'bg-[#16A34A]/10 text-[#16A34A] border border-[#16A34A]/20',
+    dark: 'bg-[#30D158]/16 text-[#30D158] border border-[#30D158]/28',
+  },
+  green: {
+    light: 'bg-[#16A34A]/10 text-[#16A34A] border border-[#16A34A]/20',
+    dark: 'bg-[#30D158]/16 text-[#30D158] border border-[#30D158]/28',
+  },
+  emerald: {
+    light: 'bg-[#16A34A]/10 text-[#16A34A] border border-[#16A34A]/20',
+    dark: 'bg-[#30D158]/16 text-[#30D158] border border-[#30D158]/28',
+  },
+  amber: {
+    light: 'bg-[#FF9F0A]/12 text-[#D97706] border border-[#FF9F0A]/25',
+    dark: 'bg-[#FF9F0A]/16 text-[#FF9F0A] border border-[#FF9F0A]/30',
+  },
+  gold: {
+    light: 'bg-[#FF9F0A]/12 text-[#D97706] border border-[#FF9F0A]/25',
+    dark: 'bg-[#FF9F0A]/16 text-[#FF9F0A] border border-[#FF9F0A]/30',
+  },
+  violet: {
+    light: 'bg-[#BF5AF2]/10 text-[#9333EA] border border-[#BF5AF2]/20',
+    dark: 'bg-[#BF5AF2]/16 text-[#D8B4FE] border border-[#BF5AF2]/30',
+  },
+  purple: {
+    light: 'bg-[#BF5AF2]/10 text-[#9333EA] border border-[#BF5AF2]/20',
+    dark: 'bg-[#BF5AF2]/16 text-[#D8B4FE] border border-[#BF5AF2]/30',
+  },
+  pink: {
+    light: 'bg-pink-500/10 text-pink-600 border border-pink-500/20',
+    dark: 'bg-pink-500/16 text-pink-400 border border-pink-500/30',
+  },
+  red: {
+    light: 'bg-[#FF453A]/10 text-[#DC2626] border border-[#FF453A]/20',
+    dark: 'bg-[#FF453A]/16 text-[#FF6961] border border-[#FF453A]/30',
+  },
+  neutral: {
+    light: 'bg-slate-500/10 text-slate-600 border border-slate-500/15',
+    dark: 'bg-white/10 text-slate-300 border border-white/15',
+  },
+}
+
+export function GlassBadge({ children, tone = 'blue', className = '' }) {
+  const { isDark } = useAppearance()
+  const style = TONE_MAP[tone] || TONE_MAP.blue
   return (
-    <motion.div
-      whileHover={{ y: -2 }}
-      className={`apple-kpi-card rounded-2xl border transition-all p-3 sm:p-4 flex flex-col justify-between text-right ${
-        isDark
-          ? 'bg-[#0B100E]/80 backdrop-blur-xl border-emerald-500/15 text-[#F5F5F7] shadow-[0_4px_20px_rgba(0,0,0,0.35)] hover:border-emerald-500/30'
-          : isSolid
-          ? 'bg-white border-slate-200 text-[#1D1D1F] shadow-xs hover:shadow-md'
-          : 'bg-white/90 backdrop-blur-xl border-slate-200/80 text-[#1D1D1F] shadow-[0_4px_20px_rgb(0,0,0,0.03)] hover:shadow-[0_8px_25px_rgb(0,0,0,0.06)]'
-      }`}
+    <span
+      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold backdrop-blur-md tabular-nums ${
+        isDark ? style.dark : style.light
+      } ${className}`}
     >
-      <div className="flex items-center justify-between mb-2">
-        <span className={`text-[11px] sm:text-xs font-medium truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{label}</span>
-        <div className={`w-7 h-7 sm:w-8 sm:h-8 rounded-xl flex items-center justify-center shrink-0 ${tones[tone] || tones.teal}`}>
-          {Icon ? <Icon size={14} className="sm:w-4 sm:h-4" /> : null}
+      {children}
+    </span>
+  )
+}
+
+export function GlassKpiCard({
+  label,
+  value,
+  unit,
+  icon: Icon,
+  tone = 'blue',
+  delta,
+  deltaLabel,
+  onClick,
+}) {
+  const { isDark } = useAppearance()
+  const iconTone = (TONE_MAP[tone] || TONE_MAP.blue)[isDark ? 'dark' : 'light']
+  const Tag = onClick ? 'button' : 'div'
+
+  return (
+    <motion.div whileHover={{ y: -2 }} transition={{ duration: 0.2 }} className="h-full">
+      <Tag
+        type={onClick ? 'button' : undefined}
+        onClick={onClick}
+        className={`glass-surface apple-kpi-card w-full h-full rounded-3xl p-5 sm:p-6 flex flex-col justify-between text-right transition-all duration-200 ${
+          onClick ? 'cursor-pointer hover:scale-[1.005]' : ''
+        } ${
+          isDark
+            ? 'hover:border-white/20 hover:bg-[#202737]/75'
+            : 'hover:bg-white/85'
+        }`}
+      >
+        <div className="flex items-start justify-between gap-3 mb-3">
+          <span className={`text-xs font-semibold leading-snug ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+            {label}
+          </span>
+          {Icon && (
+            <div className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 backdrop-blur-md ${iconTone}`}>
+              <Icon size={18} />
+            </div>
+          )}
         </div>
-      </div>
-      <div>
-        <div className={`text-base sm:text-xl font-sans font-bold tracking-tight tabular-nums break-words leading-snug ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>{value}</div>
-        <div className={`text-[10px] sm:text-[11px] mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>{unit}</div>
-      </div>
+
+        <div className="my-1 min-w-0">
+          <div className={`text-2xl sm:text-3xl font-bold tracking-tight tabular-nums break-words leading-snug ${isDark ? 'text-[#F8FAFC]' : 'text-[#0F172A]'}`}>
+            {value}
+          </div>
+        </div>
+
+        <div className="mt-2 flex items-center justify-between gap-2 flex-wrap">
+          {delta != null && (
+            <GlassBadge tone={delta >= 0 ? 'green' : 'red'}>
+              {delta >= 0 ? '+' : ''}{typeof delta === 'number' ? pct(delta) : delta}
+            </GlassBadge>
+          )}
+          <span className={`text-[11px] font-medium truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+            {deltaLabel || unit}
+          </span>
+        </div>
+      </Tag>
     </motion.div>
   )
 }
 
-export function AppleCard({ title, subtitle, badge, action, children, className = '', goldAccent = false }) {
-  const { isDark, isSolid } = useAppearance()
+export const AppleKpiCard = GlassKpiCard
+
+export function GlassCard({ title, subtitle, badge, action, children, className = '', goldAccent = false, elevated = false }) {
+  const { isDark } = useAppearance()
   return (
     <div
-      className={`apple-card relative rounded-2xl sm:rounded-3xl border transition-all p-4 sm:p-6 overflow-hidden w-full max-w-full ${
-        isDark
-          ? 'bg-[#0B100E]/75 backdrop-blur-2xl border-emerald-500/15 text-[#F5F5F7] shadow-[0_8px_30px_rgba(0,0,0,0.45)]'
-          : isSolid
-          ? 'bg-white border-slate-200 text-[#1D1D1F] shadow-xs'
-          : 'bg-white/90 backdrop-blur-xl border-slate-200/80 text-[#1D1D1F] shadow-[0_8px_30px_rgb(0,0,0,0.04)]'
-      } ${className}`}
+      className={`${elevated ? 'glass-elevated' : 'glass-surface'} apple-card relative rounded-3xl transition-all p-5 sm:p-6 overflow-hidden w-full max-w-full ${className}`}
     >
       {goldAccent && (
-        <div className="absolute top-0 inset-x-6 h-[1.5px] pointer-events-none bg-gradient-to-l from-amber-500/0 via-amber-400/75 to-emerald-400/60" />
+        <div className="absolute top-0 inset-x-8 h-[2px] pointer-events-none bg-gradient-to-l from-[#FF9F0A]/0 via-[#FF9F0A]/80 to-[#0A84FF]/60" />
       )}
       {(title || subtitle || badge || action) && (
-        <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
+        <div className="flex items-center justify-between mb-4 flex-wrap gap-2.5">
           <div>
-            {title && <h2 className={`text-sm sm:text-base font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>{title}</h2>}
-            {subtitle && <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{subtitle}</p>}
+            {title && (
+              <h2 className={`text-sm sm:text-base font-bold tracking-tight ${isDark ? 'text-[#F8FAFC]' : 'text-[#0F172A]'}`}>
+                {title}
+              </h2>
+            )}
+            {subtitle && (
+              <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+                {subtitle}
+              </p>
+            )}
           </div>
           <div className="flex items-center gap-2">
             {badge && (
-              <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${
-                goldAccent
-                  ? isDark ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30' : 'bg-amber-50 text-amber-700 border border-amber-200'
-                  : isDark ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/25' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-              }`}>
+              <GlassBadge tone={goldAccent ? 'gold' : 'blue'}>
                 {badge}
-              </span>
+              </GlassBadge>
             )}
             {action}
           </div>
@@ -82,70 +167,137 @@ export function AppleCard({ title, subtitle, badge, action, children, className 
   )
 }
 
+export const AppleCard = GlassCard
+
 export function Kpi({ label, value, unit, tone, hint }) {
   return (
-    <div className={`kpi ${tone ?? ''}`}>
+    <div className={`kpi glass-surface rounded-3xl p-5 ${tone ?? ''}`}>
       <span className="kpi-label">{label}</span>
-      <strong className="kpi-value">{value}</strong>
+      <strong className="kpi-value tabular-nums">{value}</strong>
       <span className="kpi-unit">{unit}</span>
       {hint && <span className="kpi-hint">{hint}</span>}
     </div>
   )
 }
 
-export function ChartTip({ active, payload, label, labelFn, unit, valueFn }) {
+export function GlassTooltip({ active, payload, label, labelFn, unit, valueFn }) {
+  const { isDark } = useAppearance()
   if (!active || !payload?.length) return null
   return (
-    <div className="tip backdrop-blur-xl border border-white/10 dark:bg-[#1C1C1E]/95 dark:text-white bg-slate-900/95 text-white">
-      <b className="block mb-1 font-bold">{labelFn ? labelFn(label) : label}</b>
-      {payload.map((p) => {
-        let displayVal
-        if (valueFn) {
-          displayVal = valueFn(p.value, p)
-        } else if (typeof p.value === 'number') {
-          if (p.value !== 0 && (Math.abs(p.value) < 10 || p.value % 1 !== 0)) {
-            displayVal = Number(p.value).toLocaleString('fa-IR', { maximumFractionDigits: 2 })
+    <div className="glass-tooltip px-3.5 py-2.5 text-right min-w-[170px] z-50" dir="rtl">
+      <b className={`block mb-1.5 text-xs font-bold pb-1 border-b ${
+        isDark ? 'border-white/10 text-slate-100' : 'border-slate-200/70 text-slate-900'
+      }`}>
+        {labelFn ? labelFn(label) : label}
+      </b>
+      <div className="space-y-1">
+        {payload.map((p) => {
+          let displayVal
+          if (valueFn) {
+            displayVal = valueFn(p.value, p)
+          } else if (typeof p.value === 'number') {
+            if (p.value !== 0 && (Math.abs(p.value) < 10 || p.value % 1 !== 0)) {
+              displayVal = Number(p.value).toLocaleString('fa-IR', { maximumFractionDigits: 2 })
+            } else {
+              displayVal = fa(p.value)
+            }
           } else {
             displayVal = fa(p.value)
           }
-        } else {
-          displayVal = fa(p.value)
-        }
-        return (
-          <div key={p.dataKey} className="flex items-center gap-1.5 py-0.5 text-xs">
-            <i style={{ background: p.color || p.fill }} className="w-2 h-2 rounded-xs inline-block ml-1.5 shrink-0" />
-            <span className="font-medium text-slate-200">{p.name}:</span>
-            <span className="font-bold tabular-nums text-white">{displayVal}</span>
-            {unit && <span className="text-[11px] text-slate-300 font-normal">{unit}</span>}
-          </div>
-        )
-      })}
+          return (
+            <div key={p.dataKey || p.name} className="flex items-center justify-between gap-3 text-xs">
+              <div className="flex items-center gap-1.5">
+                <i style={{ background: p.color || p.fill }} className="w-2 h-2 rounded-full inline-block shrink-0" />
+                <span className={isDark ? 'text-slate-300' : 'text-slate-600'}>{p.name}:</span>
+              </div>
+              <span className={`font-bold tabular-nums ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                {displayVal}
+                {unit && <span className={`text-[10.5px] font-normal mr-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{unit}</span>}
+              </span>
+            </div>
+          )
+        })}
+      </div>
     </div>
   )
 }
 
+export const ChartTip = GlassTooltip
+
 export function Panel({ title, note, full, children }) {
+  const { isDark } = useAppearance()
   return (
-    <div className={`panel ${full ? 'full' : ''}`}>
-      <div className="panel-head"><h2>{title}</h2>{note && <span>{note}</span>}</div>
+    <div className={`panel glass-surface rounded-3xl p-5 sm:p-6 ${full ? 'full' : ''}`}>
+      <div className="panel-head flex items-baseline justify-between gap-2 mb-3">
+        <h2 className={`text-base font-bold ${isDark ? 'text-[#F8FAFC]' : 'text-[#0F172A]'}`}>{title}</h2>
+        {note && <span className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{note}</span>}
+      </div>
       {children}
     </div>
   )
 }
 
 export function Status({ state, children }) {
-  if (state.error) return <div className="banner err" role="alert">دریافت داده ناموفق بود.</div>
-  if (state.loading && !state.data) return <div className="banner">در حال بارگذاری…</div>
+  const { isDark } = useAppearance()
+  if (state.error) {
+    return (
+      <div
+        role="alert"
+        className={`rounded-2xl p-4 text-xs font-semibold border backdrop-blur-xl ${
+          isDark
+            ? 'bg-[#FF453A]/15 border-[#FF453A]/30 text-[#FF6961]'
+            : 'bg-[#FF453A]/10 border-[#FF453A]/25 text-[#DC2626]'
+        }`}
+      >
+        دریافت داده ناموفق بود.
+      </div>
+    )
+  }
+  if (state.loading && !state.data) {
+    return (
+      <div className="glass-surface rounded-2xl p-5 flex items-center gap-3 text-xs font-medium" role="status">
+        <div className="w-4 h-4 rounded-full border-2 border-[#0A84FF]/30 border-t-[#0A84FF] animate-spin" />
+        <span className={isDark ? 'text-slate-300' : 'text-slate-600'}>در حال بارگذاری…</span>
+      </div>
+    )
+  }
   if (!state.data) return null
   return children(state.data)
 }
 
 export function Toggle({ value, options, onChange, label }) {
+  const { isDark } = useAppearance()
   return (
-    <div className="seg" role="tablist" aria-label={label}>
-      {options.map(([k, v]) => (
-        <button key={k} role="tab" aria-selected={value === k} className={value === k ? 'on' : ''} onClick={() => onChange(k)} type="button">{v}</button>
-      ))}
+    <div
+      className={`seg inline-flex items-center p-1 rounded-full border backdrop-blur-xl ${
+        isDark
+          ? 'bg-white/[0.05] border-white/[0.09]'
+          : 'bg-slate-900/[0.04] border-slate-900/[0.06]'
+      }`}
+      role="tablist"
+      aria-label={label}
+    >
+      {options.map(([k, v]) => {
+        const active = value === k
+        return (
+          <button
+            key={k}
+            role="tab"
+            aria-selected={active}
+            className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
+              active
+                ? 'on bg-[#0A84FF] text-white shadow-[0_2px_10px_rgba(10,132,255,0.35)]'
+                : isDark
+                ? 'text-slate-400 hover:text-slate-100'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+            onClick={() => onChange(k)}
+            type="button"
+          >
+            {v}
+          </button>
+        )
+      })}
     </div>
   )
 }
@@ -156,7 +308,7 @@ const csvEscape = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`
 function downloadCsv(name, columns, rows) {
   const head = columns.map((c) => csvEscape(c.unit ? `${c.label} (${c.unit})` : c.label)).join(',')
   const body = rows.map((r) => columns.map((c) => csvEscape(cell(c, r))).join(',')).join('\r\n')
-  const url = URL.createObjectURL(new Blob(['﻿' + head + '\r\n' + body], { type: 'text/csv;charset=utf-8' }))
+  const url = URL.createObjectURL(new Blob(['\ufeff' + head + '\r\n' + body], { type: 'text/csv;charset=utf-8' }))
   const a = Object.assign(document.createElement('a'), { href: url, download: `${name}.csv` })
   document.body.appendChild(a)
   a.click()
@@ -164,11 +316,13 @@ function downloadCsv(name, columns, rows) {
   URL.revokeObjectURL(url)
 }
 
-// columns: { label, render, value?, unit? } — value is the raw sortable/exportable number (or text); unit is added to the CSV header.
-export function Table({ columns, rows, onRow, highlight, rowClassName, name = 'گزارش', pageSize, footer }) {
+// columns: { label, render, value?, unit? }
+export function GlassTable({ columns, rows, onRow, highlight, rowClassName, name = 'گزارش', pageSize, footer }) {
+  const { isDark } = useAppearance()
   const [q, setQ] = useState('')
   const [sort, setSort] = useState(null)
   const [page, setPage] = useState(0)
+
   const shown = useMemo(() => {
     const needle = q.trim().toLowerCase()
     let out = needle
@@ -184,52 +338,74 @@ export function Table({ columns, rows, onRow, highlight, rowClassName, name = '�
     }
     return out
   }, [rows, columns, q, sort])
-  // Optional client-side paging: search, sort and CSV still work on all rows; only the rendered slice is paged.
+
   useEffect(() => { setPage(0) }, [rows, q, sort])
   const pages = pageSize ? Math.max(1, Math.ceil(shown.length / pageSize)) : 1
   const cur = Math.min(page, pages - 1)
   const visible = pageSize ? shown.slice(cur * pageSize, (cur + 1) * pageSize) : shown
   const nextSort = (i) => setSort((s) => (!s || s.i !== i ? { i, dir: 'desc' } : s.dir === 'desc' ? { i, dir: 'asc' } : null))
-  if (!rows.length) return <div className="empty">داده‌ای برای این فیلترها وجود ندارد.</div>
+
+  if (!rows.length) {
+    return (
+      <div className="glass-surface rounded-3xl p-8 text-center text-xs font-medium mt-4" style={{ color: 'var(--text-muted)' }}>
+        داده‌ای برای این فیلترها وجود ندارد.
+      </div>
+    )
+  }
+
   return (
-    <div className="smart-table-surface p-4 sm:p-5 my-4 transition-all">
-      <div className="tbl-tools flex items-center justify-between gap-3 mb-3 flex-wrap">
+    <div className="smart-table-surface glass-surface rounded-3xl p-4 sm:p-5 my-4 transition-all">
+      <div className="tbl-tools flex items-center justify-between gap-3 mb-4 flex-wrap">
         {rows.length > 6 && (
-          <input
-            type="search"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="جستجو در جدول…"
-            aria-label="جستجو در جدول"
-            className="rounded-xl px-3 py-1.5 text-xs bg-black/[0.04] dark:bg-white/10 border-0 text-[#1D1D1F] dark:text-[#F5F5F7] focus:outline-none focus:ring-2 focus:ring-emerald-500/25"
-          />
+          <div className="relative flex items-center flex-1 max-w-xs min-w-[180px]">
+            <Search size={14} className={`absolute right-3 pointer-events-none ${isDark ? 'text-slate-400' : 'text-slate-400'}`} />
+            <input
+              type="search"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="جستجو در جدول…"
+              aria-label="جستجو در جدول"
+              className={`w-full rounded-full pr-9 pl-3.5 py-2 text-xs font-medium outline-none transition-all border ${
+                isDark
+                  ? 'bg-white/[0.06] border-white/[0.10] text-slate-100 placeholder:text-slate-500 focus:border-[#0A84FF] focus:ring-2 focus:ring-[#0A84FF]/25'
+                  : 'bg-white/75 border-slate-200/70 text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-[#0A84FF] focus:ring-2 focus:ring-[#0A84FF]/20'
+              }`}
+            />
+          </div>
         )}
-        <span className="tbl-count text-xs text-[#86868B] dark:text-[#98989D] tabular-nums font-semibold mr-auto">
+        <span className={`tbl-count text-xs tabular-nums font-semibold mr-auto ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
           {q ? `${fa(shown.length)} از ${fa(rows.length)} ردیف` : `${fa(rows.length)} ردیف`}
         </span>
         <button
           type="button"
-          className="tbl-export min-h-[44px] rounded-xl px-3.5 py-2 text-xs font-bold bg-emerald-600/10 hover:bg-emerald-600/20 text-emerald-700 dark:text-emerald-400 border border-emerald-600/25 transition-colors shadow-2xs cursor-pointer"
+          className={`tbl-export min-h-[40px] inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold transition-all cursor-pointer border ${
+            isDark
+              ? 'bg-[#0A84FF]/15 hover:bg-[#0A84FF]/25 text-[#60A5FA] border-[#0A84FF]/30'
+              : 'bg-[#0A84FF]/10 hover:bg-[#0A84FF]/18 text-[#0A84FF] border-[#0A84FF]/25'
+          }`}
           onClick={() => downloadCsv(name, columns, shown)}
         >
-          خروجی CSV (اکسل)
+          <Download size={13} />
+          <span>خروجی CSV (اکسل)</span>
         </button>
       </div>
 
-      {/* Mobile card stack (<768px) to avoid 900px horizontal scrolling */}
+      {/* Mobile card stack (<768px) */}
       <div className="md:hidden space-y-2.5">
         {visible.map((r, i) => (
           <div
             key={i}
             onClick={onRow ? () => onRow(r) : undefined}
-            className={`rounded-2xl border p-3.5 space-y-2 transition-colors border-slate-200/80 dark:border-white/10 bg-white/80 dark:bg-white/[0.03] ${
-              rowClassName ? rowClassName(r, i) : ''
-            } ${highlight?.(r) ? 'ring-1 ring-emerald-500/40' : ''} ${onRow ? 'cursor-pointer active:scale-[0.99]' : ''}`}
+            className={`rounded-2xl border p-3.5 space-y-2 transition-colors ${
+              isDark ? 'border-white/[0.08] bg-white/[0.04]' : 'border-slate-200/60 bg-white/70'
+            } ${rowClassName ? rowClassName(r, i) : ''} ${highlight?.(r) ? 'ring-2 ring-[#0A84FF]/40' : ''} ${
+              onRow ? 'cursor-pointer active:scale-[0.99]' : ''
+            }`}
           >
-            <div className="flex items-start justify-between gap-2 pb-2 border-b border-slate-200/70 dark:border-white/10">
-              <div className="text-xs font-extrabold text-slate-900 dark:text-slate-100">{columns[0]?.render(r)}</div>
+            <div className={`flex items-start justify-between gap-2 pb-2 border-b ${isDark ? 'border-white/[0.06]' : 'border-slate-200/50'}`}>
+              <div className={`text-xs font-extrabold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>{columns[0]?.render(r)}</div>
               {columns[1] && (
-                <div className="text-xs font-bold text-emerald-700 dark:text-emerald-400 text-left tabular-nums">
+                <div className="text-xs font-bold text-[#0A84FF] text-left tabular-nums">
                   {columns[1].render(r)}
                 </div>
               )}
@@ -237,42 +413,79 @@ export function Table({ columns, rows, onRow, highlight, rowClassName, name = '�
             <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
               {columns.slice(2).map((c) => (
                 <div key={c.label} className="min-w-0">
-                  <span className="block text-[11px] text-slate-500 dark:text-slate-400 truncate">{c.label}</span>
-                  <span className="font-semibold text-slate-800 dark:text-slate-200 tabular-nums break-words">{c.render(r)}</span>
+                  <span className={`block text-[11px] truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{c.label}</span>
+                  <span className={`font-semibold tabular-nums break-words ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>{c.render(r)}</span>
                 </div>
               ))}
             </div>
           </div>
         ))}
-        {!shown.length && <div className="empty text-center py-8 text-xs text-slate-600 dark:text-slate-400">ردیفی با این جستجو پیدا نشد.</div>}
+        {!shown.length && <div className="empty text-center py-8 text-xs" style={{ color: 'var(--text-muted)' }}>ردیفی با این جستجو پیدا نشد.</div>}
       </div>
 
+      {/* Desktop Modern Glass Table (Zero vertical borders, sticky translucent header, horizontal dividers) */}
       <div className="hidden md:block table-wrap w-full overflow-x-auto exec-hover-scrollbar rounded-2xl" tabIndex={0} role="region" aria-label={`جدول ${name}`}>
         <table className="w-full text-right border-collapse tabular-nums md:min-w-[820px]">
           <thead>
-            <tr>
+            <tr className={`border-b ${isDark ? 'border-white/[0.08]' : 'border-slate-200/60'}`}>
               {columns.map((c, i) => (
-                <th key={c.label} className="whitespace-nowrap select-none" aria-sort={sort?.i === i ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}>
-                  <button type="button" className="th-sort min-h-[36px] font-bold flex items-center gap-1 hover:text-emerald-700 dark:hover:text-emerald-400 transition-colors cursor-pointer" onClick={() => nextSort(i)}>
+                <th
+                  key={c.label}
+                  className={`whitespace-nowrap select-none py-3.5 px-4 text-[11.5px] font-bold sticky top-0 z-10 backdrop-blur-xl border-x-0 ${
+                    isDark
+                      ? 'bg-[#161B26]/85 text-slate-400'
+                      : 'bg-white/80 text-slate-500'
+                  }`}
+                  aria-sort={sort?.i === i ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                >
+                  <button
+                    type="button"
+                    className="th-sort min-h-[32px] font-bold flex items-center gap-1 hover:text-[#0A84FF] transition-colors cursor-pointer"
+                    onClick={() => nextSort(i)}
+                  >
                     <span>{c.label}</span>
-                    <span aria-hidden="true" className="text-emerald-700 dark:text-emerald-400">{sort?.i === i ? (sort.dir === 'asc' ? ' ▲' : ' ▼') : ''}</span>
+                    <span aria-hidden="true" className="text-[#0A84FF]">
+                      {sort?.i === i ? (sort.dir === 'asc' ? ' ▲' : ' ▼') : ''}
+                    </span>
                   </button>
                 </th>
               ))}
             </tr>
           </thead>
-          <tbody>
+          <tbody className={`divide-y ${isDark ? 'divide-white/[0.05]' : 'divide-slate-200/40'}`}>
             {visible.map((r, i) => (
-              <tr key={i} className={`transition-colors ${rowClassName ? rowClassName(r, i) : ''} ${highlight?.(r) ? 'sel' : ''}`} onClick={onRow ? () => onRow(r) : undefined} style={onRow ? undefined : { cursor: 'default' }}>
-                {columns.map((c) => <td key={c.label} className="whitespace-nowrap">{c.render(r)}</td>)}
+              <tr
+                key={i}
+                className={`transition-colors ${
+                  highlight?.(r)
+                    ? isDark ? 'sel bg-[#0A84FF]/15' : 'sel bg-[#0A84FF]/10'
+                    : isDark ? 'hover:bg-white/[0.04]' : 'hover:bg-[#0A84FF]/[0.04]'
+                } ${rowClassName ? rowClassName(r, i) : ''}`}
+                onClick={onRow ? () => onRow(r) : undefined}
+                style={onRow ? { cursor: 'pointer' } : { cursor: 'default' }}
+              >
+                {columns.map((c) => (
+                  <td
+                    key={c.label}
+                    className={`whitespace-nowrap py-3.5 px-4 text-[13px] border-x-0 ${
+                      isDark ? 'text-slate-200' : 'text-slate-800'
+                    }`}
+                  >
+                    {c.render(r)}
+                  </td>
+                ))}
               </tr>
             ))}
           </tbody>
           {footer && rows.length > 0 && (
             <tfoot>
-              <tr className="font-extrabold bg-black/[0.04] dark:bg-white/[0.05] border-t-2 border-black/[0.08] dark:border-white/10 text-[#1D1D1F] dark:text-[#F5F5F7]">
+              <tr className={`font-extrabold border-t ${
+                isDark
+                  ? 'bg-white/[0.05] border-white/10 text-slate-100'
+                  : 'bg-slate-900/[0.03] border-slate-200/60 text-slate-900'
+              }`}>
                 {columns.map((c, i) => (
-                  <td key={c.label} className="whitespace-nowrap py-3 px-3">
+                  <td key={c.label} className="whitespace-nowrap py-3.5 px-4">
                     {typeof footer[i] === 'function' ? footer[i](rows) : (footer[i] ?? (i === 0 ? 'مجموع' : '—'))}
                   </td>
                 ))}
@@ -280,22 +493,46 @@ export function Table({ columns, rows, onRow, highlight, rowClassName, name = '�
             </tfoot>
           )}
         </table>
-        {!shown.length && <div className="empty text-center py-8 text-xs text-slate-600 dark:text-slate-400">ردیفی با این جستجو پیدا نشد.</div>}
+        {!shown.length && <div className="empty text-center py-8 text-xs" style={{ color: 'var(--text-muted)' }}>ردیفی با این جستجو پیدا نشد.</div>}
       </div>
 
       {pageSize && shown.length > pageSize && (
-        <div className="toolbar flex items-center justify-between gap-3 mt-4 pt-3 border-t border-black/[0.04] dark:border-white/5">
-          <button className="btn ghost min-h-[44px] text-xs px-3.5 py-2 rounded-xl border border-black/[0.08] dark:border-white/10" type="button" disabled={cur === 0} onClick={() => setPage(cur - 1)}>
-            صفحهٔ قبل
+        <div className={`toolbar flex items-center justify-between gap-3 mt-4 pt-3 border-t ${
+          isDark ? 'border-white/[0.06]' : 'border-slate-200/40'
+        }`}>
+          <button
+            className={`min-h-[38px] inline-flex items-center gap-1 text-xs font-bold px-3.5 py-1.5 rounded-full border transition-all cursor-pointer disabled:opacity-40 disabled:cursor-default ${
+              isDark
+                ? 'bg-white/[0.06] border-white/10 text-slate-200 hover:bg-white/[0.12]'
+                : 'bg-white/80 border-slate-200/80 text-slate-800 hover:bg-white'
+            }`}
+            type="button"
+            disabled={cur === 0}
+            onClick={() => setPage(cur - 1)}
+          >
+            <ChevronRight size={14} />
+            <span>صفحهٔ قبل</span>
           </button>
-          <span className="tbl-count text-xs text-slate-600 dark:text-[#98989D] tabular-nums" role="status" aria-live="polite">
+          <span className={`tbl-count text-xs tabular-nums font-medium ${isDark ? 'text-slate-400' : 'text-slate-600'}`} role="status" aria-live="polite">
             صفحهٔ {fa(cur + 1)} از {fa(pages)} · ردیف {fa(cur * pageSize + 1)} تا {fa(Math.min((cur + 1) * pageSize, shown.length))} از {fa(shown.length)}
           </span>
-          <button className="btn ghost min-h-[44px] text-xs px-3.5 py-2 rounded-xl border border-black/[0.08] dark:border-white/10" type="button" disabled={cur + 1 >= pages} onClick={() => setPage(cur + 1)}>
-            صفحهٔ بعد
+          <button
+            className={`min-h-[38px] inline-flex items-center gap-1 text-xs font-bold px-3.5 py-1.5 rounded-full border transition-all cursor-pointer disabled:opacity-40 disabled:cursor-default ${
+              isDark
+                ? 'bg-white/[0.06] border-white/10 text-slate-200 hover:bg-white/[0.12]'
+                : 'bg-white/80 border-slate-200/80 text-slate-800 hover:bg-white'
+            }`}
+            type="button"
+            disabled={cur + 1 >= pages}
+            onClick={() => setPage(cur + 1)}
+          >
+            <span>صفحهٔ بعد</span>
+            <ChevronLeft size={14} />
           </button>
         </div>
       )}
     </div>
   )
 }
+
+export const Table = GlassTable

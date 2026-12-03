@@ -29,9 +29,9 @@ function Gate() {
 
   if (state === 'checking') {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F5F5F7] dark:bg-[#090C0B] text-slate-500 text-xs" dir="rtl" role="status">
-        <div className="animate-pulse flex flex-col items-center gap-2">
-          <div className="w-10 h-10 rounded-2xl bg-emerald-500/20" />
+      <div className="min-h-screen flex items-center justify-center bg-[#F4F6FA] dark:bg-[#07090E] text-slate-500 text-xs" dir="rtl" role="status">
+        <div className="glass-surface rounded-3xl px-8 py-6 flex flex-col items-center gap-3">
+          <div className="w-8 h-8 rounded-full border-2 border-[#0A84FF]/30 border-t-[#0A84FF] animate-spin" />
           <span>در حال آماده‌سازی سامانه…</span>
         </div>
       </div>

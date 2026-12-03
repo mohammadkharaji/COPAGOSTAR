@@ -8,58 +8,83 @@ export function getActiveModule(page) {
 }
 
 export default function AmbientCanvas({ page }) {
-  const { mode, isDark } = useAppearance()
-
-  // Disabled in solid (performance) mode
-  if (mode === 'solid') {
-    return null
-  }
-
+  const { isDark } = useAppearance()
   const moduleType = getActiveModule(page)
 
-  const orbConfig = useMemo(() => {
+  const lightMesh = useMemo(() => {
     switch (moduleType) {
       case 'club_b2b':
-        // Module 2: باشگاه مشتریان (B2B) - Warm Gold & Amber matching Copa Gostar Talaei
         return {
-          orb1: 'from-[#F59E0B]/25 via-[#D97706]/15 to-[#FEF3C7]/30',
-          orb2: 'from-[#D97706]/20 via-[#F59E0B]/15 to-[#FEF3C7]/20',
-          orb3: 'from-[#F59E0B]/20 via-[#B45309]/10 to-transparent',
+          orbTopRight: 'bg-[#FDE68A]/55',
+          orbBottomLeft: 'bg-[#E0ECFF]/90',
+          orbCenter: 'bg-[#EDE9FE]/80',
         }
       case 'club_visitor':
-        // Module 3: باشگاه ویزیتورها - Energetic Emerald & Purple
         return {
-          orb1: 'from-[#10B981]/20 via-[#8B5CF6]/20 to-[#3B82F6]/15',
-          orb2: 'from-[#8B5CF6]/20 via-[#10B981]/15 to-[#059669]/15',
-          orb3: 'from-[#10B981]/20 via-[#6366F1]/10 to-transparent',
+          orbTopRight: 'bg-[#CCFBF1]/70',
+          orbBottomLeft: 'bg-[#E0ECFF]/90',
+          orbCenter: 'bg-[#EDE9FE]/80',
         }
       case 'sales':
       default:
-        // Module 1: آنالیز و فروش - Formal Cool Blue & Silver
         return {
-          orb1: 'from-[#0071E3]/20 via-[#6366F1]/15 to-slate-300/20',
-          orb2: 'from-[#6366F1]/15 via-[#0071E3]/20 to-slate-200/20',
-          orb3: 'from-[#0071E3]/20 via-[#38BDF8]/10 to-transparent',
+          orbTopRight: 'bg-[#E0ECFF]/95',
+          orbBottomLeft: 'bg-[#EDE9FE]/90',
+          orbCenter: 'bg-[#DBEAFE]/80',
         }
     }
   }, [moduleType])
 
+  const darkMesh = useMemo(() => {
+    switch (moduleType) {
+      case 'club_b2b':
+        return {
+          orbTopRight: 'bg-[#1E1B4B]/70',
+          orbBottomLeft: 'bg-[#0F172A]/85',
+          orbCenter: 'bg-[#FF9F0A]/12',
+        }
+      case 'club_visitor':
+        return {
+          orbTopRight: 'bg-[#0F172A]/85',
+          orbBottomLeft: 'bg-[#1E1B4B]/70',
+          orbCenter: 'bg-[#30D158]/10',
+        }
+      case 'sales':
+      default:
+        return {
+          orbTopRight: 'bg-[#0F172A]/90',
+          orbBottomLeft: 'bg-[#1E1B4B]/80',
+          orbCenter: 'bg-[#0A84FF]/14',
+        }
+    }
+  }, [moduleType])
+
+  const mesh = isDark ? darkMesh : lightMesh
+
   return (
     <div
-      className={`fixed inset-0 pointer-events-none -z-10 overflow-hidden transition-colors duration-700 ${
-        isDark ? 'bg-[#0B0C10]' : 'bg-[#F5F5F7]'
-      }`}
+      className="fixed inset-0 pointer-events-none -z-10 overflow-hidden transition-colors duration-700"
+      style={{ backgroundColor: isDark ? '#07090E' : '#F4F6FA' }}
       aria-hidden="true"
     >
-      {/* Dynamic ambient radial blurred orbs */}
+      {/* Ambient Mesh Orbs fixed behind viewport for Apple Glass depth */}
       <div
-        className={`absolute -top-32 -right-32 w-[600px] h-[600px] rounded-full bg-gradient-to-br ${orbConfig.orb1} blur-[120px] opacity-35 transition-all duration-700 ease-in-out`}
+        className={`absolute -top-40 -right-32 w-[680px] h-[680px] rounded-full blur-[140px] transition-all duration-700 ${mesh.orbTopRight}`}
       />
       <div
-        className={`absolute -bottom-36 -left-32 w-[560px] h-[560px] rounded-full bg-gradient-to-tr ${orbConfig.orb2} blur-[120px] opacity-35 transition-all duration-700 ease-in-out`}
+        className={`absolute -bottom-44 -left-32 w-[660px] h-[660px] rounded-full blur-[140px] transition-all duration-700 ${mesh.orbBottomLeft}`}
       />
       <div
-        className={`absolute top-1/3 left-1/4 w-[460px] h-[460px] rounded-full bg-gradient-to-r ${orbConfig.orb3} blur-[120px] opacity-35 transition-all duration-700 ease-in-out`}
+        className={`absolute top-1/4 left-1/3 w-[520px] h-[520px] rounded-full blur-[130px] transition-all duration-700 ${mesh.orbCenter}`}
+      />
+      {/* Subtle atmospheric top edge gradient matching Dribbble 27523407 / 27523416 */}
+      <div
+        className="absolute inset-0 transition-opacity duration-700"
+        style={{
+          background: isDark
+            ? 'radial-gradient(ellipse 75% 55% at 15% 15%, rgba(10, 132, 255, 0.14), transparent 65%), radial-gradient(ellipse 70% 55% at 85% 80%, rgba(191, 90, 242, 0.10), transparent 65%)'
+            : 'radial-gradient(ellipse 75% 55% at 15% 15%, rgba(10, 132, 255, 0.12), transparent 65%), radial-gradient(ellipse 70% 55% at 85% 85%, rgba(191, 90, 242, 0.09), transparent 65%)',
+        }}
       />
     </div>
   )

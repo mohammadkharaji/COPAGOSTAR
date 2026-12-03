@@ -89,9 +89,7 @@ export default function JalaliDatePicker({ value, onChange, placeholder = '14050
     <div className="relative" ref={boxRef}>
       <div className="relative">
         <input
-          className={`w-full border rounded-xl pl-8 pr-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/25 cursor-pointer ${
-            isDark ? 'bg-white/5 border-white/10 text-slate-100' : 'bg-white border-black/[0.08] text-[#1D1D1F]'
-          }`}
+          className="glass-input w-full rounded-2xl pl-8 pr-3 py-2 text-xs tabular-nums cursor-pointer"
           dir="ltr"
           placeholder={placeholder}
           value={value}
@@ -105,7 +103,7 @@ export default function JalaliDatePicker({ value, onChange, placeholder = '14050
           type="button"
           tabIndex={-1}
           onClick={() => setOpen((o) => !o)}
-          className={`absolute left-2.5 top-1/2 -translate-y-1/2 ${isDark ? 'text-slate-400 hover:text-emerald-400' : 'text-slate-500 hover:text-emerald-600'}`}
+          className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-secondary)] hover:text-[#0A84FF] transition-colors cursor-pointer"
           aria-label="باز کردن تقویم شمسی"
         >
           <Calendar size={14} />
@@ -114,24 +112,20 @@ export default function JalaliDatePicker({ value, onChange, placeholder = '14050
 
       {open && (
         <div
-          className={`absolute z-50 mt-1.5 w-64 rounded-2xl border p-3 shadow-2xl right-0 ${
-            isDark
-              ? 'bg-[#0F1412] border-emerald-500/25 text-slate-100'
-              : 'bg-white border-slate-200 text-slate-900'
-          }`}
+          className="glass-elevated absolute z-50 mt-1.5 w-64 rounded-2xl p-3 right-0"
           dir="rtl"
         >
           <div className="flex items-center justify-between mb-2.5">
-            <button type="button" onClick={prevMonth} className="p-1 rounded-lg hover:bg-emerald-500/15 cursor-pointer" aria-label="ماه قبل">
+            <button type="button" onClick={prevMonth} className="p-1 rounded-lg hover:bg-[#0A84FF]/15 text-[var(--text-primary)] cursor-pointer transition-colors" aria-label="ماه قبل">
               <ChevronRight size={15} />
             </button>
-            <span className="text-xs font-bold">{MONTHS[view.m - 1]} {faDigits(view.y)}</span>
-            <button type="button" onClick={nextMonth} className="p-1 rounded-lg hover:bg-emerald-500/15 cursor-pointer" aria-label="ماه بعد">
+            <span className="text-xs font-bold text-[var(--text-primary)]">{MONTHS[view.m - 1]} {faDigits(view.y)}</span>
+            <button type="button" onClick={nextMonth} className="p-1 rounded-lg hover:bg-[#0A84FF]/15 text-[var(--text-primary)] cursor-pointer transition-colors" aria-label="ماه بعد">
               <ChevronLeft size={15} />
             </button>
           </div>
 
-          <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-slate-400 mb-1">
+          <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-[var(--text-muted)] mb-1">
             {WEEKDAYS.map((w) => <span key={w}>{w}</span>)}
           </div>
 
@@ -146,10 +140,10 @@ export default function JalaliDatePicker({ value, onChange, placeholder = '14050
                   onClick={() => pick(d)}
                   className={`h-7 rounded-lg text-xs font-semibold tabular-nums transition-colors cursor-pointer ${
                     selected
-                      ? 'bg-emerald-600 text-white font-bold shadow-xs'
+                      ? 'bg-[#0A84FF] text-white font-bold shadow-[0_4px_12px_rgba(10,132,255,0.3)]'
                       : isDark
-                      ? 'hover:bg-emerald-500/20 text-slate-200'
-                      : 'hover:bg-emerald-50 text-slate-800'
+                      ? 'hover:bg-[#0A84FF]/20 text-slate-200'
+                      : 'hover:bg-[#0A84FF]/10 text-slate-800'
                   }`}
                 >
                   {faDigits(d)}
@@ -158,11 +152,11 @@ export default function JalaliDatePicker({ value, onChange, placeholder = '14050
             })}
           </div>
 
-          <div className="flex items-center justify-between gap-2 mt-2.5 pt-2 border-t border-white/10 text-[11px]">
-            <button type="button" onClick={() => pick(1)} className="px-2 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 font-semibold cursor-pointer">
+          <div className={`flex items-center justify-between gap-2 mt-2.5 pt-2 border-t text-[11px] ${isDark ? 'border-white/10' : 'border-slate-200/60'}`}>
+            <button type="button" onClick={() => pick(1)} className="px-2.5 py-1 rounded-full bg-[#0A84FF]/15 text-[#0A84FF] font-semibold cursor-pointer hover:bg-[#0A84FF]/20 transition-colors">
               اول ماه
             </button>
-            <button type="button" onClick={() => pick(totalDays)} className="px-2 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 font-semibold cursor-pointer">
+            <button type="button" onClick={() => pick(totalDays)} className="px-2.5 py-1 rounded-full bg-[#0A84FF]/15 text-[#0A84FF] font-semibold cursor-pointer tabular-nums hover:bg-[#0A84FF]/20 transition-colors">
               آخر ماه ({faDigits(totalDays)})
             </button>
           </div>

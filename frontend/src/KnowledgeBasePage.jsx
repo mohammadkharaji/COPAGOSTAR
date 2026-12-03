@@ -16,8 +16,8 @@ function renderInline(text, isDark) {
           dir="ltr"
           className={`inline-block px-1.5 py-0.5 mx-0.5 rounded-md text-[12px] font-mono ${
             isDark
-              ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/20'
-              : 'bg-slate-100 text-emerald-800 border border-slate-200'
+              ? 'bg-[#0A84FF]/15 text-sky-300 border border-[#0A84FF]/25'
+              : 'bg-[#0A84FF]/10 text-[#0A84FF] border border-[#0A84FF]/20'
           }`}
         >
           {part.slice(1, -1)}
@@ -43,9 +43,9 @@ function ArticleContent({ content, isDark }) {
   const flushList = (keyPrefix) => {
     if (listItems.length > 0) {
       blocks.push(
-        <ul key={`${keyPrefix}-ul`} className="space-y-2 my-3 pr-5 list-disc marker:text-emerald-400">
+        <ul key={`${keyPrefix}-ul`} className="space-y-2 my-3 pr-5 list-disc marker:text-[#0A84FF]">
           {listItems.map((item, i) => (
-            <li key={i} className={`text-sm leading-7 ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
+            <li key={i} className="text-sm leading-7 text-[var(--text-secondary)]">
               {renderInline(item, isDark)}
             </li>
           ))}
@@ -67,7 +67,7 @@ function ArticleContent({ content, isDark }) {
         <h2
           key={`h2-${idx}`}
           className={`text-base font-bold mt-6 mb-2.5 pb-1.5 border-b ${
-            isDark ? 'text-emerald-300 border-emerald-500/15' : 'text-emerald-800 border-slate-200'
+            isDark ? 'text-sky-300 border-white/10' : 'text-[#0A84FF] border-slate-200/70'
           }`}
         >
           {line.slice(3)}
@@ -160,11 +160,7 @@ export default function KnowledgeBasePage({ isAdmin = false }) {
     [articles, selectedId]
   )
 
-  const cardCls = isDark
-    ? 'bg-[#0F1412]/90 backdrop-blur-xl border border-white/[0.06] shadow-[0_8px_32px_rgba(0,0,0,0.36)] text-[#F5F5F7]'
-    : isSolid
-    ? 'bg-white border border-slate-200 shadow-xs text-[#1D1D1F]'
-    : 'bg-white/85 backdrop-blur-xl border border-black/[0.05] shadow-[0_8px_30px_rgb(0,0,0,0.04)] text-[#1D1D1F]'
+  const cardCls = 'glass-surface text-[var(--text-primary)]'
 
   const openCreate = () => {
     setEditingId(null)
@@ -263,23 +259,19 @@ export default function KnowledgeBasePage({ isAdmin = false }) {
 
           <div className="flex items-center gap-2.5 flex-wrap w-full sm:w-auto">
             <div className="relative flex-1 sm:w-72">
-              <Search size={15} className={`absolute right-3 top-1/2 -translate-y-1/2 ${isDark ? 'text-slate-400' : 'text-slate-400'}`} />
+              <Search size={15} className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
               <input
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="جستجو در مقالات و برچسب‌ها..."
-                className={`w-full pr-9 pl-8 py-2 rounded-xl text-xs border outline-none transition-all ${
-                  isDark
-                    ? 'bg-black/30 border-white/10 text-slate-100 placeholder:text-slate-500 focus:border-cyan-500/50'
-                    : 'bg-slate-50 border-slate-200 text-slate-900 placeholder:text-slate-400 focus:border-cyan-500'
-                }`}
+                className="glass-input w-full pr-9 pl-8 py-2 rounded-full text-xs"
               />
               {query && (
                 <button
                   type="button"
                   onClick={() => setQuery('')}
-                  className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 cursor-pointer"
+                  className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
                   aria-label="پاک کردن جستجو"
                 >
                   <X size={14} />
@@ -291,7 +283,7 @@ export default function KnowledgeBasePage({ isAdmin = false }) {
               <button
                 type="button"
                 onClick={openCreate}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-emerald-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 text-white shadow-sm cursor-pointer transition-all"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold bg-[#0A84FF] hover:opacity-90 text-white shadow-[0_4px_14px_rgba(10,132,255,0.3)] cursor-pointer transition-all"
               >
                 <Plus size={15} />
                 مقاله جدید
@@ -305,12 +297,10 @@ export default function KnowledgeBasePage({ isAdmin = false }) {
           <button
             type="button"
             onClick={() => setCategory('all')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer border ${
+            className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer border ${
               category === 'all'
-                ? 'bg-cyan-500/20 border-cyan-500/40 text-cyan-300'
-                : isDark
-                ? 'bg-white/[0.03] border-white/[0.06] text-slate-300 hover:bg-white/[0.07]'
-                : 'bg-slate-100 border-slate-200 text-slate-700 hover:bg-slate-200/70'
+                ? 'bg-[#0A84FF] border-[#0A84FF] text-white shadow-[0_4px_12px_rgba(10,132,255,0.28)]'
+                : 'glass-pill text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
             همه دسته‌ها
@@ -320,12 +310,10 @@ export default function KnowledgeBasePage({ isAdmin = false }) {
               key={cat.id}
               type="button"
               onClick={() => setCategory(cat.id)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer border ${
+              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer border ${
                 category === cat.id
-                  ? 'bg-cyan-500/20 border-cyan-500/40 text-cyan-300'
-                  : isDark
-                  ? 'bg-white/[0.03] border-white/[0.06] text-slate-300 hover:bg-white/[0.07]'
-                  : 'bg-slate-100 border-slate-200 text-slate-700 hover:bg-slate-200/70'
+                  ? 'bg-[#0A84FF] border-[#0A84FF] text-white shadow-[0_4px_12px_rgba(10,132,255,0.28)]'
+                  : 'glass-pill text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
               {cat.label}
@@ -343,11 +331,11 @@ export default function KnowledgeBasePage({ isAdmin = false }) {
       {/* Main Master-Detail Content */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Article List */}
-        <div className={`${cardCls} rounded-2xl p-3 lg:col-span-4 space-y-2 max-h-[72vh] overflow-y-auto`}>
+        <div className={`${cardCls} rounded-3xl p-3 lg:col-span-4 space-y-2 max-h-[72vh] overflow-y-auto`}>
           {kb.loading && !articles.length ? (
-            <div className="p-6 text-center text-xs text-slate-400">در حال بارگذاری مقالات…</div>
+            <div className="p-6 text-center text-xs text-[var(--text-muted)]">در حال بارگذاری مقالات…</div>
           ) : !articles.length ? (
-            <div className="p-6 text-center text-xs text-slate-400">مقاله‌ای با این فیلتر یافت نشد.</div>
+            <div className="p-6 text-center text-xs text-[var(--text-muted)]">مقاله‌ای با این فیلتر یافت نشد.</div>
           ) : (
             articles.map((item) => {
               const active = item.id === activeArticle?.id
@@ -356,35 +344,31 @@ export default function KnowledgeBasePage({ isAdmin = false }) {
                   key={item.id}
                   type="button"
                   onClick={() => { setSelectedId(item.id); setConfirmDeleteId(null) }}
-                  className={`w-full text-right p-3.5 rounded-xl border transition-all cursor-pointer space-y-1.5 ${
+                  className={`w-full text-right p-3.5 rounded-2xl border transition-all cursor-pointer space-y-1.5 ${
                     active
                       ? isDark
-                        ? 'bg-cyan-500/12 border-cyan-500/35 shadow-[0_0_20px_rgba(6,182,212,0.1)]'
-                        : 'bg-cyan-50 border-cyan-300'
-                      : isDark
-                      ? 'bg-white/[0.02] border-white/[0.04] hover:bg-white/[0.05]'
-                      : 'bg-slate-50/70 border-slate-200/70 hover:bg-slate-100'
+                        ? 'bg-[#0A84FF]/15 border-[#0A84FF]/35 shadow-[0_0_20px_rgba(10,132,255,0.12)]'
+                        : 'bg-[#0A84FF]/10 border-[#0A84FF]/35'
+                      : 'glass-inset hover:border-[#0A84FF]/25'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <span className={`text-xs font-bold leading-5 ${
-                      active ? (isDark ? 'text-cyan-300' : 'text-cyan-900') : (isDark ? 'text-slate-100' : 'text-slate-900')
+                      active ? (isDark ? 'text-sky-300' : 'text-[#0A84FF]') : 'text-[var(--text-primary)]'
                     }`}>
                       {item.title}
                     </span>
                     {item.is_pinned && (
-                      <Pin size={13} className="text-amber-400 shrink-0 mt-0.5" title="پین‌شده" />
+                      <Pin size={13} className="text-[#FF9F0A] shrink-0 mt-0.5" title="پین‌شده" />
                     )}
                   </div>
                   {item.summary && (
-                    <p className={`text-[11px] leading-5 line-clamp-2 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+                    <p className="text-[11px] leading-5 line-clamp-2 text-[var(--text-secondary)]">
                       {item.summary}
                     </p>
                   )}
                   <div className="flex items-center justify-between gap-2 pt-1">
-                    <span className={`text-[10px] px-2 py-0.5 rounded-md ${
-                      isDark ? 'bg-white/[0.05] text-slate-300' : 'bg-white text-slate-600 border border-slate-200'
-                    }`}>
+                    <span className="glass-pill text-[10px] px-2.5 py-0.5 rounded-full text-[var(--text-secondary)]">
                       {categoryLabel[item.category] || item.category}
                     </span>
                   </div>
@@ -395,7 +379,7 @@ export default function KnowledgeBasePage({ isAdmin = false }) {
         </div>
 
         {/* Article Reader */}
-        <div className={`${cardCls} rounded-2xl p-6 lg:col-span-8 min-h-[460px]`}>
+        <div className={`${cardCls} rounded-3xl p-6 lg:col-span-8 min-h-[460px]`}>
           {!activeArticle ? (
             <div className="flex flex-col items-center justify-center h-80 text-center space-y-2">
               <BookOpen size={36} className="text-slate-500" />
@@ -513,16 +497,16 @@ export default function KnowledgeBasePage({ isAdmin = false }) {
 
       {/* Create / Edit Modal */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" role="dialog" aria-modal="true">
-          <div className={`${cardCls} w-full max-w-2xl rounded-2xl p-6 space-y-4 max-h-[90vh] overflow-y-auto`}>
-            <div className={`flex items-center justify-between pb-3 border-b ${isDark ? 'border-white/[0.08]' : 'border-slate-200'}`}>
-              <h2 className="text-base font-bold">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-md" role="dialog" aria-modal="true">
+          <div className="glass-elevated w-full max-w-2xl rounded-3xl p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+            <div className={`flex items-center justify-between pb-3 border-b ${isDark ? 'border-white/[0.08]' : 'border-slate-200/70'}`}>
+              <h2 className="text-base font-bold text-[var(--text-primary)]">
                 {editingId ? 'ویرایش مقاله پایگاه دانش' : 'ایجاد مقاله جدید در پایگاه دانش'}
               </h2>
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                className={`p-2 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg cursor-pointer ${isDark ? 'hover:bg-white/10' : 'hover:bg-slate-100'}`}
+                className="p-2 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full glass-pill cursor-pointer text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                 aria-label="بستن"
               >
                 <X size={18} />
@@ -530,9 +514,7 @@ export default function KnowledgeBasePage({ isAdmin = false }) {
             </div>
 
             {formError && (
-              <div className={`flex items-center gap-2 p-3 rounded-xl border text-xs ${
-                isDark ? 'bg-rose-500/15 border-rose-500/30 text-rose-300' : 'bg-rose-50 border-rose-200 text-rose-800'
-              }`}>
+              <div className="glass-inset flex items-center gap-2 p-3 rounded-2xl border border-[#FF453A]/30 text-xs text-[#FF453A]">
                 <AlertCircle size={15} />
                 {formError}
               </div>
@@ -541,72 +523,62 @@ export default function KnowledgeBasePage({ isAdmin = false }) {
             <form onSubmit={saveArticle} className="space-y-3.5">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <label className="space-y-1 block">
-                  <span className={`text-xs font-semibold ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>عنوان مقاله *</span>
+                  <span className="text-xs font-semibold text-[var(--text-secondary)]">عنوان مقاله *</span>
                   <input
                     type="text"
                     required
                     value={form.title}
                     onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
-                    className={`w-full px-3 py-2 rounded-xl text-xs border outline-none ${
-                      isDark ? 'bg-black/35 border-white/10 text-white' : 'bg-slate-50 border-slate-200 text-slate-900'
-                    }`}
+                    className="glass-input w-full px-3 py-2 rounded-2xl text-xs"
                   />
                 </label>
 
                 <label className="space-y-1 block">
-                  <span className={`text-xs font-semibold ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>دسته‌بندی *</span>
+                  <span className="text-xs font-semibold text-[var(--text-secondary)]">دسته‌بندی *</span>
                   <select
                     value={form.category}
                     onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))}
-                    className={`w-full px-3 py-2 rounded-xl text-xs border outline-none ${
-                      isDark ? 'bg-[#0F1412] border-white/10 text-white' : 'bg-slate-50 border-slate-200 text-slate-900'
-                    }`}
+                    className="glass-input w-full px-3 py-2 rounded-2xl text-xs"
                   >
                     {categories.map((c) => (
-                      <option key={c.id} value={c.id}>{c.label}</option>
+                      <option key={c.id} value={c.id} className={isDark ? 'bg-slate-900 text-slate-100' : 'bg-white text-slate-900'}>{c.label}</option>
                     ))}
                   </select>
                 </label>
               </div>
 
               <label className="space-y-1 block">
-                <span className={`text-xs font-semibold ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>خلاصه کوتاه</span>
+                <span className="text-xs font-semibold text-[var(--text-secondary)]">خلاصه کوتاه</span>
                 <input
                   type="text"
                   value={form.summary}
                   onChange={(e) => setForm((f) => ({ ...f, summary: e.target.value }))}
-                  className={`w-full px-3 py-2 rounded-xl text-xs border outline-none ${
-                    isDark ? 'bg-black/35 border-white/10 text-white' : 'bg-slate-50 border-slate-200 text-slate-900'
-                  }`}
+                  className="glass-input w-full px-3 py-2 rounded-2xl text-xs"
                 />
               </label>
 
               <label className="space-y-1 block">
-                <span className={`text-xs font-semibold ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
-                  متن مقاله * <span className={`text-[10px] font-normal ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>(پشتیبانی از ## تیتر، - لیست، **بولد** و `کد`)</span>
+                <span className="text-xs font-semibold text-[var(--text-secondary)]">
+                  متن مقاله * <span className="text-[10px] font-normal text-[var(--text-muted)]">(پشتیبانی از ## تیتر، - لیست، **بولد** و `کد`)</span>
                 </span>
                 <textarea
                   rows={10}
                   required
                   value={form.content}
                   onChange={(e) => setForm((f) => ({ ...f, content: e.target.value }))}
-                  className={`w-full px-3 py-2 rounded-xl text-xs border outline-none leading-6 ${
-                    isDark ? 'bg-black/35 border-white/10 text-white' : 'bg-slate-50 border-slate-200 text-slate-900'
-                  }`}
+                  className="glass-input w-full px-3 py-2 rounded-2xl text-xs leading-6"
                 />
               </label>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
                 <label className="space-y-1 block sm:col-span-2">
-                  <span className={`text-xs font-semibold ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>برچسب‌ها (جداشده با ویرگول)</span>
+                  <span className="text-xs font-semibold text-[var(--text-secondary)]">برچسب‌ها (جداشده با ویرگول)</span>
                   <input
                     type="text"
                     value={form.tagsText}
                     onChange={(e) => setForm((f) => ({ ...f, tagsText: e.target.value }))}
                     placeholder="مثال: تارگت، فرمول، تعداد کالا"
-                    className={`w-full px-3 py-2 rounded-xl text-xs border outline-none ${
-                      isDark ? 'bg-black/35 border-white/10 text-white' : 'bg-slate-50 border-slate-200 text-slate-900'
-                    }`}
+                    className="glass-input w-full px-3 py-2 rounded-2xl text-xs"
                   />
                 </label>
 
@@ -615,26 +587,24 @@ export default function KnowledgeBasePage({ isAdmin = false }) {
                     type="checkbox"
                     checked={form.is_pinned}
                     onChange={(e) => setForm((f) => ({ ...f, is_pinned: e.target.checked }))}
-                    className="rounded accent-emerald-600"
+                    className="rounded accent-[#0A84FF]"
                   />
                   <span className="text-xs font-semibold">پین در بالای فهرست</span>
                 </label>
               </div>
 
-              <div className={`flex items-center justify-end gap-2 pt-3 border-t ${isDark ? 'border-white/[0.08]' : 'border-slate-200'}`}>
+              <div className={`flex items-center justify-end gap-2 pt-3 border-t ${isDark ? 'border-white/[0.08]' : 'border-slate-200/70'}`}>
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className={`px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer ${
-                    isDark ? 'bg-white/10 text-slate-300 hover:bg-white/15' : 'bg-slate-200 text-slate-700'
-                  }`}
+                  className="glass-pill px-4 py-2 rounded-full text-xs font-semibold cursor-pointer text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                 >
                   انصراف
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="px-5 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-emerald-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 text-white cursor-pointer disabled:opacity-50"
+                  className="px-5 py-2 rounded-full text-xs font-bold bg-[#0A84FF] hover:opacity-90 text-white shadow-[0_4px_14px_rgba(10,132,255,0.3)] cursor-pointer disabled:opacity-50"
                 >
                   {saving ? 'در حال ذخیره...' : editingId ? 'ذخیره تغییرات' : 'انتشار مقاله'}
                 </button>

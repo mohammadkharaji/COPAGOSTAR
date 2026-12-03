@@ -35,40 +35,38 @@ export function CalendarStatusBar({ cal }) {
   const share = cal ? Math.min(1, cal.days_passed / (cal.working_days || 1)) : 0
 
   return (
-    <div className={`w-full flex flex-wrap items-center justify-between gap-3 rounded-2xl p-3 sm:px-5 sm:py-3.5 mb-5 transition-colors border ${
-      isDark
-        ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_8px_30px_rgba(0,0,0,0.35)]'
-        : 'bg-white border-slate-200/80 text-slate-900 shadow-[0_4px_20px_rgba(15,23,42,0.04)]'
-    }`}>
-      <div className={`flex items-center gap-2 text-xs sm:text-sm font-semibold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
-        <Calendar size={17} className={isDark ? 'text-emerald-400' : 'text-emerald-600'} />
+    <div className="glass-surface w-full flex flex-wrap items-center justify-between gap-3 rounded-3xl p-4 sm:px-6 sm:py-4 mb-5 transition-colors">
+      <div className={`flex items-center gap-2.5 text-xs sm:text-sm font-semibold ${isDark ? 'text-[#F8FAFC]' : 'text-[#0F172A]'}`}>
+        <div className="w-8 h-8 rounded-2xl bg-[#0A84FF]/15 text-[#0A84FF] flex items-center justify-center shrink-0">
+          <Calendar size={16} />
+        </div>
         <span>{cal.today_label}</span>
       </div>
 
-      <div className={`flex items-center gap-4 sm:gap-6 text-xs font-medium flex-wrap ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+      <div className={`flex items-center gap-4 sm:gap-6 text-xs font-medium flex-wrap ${isDark ? 'text-[#94A3B8]' : 'text-[#475569]'}`}>
         <div>
           <span>روز کاری: </span>
-          <b className={`font-bold tabular-nums font-sans ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>{fa(cal.working_days)}</b>
+          <b className={`font-bold tabular-nums ${isDark ? 'text-[#F8FAFC]' : 'text-[#0F172A]'}`}>{fa(cal.working_days)}</b>
         </div>
         <div>
           <span>سپری‌شده: </span>
-          <b className={`font-bold tabular-nums font-sans ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>{fa(cal.days_passed)}</b>
+          <b className={`font-bold tabular-nums ${isDark ? 'text-[#30D158]' : 'text-[#16A34A]'}`}>{fa(cal.days_passed)}</b>
         </div>
         <div>
           <span>باقی‌مانده: </span>
-          <b className={`font-bold tabular-nums font-sans ${isDark ? 'text-amber-400' : 'text-amber-600'}`}>{fa(cal.days_left)}</b>
+          <b className="font-bold tabular-nums text-[#FF9F0A]">{fa(cal.days_left)}</b>
         </div>
 
-        <div className="flex items-center gap-2 min-w-[120px]">
-          <div className={`flex-1 h-2 rounded-full overflow-hidden ${isDark ? 'bg-white/[0.06]' : 'bg-slate-200/80'}`}>
+        <div className="flex items-center gap-2.5 min-w-[130px]">
+          <div className={`flex-1 h-2 rounded-full overflow-hidden ${isDark ? 'bg-white/[0.08]' : 'bg-slate-900/[0.07]'}`}>
             <motion.div
-              className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400 shadow-[0_0_8px_#10B981]"
+              className="h-full rounded-full bg-gradient-to-r from-[#0A84FF] to-[#30D158]"
               initial={{ width: 0 }}
               animate={{ width: `${share * 100}%` }}
               transition={{ duration: 0.9, ease: 'easeOut' }}
             />
           </div>
-          <span className={`text-[11px] font-bold tabular-nums font-sans ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>{pct(share)}</span>
+          <span className={`text-[11px] font-bold tabular-nums ${isDark ? 'text-slate-200' : 'text-slate-700'}`}>{pct(share)}</span>
         </div>
       </div>
     </div>
@@ -85,95 +83,77 @@ export function HeroSalesCard({ rows = [], period, o, growth, growthLabel }) {
   }, [rows])
 
   return (
-    <div className={`lg:col-span-8 flex flex-col justify-between relative overflow-hidden rounded-[24px] sm:rounded-[28px] p-5 sm:p-7 min-h-[280px] transition-colors border ${
-      isDark
-        ? 'bg-[#0F1412] border-white/[0.06] shadow-[0_8px_32px_rgba(0,0,0,0.4)] text-slate-100'
-        : 'bg-white border-slate-200/90 shadow-[0_4px_24px_rgba(15,23,42,0.05)] text-slate-900'
-    }`}>
-      <div className={`absolute -top-12 -right-12 w-48 h-48 rounded-full blur-3xl pointer-events-none ${
-        isDark ? 'bg-emerald-500/10' : 'bg-emerald-500/15'
+    <div className="lg:col-span-8 glass-surface flex flex-col justify-between relative overflow-hidden rounded-3xl p-6 sm:p-7 min-h-[280px] transition-colors">
+      <div className={`absolute -top-12 -right-12 w-52 h-52 rounded-full blur-3xl pointer-events-none ${
+        isDark ? 'bg-[#0A84FF]/15' : 'bg-[#0A84FF]/12'
       }`} />
-      <div className={`absolute -bottom-12 -left-12 w-48 h-48 rounded-full blur-3xl pointer-events-none ${
-        isDark ? 'bg-teal-500/10' : 'bg-teal-500/15'
+      <div className={`absolute -bottom-12 -left-12 w-52 h-52 rounded-full blur-3xl pointer-events-none ${
+        isDark ? 'bg-[#30D158]/12' : 'bg-[#BF5AF2]/10'
       }`} />
 
       {sparklineData && (
-        <div className={`absolute inset-x-0 bottom-0 h-24 sm:h-28 pointer-events-none z-0 ${isDark ? 'opacity-50' : 'opacity-35'}`}>
+        <div className={`absolute inset-x-0 bottom-0 h-24 sm:h-28 pointer-events-none z-0 ${isDark ? 'opacity-55' : 'opacity-40'}`}>
           <svg className="w-full h-full" viewBox="0 0 300 70" preserveAspectRatio="none">
             <defs>
               <linearGradient id="heroSparklineGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#10B981" stopOpacity="0.4" />
-                <stop offset="100%" stopColor="#10B981" stopOpacity="0.0" />
+                <stop offset="0%" stopColor="#0A84FF" stopOpacity="0.35" />
+                <stop offset="100%" stopColor="#0A84FF" stopOpacity="0.0" />
               </linearGradient>
             </defs>
-            <path d={sparklineData.fillPath} fill="url(#heroSparklineGrad)" className="opacity-25" />
-            <path d={sparklineData.linePath} fill="none" stroke="#10B981" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+            <path d={sparklineData.fillPath} fill="url(#heroSparklineGrad)" />
+            <path d={sparklineData.linePath} fill="none" stroke="#0A84FF" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         </div>
       )}
 
       <div className="relative z-10 flex items-center justify-between flex-wrap gap-2">
-        <span className={`font-bold px-3.5 py-1 rounded-full text-xs border ${
+        <span className={`font-bold px-3.5 py-1 rounded-full text-xs border backdrop-blur-md ${
           isDark
-            ? 'backdrop-blur-md bg-white/[0.06] border-white/[0.08] text-emerald-400'
-            : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+            ? 'bg-[#0A84FF]/15 border-[#0A84FF]/30 text-[#60A5FA]'
+            : 'bg-[#0A84FF]/10 border-[#0A84FF]/20 text-[#0A84FF]'
         }`}>
           فروش خالص (پس از کسر پروموشن) · {period}
         </span>
         {growth != null && (
-          <span className={`px-2.5 py-1 rounded-full text-xs font-bold tabular-nums border ${
+          <span className={`px-3 py-1 rounded-full text-xs font-bold tabular-nums border backdrop-blur-md ${
             growth >= 0
-              ? (isDark ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30' : 'bg-emerald-50 text-emerald-800 border-emerald-300')
-              : (isDark ? 'bg-red-500/20 text-red-400 border-red-500/30' : 'bg-rose-50 text-rose-800 border-rose-300')
+              ? (isDark ? 'bg-[#30D158]/18 text-[#30D158] border-[#30D158]/30' : 'bg-[#16A34A]/12 text-[#16A34A] border-[#16A34A]/25')
+              : (isDark ? 'bg-[#FF453A]/18 text-[#FF6961] border-[#FF453A]/30' : 'bg-[#FF453A]/12 text-[#DC2626] border-[#FF453A]/25')
           }`}>
             {growth >= 0 ? '▲' : '▼'} {pct(Math.abs(growth))} {growthLabel ?? ''}
           </span>
         )}
       </div>
 
-      <div className="relative z-10 my-4 sm:my-6">
+      <div className="relative z-10 my-5">
         <div
           title={o ? `${fa(o.net_rial)} ریال خالص` : undefined}
-          className={`text-2xl sm:text-4xl lg:text-5xl font-black tracking-tight tabular-nums whitespace-nowrap overflow-hidden font-sans py-0.5 ${
-            isDark ? 'text-slate-100' : 'text-slate-900'
+          className={`text-2xl sm:text-4xl lg:text-5xl font-black tracking-tight tabular-nums whitespace-nowrap overflow-hidden py-0.5 ${
+            isDark ? 'text-[#F8FAFC]' : 'text-[#0F172A]'
           }`}
         >
-          {o ? fa(o.net_rial) : '—'} <span className={`text-xs sm:text-base font-bold mr-1 sm:mr-2 ${
-            isDark ? 'text-emerald-400' : 'text-emerald-600'
-          }`}>ریال</span>
+          {o ? fa(o.net_rial) : '—'} <span className="text-xs sm:text-base font-bold mr-1 sm:mr-2 text-[#0A84FF]">ریال</span>
         </div>
       </div>
 
-      <div className="relative z-10 grid grid-cols-3 gap-2 sm:gap-3 w-full">
-        <div className={`rounded-2xl p-2.5 sm:px-4 sm:py-3 min-w-0 transition-all border ${
-          isDark
-            ? 'bg-white/[0.04] backdrop-blur-xl border-white/[0.06] hover:bg-white/[0.07]'
-            : 'bg-slate-50/90 border-slate-200/90 hover:bg-slate-100 shadow-xs'
-        }`}>
-          <span className={`text-[10px] sm:text-xs font-medium block truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>فروش ناخالص</span>
-          <div className={`text-xs sm:text-sm font-bold tabular-nums font-sans mt-0.5 truncate ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
+      <div className="relative z-10 grid grid-cols-3 gap-3 w-full">
+        <div className="glass-inset rounded-2xl p-3 sm:px-4 sm:py-3.5 min-w-0 transition-all">
+          <span className={`text-[10.5px] sm:text-xs font-medium block truncate ${isDark ? 'text-[#94A3B8]' : 'text-[#475569]'}`}>فروش ناخالص</span>
+          <div className={`text-xs sm:text-sm font-bold tabular-nums mt-1 truncate ${isDark ? 'text-[#F8FAFC]' : 'text-[#0F172A]'}`}>
             {o?.sum_rial_vat != null ? `${billions1(o.sum_rial_vat)} م. ریال` : '—'}
           </div>
         </div>
 
-        <div className={`rounded-2xl p-2.5 sm:px-4 sm:py-3 min-w-0 transition-all border ${
-          isDark
-            ? 'bg-white/[0.04] backdrop-blur-xl border-white/[0.06] hover:bg-white/[0.07]'
-            : 'bg-slate-50/90 border-slate-200/90 hover:bg-slate-100 shadow-xs'
-        }`}>
-          <span className={`text-[10px] sm:text-xs font-medium block truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>مجموع پروموشن</span>
-          <div className={`text-xs sm:text-sm font-bold tabular-nums font-sans mt-0.5 truncate ${isDark ? 'text-amber-400' : 'text-amber-700'}`}>
+        <div className="glass-inset rounded-2xl p-3 sm:px-4 sm:py-3.5 min-w-0 transition-all">
+          <span className={`text-[10.5px] sm:text-xs font-medium block truncate ${isDark ? 'text-[#94A3B8]' : 'text-[#475569]'}`}>مجموع پروموشن</span>
+          <div className="text-xs sm:text-sm font-bold tabular-nums mt-1 truncate text-[#FF9F0A]">
             {o?.promo_total_rial != null ? `${billions1(o.promo_total_rial)} م. ریال` : '—'}
           </div>
         </div>
 
-        <div className={`rounded-2xl p-2.5 sm:px-4 sm:py-3 min-w-0 transition-all border ${
-          isDark
-            ? 'bg-white/[0.04] backdrop-blur-xl border-white/[0.06] hover:bg-white/[0.07]'
-            : 'bg-slate-50/90 border-slate-200/90 hover:bg-slate-100 shadow-xs'
-        }`}>
-          <span className={`text-[10px] sm:text-xs font-medium block truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>درصد پروموشن</span>
-          <div className={`text-xs sm:text-sm font-bold tabular-nums font-sans mt-0.5 truncate ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
+        <div className="glass-inset rounded-2xl p-3 sm:px-4 sm:py-3.5 min-w-0 transition-all">
+          <span className={`text-[10.5px] sm:text-xs font-medium block truncate ${isDark ? 'text-[#94A3B8]' : 'text-[#475569]'}`}>درصد پروموشن</span>
+          <div className={`text-xs sm:text-sm font-bold tabular-nums mt-1 truncate ${isDark ? 'text-[#F8FAFC]' : 'text-[#0F172A]'}`}>
             {o?.promo_percent != null ? pct(o.promo_percent) : '—'}
           </div>
         </div>
@@ -188,10 +168,10 @@ export function ForecastCard({ pace }) {
 
   if (!d) {
     return (
-      <div className={`lg:col-span-4 flex flex-col items-center justify-center rounded-[24px] sm:rounded-[28px] p-6 min-h-[280px] border ${
-        isDark ? 'bg-[#0F1412] border-white/[0.06] text-slate-400' : 'bg-white border-slate-200/90 text-slate-500'
-      }`}>
-        <p className="text-sm">{pace.loading ? 'در حال بارگذاری…' : 'داده‌ای برای برآورد وجود ندارد.'}</p>
+      <div className="lg:col-span-4 glass-surface flex flex-col items-center justify-center rounded-3xl p-6 min-h-[280px]">
+        <p className={`text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+          {pace.loading ? 'در حال بارگذاری…' : 'داده‌ای برای برآورد وجود ندارد.'}
+        </p>
       </div>
     )
   }
@@ -203,24 +183,22 @@ export function ForecastCard({ pace }) {
   const daysRatio = Math.min(Math.max(daysPassed / totalDays, 0), 1)
 
   return (
-    <div className={`lg:col-span-4 flex flex-col justify-between rounded-[24px] sm:rounded-[28px] p-5 sm:p-6 min-h-[280px] transition-colors border ${
-      isDark
-        ? 'bg-[#0F1412] border-white/[0.06] shadow-[0_8px_32px_rgba(0,0,0,0.4)] text-slate-100'
-        : 'bg-white border-slate-200/90 shadow-[0_4px_24px_rgba(15,23,42,0.05)] text-slate-900'
-    }`}>
+    <div className="lg:col-span-4 glass-surface flex flex-col justify-between rounded-3xl p-6 min-h-[280px] transition-colors">
       <div>
-        <h2 className={`text-base font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>پیش‌بینی پایان {monthLabel(d.year_month)}</h2>
+        <h2 className={`text-base font-bold ${isDark ? 'text-[#F8FAFC]' : 'text-[#0F172A]'}`}>
+          پیش‌بینی پایان {monthLabel(d.year_month)}
+        </h2>
       </div>
 
       <div className="flex items-center gap-4 sm:gap-5 my-4">
         <div className="relative w-24 h-24 sm:w-28 sm:h-28 shrink-0 flex items-center justify-center">
           <svg className="w-full h-full -rotate-90" viewBox="0 0 100 100">
-            <circle cx="50" cy="50" r="40" stroke={isDark ? '#1E293B' : '#E2E8F0'} strokeWidth="10" fill="none" />
+            <circle cx="50" cy="50" r="40" stroke={isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.08)'} strokeWidth="10" fill="none" />
             <motion.circle
               cx="50"
               cy="50"
               r="40"
-              stroke="#10B981"
+              stroke={isDark ? '#30D158' : '#16A34A'}
               strokeWidth="10"
               strokeLinecap="round"
               fill="none"
@@ -231,7 +209,7 @@ export function ForecastCard({ pace }) {
             />
           </svg>
           <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-            <span className={`text-xs sm:text-sm font-extrabold tabular-nums font-sans ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
+            <span className={`text-xs sm:text-sm font-extrabold tabular-nums ${isDark ? 'text-[#F8FAFC]' : 'text-[#0F172A]'}`}>
               {fa(daysPassed)} از {fa(totalDays)}
             </span>
             <span className={`text-[10px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>روز کاری</span>
@@ -239,34 +217,30 @@ export function ForecastCard({ pace }) {
         </div>
 
         <div className="space-y-1.5 flex-1 min-w-0">
-          <p className={`text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>ریال خالص برآوردی پایان ماه</p>
+          <p className={`text-xs font-medium ${isDark ? 'text-[#94A3B8]' : 'text-[#475569]'}`}>ریال خالص برآوردی پایان ماه</p>
           <div className="flex flex-wrap items-baseline gap-1.5 mt-0.5">
-            <span className={`text-base sm:text-lg font-extrabold tabular-nums font-sans ${
-              isDark ? 'text-emerald-400' : 'text-emerald-700'
-            }`}>
+            <span className={`text-lg sm:text-xl font-extrabold tabular-nums ${isDark ? 'text-[#30D158]' : 'text-[#16A34A]'}`}>
               {projected != null ? billions1(projected) : '—'}
             </span>
-            <span className={`text-[11px] font-semibold ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
-              میلیارد ریال
-            </span>
+            <span className={`text-[11px] font-semibold ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>میلیارد ریال</span>
           </div>
 
-          <div className={`pt-2 mt-2 space-y-1.5 border-t text-xs ${isDark ? 'border-white/[0.08]' : 'border-slate-100'}`}>
+          <div className={`pt-2 mt-2 space-y-1.5 border-t text-xs ${isDark ? 'border-white/[0.08]' : 'border-slate-200/60'}`}>
             <div className="flex justify-between items-center gap-2">
               <span className={isDark ? 'text-slate-400' : 'text-slate-600'}>ناخالص واقعی:</span>
-              <span className={`tabular-nums font-bold whitespace-nowrap text-xs font-sans ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
-                {billions1(d.sum_rial_vat)} <span className="text-[10px] font-normal text-slate-500">م.ر</span>
+              <span className={`tabular-nums font-bold whitespace-nowrap text-xs ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
+                {billions1(d.sum_rial_vat)} <span className="text-[10px] font-normal opacity-75">م.ر</span>
               </span>
             </div>
             <div className="flex justify-between items-center gap-2">
               <span className={isDark ? 'text-slate-400' : 'text-slate-600'}>روز باقی‌مانده:</span>
-              <strong className={`tabular-nums whitespace-nowrap font-sans ${isDark ? 'text-amber-400' : 'text-amber-700 font-bold'}`}>{fa(d.remaining_working_days)} روز</strong>
+              <strong className="tabular-nums whitespace-nowrap text-[#FF9F0A]">{fa(d.remaining_working_days)} روز</strong>
             </div>
           </div>
         </div>
       </div>
 
-      <p className={`text-[10px] leading-relaxed ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+      <p className={`text-[10.5px] leading-relaxed ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
         {d.method}. این عدد پیش‌بینی است، نه فروش ثبت‌شده.
       </p>
     </div>
@@ -274,25 +248,25 @@ export function ForecastCard({ pace }) {
 }
 
 const TONE_CLASSES = {
-  indigo: { badge: 'bg-indigo-500/10 text-indigo-500 dark:text-indigo-400', border: 'hover:border-indigo-500/30' },
-  violet: { badge: 'bg-violet-500/10 text-violet-500 dark:text-violet-400', border: 'hover:border-violet-500/30' },
-  amber: { badge: 'bg-amber-500/10 text-amber-500 dark:text-amber-400', border: 'hover:border-amber-500/30' },
-  teal: { badge: 'bg-teal-500/10 text-teal-500 dark:text-teal-400', border: 'hover:border-teal-500/30' },
-  sky: { badge: 'bg-sky-500/10 text-sky-500 dark:text-sky-400', border: 'hover:border-sky-500/30' },
-  pink: { badge: 'bg-pink-500/10 text-pink-500 dark:text-pink-400', border: 'hover:border-pink-500/30' },
-  emerald: { badge: 'bg-emerald-500/10 text-emerald-500 dark:text-emerald-400', border: 'hover:border-emerald-500/30' },
-  red: { badge: 'bg-rose-500/10 text-rose-500 dark:text-rose-400', border: 'hover:border-rose-500/30' },
-  blue: { badge: 'bg-blue-500/10 text-blue-500 dark:text-blue-400', border: 'hover:border-blue-500/30' },
+  indigo: { light: 'bg-[#0A84FF]/10 text-[#0A84FF]', dark: 'bg-[#0A84FF]/18 text-[#60A5FA]' },
+  violet: { light: 'bg-[#BF5AF2]/10 text-[#9333EA]', dark: 'bg-[#BF5AF2]/18 text-[#D8B4FE]' },
+  amber: { light: 'bg-[#FF9F0A]/12 text-[#D97706]', dark: 'bg-[#FF9F0A]/18 text-[#FF9F0A]' },
+  teal: { light: 'bg-[#16A34A]/10 text-[#16A34A]', dark: 'bg-[#30D158]/18 text-[#30D158]' },
+  sky: { light: 'bg-[#0A84FF]/10 text-[#0A84FF]', dark: 'bg-[#0A84FF]/18 text-[#60A5FA]' },
+  pink: { light: 'bg-pink-500/10 text-pink-600', dark: 'bg-pink-500/18 text-pink-400' },
+  emerald: { light: 'bg-[#16A34A]/10 text-[#16A34A]', dark: 'bg-[#30D158]/18 text-[#30D158]' },
+  red: { light: 'bg-[#FF453A]/10 text-[#DC2626]', dark: 'bg-[#FF453A]/18 text-[#FF6961]' },
+  blue: { light: 'bg-[#0A84FF]/10 text-[#0A84FF]', dark: 'bg-[#0A84FF]/18 text-[#60A5FA]' },
 }
 
 export function KpiGrid12({ items = [] }) {
   const { isDark } = useAppearance()
 
   return (
-    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 my-5 w-full">
+    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5 my-5 w-full">
       {items.map((m, idx) => {
         const Icon = m.icon
-        const toneStyle = TONE_CLASSES[m.tone] || TONE_CLASSES.emerald
+        const tone = TONE_CLASSES[m.tone] || TONE_CLASSES.blue
         const isClickable = Boolean(m.onClick)
         const Tag = isClickable ? 'button' : 'div'
 
@@ -302,43 +276,41 @@ export function KpiGrid12({ items = [] }) {
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.35, delay: idx * 0.02 }}
-            whileHover={{ y: -3 }}
+            whileHover={{ y: -2 }}
             className="h-full"
           >
             <Tag
               type={isClickable ? 'button' : undefined}
               onClick={m.onClick}
               title={m.tooltip || (typeof m.value === 'string' && m.value !== '—' ? `${m.label}: ${m.value}` : undefined)}
-              className={`group w-full h-full text-right rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex flex-col justify-between transition-all duration-200 border min-w-0 ${
+              className={`glass-surface group w-full h-full text-right rounded-3xl p-5 sm:p-6 flex flex-col justify-between transition-all duration-200 min-w-0 ${
                 isClickable ? 'cursor-pointer' : ''
-              } ${
-                isDark
-                  ? `bg-[#0F1412] hover:bg-[#131A17] border-white/[0.06] ${toneStyle.border} shadow-[0_4px_20px_rgba(0,0,0,0.35)] text-slate-100`
-                  : `bg-white hover:bg-slate-50/80 border-slate-200/90 hover:border-emerald-400 shadow-[0_2px_12px_rgba(15,23,42,0.03)] text-slate-900`
               }`}
             >
-              <div className="flex items-start justify-between gap-2 mb-2 sm:mb-3">
-                <span className={`text-xs sm:text-[13px] font-semibold leading-snug break-words ${
-                  isDark ? 'text-slate-400 group-hover:text-slate-300' : 'text-slate-600 group-hover:text-slate-800'
+              <div className="flex items-start justify-between gap-2 mb-3">
+                <span className={`text-xs font-semibold leading-snug break-words ${
+                  isDark ? 'text-[#94A3B8]' : 'text-[#475569]'
                 }`}>
                   {m.label}
                 </span>
-                <div className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl sm:rounded-2xl flex items-center justify-center shrink-0 transition-transform group-hover:scale-110 ${toneStyle.badge}`}>
-                  {Icon && <Icon size={16} />}
+                <div className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 transition-transform group-hover:scale-105 ${
+                  isDark ? tone.dark : tone.light
+                }`}>
+                  {Icon && <Icon size={18} />}
                 </div>
               </div>
 
               <div className="my-1 min-w-0">
-                <div className={`text-lg sm:text-xl xl:text-2xl font-black tracking-tight tabular-nums font-sans break-words ${
-                  isDark ? 'text-slate-100' : 'text-slate-900'
+                <div className={`text-xl sm:text-2xl font-bold tracking-tight tabular-nums break-words ${
+                  isDark ? 'text-[#F8FAFC]' : 'text-[#0F172A]'
                 }`}>
                   {m.value}
                 </div>
               </div>
 
-              <div className="mt-1 min-w-0">
-                <span className={`text-[10.5px] sm:text-[11.5px] font-medium leading-relaxed block break-words ${
-                  isDark ? 'text-slate-400' : 'text-slate-600'
+              <div className="mt-2 min-w-0">
+                <span className={`text-[11px] font-medium leading-relaxed block break-words ${
+                  isDark ? 'text-[#64748B]' : 'text-[#94A3B8]'
                 }`}>
                   {m.unit}
                 </span>
@@ -368,96 +340,78 @@ export function CartonHeroCard({ rows = [], period, o, growth, growthLabel }) {
     : null
 
   return (
-    <div className={`lg:col-span-8 flex flex-col justify-between relative overflow-hidden rounded-[24px] sm:rounded-[28px] p-5 sm:p-7 min-h-[260px] transition-colors border ${
-      isDark
-        ? 'bg-[#0F1412] border-white/[0.06] shadow-[0_8px_32px_rgba(0,0,0,0.4)] text-slate-100'
-        : 'bg-white border-slate-200/90 shadow-[0_4px_24px_rgba(15,23,42,0.05)] text-slate-900'
-    }`}>
+    <div className="lg:col-span-8 glass-surface flex flex-col justify-between relative overflow-hidden rounded-3xl p-6 sm:p-7 min-h-[260px] transition-colors">
       <div className={`absolute -top-12 -right-12 w-48 h-48 rounded-full blur-3xl pointer-events-none ${
-        isDark ? 'bg-violet-500/10' : 'bg-violet-500/15'
+        isDark ? 'bg-[#BF5AF2]/15' : 'bg-[#BF5AF2]/12'
       }`} />
       <div className={`absolute -bottom-12 -left-12 w-48 h-48 rounded-full blur-3xl pointer-events-none ${
-        isDark ? 'bg-indigo-500/10' : 'bg-indigo-500/15'
+        isDark ? 'bg-[#0A84FF]/12' : 'bg-[#0A84FF]/10'
       }`} />
 
       {sparklineData && (
-        <div className={`absolute inset-x-0 bottom-0 h-24 sm:h-28 pointer-events-none z-0 ${isDark ? 'opacity-50' : 'opacity-35'}`}>
+        <div className={`absolute inset-x-0 bottom-0 h-24 sm:h-28 pointer-events-none z-0 ${isDark ? 'opacity-55' : 'opacity-40'}`}>
           <svg className="w-full h-full" viewBox="0 0 300 70" preserveAspectRatio="none">
             <defs>
               <linearGradient id="cartonSparklineGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#8B5CF6" stopOpacity="0.4" />
-                <stop offset="100%" stopColor="#8B5CF6" stopOpacity="0.0" />
+                <stop offset="0%" stopColor="#BF5AF2" stopOpacity="0.35" />
+                <stop offset="100%" stopColor="#BF5AF2" stopOpacity="0.0" />
               </linearGradient>
             </defs>
-            <path d={sparklineData.fillPath} fill="url(#cartonSparklineGrad)" className="opacity-25" />
-            <path d={sparklineData.linePath} fill="none" stroke="#8B5CF6" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+            <path d={sparklineData.fillPath} fill="url(#cartonSparklineGrad)" />
+            <path d={sparklineData.linePath} fill="none" stroke="#BF5AF2" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         </div>
       )}
 
       <div className="relative z-10 flex items-center justify-between flex-wrap gap-2">
-        <span className={`inline-flex items-center gap-1.5 font-bold px-3.5 py-1 rounded-full text-xs border ${
+        <span className={`inline-flex items-center gap-1.5 font-bold px-3.5 py-1 rounded-full text-xs border backdrop-blur-md ${
           isDark
-            ? 'backdrop-blur-md bg-white/[0.06] border-white/[0.08] text-violet-400'
-            : 'bg-violet-50 border-violet-200 text-violet-800'
+            ? 'bg-[#BF5AF2]/15 border-[#BF5AF2]/30 text-[#D8B4FE]'
+            : 'bg-[#BF5AF2]/10 border-[#BF5AF2]/20 text-[#9333EA]'
         }`}>
           <Boxes size={14} />
           تعداد قلم کالا (بدون پروموشن و پس از کسر مرجوعی) · {period}
         </span>
         {growth != null && (
-          <span className={`px-2.5 py-1 rounded-full text-xs font-bold tabular-nums border ${
+          <span className={`px-3 py-1 rounded-full text-xs font-bold tabular-nums border backdrop-blur-md ${
             growth >= 0
-              ? (isDark ? 'bg-violet-500/20 text-violet-300 border-violet-500/30' : 'bg-violet-50 text-violet-800 border-violet-300')
-              : (isDark ? 'bg-red-500/20 text-red-400 border-red-500/30' : 'bg-rose-50 text-rose-800 border-rose-300')
+              ? (isDark ? 'bg-[#BF5AF2]/20 text-[#D8B4FE] border-[#BF5AF2]/30' : 'bg-[#BF5AF2]/12 text-[#9333EA] border-[#BF5AF2]/25')
+              : (isDark ? 'bg-[#FF453A]/20 text-[#FF6961] border-[#FF453A]/30' : 'bg-[#FF453A]/12 text-[#DC2626] border-[#FF453A]/25')
           }`}>
             {growth >= 0 ? '▲' : '▼'} {pct(Math.abs(growth))} {growthLabel ?? ''}
           </span>
         )}
       </div>
 
-      <div className="relative z-10 my-4 sm:my-6">
+      <div className="relative z-10 my-5">
         <div
           title={netCartons != null ? `${fa2(netCartons)} قلم کالا خالص` : undefined}
-          className={`text-2xl sm:text-4xl lg:text-5xl font-black tracking-tight tabular-nums whitespace-nowrap overflow-hidden font-sans py-0.5 ${
-            isDark ? 'text-slate-100' : 'text-slate-900'
+          className={`text-2xl sm:text-4xl lg:text-5xl font-black tracking-tight tabular-nums whitespace-nowrap overflow-hidden py-0.5 ${
+            isDark ? 'text-[#F8FAFC]' : 'text-[#0F172A]'
           }`}
         >
-          {netCartons != null ? fa(Math.round(netCartons)) : '—'} <span className={`text-xs sm:text-base font-bold mr-1 sm:mr-2 ${
-            isDark ? 'text-violet-400' : 'text-violet-600'
-          }`}>قلم کالا</span>
+          {netCartons != null ? fa(Math.round(netCartons)) : '—'} <span className="text-xs sm:text-base font-bold mr-1 sm:mr-2 text-[#BF5AF2]">قلم کالا</span>
         </div>
       </div>
 
-      <div className="relative z-10 grid grid-cols-3 gap-2 sm:gap-3 w-full">
-        <div className={`rounded-2xl p-2.5 sm:px-4 sm:py-3 min-w-0 transition-all border ${
-          isDark
-            ? 'bg-white/[0.04] backdrop-blur-xl border-white/[0.06] hover:bg-white/[0.07]'
-            : 'bg-slate-50/90 border-slate-200/90 hover:bg-slate-100 shadow-xs'
-        }`}>
-          <span className={`text-[10px] sm:text-xs font-medium block truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>فروش ناخالص تعدادی</span>
-          <div className={`text-xs sm:text-sm font-bold tabular-nums font-sans mt-0.5 truncate ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
+      <div className="relative z-10 grid grid-cols-3 gap-3 w-full">
+        <div className="glass-inset rounded-2xl p-3 sm:px-4 sm:py-3.5 min-w-0">
+          <span className={`text-[10.5px] sm:text-xs font-medium block truncate ${isDark ? 'text-[#94A3B8]' : 'text-[#475569]'}`}>فروش ناخالص تعدادی</span>
+          <div className={`text-xs sm:text-sm font-bold tabular-nums mt-1 truncate ${isDark ? 'text-[#F8FAFC]' : 'text-[#0F172A]'}`}>
             {grossCartons != null ? `${fa(Math.round(grossCartons))} قلم کالا` : '—'}
           </div>
         </div>
 
-        <div className={`rounded-2xl p-2.5 sm:px-4 sm:py-3 min-w-0 transition-all border ${
-          isDark
-            ? 'bg-white/[0.04] backdrop-blur-xl border-white/[0.06] hover:bg-white/[0.07]'
-            : 'bg-slate-50/90 border-slate-200/90 hover:bg-slate-100 shadow-xs'
-        }`}>
-          <span className={`text-[10px] sm:text-xs font-medium block truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>مرجوعی تعدادی</span>
-          <div className={`text-xs sm:text-sm font-bold tabular-nums font-sans mt-0.5 truncate ${isDark ? 'text-rose-400' : 'text-rose-700'}`}>
+        <div className="glass-inset rounded-2xl p-3 sm:px-4 sm:py-3.5 min-w-0">
+          <span className={`text-[10.5px] sm:text-xs font-medium block truncate ${isDark ? 'text-[#94A3B8]' : 'text-[#475569]'}`}>مرجوعی تعدادی</span>
+          <div className="text-xs sm:text-sm font-bold tabular-nums mt-1 truncate text-[#FF453A]">
             {returnCartons != null ? `${fa(Math.round(returnCartons))} قلم کالا` : '—'}
           </div>
         </div>
 
-        <div className={`rounded-2xl p-2.5 sm:px-4 sm:py-3 min-w-0 transition-all border ${
-          isDark
-            ? 'bg-white/[0.04] backdrop-blur-xl border-white/[0.06] hover:bg-white/[0.07]'
-            : 'bg-slate-50/90 border-slate-200/90 hover:bg-slate-100 shadow-xs'
-        }`}>
-          <span className={`text-[10px] sm:text-xs font-medium block truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>نرخ مرجوعی تعدادی</span>
-          <div className={`text-xs sm:text-sm font-bold tabular-nums font-sans mt-0.5 truncate ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
+        <div className="glass-inset rounded-2xl p-3 sm:px-4 sm:py-3.5 min-w-0">
+          <span className={`text-[10.5px] sm:text-xs font-medium block truncate ${isDark ? 'text-[#94A3B8]' : 'text-[#475569]'}`}>نرخ مرجوعی تعدادی</span>
+          <div className={`text-xs sm:text-sm font-bold tabular-nums mt-1 truncate ${isDark ? 'text-[#F8FAFC]' : 'text-[#0F172A]'}`}>
             {returnRate != null ? pct(returnRate) : '—'}
           </div>
         </div>
@@ -472,10 +426,10 @@ export function CartonForecastCard({ pace }) {
 
   if (!d) {
     return (
-      <div className={`lg:col-span-4 flex flex-col items-center justify-center rounded-[24px] sm:rounded-[28px] p-6 min-h-[260px] border ${
-        isDark ? 'bg-[#0F1412] border-white/[0.06] text-slate-400' : 'bg-white border-slate-200/90 text-slate-500'
-      }`}>
-        <p className="text-sm">{pace.loading ? 'در حال بارگذاری…' : 'داده‌ای برای برآورد تعدادی وجود ندارد.'}</p>
+      <div className="lg:col-span-4 glass-surface flex flex-col items-center justify-center rounded-3xl p-6 min-h-[260px]">
+        <p className={`text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+          {pace.loading ? 'در حال بارگذاری…' : 'داده‌ای برای برآورد تعدادی وجود ندارد.'}
+        </p>
       </div>
     )
   }
@@ -489,24 +443,22 @@ export function CartonForecastCard({ pace }) {
   const dailyRate = daysPassed > 0 ? actualCartons / daysPassed : null
 
   return (
-    <div className={`lg:col-span-4 flex flex-col justify-between rounded-[24px] sm:rounded-[28px] p-5 sm:p-6 min-h-[260px] transition-colors border ${
-      isDark
-        ? 'bg-[#0F1412] border-white/[0.06] shadow-[0_8px_32px_rgba(0,0,0,0.4)] text-slate-100'
-        : 'bg-white border-slate-200/90 shadow-[0_4px_24px_rgba(15,23,42,0.05)] text-slate-900'
-    }`}>
+    <div className="lg:col-span-4 glass-surface flex flex-col justify-between rounded-3xl p-6 min-h-[260px] transition-colors">
       <div>
-        <h2 className={`text-base font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>پیش‌بینی تعدادی پایان {monthLabel(d.year_month)}</h2>
+        <h2 className={`text-base font-bold ${isDark ? 'text-[#F8FAFC]' : 'text-[#0F172A]'}`}>
+          پیش‌بینی تعدادی پایان {monthLabel(d.year_month)}
+        </h2>
       </div>
 
       <div className="flex items-center gap-4 sm:gap-5 my-4">
         <div className="relative w-24 h-24 sm:w-28 sm:h-28 shrink-0 flex items-center justify-center">
           <svg className="w-full h-full -rotate-90" viewBox="0 0 100 100">
-            <circle cx="50" cy="50" r="40" stroke={isDark ? '#1E293B' : '#E2E8F0'} strokeWidth="10" fill="none" />
+            <circle cx="50" cy="50" r="40" stroke={isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.08)'} strokeWidth="10" fill="none" />
             <motion.circle
               cx="50"
               cy="50"
               r="40"
-              stroke="#8B5CF6"
+              stroke="#BF5AF2"
               strokeWidth="10"
               strokeLinecap="round"
               fill="none"
@@ -517,7 +469,7 @@ export function CartonForecastCard({ pace }) {
             />
           </svg>
           <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-            <span className={`text-xs sm:text-sm font-extrabold tabular-nums font-sans ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
+            <span className={`text-xs sm:text-sm font-extrabold tabular-nums ${isDark ? 'text-[#F8FAFC]' : 'text-[#0F172A]'}`}>
               {fa(daysPassed)} از {fa(totalDays)}
             </span>
             <span className={`text-[10px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>روز کاری</span>
@@ -525,28 +477,26 @@ export function CartonForecastCard({ pace }) {
         </div>
 
         <div className="space-y-1.5 flex-1 min-w-0">
-          <p className={`text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>قلم کالا خالص برآوردی پایان ماه</p>
+          <p className={`text-xs font-medium ${isDark ? 'text-[#94A3B8]' : 'text-[#475569]'}`}>قلم کالا خالص برآوردی پایان ماه</p>
           <div className="flex items-baseline gap-1.5 mt-0.5">
-            <span className={`text-base sm:text-lg xl:text-xl font-extrabold tabular-nums whitespace-nowrap font-sans ${
-              isDark ? 'text-violet-400' : 'text-violet-700'
-            }`}>
+            <span className="text-lg sm:text-xl font-extrabold tabular-nums whitespace-nowrap text-[#BF5AF2]">
               {projected != null ? fa(Math.round(projected)) : '—'}
             </span>
-            <span className={`text-[11px] sm:text-xs font-semibold whitespace-nowrap ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+            <span className={`text-[11px] font-semibold whitespace-nowrap ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
               قلم کالا
             </span>
           </div>
 
-          <div className={`pt-2 mt-2 space-y-1.5 border-t text-xs ${isDark ? 'border-white/[0.08]' : 'border-slate-100'}`}>
+          <div className={`pt-2 mt-2 space-y-1.5 border-t text-xs ${isDark ? 'border-white/[0.08]' : 'border-slate-200/60'}`}>
             <div className="flex justify-between items-center">
               <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>قلم کالا خالص واقعی:</span>
-              <span className={`tabular-nums font-bold whitespace-nowrap text-xs sm:text-sm font-sans ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
-                {fa(Math.round(actualCartons))} <span className="text-[10px] font-normal text-slate-400">قلم کالا</span>
+              <span className={`tabular-nums font-bold whitespace-nowrap text-xs ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
+                {fa(Math.round(actualCartons))} <span className="text-[10px] font-normal opacity-75">قلم کالا</span>
               </span>
             </div>
             <div className="flex justify-between items-center">
               <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>نرخ روزانه:</span>
-              <strong className={`tabular-nums whitespace-nowrap font-sans ${isDark ? 'text-violet-400' : 'text-violet-700 font-bold'}`}>
+              <strong className="tabular-nums whitespace-nowrap text-[#BF5AF2]">
                 {dailyRate != null ? `${fa(Math.round(dailyRate))} قلم کالا` : '—'}
               </strong>
             </div>
@@ -554,7 +504,7 @@ export function CartonForecastCard({ pace }) {
         </div>
       </div>
 
-      <p className={`text-[10px] leading-relaxed ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+      <p className={`text-[10.5px] leading-relaxed ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
         بر مبنای میانگین قلم کالای خالص هر روز کاری تا آخرین روز دارای داده.
       </p>
     </div>

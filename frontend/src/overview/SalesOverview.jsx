@@ -293,10 +293,10 @@ export default function SalesOverview({
       <section aria-label="آمار فروش تعدادی" className="my-5">
         <div className="flex items-center justify-between gap-2 mb-3 px-1">
           <div className="flex items-center gap-2">
-            <Boxes size={18} className={isDark ? 'text-violet-400' : 'text-violet-600'} />
-            <h2 className={`text-base font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>آمار فروش تعدادی</h2>
+            <Boxes size={18} className="text-[#BF5AF2]" />
+            <h2 className={`text-base font-bold ${isDark ? 'text-[#F8FAFC]' : 'text-[#0F172A]'}`}>آمار فروش تعدادی</h2>
             <span className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${
-              isDark ? 'text-violet-300 bg-violet-500/10 border-violet-500/20' : 'text-violet-700 bg-violet-50 border-violet-200'
+              isDark ? 'text-[#D8B4FE] bg-[#BF5AF2]/15 border-[#BF5AF2]/30' : 'text-[#9333EA] bg-[#BF5AF2]/10 border-[#BF5AF2]/20'
             }`}>
               تعداد کالا بر مبنای قلم
             </span>
@@ -305,10 +305,10 @@ export default function SalesOverview({
             <button
               type="button"
               onClick={() => onNavigate('quantity')}
-              className={`text-xs font-semibold px-3 py-1 rounded-xl border transition-colors ${
+              className={`text-xs font-semibold px-3.5 py-1.5 rounded-full border transition-colors cursor-pointer ${
                 isDark
-                  ? 'text-violet-300 bg-white/[0.04] border-white/[0.08] hover:bg-violet-500/15'
-                  : 'text-violet-700 bg-violet-50 border-violet-200 hover:bg-violet-100'
+                  ? 'text-[#D8B4FE] bg-white/[0.05] border-white/[0.10] hover:bg-[#BF5AF2]/15'
+                  : 'text-[#9333EA] bg-white/75 border-[#BF5AF2]/25 hover:bg-[#BF5AF2]/10'
               }`}
             >
               تحلیل تعدادی کالا ←
@@ -355,20 +355,16 @@ export default function SalesOverview({
         </div>
       </div>
 
-      <div className={`rounded-[24px] p-5 sm:p-6 overflow-hidden w-full transition-colors border ${
-        isDark
-          ? 'bg-[#0F1412] border-white/[0.06] shadow-[0_8px_30px_rgba(0,0,0,0.35)] text-slate-100'
-          : 'bg-white border-slate-200/90 shadow-[0_4px_24px_rgba(15,23,42,0.05)] text-slate-900'
-      }`}>
+      <div className="glass-surface rounded-3xl p-5 sm:p-6 overflow-hidden w-full transition-colors">
         <div className={`flex items-center justify-between pb-3 mb-3 border-b ${
-          isDark ? 'border-white/[0.06]' : 'border-slate-100'
+          isDark ? 'border-white/[0.08]' : 'border-slate-200/60'
         }`}>
           <div>
-            <h2 className={`text-base font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>خلاصهٔ ماهانه</h2>
-            <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>برای تمرکز روی یک ماه، ردیف آن را انتخاب کنید</p>
+            <h2 className={`text-base font-bold ${isDark ? 'text-[#F8FAFC]' : 'text-[#0F172A]'}`}>خلاصهٔ ماهانه</h2>
+            <p className={`text-xs mt-0.5 ${isDark ? 'text-[#94A3B8]' : 'text-[#475569]'}`}>برای تمرکز روی یک ماه، ردیف آن را انتخاب کنید</p>
           </div>
-          <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
-            isDark ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20' : 'text-emerald-800 bg-emerald-50 border-emerald-200'
+          <span className={`text-[11px] font-bold px-3 py-1 rounded-full border ${
+            isDark ? 'text-[#60A5FA] bg-[#0A84FF]/15 border-[#0A84FF]/30' : 'text-[#0A84FF] bg-[#0A84FF]/10 border-[#0A84FF]/20'
           }`}>
             تحلیل عملکرد جامع
           </span>

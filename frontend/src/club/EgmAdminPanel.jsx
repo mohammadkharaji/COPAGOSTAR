@@ -24,14 +24,10 @@ export default function EgmAdminPanel({ core = 'kg', kind = 'visitor' }) {
   const [ovForm, setOvForm] = useState({ visitor_code: '', grade: 'A', channel: 'عمده', custom_coverage_target: '' })
   const [snapForm, setSnapForm] = useState({ plan_id: '', month: '', reason: '' })
 
-  const card = isDark
-    ? 'bg-[#0B100E]/75 backdrop-blur-2xl border-emerald-500/15 text-slate-100'
-    : 'bg-white/90 backdrop-blur-xl border-slate-200/80 text-slate-900'
-  const input = isDark
-    ? 'w-full bg-[#0F1412] border-white/15 text-slate-100 rounded-xl px-3 py-2 text-xs border focus:outline-none focus:ring-2 focus:ring-emerald-500/25'
-    : 'w-full bg-white border-slate-200 text-slate-900 rounded-xl px-3 py-2 text-xs border focus:outline-none focus:ring-2 focus:ring-emerald-500/25'
-  const sub = isDark ? 'text-slate-400' : 'text-slate-500'
-  const lbl = `block text-[11px] font-semibold mb-1 ${isDark ? 'text-slate-300' : 'text-slate-700'}`
+  const card = 'glass-surface text-[var(--text-primary)]'
+  const input = 'glass-input w-full rounded-2xl px-3 py-2 text-xs tabular-nums'
+  const sub = 'text-[var(--text-secondary)]'
+  const lbl = 'block text-[11px] font-semibold mb-1 text-[var(--text-secondary)]'
   const hint = `block text-[10px] mt-1 ${sub}`
 
   const createRule = async (e) => {
@@ -154,16 +150,16 @@ export default function EgmAdminPanel({ core = 'kg', kind = 'visitor' }) {
   }
 
   return (
-    <div className={`rounded-2xl sm:rounded-3xl border p-4 sm:p-6 space-y-5 ${card}`} dir="rtl">
+    <div className={`rounded-3xl p-5 sm:p-6 space-y-5 ${card}`} dir="rtl">
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div className="flex items-center gap-2">
-          <Settings2 size={18} className="text-emerald-400" />
+          <Settings2 size={18} className="text-[#0A84FF]" />
           <div>
             <h3 className="text-sm sm:text-base font-bold">موتور قوانین رویدادمحور و اقتصاد EGM</h3>
             <p className={`text-xs ${sub}`}>تعریف و مدیریت قوانین JSON، سقف روزانه، ضدتقلب، ماموریت‌ها و کاتالوگ جوایز بدون تغییر کد</p>
           </div>
         </div>
-        {msg && <span className="text-xs font-semibold text-emerald-400" role="status">{msg}</span>}
+        {msg && <span className={`text-xs font-semibold ${isDark ? 'text-[#30D158]' : 'text-[#16A34A]'}`} role="status">{msg}</span>}
       </div>
 
       <form onSubmit={createRule} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
@@ -226,7 +222,7 @@ export default function EgmAdminPanel({ core = 'kg', kind = 'visitor' }) {
           <input className={input} dir="ltr" placeholder='{"min_duration_sec": 120}' value={ruleForm.anti_fraud_json} onChange={(e) => setRuleForm({ ...ruleForm, anti_fraud_json: e.target.value })} />
           <span className={hint}>محدودیت min_duration_sec یا max_gps_distance_m</span>
         </div>
-        <button type="submit" className="sm:col-span-2 lg:col-span-4 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-emerald-600 to-teal-600 text-white cursor-pointer">
+        <button type="submit" className="sm:col-span-2 lg:col-span-4 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold bg-[#0A84FF] hover:opacity-90 text-white shadow-[0_4px_14px_rgba(10,132,255,0.3)] transition-all cursor-pointer">
           <Plus size={14} /><span>افزودن قانون رویدادمحور</span>
         </button>
       </form>
@@ -234,22 +230,22 @@ export default function EgmAdminPanel({ core = 'kg', kind = 'visitor' }) {
       <div className="space-y-2">
         <div className="text-xs font-bold">قوانین فعال ({faDigits((rules.data?.rules ?? []).length)})</div>
         {(rules.data?.rules ?? []).map((r) => (
-          <div key={r.id} className={`flex items-center justify-between gap-2 p-2.5 rounded-xl border text-xs ${isDark ? 'bg-white/[0.03] border-white/10' : 'bg-slate-50 border-slate-200'}`}>
+          <div key={r.id} className="glass-inset flex items-center justify-between gap-2 p-2.5 rounded-2xl text-xs">
             <div className="min-w-0">
               <span className="font-bold">{r.name}</span>
               <span className={`mx-2 font-mono text-[11px] ${sub}`}>({r.event_type})</span>
-              <span className="text-violet-400 font-semibold">{fa(r.xp_delta)} XP</span> ·{' '}
-              <span className="text-amber-400 font-semibold">{fa(r.coin_delta)} Coin</span> ·{' '}
-              <span className={sub}>ضریب {faDigits(r.multiplier)}x {r.daily_cap != null ? `· سقف ${fa(r.daily_cap)}` : ''}</span>
+              <span className="text-[#BF5AF2] font-semibold tabular-nums">{fa(r.xp_delta)} XP</span> ·{' '}
+              <span className="text-[#FF9F0A] font-semibold tabular-nums">{fa(r.coin_delta)} Coin</span> ·{' '}
+              <span className={`tabular-nums ${sub}`}>ضریب {faDigits(r.multiplier)}x {r.daily_cap != null ? `· سقف ${fa(r.daily_cap)}` : ''}</span>
             </div>
-            <button type="button" onClick={() => removeItem('rules', r.id)} className="text-rose-400 p-1 hover:bg-rose-500/10 rounded-lg cursor-pointer">
+            <button type="button" onClick={() => removeItem('rules', r.id)} className="text-[#FF453A] p-1 hover:bg-[#FF453A]/10 rounded-lg cursor-pointer">
               <Trash2 size={14} />
             </button>
           </div>
         ))}
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-white/10">
+      <div className={`grid grid-cols-1 md:grid-cols-2 gap-4 pt-3 border-t ${isDark ? 'border-white/10' : 'border-slate-200/60'}`}>
         <div className="space-y-2.5">
           <div className="text-xs font-bold">ماموریت‌های فعال ({faDigits((missions.data?.missions ?? []).length)})</div>
           <form onSubmit={createMission} className="grid grid-cols-2 gap-2">
@@ -258,13 +254,13 @@ export default function EgmAdminPanel({ core = 'kg', kind = 'visitor' }) {
             <input className={input} type="number" min="0" placeholder="پاداش XP" value={missionForm.xp_reward} onChange={(e) => setMissionForm({ ...missionForm, xp_reward: e.target.value })} />
             <div className="flex gap-1.5">
               <input className={input} type="number" min="0" placeholder="سکه" value={missionForm.coin_reward} onChange={(e) => setMissionForm({ ...missionForm, coin_reward: e.target.value })} />
-              <button type="submit" className="px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-700 text-white shrink-0 cursor-pointer"><Plus size={14} /></button>
+              <button type="submit" className="px-3 py-1.5 rounded-xl text-xs font-bold bg-[#0A84FF] text-white shrink-0 cursor-pointer"><Plus size={14} /></button>
             </div>
           </form>
           {(missions.data?.missions ?? []).map((m) => (
-            <div key={m.id} className={`flex items-center justify-between p-2.5 rounded-xl border text-xs ${isDark ? 'bg-white/[0.03] border-white/10' : 'bg-slate-50 border-slate-200'}`}>
+            <div key={m.id} className="glass-inset flex items-center justify-between p-2.5 rounded-2xl text-xs">
               <span>{m.title} ({fa(m.target_count)}× {m.event_type})</span>
-              <button type="button" onClick={() => removeItem('missions', m.id)} className="text-rose-500 p-1 cursor-pointer"><Trash2 size={14} /></button>
+              <button type="button" onClick={() => removeItem('missions', m.id)} className="text-[#FF453A] p-1 cursor-pointer"><Trash2 size={14} /></button>
             </div>
           ))}
         </div>
@@ -276,20 +272,20 @@ export default function EgmAdminPanel({ core = 'kg', kind = 'visitor' }) {
             <input className={input} placeholder="دسته" value={rewardForm.category} onChange={(e) => setRewardForm({ ...rewardForm, category: e.target.value })} />
             <div className="flex gap-1.5">
               <input className={input} type="number" min="0" placeholder="موجودی" value={rewardForm.stock} onChange={(e) => setRewardForm({ ...rewardForm, stock: e.target.value })} required />
-              <button type="submit" className="px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-600 text-white shrink-0 cursor-pointer"><Plus size={14} /></button>
+              <button type="submit" className="px-3 py-1.5 rounded-xl text-xs font-bold bg-[#FF9F0A] text-slate-950 shrink-0 cursor-pointer"><Plus size={14} /></button>
             </div>
           </form>
           {(rewards.data?.rewards ?? []).map((rw) => (
-            <div key={rw.id} className={`flex items-center justify-between p-2.5 rounded-xl border text-xs ${isDark ? 'bg-white/[0.03] border-white/10' : 'bg-slate-50 border-slate-200'}`}>
+            <div key={rw.id} className="glass-inset flex items-center justify-between p-2.5 rounded-2xl text-xs">
               <span>{rw.title} ({fa(rw.coin_cost)} Coin · موجودی {fa(rw.stock)})</span>
-              <button type="button" onClick={() => removeItem('rewards', rw.id)} className="text-rose-500 p-1 cursor-pointer"><Trash2 size={14} /></button>
+              <button type="button" onClick={() => removeItem('rewards', rw.id)} className="text-[#FF453A] p-1 cursor-pointer"><Trash2 size={14} /></button>
             </div>
           ))}
         </div>
       </div>
 
       {/* Redemption Approval Queue (CLUB-06) */}
-      <div className="pt-3 border-t border-white/10 space-y-2.5">
+      <div className={`pt-3 border-t space-y-2.5 ${isDark ? 'border-white/10' : 'border-slate-200/60'}`}>
         <div className="text-xs font-bold">
           صف تایید و تحویل جوایز درخواستی ({faDigits((redemptions.data?.redemptions ?? []).length)})
         </div>
@@ -298,18 +294,18 @@ export default function EgmAdminPanel({ core = 'kg', kind = 'visitor' }) {
         ) : (
           <div className="space-y-2 max-h-64 overflow-y-auto">
             {redemptions.data.redemptions.map((rd) => (
-              <div key={rd.id} className={`flex items-center justify-between gap-3 flex-wrap p-2.5 rounded-xl border text-xs ${isDark ? 'bg-white/[0.03] border-white/10' : 'bg-slate-50 border-slate-200'}`}>
+              <div key={rd.id} className="glass-inset flex items-center justify-between gap-3 flex-wrap p-2.5 rounded-2xl text-xs">
                 <div>
                   <span className="font-bold">#{faDigits(rd.id)} · {rd.reward_title}</span>
                   <span className={`mx-2 ${sub}`}>عضو: {rd.member_code} · {fa(rd.coin_spent)} Coin</span>
                 </div>
                 {rd.status === 'pending' ? (
                   <div className="flex items-center gap-1.5">
-                    <button type="button" onClick={() => handleRedemptionStatus(rd.id, 'fulfilled')} className="min-h-[44px] sm:min-h-0 px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-bold cursor-pointer">تحویل شد</button>
-                    <button type="button" onClick={() => handleRedemptionStatus(rd.id, 'cancelled')} className="min-h-[44px] sm:min-h-0 px-3 py-1.5 rounded-lg bg-rose-600 text-white font-bold cursor-pointer">لغو و بازگشت</button>
+                    <button type="button" onClick={() => handleRedemptionStatus(rd.id, 'fulfilled')} className="min-h-[44px] sm:min-h-0 px-3 py-1.5 rounded-full bg-[#30D158] text-slate-950 font-bold cursor-pointer">تحویل شد</button>
+                    <button type="button" onClick={() => handleRedemptionStatus(rd.id, 'cancelled')} className="min-h-[44px] sm:min-h-0 px-3 py-1.5 rounded-full bg-[#FF453A] text-white font-bold cursor-pointer">لغو و بازگشت</button>
                   </div>
                 ) : (
-                  <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${rd.status === 'fulfilled' ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-rose-500/15 text-rose-700 dark:text-rose-300'}`}>
+                  <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${rd.status === 'fulfilled' ? (isDark ? 'bg-[#30D158]/15 text-[#30D158]' : 'bg-[#16A34A]/10 text-[#16A34A]') : 'bg-[#FF453A]/15 text-[#FF453A]'}`}>
                     {rd.status === 'fulfilled' ? 'تحویل‌شده' : 'لغوشده'}
                   </span>
                 )}
@@ -319,9 +315,9 @@ export default function EgmAdminPanel({ core = 'kg', kind = 'visitor' }) {
         )}
       </div>
       {/* Snapshot Freeze / Unfreeze & Visitor Grade/Channel Overrides */}
-      {kind === 'visitor' && <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-3 border-t border-white/10">
+      {kind === 'visitor' && <div className={`grid grid-cols-1 lg:grid-cols-2 gap-4 pt-3 border-t ${isDark ? 'border-white/10' : 'border-slate-200/60'}`}>
         <div className="space-y-3">
-          <div className="flex items-center gap-1.5 text-xs font-bold"><Lock size={14} className="text-emerald-400" /><span>قفل / بازنگری اسنپ‌شات ماهانه</span></div>
+          <div className="flex items-center gap-1.5 text-xs font-bold"><Lock size={14} className="text-[#0A84FF]" /><span>قفل / بازنگری اسنپ‌شات ماهانه</span></div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <div>
               <label className={lbl}>طرح نردبانی</label>
@@ -340,17 +336,17 @@ export default function EgmAdminPanel({ core = 'kg', kind = 'visitor' }) {
             </div>
           </div>
           <div className="flex gap-2">
-            <button type="button" onClick={() => toggleFreeze('freeze')} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 text-white cursor-pointer">
+            <button type="button" onClick={() => toggleFreeze('freeze')} className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full text-xs font-bold bg-[#0A84FF] text-white cursor-pointer">
               <Lock size={13} /><span>قفل ماه</span>
             </button>
-            <button type="button" onClick={() => toggleFreeze('unfreeze')} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-600 text-white cursor-pointer">
+            <button type="button" onClick={() => toggleFreeze('unfreeze')} className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full text-xs font-bold bg-[#FF9F0A] text-slate-950 cursor-pointer">
               <Unlock size={13} /><span>باز کردن قفل (بازنگری)</span>
             </button>
           </div>
         </div>
 
         <form onSubmit={saveOverride} className="space-y-3">
-          <div className="flex items-center gap-1.5 text-xs font-bold"><UserCog size={14} className="text-sky-400" /><span>تخصیص دستی گرید و کانال ویزیتور</span></div>
+          <div className="flex items-center gap-1.5 text-xs font-bold"><UserCog size={14} className="text-[#0A84FF]" /><span>تخصیص دستی گرید و کانال ویزیتور</span></div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 items-end">
             <div>
               <label className={lbl}>کد ویزیتور</label>
@@ -373,12 +369,12 @@ export default function EgmAdminPanel({ core = 'kg', kind = 'visitor' }) {
               <input className={input} inputMode="numeric" placeholder="اختیاری" value={ovForm.custom_coverage_target} onChange={(e) => setOvForm({ ...ovForm, custom_coverage_target: e.target.value })} />
             </div>
           </div>
-          <button type="submit" className="px-4 py-1.5 rounded-xl text-xs font-bold bg-sky-600 text-white cursor-pointer">ذخیره گرید و کانال</button>
+          <button type="submit" className="px-4 py-1.5 rounded-full text-xs font-bold bg-[#0A84FF] text-white cursor-pointer">ذخیره گرید و کانال</button>
           <div className="flex flex-wrap gap-1.5">
             {(overrides.data?.overrides ?? []).map((o) => (
-              <span key={o.visitor_code} className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] ${isDark ? 'bg-white/5 border-white/10' : 'bg-slate-50 border-slate-200'}`}>
+              <span key={o.visitor_code} className="glass-inset inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px]">
                 {o.visitor_code}: {o.grade || '—'} / {o.channel || 'عمده'}
-                <button type="button" onClick={async () => { await send('DELETE', `/admin/club/visitor/overrides/${core}/${o.visitor_code}`); setTick((n) => n + 1) }} className="text-rose-400 cursor-pointer">×</button>
+                <button type="button" onClick={async () => { await send('DELETE', `/admin/club/visitor/overrides/${core}/${o.visitor_code}`); setTick((n) => n + 1) }} className="text-[#FF453A] cursor-pointer">×</button>
               </span>
             ))}
           </div>

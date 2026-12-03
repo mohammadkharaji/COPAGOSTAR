@@ -61,6 +61,10 @@ export function InvoiceCompare({ p }) {
     },
   ]
 
+  const posText = isDark ? 'text-[#30D158]' : 'text-[#16A34A]'
+  const posBg = isDark ? 'bg-[#30D158]/15 text-[#30D158] border border-[#30D158]/30' : 'bg-[#16A34A]/12 text-[#16A34A] border border-[#16A34A]/30'
+  const trackBg = isDark ? 'bg-white/[0.08]' : 'bg-slate-200/70'
+
   return (
     <AppleCard
       title="مقایسه عملکرد با مدت مشابه ماه قبل"
@@ -79,19 +83,17 @@ export function InvoiceCompare({ p }) {
           return (
             <div
               key={it.label}
-              className={`p-4 rounded-2xl border transition-all flex flex-col justify-between ${
-                isDark ? 'bg-black/25 border-white/5 hover:border-white/10' : 'bg-slate-50 border-slate-200/60 hover:shadow-xs'
-              }`}
+              className="glass-inset p-4 rounded-2xl transition-all flex flex-col justify-between"
             >
               <div>
                 <div className="flex items-center justify-between mb-3">
                   <div className="flex items-center gap-2">
                     <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
-                      isDark ? 'bg-emerald-500/15 text-emerald-400' : 'bg-emerald-50 text-emerald-700'
+                      isDark ? 'bg-[#30D158]/15 text-[#30D158]' : 'bg-[#16A34A]/12 text-[#16A34A]'
                     }`}>
                       <Icon size={16} />
                     </div>
-                    <span className={`text-xs font-bold ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
+                    <span className="text-xs font-bold text-[var(--text-primary)]">
                       {it.label}
                     </span>
                   </div>
@@ -99,8 +101,8 @@ export function InvoiceCompare({ p }) {
                   {ch != null && (
                     <span className={`inline-flex items-center gap-0.5 px-2.5 py-0.5 rounded-full text-xs font-extrabold tabular-nums ${
                       isUp
-                        ? isDark ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                        : isDark ? 'bg-rose-500/15 text-rose-300 border border-rose-500/30' : 'bg-rose-50 text-rose-700 border border-rose-200'
+                        ? posBg
+                        : 'bg-[#FF453A]/15 text-[#FF453A] border border-[#FF453A]/30'
                     }`}>
                       {isUp ? '▲ +' : '▼ '}{pct(Math.abs(ch), 1)}
                     </span>
@@ -111,32 +113,32 @@ export function InvoiceCompare({ p }) {
                 <div className="space-y-2 mt-2">
                   <div>
                     <div className="flex items-baseline justify-between text-xs">
-                      <span className={`text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>این ماه ({daysCur} روز):</span>
-                      <span className={`text-base font-black tabular-nums ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>
+                      <span className="text-[11px] text-[var(--text-secondary)]">این ماه ({daysCur} روز):</span>
+                      <span className={`text-base font-black tabular-nums ${posText}`}>
                         {it.current}
                       </span>
                     </div>
                     {it.curUnit && (
-                      <div className={`text-[10px] text-left tabular-nums ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                      <div className="text-[10px] text-left tabular-nums text-[var(--text-muted)]">
                         {it.curUnit}
                       </div>
                     )}
-                    <div className={`h-1.5 rounded-full mt-1.5 overflow-hidden ${isDark ? 'bg-white/5' : 'bg-slate-200'}`}>
+                    <div className={`h-1.5 rounded-full mt-1.5 overflow-hidden ${trackBg}`}>
                       <div
-                        className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all"
+                        className="h-full rounded-full bg-gradient-to-r from-[#30D158] to-[#0A84FF] transition-all"
                         style={{ width: `${curPct}%` }}
                       />
                     </div>
                   </div>
 
-                  <div className="pt-1.5 border-t border-white/5">
+                  <div className="pt-1.5 border-t border-[var(--glass-divider)]">
                     <div className="flex items-baseline justify-between text-xs">
-                      <span className={`text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>مدت مشابه ماه قبل:</span>
-                      <span className={`text-sm font-semibold tabular-nums ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
+                      <span className="text-[11px] text-[var(--text-secondary)]">مدت مشابه ماه قبل:</span>
+                      <span className="text-sm font-semibold tabular-nums text-[var(--text-secondary)]">
                         {it.previous}
                       </span>
                     </div>
-                    <div className={`h-1.5 rounded-full mt-1.5 overflow-hidden ${isDark ? 'bg-white/5' : 'bg-slate-200'}`}>
+                    <div className={`h-1.5 rounded-full mt-1.5 overflow-hidden ${trackBg}`}>
                       <div
                         className={`h-full rounded-full transition-all ${isDark ? 'bg-slate-600' : 'bg-slate-400'}`}
                         style={{ width: `${prevPct}%` }}
@@ -157,6 +159,9 @@ export function InvoiceLinesSection({ p, linesState }) {
   const { isDark } = useAppearance()
   const fallback = useApi('/invoice-lines', p)
   const r = linesState || fallback
+  const posText = isDark ? 'text-[#30D158]' : 'text-[#16A34A]'
+  const posBg = isDark ? 'bg-[#30D158]/15 text-[#30D158]' : 'bg-[#16A34A]/12 text-[#16A34A]'
+  const trackBg = isDark ? 'bg-white/[0.08]' : 'bg-slate-200/70'
 
   return (
     <Status state={r}>{(j) => {
@@ -176,13 +181,13 @@ export function InvoiceLinesSection({ p, linesState }) {
                 <BarChart data={buckets} margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>
                   <defs>
                     <linearGradient id="emeraldLinesBar" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#10B981" />
-                      <stop offset="100%" stopColor="#059669" />
+                      <stop offset="0%" stopColor="#0A84FF" />
+                      <stop offset="100%" stopColor="#30D158" />
                     </linearGradient>
                   </defs>
-                  <CartesianGrid vertical={false} stroke={isDark ? 'rgba(255,255,255,0.06)' : '#E5E5EA'} strokeDasharray="3 3" />
-                  <XAxis dataKey="label" reversed tickLine={false} axisLine={false} tick={{ fill: isDark ? '#94A3B8' : '#86868B', fontSize: 11, fontFamily: 'Vazirmatn' }} />
-                  <YAxis orientation="right" tickFormatter={(v) => fa(v)} tickLine={false} axisLine={false} width={55} tick={{ fill: isDark ? '#94A3B8' : '#86868B', fontSize: 12, fontFamily: 'Vazirmatn' }} />
+                  <CartesianGrid vertical={false} stroke="rgba(148, 163, 184, 0.12)" strokeDasharray="3 3" />
+                  <XAxis dataKey="label" reversed tickLine={false} axisLine={false} tick={{ fill: isDark ? '#94A3B8' : '#64748B', fontSize: 11, fontFamily: 'Vazirmatn' }} />
+                  <YAxis orientation="right" tickFormatter={(v) => fa(v)} tickLine={false} axisLine={false} width={55} tick={{ fill: isDark ? '#94A3B8' : '#64748B', fontSize: 12, fontFamily: 'Vazirmatn' }} />
                   <Tooltip
                     content={
                       <ChartTip
@@ -193,7 +198,7 @@ export function InvoiceLinesSection({ p, linesState }) {
                         }}
                       />
                     }
-                    cursor={{ fill: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)' }}
+                    cursor={{ fill: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(10, 132, 255, 0.06)' }}
                   />
                   <Bar dataKey="invoices" name="تعداد فاکتور" fill="url(#emeraldLinesBar)" radius={[6, 6, 0, 0]} maxBarSize={38} />
                 </BarChart>
@@ -208,9 +213,7 @@ export function InvoiceLinesSection({ p, linesState }) {
                 {
                   label: 'سطر در فاکتور',
                   render: (b) => (
-                    <span className={`font-bold px-2 py-0.5 rounded-md text-xs ${
-                      isDark ? 'bg-white/5 text-slate-100' : 'bg-slate-100 text-slate-900'
-                    }`}>
+                    <span className="glass-inset font-bold px-2.5 py-0.5 rounded-full text-xs text-[var(--text-primary)] tabular-nums">
                       {b.label}
                     </span>
                   ),
@@ -222,9 +225,9 @@ export function InvoiceLinesSection({ p, linesState }) {
                   label: 'سهم از فاکتورها',
                   render: (b) => (
                     <div className="flex items-center gap-2 min-w-[90px]">
-                      <div className={`flex-1 h-2 rounded-full overflow-hidden ${isDark ? 'bg-white/10' : 'bg-slate-200'}`}>
+                      <div className={`flex-1 h-2 rounded-full overflow-hidden ${trackBg}`}>
                         <div
-                          className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400"
+                          className="h-full rounded-full bg-gradient-to-r from-[#30D158] to-[#0A84FF]"
                           style={{ width: `${Math.min(100, Math.max(4, b.invoice_share * 100))}%` }}
                         />
                       </div>
@@ -239,9 +242,7 @@ export function InvoiceLinesSection({ p, linesState }) {
                 {
                   label: 'سهم تجمعی',
                   render: (b) => (
-                    <span className={`tabular-nums font-bold text-xs px-2 py-0.5 rounded-md ${
-                      isDark ? 'bg-teal-500/10 text-teal-300' : 'bg-teal-50 text-teal-700'
-                    }`}>
+                    <span className="tabular-nums font-bold text-xs px-2 py-0.5 rounded-full bg-[#0A84FF]/15 text-[#0A84FF]">
                       {pct(b.cum_invoice_share, 1)}
                     </span>
                   ),
@@ -255,18 +256,16 @@ export function InvoiceLinesSection({ p, linesState }) {
               <Table name="سطر-فاکتور-ماهانه" rows={j.months || []} columns={[
                 {
                   label: 'ماه',
-                  render: (m) => <span className={`font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>{monthName(m.year_month)}</span>,
+                  render: (m) => <span className="font-bold text-[var(--text-primary)]">{monthName(m.year_month)}</span>,
                   value: (m) => m.year_month,
                 },
                 { label: 'تعداد فاکتور', render: (m) => <span className="tabular-nums font-semibold">{fa(m.invoices)}</span>, value: (m) => m.invoices },
-                { label: 'تعداد کالا', render: (m) => <span className={`tabular-nums font-bold ${isDark ? 'text-violet-400' : 'text-violet-700'}`}>{fa(Math.round(m.cartons || 0))}</span>, value: (m) => m.cartons || 0 },
+                { label: 'تعداد کالا', render: (m) => <span className="tabular-nums font-bold text-[#BF5AF2]">{fa(Math.round(m.cartons || 0))}</span>, value: (m) => m.cartons || 0 },
                 { label: 'تعداد سطر', render: (m) => <span className="tabular-nums">{fa(m.lines)}</span>, value: (m) => m.lines },
                 {
                   label: 'میانگین سطر',
                   render: (m) => (
-                    <span className={`tabular-nums font-black text-xs px-2 py-0.5 rounded-md ${
-                      isDark ? 'bg-emerald-500/15 text-emerald-400' : 'bg-emerald-50 text-emerald-700'
-                    }`}>
+                    <span className={`tabular-nums font-black text-xs px-2 py-0.5 rounded-full ${posBg}`}>
                       {fa2(m.avg_lines_per_invoice)}
                     </span>
                   ),
@@ -276,8 +275,8 @@ export function InvoiceLinesSection({ p, linesState }) {
                   label: 'فروش عادی',
                   render: (m) => (
                     <div className="flex flex-col">
-                      <span className={`tabular-nums font-bold ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>{rial(m.sales_rial)}</span>
-                      <span className={`text-[10px] tabular-nums font-normal ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                      <span className={`tabular-nums font-bold ${posText}`}>{rial(m.sales_rial)}</span>
+                      <span className="text-[10px] tabular-nums font-normal text-[var(--text-muted)]">
                         {billions(m.sales_rial).toFixed(1)} م.ر
                       </span>
                     </div>
@@ -299,6 +298,8 @@ export function InvoicePage({ p }) {
   const [step, setStep] = useState('10000000')
   const bandsApi = useApi('/invoice-bands', { ...p, step })
   const linesApi = useApi('/invoice-lines', p)
+  const posText = isDark ? 'text-[#30D158]' : 'text-[#16A34A]'
+  const trackBg = isDark ? 'bg-white/[0.08]' : 'bg-slate-200/70'
 
   return (
     <div className="w-full max-w-[1600px] mx-auto space-y-5">
@@ -336,8 +337,8 @@ export function InvoicePage({ p }) {
               subtitle="توزیع تعداد و سهم فروش عادی فاکتورها در پله‌های مختلف ریالی"
               badge="بازه مبالغ"
               action={
-                <div className={`flex items-center gap-1.5 p-1 rounded-xl flex-wrap ${isDark ? 'bg-black/30' : 'bg-slate-100'}`}>
-                  <span className={`text-[11px] px-2 font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>عرض بازه:</span>
+                <div className="glass-inset flex items-center gap-1.5 p-1 rounded-full flex-wrap">
+                  <span className="text-[11px] px-2 font-medium text-[var(--text-secondary)]">عرض بازه:</span>
                   {[
                     ['5000000', '۵ م'],
                     ['10000000', '۱۰ م'],
@@ -348,10 +349,10 @@ export function InvoicePage({ p }) {
                       key={v}
                       type="button"
                       onClick={() => setStep(v)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                      className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
                         step === v
-                          ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-xs'
-                          : isDark ? 'text-slate-300 hover:text-white hover:bg-white/5' : 'text-slate-700 hover:bg-white'
+                          ? 'bg-[#0A84FF] text-white shadow-sm shadow-[#0A84FF]/25'
+                          : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                       }`}
                     >
                       {l} ریال
@@ -364,7 +365,7 @@ export function InvoicePage({ p }) {
                 {
                   label: 'بازه ریالی فاکتور',
                   render: (b) => (
-                    <span className={`font-mono text-xs tabular-nums font-semibold ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
+                    <span className="font-mono text-xs tabular-nums font-semibold text-[var(--text-primary)]">
                       {rial(b.from_rial)} تا {rial(b.to_rial)} ریال
                     </span>
                   ),
@@ -377,16 +378,16 @@ export function InvoicePage({ p }) {
                 },
                 {
                   label: 'تعداد کالا',
-                  render: (b) => <span className={`tabular-nums font-bold ${isDark ? 'text-violet-400' : 'text-violet-700'}`}>{fa(Math.round(b.cartons || 0))}</span>,
+                  render: (b) => <span className="tabular-nums font-bold text-[#BF5AF2]">{fa(Math.round(b.cartons || 0))}</span>,
                   value: (b) => b.cartons || 0,
                 },
                 {
                   label: 'سهم از فاکتورها',
                   render: (b) => (
                     <div className="flex items-center gap-2 min-w-[90px]">
-                      <div className={`flex-1 h-2 rounded-full overflow-hidden ${isDark ? 'bg-white/10' : 'bg-slate-200'}`}>
+                      <div className={`flex-1 h-2 rounded-full overflow-hidden ${trackBg}`}>
                         <div
-                          className="h-full rounded-full bg-gradient-to-r from-blue-500 to-indigo-400"
+                          className="h-full rounded-full bg-gradient-to-r from-[#0A84FF] to-[#BF5AF2]"
                           style={{ width: `${Math.min(100, Math.max(4, b.invoice_share * 100))}%` }}
                         />
                       </div>
@@ -401,9 +402,7 @@ export function InvoicePage({ p }) {
                 {
                   label: 'سهم تجمعی فاکتور',
                   render: (b) => (
-                    <span className={`tabular-nums font-bold text-xs px-2 py-0.5 rounded-md ${
-                      isDark ? 'bg-sky-500/10 text-sky-300' : 'bg-sky-50 text-sky-700'
-                    }`}>
+                    <span className="tabular-nums font-bold text-xs px-2 py-0.5 rounded-full bg-[#0A84FF]/15 text-[#0A84FF]">
                       {pct(b.cum_invoice_share, 1)}
                     </span>
                   ),
@@ -414,8 +413,8 @@ export function InvoicePage({ p }) {
                   label: 'مبلغ فروش',
                   render: (b) => (
                     <div className="flex flex-col">
-                      <span className={`tabular-nums font-bold ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>{rial(b.sales_rial)}</span>
-                      <span className={`text-[10px] tabular-nums font-normal ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                      <span className={`tabular-nums font-bold ${posText}`}>{rial(b.sales_rial)}</span>
+                      <span className="text-[10px] tabular-nums font-normal text-[var(--text-muted)]">
                         {billions(b.sales_rial).toFixed(1)} م.ر
                       </span>
                     </div>
@@ -427,9 +426,9 @@ export function InvoicePage({ p }) {
                   label: 'سهم از کل فروش',
                   render: (b) => (
                     <div className="flex items-center gap-2 min-w-[90px]">
-                      <div className={`flex-1 h-2 rounded-full overflow-hidden ${isDark ? 'bg-white/10' : 'bg-slate-200'}`}>
+                      <div className={`flex-1 h-2 rounded-full overflow-hidden ${trackBg}`}>
                         <div
-                          className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400"
+                          className="h-full rounded-full bg-gradient-to-r from-[#30D158] to-[#0A84FF]"
                           style={{ width: `${Math.min(100, Math.max(4, b.sales_share * 100))}%` }}
                         />
                       </div>
@@ -444,9 +443,7 @@ export function InvoicePage({ p }) {
                 {
                   label: 'سهم تجمعی فروش',
                   render: (b) => (
-                    <span className={`tabular-nums font-bold text-xs px-2 py-0.5 rounded-md ${
-                      isDark ? 'bg-teal-500/10 text-teal-300' : 'bg-teal-50 text-teal-700'
-                    }`}>
+                    <span className="tabular-nums font-bold text-xs px-2 py-0.5 rounded-full bg-[#0A84FF]/15 text-[#0A84FF]">
                       {pct(b.cum_sales_share, 1)}
                     </span>
                   ),

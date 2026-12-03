@@ -66,79 +66,71 @@ function DailyChartTooltip({ active, payload, label, isDark, activeTab = 'sales'
   return (
     <div
       dir="rtl"
-      className={`rounded-2xl p-3.5 shadow-2xl backdrop-blur-xl transition-all border text-right min-w-[210px] ${
-        isDark
-          ? 'bg-[#0F1412]/95 border-white/10 text-slate-100 shadow-[0_16px_40px_rgba(0,0,0,0.6)]'
-          : 'bg-white/95 border-slate-200 text-slate-900 shadow-xl'
-      }`}
+      className="glass-tooltip rounded-2xl p-3.5 text-right min-w-[210px] transition-all"
     >
       <div className={`flex items-center justify-between pb-2 mb-2 border-b text-xs font-bold ${
-        isDark ? 'border-white/[0.08] text-slate-300' : 'border-slate-100 text-slate-700'
+        isDark ? 'border-white/[0.08] text-slate-200' : 'border-slate-200/70 text-slate-800'
       }`}>
         <span className="flex items-center gap-1.5">
-          <Calendar size={13} className="text-emerald-400" />
+          <Calendar size={13} className="text-[#0A84FF]" />
           <span>{dayLabel(label)}</span>
         </span>
-        <span className={`text-[10px] font-mono px-2 py-0.5 rounded-full ${
-          isDark ? 'bg-white/[0.06] text-slate-400' : 'bg-slate-100 text-slate-600'
-        }`}>
+        <span className="text-[10px] font-mono tabular-nums px-2 py-0.5 rounded-full glass-pill text-[var(--text-secondary)]">
           {label}
         </span>
       </div>
 
       <div className="space-y-2 text-xs">
         {activeTab === 'qty' && (
-          <div className={`p-2 rounded-xl mb-1 flex items-center justify-between border ${
-            isDark ? 'bg-violet-500/15 border-violet-500/30' : 'bg-violet-50 border-violet-200'
-          }`}>
-            <span className={`flex items-center gap-1.5 font-bold ${isDark ? 'text-violet-300' : 'text-violet-800'}`}>
-              <span className="w-2 h-2 rounded-full bg-violet-400 shrink-0" />
+          <div className="p-2 rounded-xl mb-1 flex items-center justify-between border border-[#BF5AF2]/25 bg-[#BF5AF2]/10">
+            <span className={`flex items-center gap-1.5 font-bold ${isDark ? 'text-purple-300' : 'text-purple-800'}`}>
+              <span className="w-2 h-2 rounded-full bg-[#BF5AF2] shrink-0" />
               <span>تعداد کل کالا:</span>
             </span>
-            <b className={`font-sans font-black tabular-nums text-sm ${isDark ? 'text-violet-300' : 'text-violet-900'}`}>
+            <b className={`font-sans font-black tabular-nums text-sm ${isDark ? 'text-purple-200' : 'text-purple-900'}`}>
               {fa(row.sum_qty)} <span className="text-[10px] font-normal opacity-75">عدد</span>
             </b>
           </div>
         )}
 
         <div className="flex items-center justify-between gap-3">
-          <span className={`flex items-center gap-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-            <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
+          <span className="flex items-center gap-1.5 text-[var(--text-secondary)]">
+            <span className="w-2 h-2 rounded-full bg-[#0A84FF] shrink-0" />
             <span>فروش ناخالص:</span>
           </span>
-          <b className={`font-sans font-bold tabular-nums ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>
-            {fa(row.sum_rial_vat)} <span className="text-[10px] font-normal text-slate-400">ریال</span>
+          <b className={`font-sans font-bold tabular-nums ${isDark ? 'text-sky-400' : 'text-[#0A84FF]'}`}>
+            {fa(row.sum_rial_vat)} <span className="text-[10px] font-normal text-[var(--text-muted)]">ریال</span>
           </b>
         </div>
 
         {activeTab !== 'qty' && row.sum_qty > 0 && (
           <div className="flex items-center justify-between gap-3">
-            <span className={`flex items-center gap-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-              <span className="w-2 h-2 rounded-full bg-violet-400 shrink-0" />
+            <span className="flex items-center gap-1.5 text-[var(--text-secondary)]">
+              <span className="w-2 h-2 rounded-full bg-[#BF5AF2] shrink-0" />
               <span>تعداد کالا:</span>
             </span>
-            <b className={`font-sans font-bold tabular-nums ${isDark ? 'text-violet-400' : 'text-violet-700'}`}>
-              {fa(row.sum_qty)} <span className="text-[10px] font-normal text-slate-400">عدد</span>
+            <b className={`font-sans font-bold tabular-nums ${isDark ? 'text-purple-300' : 'text-purple-700'}`}>
+              {fa(row.sum_qty)} <span className="text-[10px] font-normal text-[var(--text-muted)]">عدد</span>
             </b>
           </div>
         )}
 
         <div className="flex items-center justify-between gap-3">
-          <span className={`flex items-center gap-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-            <span className="w-2 h-2 rounded-full bg-cyan-400 shrink-0" />
+          <span className="flex items-center gap-1.5 text-[var(--text-secondary)]">
+            <span className="w-2 h-2 rounded-full bg-[#30D158] shrink-0" />
             <span>مشتری فعال:</span>
           </span>
-          <b className={`font-sans font-bold tabular-nums ${isDark ? 'text-cyan-400' : 'text-cyan-700'}`}>
-            {fa(row.customers)} <span className="text-[10px] font-normal text-slate-400">نفر</span>
+          <b className={`font-sans font-bold tabular-nums ${isDark ? 'text-[#30D158]' : 'text-[#16A34A]'}`}>
+            {fa(row.customers)} <span className="text-[10px] font-normal text-[var(--text-muted)]">نفر</span>
           </b>
         </div>
 
         {row.customers > 0 && (
-          <div className={`flex items-center justify-between gap-3 pt-1.5 border-t text-[11px] ${
-            isDark ? 'border-white/[0.06] text-slate-400' : 'border-slate-100 text-slate-500'
+          <div className={`flex items-center justify-between gap-3 pt-1.5 border-t text-[11px] text-[var(--text-secondary)] ${
+            isDark ? 'border-white/[0.06]' : 'border-slate-200/60'
           }`}>
             <span>میانگین هر مشتری:</span>
-            <span className="font-sans font-semibold tabular-nums">
+            <span className="font-sans font-semibold tabular-nums text-[var(--text-primary)]">
               {activeTab === 'qty' ? `${fa(Math.round(row.sum_qty / row.customers))} عدد` : `${fa(Math.round(row.sum_rial_vat / row.customers))} ریال`}
             </span>
           </div>
@@ -157,24 +149,18 @@ function DailyShareDonut({ p, defaultBy = 'branch' }) {
   const r = useApi('/breakdown', { ...p, by, limit: 40 })
 
   return (
-    <div className={`rounded-[24px] sm:rounded-[28px] p-5 sm:p-6 flex flex-col justify-between h-full transition-colors border ${
-      isDark
-        ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
-        : 'bg-white border-slate-200/90 text-slate-900 shadow-[0_4px_24px_rgba(15,23,42,0.05)]'
-    }`}>
+    <div className="glass-surface rounded-3xl p-5 sm:p-6 flex flex-col justify-between h-full transition-colors">
       <div>
         <div className="flex items-center justify-between mb-3 gap-2">
           <div className="flex items-center gap-2">
-            <span className={`w-2 h-2 rounded-full ${isDark ? 'bg-emerald-400 shadow-[0_0_8px_#10B981]' : 'bg-emerald-500'}`} />
-            <h2 className={`text-base font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>سهم از فروش</h2>
+            <span className={`w-2 h-2 rounded-full bg-[#0A84FF] ${isDark ? 'shadow-[0_0_8px_#0A84FF]' : ''}`} />
+            <h2 className="text-base font-bold text-[var(--text-primary)]">سهم از فروش</h2>
           </div>
-          <span className={`text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>۸ مورد برتر + سایر</span>
+          <span className="text-[11px] text-[var(--text-muted)]">۸ مورد برتر + سایر</span>
         </div>
 
         {/* Dimension Selector Pills */}
-        <div className={`flex items-center gap-1 p-1 rounded-2xl overflow-x-auto no-scrollbar mb-3 border ${
-          isDark ? 'bg-white/[0.04] border-white/[0.06]' : 'bg-slate-100 border-slate-200/80'
-        }`} role="tablist">
+        <div className="glass-inset flex items-center gap-1 p-1 rounded-2xl overflow-x-auto no-scrollbar mb-3" role="tablist">
           {PIE_OPTIONS.map(([k, label]) => {
             const active = by === k
             return (
@@ -187,15 +173,13 @@ function DailyShareDonut({ p, defaultBy = 'branch' }) {
                 className={`relative shrink-0 px-2.5 py-1 rounded-xl text-xs font-semibold transition-all select-none cursor-pointer ${
                   active
                     ? 'text-white'
-                    : isDark
-                    ? 'text-slate-400 hover:text-slate-200'
-                    : 'text-slate-600 hover:text-slate-900'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 {active && (
                   <motion.span
                     layoutId={`dailyPieFilter-${defaultBy}`}
-                    className="absolute inset-0 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 shadow-sm"
+                    className="absolute inset-0 rounded-xl bg-[#0A84FF] shadow-[0_4px_14px_rgba(10,132,255,0.3)]"
                     transition={{ type: 'spring', stiffness: 400, damping: 32 }}
                   />
                 )}
@@ -245,16 +229,17 @@ function DailyShareDonut({ p, defaultBy = 'branch' }) {
                     <Tooltip
                       formatter={(v, n) => [`${fa(v)} ریال (${pct(v / total)})`, n]}
                       contentStyle={{
-                        background: isDark ? '#0F1412' : '#FFFFFF',
+                        background: isDark ? 'rgba(22, 27, 38, 0.88)' : 'rgba(255, 255, 255, 0.92)',
+                        backdropFilter: 'blur(20px)',
                         borderRadius: '16px',
-                        border: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid #E2E8F0',
-                        color: isDark ? '#F1F5F9' : '#0F172A',
+                        border: isDark ? '1px solid rgba(255,255,255,0.12)' : '1px solid rgba(15,23,42,0.08)',
+                        color: isDark ? '#F8FAFC' : '#0F172A',
                         fontSize: '12px',
                         direction: 'rtl',
                         fontFamily: 'Vazirmatn, sans-serif',
-                        boxShadow: '0 16px 36px rgba(0,0,0,0.3)',
+                        boxShadow: isDark ? '0 16px 36px rgba(0,0,0,0.45)' : '0 12px 28px rgba(15,23,42,0.08)',
                       }}
-                      itemStyle={{ color: isDark ? '#F1F5F9' : '#0F172A' }}
+                      itemStyle={{ color: isDark ? '#F8FAFC' : '#0F172A' }}
                     />
                   </PieChart>
                 </ResponsiveContainer>
@@ -337,131 +322,111 @@ export default function TrendPage({ p, branch = '', branches = [], onBranchChang
 
       return (
         <div className="w-full max-w-[1600px] mx-auto space-y-5 sm:space-y-6">
-          {/* ── 1. Top Unified 4-Card Executive KPI Strip ── */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 w-full">
+          {/* ── 1. Top Unified 4-Card Bento KPI Strip ── */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5 w-full">
             {/* Card 1: Total Sales */}
-            <div className={`rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex flex-col justify-between transition-all border ${
-              isDark
-                ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_4px_24px_rgba(0,0,0,0.3)]'
-                : 'bg-white border-slate-200/90 text-slate-900 shadow-sm'
-            }`}>
+            <div className="glass-surface rounded-3xl p-5 sm:p-6 flex flex-col justify-between transition-all">
               <div className="flex items-center justify-between text-xs font-semibold">
-                <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>جمع فروش دوره</span>
-                <span className={`w-8 h-8 rounded-xl flex items-center justify-center ${
-                  isDark ? 'bg-emerald-500/15 text-emerald-400' : 'bg-emerald-50 text-emerald-700'
+                <span className="text-[var(--text-secondary)]">جمع فروش دوره</span>
+                <span className={`w-10 h-10 rounded-2xl glass-inset flex items-center justify-center ${
+                  isDark ? 'text-sky-400' : 'text-[#0A84FF]'
                 }`}>
-                  <CircleDollarSign size={17} />
+                  <CircleDollarSign size={18} />
                 </span>
               </div>
-              <div className="my-2">
-                <div className={`text-xl sm:text-2xl font-black tabular-nums font-sans tracking-tight truncate ${
-                  isDark ? 'text-slate-100' : 'text-slate-900'
-                }`}>
-                  {billions1(total)} <span className={`text-xs font-bold ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>م. ریال</span>
+              <div className="my-2.5">
+                <div className="text-2xl sm:text-3xl font-bold tabular-nums font-sans tracking-tight truncate text-[var(--text-primary)]">
+                  {billions1(total)} <span className={`text-xs font-bold ${isDark ? 'text-sky-400' : 'text-[#0A84FF]'}`}>م. ریال</span>
                 </div>
-                <div className={`text-[11px] font-mono font-medium tabular-nums mt-0.5 truncate ${
-                  isDark ? 'text-slate-400' : 'text-slate-500'
-                }`}>
+                <div className="text-[11px] font-mono font-medium tabular-nums mt-1 truncate text-[var(--text-muted)]">
                   {fa(total)} ریال
                 </div>
               </div>
-              <div className="flex items-center gap-1.5 text-[11px] text-emerald-400 font-semibold pt-2 border-t border-white/[0.06]">
+              <div className={`flex items-center gap-1.5 text-[11px] font-semibold pt-2.5 border-t ${
+                isDark ? 'border-white/[0.06] text-[#30D158]' : 'border-slate-200/60 text-[#16A34A]'
+              }`}>
                 <ArrowUpRight size={13} />
                 <span>فروش ناخالص (Rial+Vat)</span>
               </div>
             </div>
 
             {/* Card 2: Sales Days */}
-            <div className={`rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex flex-col justify-between transition-all border ${
-              isDark
-                ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_4px_24px_rgba(0,0,0,0.3)]'
-                : 'bg-white border-slate-200/90 text-slate-900 shadow-sm'
-            }`}>
+            <div className="glass-surface rounded-3xl p-5 sm:p-6 flex flex-col justify-between transition-all">
               <div className="flex items-center justify-between text-xs font-semibold">
-                <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>روزهای دارای فروش</span>
-                <span className={`w-8 h-8 rounded-xl flex items-center justify-center ${
-                  isDark ? 'bg-cyan-500/15 text-cyan-400' : 'bg-cyan-50 text-cyan-700'
+                <span className="text-[var(--text-secondary)]">روزهای دارای فروش</span>
+                <span className={`w-10 h-10 rounded-2xl glass-inset flex items-center justify-center ${
+                  isDark ? 'text-[#30D158]' : 'text-[#16A34A]'
                 }`}>
-                  <Calendar size={17} />
+                  <Calendar size={18} />
                 </span>
               </div>
-              <div className="my-2">
-                <div className={`text-xl sm:text-2xl font-black tabular-nums font-sans tracking-tight ${
-                  isDark ? 'text-slate-100' : 'text-slate-900'
-                }`}>
-                  {fa(rows.length)} <span className="text-xs font-bold text-slate-400">روز کاری</span>
+              <div className="my-2.5">
+                <div className="text-2xl sm:text-3xl font-bold tabular-nums font-sans tracking-tight text-[var(--text-primary)]">
+                  {fa(rows.length)} <span className="text-xs font-bold text-[var(--text-muted)]">روز کاری</span>
                 </div>
-                <div className={`text-[11px] font-medium mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                <div className="text-[11px] font-medium mt-1 tabular-nums text-[var(--text-secondary)]">
                   میانگین {fa(avgDailyCustomers)} خریدار در هر روز
                 </div>
               </div>
-              <div className="flex items-center gap-1.5 text-[11px] text-cyan-400 font-semibold pt-2 border-t border-white/[0.06]">
+              <div className={`flex items-center gap-1.5 text-[11px] font-semibold pt-2.5 border-t ${
+                isDark ? 'border-white/[0.06] text-sky-400' : 'border-slate-200/60 text-[#0A84FF]'
+              }`}>
                 <Users size={13} />
                 <span>پوشش فروش در دوره</span>
               </div>
             </div>
 
             {/* Card 3: Avg Daily Sales */}
-            <div className={`rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex flex-col justify-between transition-all border ${
-              isDark
-                ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_4px_24px_rgba(0,0,0,0.3)]'
-                : 'bg-white border-slate-200/90 text-slate-900 shadow-sm'
-            }`}>
+            <div className="glass-surface rounded-3xl p-5 sm:p-6 flex flex-col justify-between transition-all">
               <div className="flex items-center justify-between text-xs font-semibold">
-                <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>میانگین فروش روزانه</span>
-                <span className={`w-8 h-8 rounded-xl flex items-center justify-center ${
-                  isDark ? 'bg-teal-500/15 text-teal-400' : 'bg-teal-50 text-teal-700'
+                <span className="text-[var(--text-secondary)]">میانگین فروش روزانه</span>
+                <span className={`w-10 h-10 rounded-2xl glass-inset flex items-center justify-center ${
+                  isDark ? 'text-purple-400' : 'text-[#BF5AF2]'
                 }`}>
-                  <TrendingUp size={17} />
+                  <TrendingUp size={18} />
                 </span>
               </div>
-              <div className="my-2">
-                <div className={`text-xl sm:text-2xl font-black tabular-nums font-sans tracking-tight truncate ${
-                  isDark ? 'text-slate-100' : 'text-slate-900'
-                }`}>
-                  {billions1(avgDailySales)} <span className={`text-xs font-bold ${isDark ? 'text-teal-400' : 'text-teal-700'}`}>م. ریال</span>
+              <div className="my-2.5">
+                <div className="text-2xl sm:text-3xl font-bold tabular-nums font-sans tracking-tight truncate text-[var(--text-primary)]">
+                  {billions1(avgDailySales)} <span className={`text-xs font-bold ${isDark ? 'text-purple-400' : 'text-purple-600'}`}>م. ریال</span>
                 </div>
-                <div className={`text-[11px] font-mono font-medium tabular-nums mt-0.5 truncate ${
-                  isDark ? 'text-slate-400' : 'text-slate-500'
-                }`}>
+                <div className="text-[11px] font-mono font-medium tabular-nums mt-1 truncate text-[var(--text-muted)]">
                   {fa(Math.round(avgDailySales))} ریال / روز
                 </div>
               </div>
-              <div className="flex items-center gap-1.5 text-[11px] text-teal-400 font-semibold pt-2 border-t border-white/[0.06]">
+              <div className={`flex items-center gap-1.5 text-[11px] font-semibold pt-2.5 border-t ${
+                isDark ? 'border-white/[0.06] text-purple-400' : 'border-purple-200/60 text-purple-600'
+              }`}>
                 <BarChart3 size={13} />
                 <span>نرخ جریان نقدینگی</span>
               </div>
             </div>
 
             {/* Card 4: Best Sales Day */}
-            <div className={`rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex flex-col justify-between transition-all border ${
-              isDark
-                ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_4px_24px_rgba(0,0,0,0.3)]'
-                : 'bg-white border-slate-200/90 text-slate-900 shadow-sm'
-            }`}>
+            <div className="glass-surface rounded-3xl p-5 sm:p-6 flex flex-col justify-between transition-all">
               <div className="flex items-center justify-between text-xs font-semibold">
-                <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>بهترین روز فروش (رکورد)</span>
-                <span className={`w-8 h-8 rounded-xl flex items-center justify-center ${
-                  isDark ? 'bg-amber-500/15 text-amber-400' : 'bg-amber-50 text-amber-700'
+                <span className="text-[var(--text-secondary)]">بهترین روز فروش (رکورد)</span>
+                <span className={`w-10 h-10 rounded-2xl glass-inset flex items-center justify-center ${
+                  isDark ? 'text-[#FF9F0A]' : 'text-amber-600'
                 }`}>
-                  <Award size={17} />
+                  <Award size={18} />
                 </span>
               </div>
-              <div className="my-2">
-                <div className={`text-lg sm:text-xl font-black tracking-tight truncate ${
-                  isDark ? 'text-amber-400' : 'text-amber-700'
+              <div className="my-2.5">
+                <div className={`text-xl sm:text-2xl font-bold tracking-tight truncate ${
+                  isDark ? 'text-[#FF9F0A]' : 'text-amber-600'
                 }`}>
                   {best ? dayLabel(best.date) : '—'}
                 </div>
-                <div className={`text-xs font-bold tabular-nums font-sans mt-0.5 truncate ${
-                  isDark ? 'text-slate-200' : 'text-slate-800'
-                }`}>
+                <div className="text-xs font-bold tabular-nums font-sans mt-1 truncate text-[var(--text-primary)]">
                   {best ? `${billions1(best.sum_rial_vat)} میلیارد ریال` : '—'}
                 </div>
               </div>
-              <div className="flex items-center gap-1.5 text-[11px] text-amber-400 font-semibold pt-2 border-t border-white/[0.06]">
+              <div className={`flex items-center gap-1.5 text-[11px] font-semibold pt-2.5 border-t ${
+                isDark ? 'border-white/[0.06] text-[#FF9F0A]' : 'border-slate-200/60 text-amber-600'
+              }`}>
                 <Sparkles size={13} />
-                <span>{best ? `${fa(best.customers)} خریدار فعال` : '—'}</span>
+                <span className="tabular-nums">{best ? `${fa(best.customers)} خریدار فعال` : '—'}</span>
               </div>
             </div>
           </div>
@@ -469,27 +434,23 @@ export default function TrendPage({ p, branch = '', branches = [], onBranchChang
           {/* ── 2. Middle Grid: Daily Sales Glow Chart (8 Cols) + Share Donut (4 Cols) ── */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch w-full">
             {/* Right Card: Daily Sales Trend */}
-            <div className={`lg:col-span-8 rounded-[24px] sm:rounded-[28px] p-5 sm:p-7 flex flex-col justify-between transition-colors border ${
-              isDark
-                ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
-                : 'bg-white border-slate-200/90 text-slate-900 shadow-[0_4px_24px_rgba(15,23,42,0.05)]'
-            }`}>
+            <div className="lg:col-span-8 glass-surface rounded-3xl p-5 sm:p-7 flex flex-col justify-between transition-colors">
               {/* Card Header & Controls */}
               <div className="flex items-center justify-between flex-wrap gap-3 mb-4">
                 <div>
                   <div className="flex items-center gap-2">
                     <span className={`w-2.5 h-2.5 rounded-full ${
                       activeTab === 'sales'
-                        ? (isDark ? 'bg-emerald-400 shadow-[0_0_10px_#10B981]' : 'bg-emerald-500')
+                        ? `bg-[#0A84FF] ${isDark ? 'shadow-[0_0_10px_#0A84FF]' : ''}`
                         : activeTab === 'qty'
-                        ? (isDark ? 'bg-violet-400 shadow-[0_0_10px_#8B5CF6]' : 'bg-violet-500')
-                        : (isDark ? 'bg-cyan-400 shadow-[0_0_10px_#06B6D4]' : 'bg-cyan-500')
+                        ? `bg-[#BF5AF2] ${isDark ? 'shadow-[0_0_10px_#BF5AF2]' : ''}`
+                        : `bg-[#30D158] ${isDark ? 'shadow-[0_0_10px_#30D158]' : ''}`
                     }`} />
-                    <h2 className={`text-base sm:text-lg font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
+                    <h2 className="text-base sm:text-lg font-bold text-[var(--text-primary)]">
                       {activeTab === 'sales' ? 'روند روزانه فروش' : activeTab === 'qty' ? 'روند روزانه فروش تعدادی' : 'روند روزانه مشتریان فعال'}
                     </h2>
                   </div>
-                  <p className={`text-xs mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                  <p className="text-xs mt-1 text-[var(--text-secondary)]">
                     {activeTab === 'sales'
                       ? 'نوسان فروش ناخالص روزانه (Rial+Vat) به میلیارد ریال'
                       : activeTab === 'qty'
@@ -505,30 +466,26 @@ export default function TrendPage({ p, branch = '', branches = [], onBranchChang
                       aria-label="فیلتر شعبه"
                       value={branch || ''}
                       onChange={(e) => onBranchChange(e.target.value)}
-                      className={`text-xs font-semibold px-3 py-1.5 rounded-xl border outline-none cursor-pointer transition-all ${
+                      className={`text-xs font-semibold px-3.5 py-1.5 rounded-full glass-pill outline-none cursor-pointer transition-all ${
                         branch
-                          ? (isDark ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300' : 'bg-emerald-50 border-emerald-300 text-emerald-800')
-                          : (isDark ? 'bg-white/[0.04] border-white/[0.08] text-slate-200' : 'bg-slate-100 border-slate-200 text-slate-700')
+                          ? (isDark ? 'border-[#0A84FF]/40 text-sky-300' : 'border-[#0A84FF]/40 text-[#0A84FF]')
+                          : 'text-[var(--text-primary)]'
                       }`}
                     >
-                      <option value="" className={isDark ? 'bg-[#0F1412] text-slate-200' : 'bg-white text-slate-800'}>همه شعب</option>
+                      <option value="" className={isDark ? 'bg-slate-900 text-slate-200' : 'bg-white text-slate-800'}>همه شعب</option>
                       {branches.map((b) => (
-                        <option key={b} value={b} className={isDark ? 'bg-[#0F1412] text-slate-200' : 'bg-white text-slate-800'}>{b}</option>
+                        <option key={b} value={b} className={isDark ? 'bg-slate-900 text-slate-200' : 'bg-white text-slate-800'}>{b}</option>
                       ))}
                     </select>
                   )}
-                  <div className={`flex items-center gap-1 p-1 rounded-xl border ${
-                    isDark ? 'bg-white/[0.04] border-white/[0.06]' : 'bg-slate-100 border-slate-200'
-                  }`}>
+                  <div className="glass-inset flex items-center gap-1 p-1 rounded-full">
                   <button
                     type="button"
                     onClick={() => setActiveTab('sales')}
-                    className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                    className={`px-3 py-1 rounded-full text-xs font-bold transition-all cursor-pointer ${
                       activeTab === 'sales'
-                        ? 'bg-emerald-500 text-[#090C0B] shadow-sm'
-                        : isDark
-                        ? 'text-slate-400 hover:text-slate-200'
-                        : 'text-slate-600 hover:text-slate-900'
+                        ? 'bg-[#0A84FF] text-white shadow-[0_4px_12px_rgba(10,132,255,0.3)]'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                     }`}
                   >
                     فروش روزانه
@@ -536,12 +493,10 @@ export default function TrendPage({ p, branch = '', branches = [], onBranchChang
                   <button
                     type="button"
                     onClick={() => setActiveTab('qty')}
-                    className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                    className={`px-3 py-1 rounded-full text-xs font-bold transition-all cursor-pointer ${
                       activeTab === 'qty'
-                        ? 'bg-violet-500 text-white shadow-sm'
-                        : isDark
-                        ? 'text-slate-400 hover:text-slate-200'
-                        : 'text-slate-600 hover:text-slate-900'
+                        ? 'bg-[#BF5AF2] text-white shadow-[0_4px_12px_rgba(191,90,242,0.3)]'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                     }`}
                   >
                     تعداد کالا
@@ -549,12 +504,10 @@ export default function TrendPage({ p, branch = '', branches = [], onBranchChang
                   <button
                     type="button"
                     onClick={() => setActiveTab('customers')}
-                    className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                    className={`px-3 py-1 rounded-full text-xs font-bold transition-all cursor-pointer ${
                       activeTab === 'customers'
-                        ? 'bg-cyan-500 text-[#090C0B] shadow-sm'
-                        : isDark
-                        ? 'text-slate-400 hover:text-slate-200'
-                        : 'text-slate-600 hover:text-slate-900'
+                        ? 'bg-[#30D158] text-slate-950 shadow-[0_4px_12px_rgba(48,209,88,0.3)]'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                     }`}
                   >
                     تعداد مشتری
@@ -569,24 +522,21 @@ export default function TrendPage({ p, branch = '', branches = [], onBranchChang
                   <AreaChart data={d} margin={{ top: 12, right: 12, left: 0, bottom: 0 }}>
                     <defs>
                       <linearGradient id="emeraldDailySales" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#10B981" stopOpacity={0.35} />
-                        <stop offset="60%" stopColor="#10B981" stopOpacity={0.08} />
-                        <stop offset="100%" stopColor="#10B981" stopOpacity={0.00} />
+                        <stop offset="0%" stopColor="#0A84FF" stopOpacity={0.35} />
+                        <stop offset="100%" stopColor="#0A84FF" stopOpacity={0.00} />
                       </linearGradient>
                       <linearGradient id="violetDailyQty" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#8B5CF6" stopOpacity={0.35} />
-                        <stop offset="60%" stopColor="#8B5CF6" stopOpacity={0.08} />
-                        <stop offset="100%" stopColor="#8B5CF6" stopOpacity={0.00} />
+                        <stop offset="0%" stopColor="#BF5AF2" stopOpacity={0.35} />
+                        <stop offset="100%" stopColor="#BF5AF2" stopOpacity={0.00} />
                       </linearGradient>
                       <linearGradient id="cyanDailyCust" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#06B6D4" stopOpacity={0.35} />
-                        <stop offset="60%" stopColor="#06B6D4" stopOpacity={0.08} />
-                        <stop offset="100%" stopColor="#06B6D4" stopOpacity={0.00} />
+                        <stop offset="0%" stopColor="#30D158" stopOpacity={0.35} />
+                        <stop offset="100%" stopColor="#30D158" stopOpacity={0.00} />
                       </linearGradient>
                     </defs>
                     <CartesianGrid
                       vertical={false}
-                      stroke={isDark ? 'rgba(255,255,255,0.06)' : '#E2E8F0'}
+                      stroke="rgba(148, 163, 184, 0.12)"
                       strokeDasharray="3 3"
                     />
                     <XAxis
@@ -596,7 +546,7 @@ export default function TrendPage({ p, branch = '', branches = [], onBranchChang
                       tickLine={false}
                       axisLine={false}
                       minTickGap={24}
-                      tick={{ fill: isDark ? '#94A3B8' : '#64748B', fontSize: 11, fontFamily: 'Vazirmatn' }}
+                      tick={{ fill: isDark ? '#94A3B8' : '#475569', fontSize: 11, fontFamily: 'Vazirmatn' }}
                     />
                     <YAxis
                       orientation="right"
@@ -604,16 +554,16 @@ export default function TrendPage({ p, branch = '', branches = [], onBranchChang
                       tickLine={false}
                       axisLine={false}
                       width={activeTab === 'qty' ? 60 : 52}
-                      tick={{ fill: isDark ? '#94A3B8' : '#64748B', fontSize: 11, fontFamily: 'Vazirmatn' }}
+                      tick={{ fill: isDark ? '#94A3B8' : '#475569', fontSize: 11, fontFamily: 'Vazirmatn' }}
                     />
                     <Tooltip
                       content={<DailyChartTooltip isDark={isDark} activeTab={activeTab} />}
                       cursor={{
                         stroke: activeTab === 'sales'
-                          ? (isDark ? 'rgba(16,185,129,0.3)' : 'rgba(16,185,129,0.2)')
+                          ? 'rgba(10,132,255,0.3)'
                           : activeTab === 'qty'
-                          ? (isDark ? 'rgba(139,92,246,0.3)' : 'rgba(139,92,246,0.2)')
-                          : (isDark ? 'rgba(6,182,212,0.3)' : 'rgba(6,182,212,0.2)'),
+                          ? 'rgba(191,90,242,0.3)'
+                          : 'rgba(48,209,88,0.3)',
                         strokeWidth: 2,
                         strokeDasharray: '4 4',
                       }}
@@ -623,13 +573,13 @@ export default function TrendPage({ p, branch = '', branches = [], onBranchChang
                         type="monotone"
                         dataKey="gross"
                         name="فروش ناخالص"
-                        stroke="#10B981"
-                        strokeWidth={2.8}
+                        stroke="#0A84FF"
+                        strokeWidth={2.5}
                         fill="url(#emeraldDailySales)"
                         activeDot={{
                           r: 6,
-                          fill: '#10B981',
-                          stroke: isDark ? '#0F1412' : '#FFFFFF',
+                          fill: '#0A84FF',
+                          stroke: isDark ? '#07090E' : '#FFFFFF',
                           strokeWidth: 3,
                         }}
                       />
@@ -639,13 +589,13 @@ export default function TrendPage({ p, branch = '', branches = [], onBranchChang
                         type="monotone"
                         dataKey="sum_qty"
                         name="تعداد کالا"
-                        stroke="#8B5CF6"
-                        strokeWidth={2.8}
+                        stroke="#BF5AF2"
+                        strokeWidth={2.5}
                         fill="url(#violetDailyQty)"
                         activeDot={{
                           r: 6,
-                          fill: '#8B5CF6',
-                          stroke: isDark ? '#0F1412' : '#FFFFFF',
+                          fill: '#BF5AF2',
+                          stroke: isDark ? '#07090E' : '#FFFFFF',
                           strokeWidth: 3,
                         }}
                       />
@@ -655,13 +605,13 @@ export default function TrendPage({ p, branch = '', branches = [], onBranchChang
                         type="monotone"
                         dataKey="customers"
                         name="مشتری فعال"
-                        stroke="#06B6D4"
-                        strokeWidth={2.8}
+                        stroke={isDark ? '#30D158' : '#16A34A'}
+                        strokeWidth={2.5}
                         fill="url(#cyanDailyCust)"
                         activeDot={{
                           r: 6,
-                          fill: '#06B6D4',
-                          stroke: isDark ? '#0F1412' : '#FFFFFF',
+                          fill: isDark ? '#30D158' : '#16A34A',
+                          stroke: isDark ? '#07090E' : '#FFFFFF',
                           strokeWidth: 3,
                         }}
                       />
@@ -672,19 +622,19 @@ export default function TrendPage({ p, branch = '', branches = [], onBranchChang
 
               {/* Chart Footer Indicator */}
               <div className={`flex items-center justify-between pt-4 mt-3 border-t text-xs ${
-                isDark ? 'border-white/[0.06] text-slate-400' : 'border-slate-100 text-slate-500'
+                isDark ? 'border-white/[0.06] text-slate-400' : 'border-slate-200/60 text-slate-500'
               }`}>
                 <div className="flex items-center gap-4 flex-wrap">
-                  <span className="flex items-center gap-1.5">
-                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
+                  <span className="flex items-center gap-1.5 tabular-nums">
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#0A84FF]" />
                     <span>مجموع دوره: {billions1(total)} م. ریال</span>
                   </span>
-                  <span className="flex items-center gap-1.5">
-                    <span className="w-2.5 h-2.5 rounded-full bg-violet-400" />
-                    <span>تعداد کل کالا: <b className="text-violet-400 font-sans">{fa(totalQty)}</b> عدد</span>
+                  <span className="flex items-center gap-1.5 tabular-nums">
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#BF5AF2]" />
+                    <span>تعداد کل کالا: <b className={`font-sans ${isDark ? 'text-purple-400' : 'text-purple-700'}`}>{fa(totalQty)}</b> عدد</span>
                   </span>
-                  <span className="flex items-center gap-1.5">
-                    <span className="w-2.5 h-2.5 rounded-full bg-cyan-400" />
+                  <span className="flex items-center gap-1.5 tabular-nums">
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#30D158]" />
                     <span>کل خریداران یکتا: {fa(totalCustomersSum)} نفر-روز</span>
                   </span>
                 </div>
@@ -692,7 +642,7 @@ export default function TrendPage({ p, branch = '', branches = [], onBranchChang
                   type="button"
                   onClick={() => setShowTable((v) => !v)}
                   className={`text-xs font-bold transition-colors cursor-pointer flex items-center gap-1 ${
-                    isDark ? 'text-emerald-400 hover:text-emerald-300' : 'text-emerald-700 hover:text-emerald-800'
+                    isDark ? 'text-sky-400 hover:text-sky-300' : 'text-[#0A84FF] hover:opacity-80'
                   }`}
                 >
                   <span>{showTable ? 'بستن جدول روزانه' : 'مشاهده جدول تفصیلی روزانه ←'}</span>
@@ -707,28 +657,24 @@ export default function TrendPage({ p, branch = '', branches = [], onBranchChang
           </div>
 
           {/* ── 3. Bottom Row: Active Customers Daily Flow ── */}
-          <div className={`rounded-[24px] sm:rounded-[28px] p-5 sm:p-7 transition-colors border ${
-            isDark
-              ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
-              : 'bg-white border-slate-200/90 text-slate-900 shadow-[0_4px_24px_rgba(15,23,42,0.05)]'
-          }`}>
+          <div className="glass-surface rounded-3xl p-5 sm:p-7 transition-colors">
             <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
               <div className="flex items-center gap-2">
-                <span className={`w-2.5 h-2.5 rounded-full ${isDark ? 'bg-cyan-400 shadow-[0_0_10px_#06B6D4]' : 'bg-cyan-500'}`} />
+                <span className={`w-2.5 h-2.5 rounded-full bg-[#0A84FF] ${isDark ? 'shadow-[0_0_10px_#0A84FF]' : ''}`} />
                 <div>
-                  <h2 className={`text-base font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
+                  <h2 className="text-base font-bold text-[var(--text-primary)]">
                     نوسان مشتریان فعال در هر روز
                   </h2>
-                  <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                  <p className="text-xs mt-0.5 text-[var(--text-secondary)]">
                     تعداد مشتریان یکتایی که در هر تاریخ فاکتور خرید ثبت کرده‌اند
                   </p>
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                <span className={`px-3 py-1 rounded-full text-xs font-bold border ${
+                <span className={`px-3 py-1 rounded-full text-xs font-bold border tabular-nums ${
                   isDark
-                    ? 'bg-cyan-500/10 border-cyan-500/20 text-cyan-400'
-                    : 'bg-cyan-50 border-cyan-200 text-cyan-800'
+                    ? 'bg-[#0A84FF]/15 border-[#0A84FF]/30 text-sky-300'
+                    : 'bg-[#0A84FF]/10 border-[#0A84FF]/25 text-[#0A84FF]'
                 }`}>
                   رکورد روز: {bestCustomerDay ? `${fa(bestCustomerDay.customers)} مشتری (${dayLabel(bestCustomerDay.date)})` : '—'}
                 </span>
@@ -740,7 +686,7 @@ export default function TrendPage({ p, branch = '', branches = [], onBranchChang
                 <BarChart data={d} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
                   <CartesianGrid
                     vertical={false}
-                    stroke={isDark ? 'rgba(255,255,255,0.06)' : '#E2E8F0'}
+                    stroke="rgba(148, 163, 184, 0.12)"
                     strokeDasharray="3 3"
                   />
                   <XAxis
@@ -750,7 +696,7 @@ export default function TrendPage({ p, branch = '', branches = [], onBranchChang
                     tickLine={false}
                     axisLine={false}
                     minTickGap={24}
-                    tick={{ fill: isDark ? '#94A3B8' : '#64748B', fontSize: 11, fontFamily: 'Vazirmatn' }}
+                    tick={{ fill: isDark ? '#94A3B8' : '#475569', fontSize: 11, fontFamily: 'Vazirmatn' }}
                   />
                   <YAxis
                     orientation="right"
@@ -758,17 +704,17 @@ export default function TrendPage({ p, branch = '', branches = [], onBranchChang
                     tickLine={false}
                     axisLine={false}
                     width={48}
-                    tick={{ fill: isDark ? '#94A3B8' : '#64748B', fontSize: 11, fontFamily: 'Vazirmatn' }}
+                    tick={{ fill: isDark ? '#94A3B8' : '#475569', fontSize: 11, fontFamily: 'Vazirmatn' }}
                   />
                   <Tooltip
                     content={<DailyChartTooltip isDark={isDark} />}
-                    cursor={{ fill: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)' }}
+                    cursor={{ fill: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(15,23,42,0.03)' }}
                   />
                   <Bar
                     dataKey="customers"
                     name="تعداد مشتری"
-                    fill="#06B6D4"
-                    radius={[6, 6, 0, 0]}
+                    fill="#0A84FF"
+                    radius={[8, 8, 0, 0]}
                     maxBarSize={28}
                   />
                 </BarChart>
@@ -784,17 +730,13 @@ export default function TrendPage({ p, branch = '', branches = [], onBranchChang
                 animate={{ opacity: 1, height: 'auto' }}
                 exit={{ opacity: 0, height: 0 }}
                 transition={{ duration: 0.25 }}
-                className={`rounded-[24px] sm:rounded-[28px] p-5 sm:p-7 overflow-hidden transition-colors border ${
-                  isDark
-                    ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
-                    : 'bg-white border-slate-200/90 text-slate-900 shadow-[0_4px_24px_rgba(15,23,42,0.05)]'
-                }`}
+                className="glass-surface rounded-3xl p-5 sm:p-7 overflow-hidden transition-colors"
               >
                 <div className="flex items-center justify-between mb-4">
-                  <h3 className={`text-sm sm:text-base font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
+                  <h3 className="text-sm sm:text-base font-bold text-[var(--text-primary)]">
                     ریز عملکرد روزهای دوره
                   </h3>
-                  <span className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                  <span className="text-xs text-[var(--text-secondary)] tabular-nums">
                     {fa(rows.length)} روز ثبت‌شده
                   </span>
                 </div>
@@ -802,17 +744,17 @@ export default function TrendPage({ p, branch = '', branches = [], onBranchChang
                 <div className="w-full overflow-x-auto exec-hover-scrollbar">
                   <table className="w-full text-right text-xs">
                     <thead>
-                      <tr className={`border-b ${isDark ? 'border-white/[0.08] text-slate-400' : 'border-slate-200 text-slate-500'}`}>
-                        <th className="py-2.5 px-3 font-bold">تاریخ</th>
-                        <th className="py-2.5 px-3 font-bold">عنوان روز</th>
-                        <th className="py-2.5 px-3 font-bold">فروش ناخالص (ریال)</th>
-                        <th className="py-2.5 px-3 font-bold">تعداد کالا</th>
-                        <th className="py-2.5 px-3 font-bold">مشتری فعال</th>
-                        <th className="py-2.5 px-3 font-bold">میانگین خرید مشتری</th>
-                        <th className="py-2.5 px-3 font-bold">سهم از کل دوره</th>
+                      <tr className={`border-b ${isDark ? 'border-white/[0.08] text-slate-400' : 'border-slate-200/60 text-slate-500'}`}>
+                        <th className="py-3.5 px-4 font-bold">تاریخ</th>
+                        <th className="py-3.5 px-4 font-bold">عنوان روز</th>
+                        <th className="py-3.5 px-4 font-bold">فروش ناخالص (ریال)</th>
+                        <th className="py-3.5 px-4 font-bold">تعداد کالا</th>
+                        <th className="py-3.5 px-4 font-bold">مشتری فعال</th>
+                        <th className="py-3.5 px-4 font-bold">میانگین خرید مشتری</th>
+                        <th className="py-3.5 px-4 font-bold">سهم از کل دوره</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-white/[0.04]">
+                    <tbody className={`divide-y ${isDark ? 'divide-white/[0.05]' : 'divide-slate-200/40'}`}>
                       {d.map((row) => {
                         const isBestDay = best && row.date === best.date
                         const share = total > 0 ? (row.sum_rial_vat / total) : 0
@@ -822,40 +764,40 @@ export default function TrendPage({ p, branch = '', branches = [], onBranchChang
                             className={`transition-colors ${
                               isBestDay
                                 ? isDark
-                                ? 'bg-amber-500/10 hover:bg-amber-500/15'
-                                : 'bg-amber-50 hover:bg-amber-100'
+                                ? 'bg-[#FF9F0A]/10 hover:bg-[#FF9F0A]/15'
+                                : 'bg-[#FF9F0A]/10 hover:bg-[#FF9F0A]/15'
                                 : isDark
                                 ? 'hover:bg-white/[0.03]'
-                                : 'hover:bg-slate-50'
+                                : 'hover:bg-white/60'
                             }`}
                           >
-                            <td className="py-3 px-3 font-mono font-medium">{row.date}</td>
-                            <td className="py-3 px-3 font-bold">
+                            <td className="py-3.5 px-4 font-mono font-medium tabular-nums">{row.date}</td>
+                            <td className="py-3.5 px-4 font-bold">
                               <span className="flex items-center gap-1.5">
-                                {isBestDay && <Award size={14} className="text-amber-400" />}
+                                {isBestDay && <Award size={14} className="text-[#FF9F0A]" />}
                                 <span>{dayLabel(row.date)}</span>
                               </span>
                             </td>
-                            <td className="py-3 px-3 font-sans font-bold tabular-nums text-emerald-400">
+                            <td className={`py-3.5 px-4 font-sans font-bold tabular-nums ${isDark ? 'text-sky-400' : 'text-[#0A84FF]'}`}>
                               {fa(row.sum_rial_vat)}
                             </td>
-                            <td className="py-3 px-3 font-sans font-bold tabular-nums text-violet-400">
+                            <td className={`py-3.5 px-4 font-sans font-bold tabular-nums ${isDark ? 'text-purple-400' : 'text-purple-700'}`}>
                               {fa(row.sum_qty)}
                             </td>
-                            <td className="py-3 px-3 font-sans font-bold tabular-nums text-cyan-400">
+                            <td className={`py-3.5 px-4 font-sans font-bold tabular-nums ${isDark ? 'text-[#30D158]' : 'text-[#16A34A]'}`}>
                               {fa(row.customers)}
                             </td>
-                            <td className="py-3 px-3 font-sans font-medium tabular-nums">
+                            <td className="py-3.5 px-4 font-sans font-medium tabular-nums">
                               {fa(row.arpu)} ریال
                             </td>
-                            <td className="py-3 px-3 font-sans tabular-nums">
+                            <td className="py-3.5 px-4 font-sans tabular-nums">
                               <div className="flex items-center gap-2">
                                 <span className="w-10 text-left font-bold">{pct(share)}</span>
                                 <div className={`flex-1 h-1.5 max-w-[80px] rounded-full overflow-hidden ${
-                                  isDark ? 'bg-white/10' : 'bg-slate-200'
+                                  isDark ? 'bg-white/10' : 'bg-slate-200/80'
                                 }`}>
                                   <div
-                                    className="h-full bg-emerald-500 rounded-full"
+                                    className="h-full bg-[#0A84FF] rounded-full"
                                     style={{ width: `${share * 100}%` }}
                                   />
                                 </div>

@@ -28,29 +28,25 @@ import { AppleKpiCard, rial } from './ui'
 function HealthCard({ title, subtitle, badge, accent = 'emerald', children, className = '' }) {
   const { isDark } = useAppearance()
   const topLine = {
-    emerald: 'via-emerald-400/75',
-    sky: 'via-sky-400/75',
-    amber: 'via-amber-400/75',
-  }[accent] || 'via-emerald-400/75'
+    emerald: 'via-[#30D158]/70',
+    sky: 'via-[#0A84FF]/70',
+    amber: 'via-[#FF9F0A]/70',
+  }[accent] || 'via-[#0A84FF]/70'
   const badgeCls = {
-    emerald: isDark ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' : 'bg-emerald-50 text-emerald-700 border-emerald-200',
-    sky: isDark ? 'bg-sky-500/15 text-sky-300 border-sky-500/30' : 'bg-sky-50 text-sky-700 border-sky-200',
-    amber: isDark ? 'bg-amber-500/15 text-amber-300 border-amber-500/30' : 'bg-amber-50 text-amber-700 border-amber-200',
+    emerald: isDark ? 'bg-[#30D158]/15 text-[#30D158] border-[#30D158]/30' : 'bg-[#16A34A]/10 text-[#16A34A] border-[#16A34A]/25',
+    sky: isDark ? 'bg-[#0A84FF]/15 text-sky-300 border-[#0A84FF]/30' : 'bg-[#0A84FF]/10 text-[#0A84FF] border-[#0A84FF]/25',
+    amber: 'bg-[#FF9F0A]/15 text-[#FF9F0A] border-[#FF9F0A]/30',
   }[accent]
   return (
     <section
-      className={`relative rounded-2xl sm:rounded-3xl border p-4 sm:p-6 w-full ${
-        isDark
-          ? 'bg-[#0A0F0D] border-white/[0.08] text-slate-100 shadow-[0_12px_36px_rgba(0,0,0,0.45)]'
-          : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
-      } ${className}`}
+      className={`glass-surface relative rounded-3xl p-5 sm:p-6 w-full ${className}`}
     >
       <div className={`absolute top-0 inset-x-6 h-[1.5px] bg-gradient-to-l from-transparent ${topLine} to-transparent pointer-events-none`} />
       {(title || subtitle || badge) && (
         <div className="flex items-center justify-between gap-3 flex-wrap mb-4">
           <div>
-            {title && <h2 className={`text-sm sm:text-base font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{title}</h2>}
-            {subtitle && <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{subtitle}</p>}
+            {title && <h2 className="text-sm sm:text-base font-extrabold tracking-tight text-[var(--text-primary)]">{title}</h2>}
+            {subtitle && <p className="text-xs mt-0.5 text-[var(--text-secondary)]">{subtitle}</p>}
           </div>
           {badge && (
             <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold border ${badgeCls}`}>
@@ -155,57 +151,45 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
   return (
     <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 space-y-5" dir="rtl">
       {/* Executive Observatory Header Bento */}
-      <div
-        className={`relative overflow-hidden rounded-2xl sm:rounded-3xl backdrop-blur-2xl border p-4 sm:p-6 flex items-center justify-between flex-wrap gap-4 ${
-          isDark
-            ? 'bg-[#0A0F0D]/88 border-white/[0.08] text-slate-100 shadow-[0_16px_48px_rgba(0,0,0,0.55)]'
-            : 'bg-white/92 border-slate-200/80 text-slate-900 shadow-[0_8px_30px_rgb(0,0,0,0.04)]'
-        }`}
-      >
-        <div className="absolute top-0 inset-x-6 h-[2px] bg-gradient-to-l from-emerald-500/0 via-emerald-400/85 to-teal-400/60 pointer-events-none" />
+      <div className="glass-surface relative overflow-hidden rounded-3xl p-5 sm:p-6 flex items-center justify-between flex-wrap gap-4">
+        <div className="absolute top-0 inset-x-6 h-[2px] bg-gradient-to-l from-[#0A84FF]/0 via-[#0A84FF]/85 to-[#30D158]/60 pointer-events-none" />
 
         <div className="flex items-center gap-3.5">
           <div
             className={`w-11 h-11 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center text-white shadow-md shrink-0 ${
               isReady
-                ? 'bg-gradient-to-tr from-emerald-600 to-teal-400 shadow-emerald-500/25'
-                : 'bg-gradient-to-tr from-amber-500 to-orange-500 shadow-amber-500/25'
+                ? 'bg-gradient-to-tr from-[#0A84FF] to-[#30D158] shadow-[#0A84FF]/25'
+                : 'bg-gradient-to-tr from-[#FF9F0A] to-orange-500 shadow-[#FF9F0A]/25'
             }`}
           >
             <ShieldCheck size={24} />
           </div>
           <div>
             <div className="flex items-center gap-2.5 flex-wrap">
-              <h1 className={`text-base sm:text-xl font-black tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
+              <h1 className="text-base sm:text-xl font-black tracking-tight text-[var(--text-primary)]">
                 وضعیت سلامت و کیفیت داده‌ها
               </h1>
               <span
                 className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
                   isReady
                     ? isDark
-                      ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
-                      : 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                    : isDark
-                    ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
-                    : 'bg-amber-50 text-amber-700 border-amber-200'
+                      ? 'bg-[#30D158]/15 text-[#30D158] border-[#30D158]/30'
+                      : 'bg-[#16A34A]/10 text-[#16A34A] border-[#16A34A]/25'
+                    : 'bg-[#FF9F0A]/15 text-[#FF9F0A] border-[#FF9F0A]/30'
                 }`}
               >
-                <span className={`w-1.5 h-1.5 rounded-full ${isReady ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`} />
+                <span className={`w-1.5 h-1.5 rounded-full ${isReady ? (isDark ? 'bg-[#30D158]' : 'bg-[#16A34A]') + ' animate-pulse' : 'bg-[#FF9F0A]'}`} />
                 {isReady ? 'سامانه پایدار و آماده' : 'داده در حال بارگذاری یا ناقص'}
               </span>
             </div>
-            <p className={`text-xs mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+            <p className="text-xs mt-1 text-[var(--text-secondary)]">
               بررسی پیوستگی، صحت ردیف‌های فروش و مرجوعی، پایپ‌لاین BI و سازگاری ساختار پایگاه داده
             </p>
           </div>
         </div>
 
         {/* Section Filter Tabs */}
-        <div
-          className={`flex items-center gap-1 p-1 rounded-2xl border flex-wrap ${
-            isDark ? 'bg-white/[0.04] border-white/[0.08]' : 'bg-slate-100/90 border-slate-200/80'
-          }`}
-        >
+        <div className="glass-inset flex items-center gap-1 p-1 rounded-full flex-wrap">
           {HEALTH_TABS.filter((t) => isAdmin || (t.id !== 'uploads' && t.id !== 'diag')).map((tab) => {
             const Icon = tab.icon
             const active = activeTab === tab.id
@@ -214,12 +198,10 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
                   active
-                    ? 'bg-gradient-to-l from-emerald-600 to-teal-500 text-white shadow-sm shadow-emerald-500/25'
-                    : isDark
-                    ? 'text-slate-400 hover:text-slate-100 hover:bg-white/[0.04]'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-white/70'
+                    ? 'bg-[#0A84FF] text-white shadow-[0_4px_12px_rgba(10,132,255,0.3)]'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 <Icon size={13} />
@@ -269,62 +251,56 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
         <motion.div
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          className={`relative overflow-hidden rounded-2xl sm:rounded-3xl backdrop-blur-xl border p-4 sm:p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 ${
-            isDark
-              ? 'bg-[#0A0F0D]/85 border-white/[0.08] shadow-[0_8px_30px_rgba(0,0,0,0.4)]'
-              : 'bg-white/92 border-slate-200/80 shadow-xs'
-          }`}
+          className="glass-surface relative overflow-hidden rounded-3xl p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4"
         >
           <div className="flex items-start sm:items-center gap-3.5 w-full md:w-auto">
             <div
               className={`w-11 h-11 rounded-2xl flex items-center justify-center text-white font-bold shadow-md shrink-0 ${
                 isRunning
-                  ? 'bg-gradient-to-tr from-amber-500 to-orange-500 shadow-amber-500/25 animate-pulse'
-                  : 'bg-gradient-to-tr from-emerald-600 to-teal-500 shadow-emerald-500/25'
+                  ? 'bg-gradient-to-tr from-[#FF9F0A] to-orange-500 shadow-[#FF9F0A]/25 animate-pulse'
+                  : 'bg-[#0A84FF] shadow-[#0A84FF]/25'
               }`}
             >
               <Server size={20} />
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className={`text-sm sm:text-base font-extrabold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
+                <h2 className="text-sm sm:text-base font-extrabold text-[var(--text-primary)]">
                   پایپ‌لاین خودکار همگام‌سازی سرور مرکزی BI
                 </h2>
                 <span
                   className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
                     isRunning
-                      ? isDark
-                        ? 'bg-amber-500/15 text-amber-300 border-amber-500/25 animate-pulse'
-                        : 'bg-amber-50 text-amber-700 border-amber-200 animate-pulse'
+                      ? 'bg-[#FF9F0A]/15 text-[#FF9F0A] border-[#FF9F0A]/25 animate-pulse'
                       : isDark
-                      ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/25'
-                      : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                      ? 'bg-[#30D158]/15 text-[#30D158] border-[#30D158]/25'
+                      : 'bg-[#16A34A]/10 text-[#16A34A] border-[#16A34A]/25'
                   }`}
                 >
                   {isRunning ? (biData?.message || 'در حال استخراج مستقیم از BI...') : 'متصل و فعال (زمان‌بندی خودکار ۰۰:۳۰ و ساعتی)'}
                 </span>
               </div>
               {isRunning && (
-                <div className="w-full bg-black/20 rounded-full h-1.5 overflow-hidden mt-2.5">
+                <div className="w-full glass-inset rounded-full h-1.5 overflow-hidden mt-2.5">
                   <div
-                    className="bg-gradient-to-l from-amber-400 to-emerald-500 h-full rounded-full transition-all duration-300"
+                    className="bg-gradient-to-l from-[#FF9F0A] to-[#0A84FF] h-full rounded-full transition-all duration-300"
                     style={{ width: `${biData?.progress || 25}%` }}
                   />
                 </div>
               )}
-              <div className={`flex items-center gap-3 text-xs mt-1.5 flex-wrap ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+              <div className="flex items-center gap-3 text-xs mt-1.5 flex-wrap text-[var(--text-secondary)]">
                 <span>
-                  منبع: <b className={isDark ? 'text-emerald-400' : 'text-emerald-700'}>سرور BI مرکزی</b>
+                  منبع: <b className={isDark ? 'text-sky-400' : 'text-[#0A84FF]'}>سرور BI مرکزی</b>
                 </span>
                 <span>•</span>
                 <span>
-                  آخرین همگام‌سازی موفق: <b className={isDark ? 'text-slate-200' : 'text-slate-800'}>{lastSyncTime}</b>
+                  آخرین همگام‌سازی موفق: <b className="text-[var(--text-primary)] tabular-nums">{lastSyncTime}</b>
                 </span>
                 {biData?.max_invoice_date && (
                   <>
                     <span>•</span>
                     <span>
-                      حداکثر تاریخ فاکتور: <b className={isDark ? 'text-slate-200' : 'text-slate-800'}>{faDate(biData.max_invoice_date)}</b>
+                      حداکثر تاریخ فاکتور: <b className="text-[var(--text-primary)] tabular-nums">{faDate(biData.max_invoice_date)}</b>
                     </span>
                   </>
                 )}
@@ -338,17 +314,17 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
                 type="button"
                 onClick={onTriggerBiSync}
                 disabled={isRunning}
-                className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer ${
+                className={`flex items-center gap-2 px-4 py-2.5 rounded-full text-xs font-extrabold transition-all cursor-pointer ${
                   isRunning
-                    ? 'bg-amber-500/20 text-amber-400 cursor-not-allowed opacity-80'
-                    : 'bg-gradient-to-l from-emerald-600 via-emerald-500 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white shadow-md shadow-emerald-500/20 active:scale-95'
+                    ? 'bg-[#FF9F0A]/20 text-[#FF9F0A] cursor-not-allowed opacity-80'
+                    : 'bg-[#0A84FF] hover:opacity-90 text-white shadow-[0_4px_14px_rgba(10,132,255,0.3)] active:scale-95'
                 }`}
               >
                 <RefreshCw size={15} className={isRunning ? 'animate-spin' : ''} />
                 <span>{isRunning ? (biData?.message || 'در حال همگام‌سازی...') : 'همگام‌سازی فوری از سرور BI'}</span>
               </button>
             ) : (
-              <div className={`text-xs px-3 py-1.5 rounded-xl border ${isDark ? 'bg-white/[0.04] border-white/[0.08] text-slate-300' : 'bg-slate-100 border-slate-200 text-slate-600'}`}>
+              <div className="glass-pill text-xs px-3 py-1.5 rounded-full text-[var(--text-secondary)]">
                 همگام‌سازی خودکار هر شب ۰۰:۳۰
               </div>
             )}
@@ -358,61 +334,55 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
 
       {/* Historical reconciliation, not a verification of the current database. */}
       {showSection('bi') && isAdmin && health?.consolidation && (
-        <div
-          className={`relative overflow-hidden rounded-2xl sm:rounded-3xl backdrop-blur-xl border p-4 sm:p-5 space-y-4 ${
-            isDark
-              ? 'bg-[#0A0F0D]/85 border-emerald-500/20 shadow-[0_8px_30px_rgba(0,0,0,0.4)]'
-              : 'bg-gradient-to-br from-emerald-500/[0.04] via-white to-teal-500/[0.03] border-emerald-500/20 shadow-xs'
-          }`}
-        >
+        <div className="glass-surface relative overflow-hidden rounded-3xl p-5 space-y-4">
           <div className="flex items-center justify-between flex-wrap gap-3">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-bold shadow-md shadow-emerald-900/30 shrink-0">
+              <div className={`w-10 h-10 rounded-2xl flex items-center justify-center font-bold shadow-md shrink-0 ${
+                isDark ? 'bg-[#30D158]/20 text-[#30D158]' : 'bg-[#16A34A]/15 text-[#16A34A]'
+              }`}>
                 <CheckCircle2 size={20} />
               </div>
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h2 className={`text-sm sm:text-base font-extrabold tracking-tight ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
+                  <h2 className="text-sm sm:text-base font-extrabold tracking-tight text-[var(--text-primary)]">
                     گزارش تاریخی تطبیق فرمول تجمیع BI با اکسل مرجع
                   </h2>
-                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-emerald-600 text-white shadow-xs">
+                  <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-black border ${
+                    isDark ? 'bg-[#0A84FF]/15 text-sky-300 border-[#0A84FF]/30' : 'bg-[#0A84FF]/10 text-[#0A84FF] border-[#0A84FF]/25'
+                  }`}>
                     مرجع تاریخی؛ نه تأیید زنده
                   </span>
                 </div>
-                <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                <p className="text-xs mt-0.5 text-[var(--text-secondary)]">
                   {health.consolidation.badge_text}
                 </p>
               </div>
             </div>
-            <span
-              className={`text-xs font-bold px-3 py-1 rounded-full border ${
-                isDark ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/25' : 'bg-emerald-50 text-emerald-800 border-emerald-200'
-              }`}
-            >
+            <span className="glass-pill text-xs font-bold px-3 py-1 rounded-full tabular-nums text-[var(--text-primary)]">
               تاریخ مرجع: {health.consolidation.last_cutoff}
             </span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
-            <div className={`p-3.5 rounded-2xl border ${isDark ? 'bg-white/[0.03] border-white/[0.07]' : 'bg-white border-slate-200/80 shadow-xs'}`}>
-              <div className={`text-[11px] font-bold mb-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>(+) فروش با مالیات (SRSales)</div>
-              <div className={`text-sm font-black tabular-nums ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>{fa(health.consolidation.sales_vat_rial)} ریال</div>
-              <div className="text-[10.5px] text-emerald-500 mt-1 font-semibold">{billions1(health.consolidation.sales_vat_rial)}</div>
+            <div className="glass-inset p-3.5 rounded-2xl">
+              <div className="text-[11px] font-bold mb-1 text-[var(--text-secondary)]">(+) فروش با مالیات (SRSales)</div>
+              <div className="text-sm font-black tabular-nums text-[var(--text-primary)]">{fa(health.consolidation.sales_vat_rial)} ریال</div>
+              <div className={`text-[10.5px] mt-1 font-semibold tabular-nums ${isDark ? 'text-sky-400' : 'text-[#0A84FF]'}`}>{billions1(health.consolidation.sales_vat_rial)}</div>
             </div>
-            <div className={`p-3.5 rounded-2xl border ${isDark ? 'bg-white/[0.03] border-white/[0.07]' : 'bg-white border-slate-200/80 shadow-xs'}`}>
-              <div className={`text-[11px] font-bold mb-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>(+) پروموشن فعال (SRPromotions)</div>
-              <div className={`text-sm font-black tabular-nums ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>{fa(health.consolidation.promo_rial)} ریال</div>
-              <div className="text-[10.5px] text-amber-500 mt-1 font-semibold">{billions1(health.consolidation.promo_rial)}</div>
+            <div className="glass-inset p-3.5 rounded-2xl">
+              <div className="text-[11px] font-bold mb-1 text-[var(--text-secondary)]">(+) پروموشن فعال (SRPromotions)</div>
+              <div className="text-sm font-black tabular-nums text-[var(--text-primary)]">{fa(health.consolidation.promo_rial)} ریال</div>
+              <div className="text-[10.5px] text-[#FF9F0A] mt-1 font-semibold tabular-nums">{billions1(health.consolidation.promo_rial)}</div>
             </div>
-            <div className={`p-3.5 rounded-2xl border ${isDark ? 'bg-white/[0.03] border-white/[0.07]' : 'bg-white border-slate-200/80 shadow-xs'}`}>
-              <div className={`text-[11px] font-bold mb-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>(-) مرجوعی با مالیات (SRDatedReturn)</div>
-              <div className="text-sm font-black text-rose-500 tabular-nums">{fa(health.consolidation.returns_vat_rial)} ریال</div>
-              <div className="text-[10.5px] text-rose-400 mt-1 font-semibold">{billions1(health.consolidation.returns_vat_rial)}</div>
+            <div className="glass-inset p-3.5 rounded-2xl">
+              <div className="text-[11px] font-bold mb-1 text-[var(--text-secondary)]">(-) مرجوعی با مالیات (SRDatedReturn)</div>
+              <div className="text-sm font-black text-[#FF453A] tabular-nums">{fa(health.consolidation.returns_vat_rial)} ریال</div>
+              <div className="text-[10.5px] text-[#FF453A] mt-1 font-semibold tabular-nums">{billions1(health.consolidation.returns_vat_rial)}</div>
             </div>
-            <div className={`p-3.5 rounded-2xl border ${isDark ? 'bg-emerald-950/35 border-emerald-500/30' : 'bg-emerald-50 border-emerald-200 shadow-xs'}`}>
-              <div className={`text-[11px] font-bold mb-1 ${isDark ? 'text-emerald-400' : 'text-emerald-800'}`}>(=) مجموع خالص تجمیعی DuckDB</div>
-              <div className={`text-sm font-black tabular-nums ${isDark ? 'text-emerald-300' : 'text-emerald-700'}`}>{fa(health.consolidation.verified_net_rial)} ریال</div>
-              <div className={`text-[10.5px] mt-1 font-bold ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>{fa(health.consolidation.verified_invoices)} فاکتور در گزارش تاریخی</div>
+            <div className={`p-3.5 rounded-2xl border ${isDark ? 'bg-[#30D158]/10 border-[#30D158]/30' : 'bg-[#16A34A]/10 border-[#16A34A]/25'}`}>
+              <div className={`text-[11px] font-bold mb-1 ${isDark ? 'text-[#30D158]' : 'text-[#16A34A]'}`}>(=) مجموع خالص تجمیعی DuckDB</div>
+              <div className={`text-sm font-black tabular-nums ${isDark ? 'text-[#30D158]' : 'text-[#16A34A]'}`}>{fa(health.consolidation.verified_net_rial)} ریال</div>
+              <div className={`text-[10.5px] mt-1 font-bold tabular-nums ${isDark ? 'text-[#30D158]' : 'text-[#16A34A]'}`}>{fa(health.consolidation.verified_invoices)} فاکتور در گزارش تاریخی</div>
             </div>
           </div>
         </div>
@@ -426,7 +396,7 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
           badge={`${fa(manualUploads.length)} فایل`}
         >
           {manualUploads.length === 0 ? (
-            <div className={`text-center py-6 text-xs ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
+            <div className="text-center py-6 text-xs text-[var(--text-muted)]">
               هیچ فایل دستی در گزارش بارگزاری ثبت نشده است.
             </div>
           ) : (
@@ -435,33 +405,29 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
                 {latestByCategory.map(({ id, label, item }) => (
                   <div
                     key={id}
-                    className={`p-3 rounded-2xl border transition-all ${
-                      isDark ? 'bg-white/[0.025] border-white/[0.07] hover:border-emerald-500/25' : 'bg-slate-50/80 border-slate-200/80 hover:border-emerald-300'
-                    }`}
+                    className="glass-inset p-3 rounded-2xl transition-all hover:border-[#0A84FF]/30"
                   >
                     <div className="flex items-center justify-between gap-2 mb-1.5">
-                      <span className={`text-[11px] font-bold flex items-center gap-1.5 ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
-                        <FileSpreadsheet size={13} className="text-emerald-500 shrink-0" />
+                      <span className="text-[11px] font-bold flex items-center gap-1.5 text-[var(--text-primary)]">
+                        <FileSpreadsheet size={13} className="text-[#0A84FF] shrink-0" />
                         {label}
                       </span>
                       <span
                         className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                           item.status === 'pending'
-                            ? isDark
-                              ? 'bg-amber-500/15 text-amber-400'
-                              : 'bg-amber-50 text-amber-700'
+                            ? 'bg-[#FF9F0A]/15 text-[#FF9F0A]'
                             : isDark
-                            ? 'bg-emerald-500/15 text-emerald-400'
-                            : 'bg-emerald-50 text-emerald-700'
+                            ? 'bg-[#30D158]/15 text-[#30D158]'
+                            : 'bg-[#16A34A]/10 text-[#16A34A]'
                         }`}
                       >
                         {item.status === 'pending' ? 'در انتظار اعمال' : 'به‌روز'}
                       </span>
                     </div>
-                    <div className={`text-xs font-extrabold tabular-nums ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
+                    <div className="text-xs font-extrabold tabular-nums text-[var(--text-primary)]">
                       {faDateTime(item.loaded_at || item.file_mtime)}
                     </div>
-                    <div className={`text-[10px] mt-1 truncate font-mono ${isDark ? 'text-slate-400' : 'text-slate-500'}`} title={item.file_name}>
+                    <div className="text-[10px] mt-1 truncate font-mono text-[var(--text-muted)]" title={item.file_name}>
                       {item.file_name}
                     </div>
                   </div>
@@ -474,12 +440,10 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
                     key={c.id}
                     type="button"
                     onClick={() => setUploadCat(c.id)}
-                    className={`px-3 py-1 rounded-xl text-[11px] font-bold transition-colors cursor-pointer ${
+                    className={`px-3.5 py-1 rounded-full text-[11px] font-bold transition-colors cursor-pointer ${
                       uploadCat === c.id
-                        ? 'bg-emerald-600 text-white shadow-xs'
-                        : isDark
-                        ? 'bg-white/[0.04] text-slate-300 hover:bg-white/[0.08]'
-                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                        ? 'bg-[#0A84FF] text-white shadow-xs'
+                        : 'glass-pill text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                     }`}
                   >
                     {c.label}
@@ -487,43 +451,41 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
                 ))}
               </div>
 
-              <div className="overflow-x-auto max-h-80 overflow-y-auto rounded-2xl border border-white/[0.05]">
+              <div className={`overflow-x-auto max-h-80 overflow-y-auto rounded-2xl border ${isDark ? 'border-white/[0.06]' : 'border-slate-200/60'}`}>
                 <table className="w-full text-right text-xs">
                   <thead>
-                    <tr className={`border-b font-bold ${isDark ? 'border-white/[0.06] text-slate-400 bg-white/[0.02]' : 'border-slate-200 text-slate-500 bg-slate-50'}`}>
-                      <th className="py-2.5 px-3">نام فایل</th>
-                      <th className="py-2.5 px-3">دسته</th>
-                      <th className="py-2.5 px-3">وضعیت</th>
-                      <th className="py-2.5 px-3">تعداد ردیف</th>
-                      <th className="py-2.5 px-3">حجم فایل</th>
-                      <th className="py-2.5 px-3">آخرین زمان اعمال در دیتابیس</th>
-                      <th className="py-2.5 px-3">تاریخ فایل روی سرور</th>
+                    <tr className={`border-b font-bold ${isDark ? 'border-white/[0.08] text-slate-400 bg-white/[0.03]' : 'border-slate-200/60 text-slate-500 bg-white/50'}`}>
+                      <th className="py-3 px-4">نام فایل</th>
+                      <th className="py-3 px-4">دسته</th>
+                      <th className="py-3 px-4">وضعیت</th>
+                      <th className="py-3 px-4">تعداد ردیف</th>
+                      <th className="py-3 px-4">حجم فایل</th>
+                      <th className="py-3 px-4">آخرین زمان اعمال در دیتابیس</th>
+                      <th className="py-3 px-4">تاریخ فایل روی سرور</th>
                     </tr>
                   </thead>
-                  <tbody className={`divide-y ${isDark ? 'divide-white/[0.04]' : 'divide-slate-100'}`}>
+                  <tbody className={`divide-y ${isDark ? 'divide-white/[0.05]' : 'divide-slate-200/40'}`}>
                     {filteredUploads.map((f) => (
-                      <tr key={f.file_name} className={`transition-colors font-medium ${isDark ? 'hover:bg-white/[0.02]' : 'hover:bg-slate-50/50'}`}>
-                        <td className={`py-2.5 px-3 font-mono text-[11px] ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>{f.file_name}</td>
-                        <td className={`py-2.5 px-3 ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>{f.label}</td>
-                        <td className="py-2.5 px-3">
+                      <tr key={f.file_name} className={`transition-colors font-medium ${isDark ? 'hover:bg-white/[0.03]' : 'hover:bg-white/60'}`}>
+                        <td className="py-3 px-4 font-mono text-[11px] text-[var(--text-primary)]">{f.file_name}</td>
+                        <td className="py-3 px-4 text-[var(--text-secondary)]">{f.label}</td>
+                        <td className="py-3 px-4">
                           <span
-                            className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                            className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
                               f.status === 'pending'
-                                ? isDark
-                                  ? 'bg-amber-500/15 text-amber-400 border border-amber-500/25'
-                                  : 'bg-amber-50 text-amber-700'
+                                ? 'bg-[#FF9F0A]/15 text-[#FF9F0A] border border-[#FF9F0A]/25'
                                 : isDark
-                                ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/25'
-                                : 'bg-emerald-50 text-emerald-700'
+                                ? 'bg-[#30D158]/15 text-[#30D158] border border-[#30D158]/25'
+                                : 'bg-[#16A34A]/10 text-[#16A34A] border border-[#16A34A]/25'
                             }`}
                           >
                             {f.status === 'pending' ? 'در انتظار اعمال' : 'اعمال‌شده'}
                           </span>
                         </td>
-                        <td className="py-2.5 px-3 tabular-nums">{f.row_count != null ? fa(f.row_count) : '—'}</td>
-                        <td className={`py-2.5 px-3 tabular-nums ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{formatSize(f.file_size)}</td>
-                        <td className={`py-2.5 px-3 tabular-nums ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>{faDateTime(f.loaded_at)}</td>
-                        <td className={`py-2.5 px-3 tabular-nums ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{faDateTime(f.file_mtime)}</td>
+                        <td className="py-3 px-4 tabular-nums">{f.row_count != null ? fa(f.row_count) : '—'}</td>
+                        <td className="py-3 px-4 tabular-nums text-[var(--text-secondary)]">{formatSize(f.file_size)}</td>
+                        <td className="py-3 px-4 tabular-nums text-[var(--text-primary)]">{faDateTime(f.loaded_at)}</td>
+                        <td className="py-3 px-4 tabular-nums text-[var(--text-secondary)]">{faDateTime(f.file_mtime)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -541,47 +503,45 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
           subtitle="ردگیری سوابق تراکنش‌ها، تعداد فاکتورها، مدت زمان اجرا و وضعیت جایگزینی بدون وقفه دیتابیس"
           badge={`${fa(logs.length)} عملیات اخیر`}
         >
-          <div className="overflow-x-auto mt-2 rounded-2xl border border-white/[0.05]">
+          <div className={`overflow-x-auto mt-2 rounded-2xl border ${isDark ? 'border-white/[0.06]' : 'border-slate-200/60'}`}>
             <table className="w-full text-right text-xs">
               <thead>
-                <tr className={`border-b font-bold ${isDark ? 'border-white/[0.06] text-slate-400 bg-white/[0.02]' : 'border-slate-200 text-slate-500 bg-slate-50'}`}>
-                  <th className="py-2.5 px-3">شناسه</th>
-                  <th className="py-2.5 px-3">زمان شروع</th>
-                  <th className="py-2.5 px-3">وضعیت</th>
-                  <th className="py-2.5 px-3">سطرهای فروش</th>
-                  <th className="py-2.5 px-3">سطرهای پروموشن</th>
-                  <th className="py-2.5 px-3">سطرهای مرجوعی</th>
-                  <th className="py-2.5 px-3">تعداد فاکتورها</th>
-                  <th className="py-2.5 px-3">مبلغ خالص (ریال)</th>
-                  <th className="py-2.5 px-3">مدت زمان</th>
+                <tr className={`border-b font-bold ${isDark ? 'border-white/[0.08] text-slate-400 bg-white/[0.03]' : 'border-slate-200/60 text-slate-500 bg-white/50'}`}>
+                  <th className="py-3 px-4">شناسه</th>
+                  <th className="py-3 px-4">زمان شروع</th>
+                  <th className="py-3 px-4">وضعیت</th>
+                  <th className="py-3 px-4">سطرهای فروش</th>
+                  <th className="py-3 px-4">سطرهای پروموشن</th>
+                  <th className="py-3 px-4">سطرهای مرجوعی</th>
+                  <th className="py-3 px-4">تعداد فاکتورها</th>
+                  <th className="py-3 px-4">مبلغ خالص (ریال)</th>
+                  <th className="py-3 px-4">مدت زمان</th>
                 </tr>
               </thead>
-              <tbody className={`divide-y ${isDark ? 'divide-white/[0.04]' : 'divide-slate-100'}`}>
+              <tbody className={`divide-y ${isDark ? 'divide-white/[0.05]' : 'divide-slate-200/40'}`}>
                 {logs.map((log) => (
-                  <tr key={log.id} className={`transition-colors font-medium ${isDark ? 'hover:bg-white/[0.02]' : 'hover:bg-slate-50/50'}`}>
-                    <td className="py-2.5 px-3 font-mono text-[11px] text-slate-400">#{log.id}</td>
-                    <td className={`py-2.5 px-3 ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>{log.sync_started_at ? new Date(log.sync_started_at).toLocaleString('fa-IR') : '—'}</td>
-                    <td className="py-2.5 px-3">
+                  <tr key={log.id} className={`transition-colors font-medium ${isDark ? 'hover:bg-white/[0.03]' : 'hover:bg-white/60'}`}>
+                    <td className="py-3 px-4 font-mono text-[11px] tabular-nums text-[var(--text-muted)]">#{log.id}</td>
+                    <td className="py-3 px-4 tabular-nums text-[var(--text-primary)]">{log.sync_started_at ? new Date(log.sync_started_at).toLocaleString('fa-IR') : '—'}</td>
+                    <td className="py-3 px-4">
                       <span
-                        className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                        className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
                           String(log.status).toLowerCase() === 'success'
                             ? isDark
-                              ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/25'
-                              : 'bg-emerald-50 text-emerald-700'
-                            : isDark
-                            ? 'bg-rose-500/15 text-rose-400 border border-rose-500/25'
-                            : 'bg-rose-50 text-rose-700'
+                              ? 'bg-[#30D158]/15 text-[#30D158] border border-[#30D158]/25'
+                              : 'bg-[#16A34A]/10 text-[#16A34A] border border-[#16A34A]/25'
+                            : 'bg-[#FF453A]/15 text-[#FF453A] border border-[#FF453A]/25'
                         }`}
                       >
                         {log.status === 'success' ? 'موفق (Atomic Swap)' : 'ناموفق'}
                       </span>
                     </td>
-                    <td className="py-2.5 px-3 tabular-nums">{log.total_rows_sales ? fa(log.total_rows_sales) : '—'}</td>
-                    <td className="py-2.5 px-3 tabular-nums">{log.total_rows_promo ? fa(log.total_rows_promo) : '—'}</td>
-                    <td className="py-2.5 px-3 tabular-nums text-rose-400">{log.total_rows_returns ? fa(log.total_rows_returns) : '—'}</td>
-                    <td className={`py-2.5 px-3 font-bold tabular-nums ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>{log.total_invoices ? fa(log.total_invoices) : '—'}</td>
-                    <td className={`py-2.5 px-3 font-bold tabular-nums ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>{log.total_net_rial ? rial(log.total_net_rial) : '—'}</td>
-                    <td className="py-2.5 px-3 tabular-nums text-slate-400">{log.duration_seconds != null ? `${fa(log.duration_seconds.toFixed(1))} ثانیه` : '—'}</td>
+                    <td className="py-3 px-4 tabular-nums">{log.total_rows_sales ? fa(log.total_rows_sales) : '—'}</td>
+                    <td className="py-3 px-4 tabular-nums">{log.total_rows_promo ? fa(log.total_rows_promo) : '—'}</td>
+                    <td className="py-3 px-4 tabular-nums text-[#FF453A]">{log.total_rows_returns ? fa(log.total_rows_returns) : '—'}</td>
+                    <td className="py-3 px-4 font-bold tabular-nums text-[var(--text-primary)]">{log.total_invoices ? fa(log.total_invoices) : '—'}</td>
+                    <td className={`py-3 px-4 font-bold tabular-nums ${isDark ? 'text-sky-400' : 'text-[#0A84FF]'}`}>{log.total_net_rial ? rial(log.total_net_rial) : '—'}</td>
+                    <td className="py-3 px-4 tabular-nums text-[var(--text-muted)]">{log.duration_seconds != null ? `${fa(log.duration_seconds.toFixed(1))} ثانیه` : '—'}</td>
                   </tr>
                 ))}
               </tbody>
@@ -603,11 +563,7 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
                 type="button"
                 onClick={loadDiagnostics}
                 disabled={diagLoading}
-                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                  isDark
-                    ? 'bg-white/[0.06] hover:bg-white/[0.1] text-slate-100 border border-white/10'
-                    : 'bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200'
-                }`}
+                className="glass-pill flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold transition-all cursor-pointer text-[var(--text-primary)] hover:border-[#0A84FF]/40"
               >
                 <Terminal size={14} className={diagLoading ? 'animate-spin' : ''} />
                 <span>{diagLoading ? 'در حال بررسی لاگ‌ها...' : 'بررسی زنده وضعیت و لاگ‌ها'}</span>
@@ -615,7 +571,7 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
               <button
                 type="button"
                 onClick={() => downloadDiagnostics('txt')}
-                className="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold bg-gradient-to-l from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white transition-all cursor-pointer shadow-xs"
+                className="flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold bg-[#0A84FF] hover:opacity-90 text-white shadow-[0_4px_12px_rgba(10,132,255,0.3)] transition-all cursor-pointer"
               >
                 <Download size={14} />
                 <span>دانلود گزارش کامل (.txt)</span>
@@ -623,11 +579,7 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
               <button
                 type="button"
                 onClick={() => downloadDiagnostics('json')}
-                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer border ${
-                  isDark
-                    ? 'bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border-sky-500/25'
-                    : 'bg-sky-50 hover:bg-sky-100 text-sky-700 border-sky-200'
-                }`}
+                className="flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold transition-all cursor-pointer border bg-[#0A84FF]/15 text-[#0A84FF] border-[#0A84FF]/25 hover:bg-[#0A84FF]/25"
               >
                 <Download size={14} />
                 <span>دانلود خروجی (.json)</span>
@@ -635,13 +587,9 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
               <button
                 type="button"
                 onClick={copyDiagnostics}
-                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer border ${
-                  isDark
-                    ? 'bg-white/[0.04] hover:bg-white/[0.08] text-slate-300 border-white/10'
-                    : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200'
-                }`}
+                className="glass-pill flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold transition-all cursor-pointer text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               >
-                {copied ? <Check size={14} className="text-emerald-500" /> : <Copy size={14} />}
+                {copied ? <Check size={14} className="text-[#30D158]" /> : <Copy size={14} />}
                 <span>{copied ? 'کپی شد' : 'کپی گزارش متنی'}</span>
               </button>
             </div>
