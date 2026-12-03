@@ -69,3 +69,7 @@ def test_p4_club_egm_next_id_never_reuses_deleted_ids_and_exposes_safe_rules(tmp
     assert "active_rules" in prof
     assert len(prof["active_rules"]) >= 1
     assert "anti_fraud" not in prof["active_rules"][0]
+
+    red_shared = admin.get("/api/admin/club/redemptions", params={"kind": "visitor"})
+    assert red_shared.status_code == 200
+    assert "redemptions" in red_shared.json()

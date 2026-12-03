@@ -1337,6 +1337,7 @@ from . import club_egm as _club_egm  # noqa: E402
 app.include_router(_club_egm.router)
 app.include_router(_club_egm.b2b_router)
 app.include_router(_club_egm.admin_router)
+app.include_router(_club_egm.admin_shared_router)
 from . import widget as _widget  # noqa: E402  (mobile widget & PWA pulse endpoint)
 app.include_router(_widget.router)
 from . import analytics_metrics as _analytics_metrics  # noqa: E402  (customer and product metrics)

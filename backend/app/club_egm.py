@@ -21,6 +21,7 @@ from .query_helpers import db_version
 router = APIRouter(prefix="/api/club/visitor/egm")
 b2b_router = APIRouter(prefix="/api/club/b2b/egm")
 admin_router = APIRouter(prefix="/api/admin/club/visitor")
+admin_shared_router = APIRouter(prefix="/api/admin/club")
 _EGM_SYNC_CACHE: set[tuple] = set()
 
 
@@ -538,6 +539,7 @@ class RedemptionStatusBody(BaseModel):
     note: str = Field("", max_length=240)
 
 
+@admin_shared_router.get("/redemptions")
 @admin_router.get("/redemptions")
 def list_redemptions_admin(kind: str = "visitor"):
     p = rbac.require()
@@ -564,6 +566,7 @@ def list_redemptions_admin(kind: str = "visitor"):
     }
 
 
+@admin_shared_router.post("/redemptions/{rid}/status")
 @admin_router.post("/redemptions/{rid}/status")
 def update_redemption_status(rid: int, body: RedemptionStatusBody, kind: str = "visitor"):
     p = rbac.require()
