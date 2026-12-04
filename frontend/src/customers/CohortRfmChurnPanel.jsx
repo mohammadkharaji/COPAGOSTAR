@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { AlertTriangle, Layers, Search, Users, X } from 'lucide-react'
+import { AlertTriangle, Award, Clock, Crown, Layers, Search, TrendingUp, Users, X } from 'lucide-react'
 import { useApi } from '../api'
 import { useAppearance } from '../AppearanceContext'
-import { fa, fa2 } from '../format'
+import { billions1, fa, fa2 } from '../format'
 import { Table } from '../ui'
 
 const SEG_FA = {
@@ -11,6 +11,59 @@ const SEG_FA = {
   Potential: 'پتانسیل رشد',
   AtRisk: 'در خطر ریزش',
   Hibernating: 'کم‌فعال / راکد',
+}
+
+const SEG_META = {
+  Champions: {
+    desc: 'خرید تازه، پرتکرار و پرفروش',
+    icon: Crown,
+    accent: '#10B981',
+    badgeDark: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+    badgeLight: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    iconBg: 'bg-emerald-500/15 text-emerald-500',
+    bar: 'bg-emerald-500',
+    activeCls: 'border-emerald-500 ring-2 ring-emerald-500/30 bg-emerald-500/[0.08]',
+  },
+  Loyal: {
+    desc: 'خرید منظم و مستمر',
+    icon: Award,
+    accent: '#06B6D4',
+    badgeDark: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
+    badgeLight: 'bg-cyan-50 text-cyan-700 border-cyan-200',
+    iconBg: 'bg-cyan-500/15 text-cyan-500',
+    bar: 'bg-cyan-500',
+    activeCls: 'border-cyan-500 ring-2 ring-cyan-500/30 bg-cyan-500/[0.08]',
+  },
+  Potential: {
+    desc: 'خرید اخیر با قابلیت ارتقا',
+    icon: TrendingUp,
+    accent: '#8B5CF6',
+    badgeDark: 'bg-violet-500/15 text-violet-300 border-violet-500/30',
+    badgeLight: 'bg-violet-50 text-violet-700 border-violet-200',
+    iconBg: 'bg-violet-500/15 text-violet-500',
+    bar: 'bg-violet-500',
+    activeCls: 'border-violet-500 ring-2 ring-violet-500/30 bg-violet-500/[0.08]',
+  },
+  AtRisk: {
+    desc: 'فاصله خرید رو به افزایش',
+    icon: AlertTriangle,
+    accent: '#F59E0B',
+    badgeDark: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+    badgeLight: 'bg-amber-50 text-amber-700 border-amber-200',
+    iconBg: 'bg-amber-500/15 text-amber-500',
+    bar: 'bg-amber-500',
+    activeCls: 'border-amber-500 ring-2 ring-amber-500/30 bg-amber-500/[0.08]',
+  },
+  Hibernating: {
+    desc: 'نیاز به بازفعال‌سازی',
+    icon: Clock,
+    accent: '#F43F5E',
+    badgeDark: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
+    badgeLight: 'bg-rose-50 text-rose-700 border-rose-200',
+    iconBg: 'bg-rose-500/15 text-rose-500',
+    bar: 'bg-rose-500',
+    activeCls: 'border-rose-500 ring-2 ring-rose-500/30 bg-rose-500/[0.08]',
+  },
 }
 
 export default function CohortRfmChurnPanel({
@@ -66,37 +119,81 @@ export default function CohortRfmChurnPanel({
       {/* RFM Segments */}
       {rfmSegments.length > 0 && (
         <div className={`rounded-2xl sm:rounded-3xl border p-4 sm:p-6 ${card}`}>
-          <div className="flex items-center justify-between gap-2 flex-wrap mb-3">
-            <div className="flex items-center gap-2">
-              <Users size={18} className="text-emerald-600 dark:text-emerald-400" />
-              <h3 className="text-sm sm:text-base font-bold">بخش‌بندی RFM مشتریان (تازگی · تکرار · ارزش)</h3>
+          <div className="flex items-center justify-between gap-3 flex-wrap mb-4">
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center shrink-0">
+                <Users size={18} />
+              </div>
+              <div>
+                <h3 className="text-sm sm:text-base font-bold">بخش‌بندی RFM مشتریان (تازگی · تکرار · ارزش)</h3>
+                <p className={`text-[11px] mt-0.5 ${sub}`}>برای مشاهده لیست مشتریان هر بخش، روی کارت آن کلیک کنید</p>
+              </div>
             </div>
-            <span className={`text-[11px] ${sub}`}>برای مشاهده لیست مشتریان هر بخش، روی کارت آن کلیک کنید</span>
+            <div className={`px-3 py-1.5 rounded-xl border text-xs tabular-nums ${
+              isDark ? 'bg-white/[0.03] border-white/10 text-slate-300' : 'bg-slate-50 border-slate-200 text-slate-700'
+            }`}>
+              کل مشتریان RFM: <b className="font-black">{fa(rfmSegments.reduce((acc, s) => acc + (s.count || 0), 0))}</b>
+            </div>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
             {rfmSegments.map((s) => {
               const active = selectedSegment === s.segment
+              const meta = SEG_META[s.segment] || SEG_META.Potential
+              const SegIcon = meta.icon
+              const barPct = Math.min(100, Math.max(4, Number(s.pct) || 0))
               return (
                 <button
                   key={s.segment}
                   type="button"
                   onClick={() => handleSelectSegment(s.segment)}
                   aria-pressed={active}
-                  className={`text-right p-3 rounded-xl border transition-all cursor-pointer ${
+                  title={`${SEG_FA[s.segment] || s.segment} — ${fa(s.sales_rial)} ریال`}
+                  className={`group text-right p-4 rounded-2xl border transition-all duration-200 cursor-pointer flex flex-col justify-between gap-3 ${
                     active
-                      ? isDark
-                        ? 'bg-emerald-500/15 border-emerald-500 ring-1 ring-emerald-500/50'
-                        : 'bg-emerald-50 border-emerald-600 ring-1 ring-emerald-500/40'
+                      ? meta.activeCls
                       : isDark
-                      ? 'bg-white/[0.03] border-white/10 hover:bg-white/[0.06] hover:border-emerald-500/40'
-                      : 'bg-slate-50 border-slate-200 hover:bg-slate-100/80 hover:border-emerald-500/40'
+                      ? 'bg-white/[0.025] border-white/[0.08] hover:bg-white/[0.05] hover:border-white/20'
+                      : 'bg-slate-50/80 border-slate-200/90 hover:bg-white hover:border-slate-300 hover:shadow-xs'
                   }`}
                 >
-                  <div className={`text-[11px] font-bold ${active ? (isDark ? 'text-emerald-300' : 'text-emerald-800') : sub}`}>
-                    {SEG_FA[s.segment] || s.segment}
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${meta.iconBg}`}>
+                        <SegIcon size={16} />
+                      </span>
+                      <div className="min-w-0">
+                        <div className="text-xs font-extrabold truncate">{SEG_FA[s.segment] || s.segment}</div>
+                        <div className={`text-[10px] truncate ${sub}`}>{meta.desc}</div>
+                      </div>
+                    </div>
+                    <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full border tabular-nums shrink-0 ${
+                      isDark ? meta.badgeDark : meta.badgeLight
+                    }`}>
+                      {fa(s.pct)}٪
+                    </span>
                   </div>
-                  <div className="text-lg font-black tabular-nums mt-1">{fa(s.count)}</div>
-                  <div className={`text-[11px] tabular-nums ${sub}`}>{fa(s.pct)}٪ · {fa(s.sales_rial)} ریال</div>
+
+                  <div>
+                    <div className="flex items-baseline gap-1.5">
+                      <span className="text-2xl font-black tabular-nums tracking-tight">{fa(s.count)}</span>
+                      <span className={`text-[11px] ${sub}`}>مشتری</span>
+                    </div>
+                    <div className={`h-1.5 w-full rounded-full overflow-hidden mt-2 ${isDark ? 'bg-white/10' : 'bg-slate-200'}`}>
+                      <div className={`h-full rounded-full transition-all duration-500 ${meta.bar}`} style={{ width: `${barPct}%` }} />
+                    </div>
+                  </div>
+
+                  <div className={`pt-2 border-t flex items-center justify-between gap-2 text-[11px] ${
+                    isDark ? 'border-white/[0.06]' : 'border-slate-200/80'
+                  }`}>
+                    <span className={`tabular-nums font-semibold ${sub}`}>{billions1(s.sales_rial)} م.ر</span>
+                    <span className={`text-[10px] font-bold transition-opacity ${
+                      active ? 'opacity-100 text-emerald-500' : 'opacity-60 group-hover:opacity-100'
+                    }`}>
+                      {active ? 'انتخاب‌شده ✓' : 'مشاهده لیست ←'}
+                    </span>
+                  </div>
                 </button>
               )
             })}
