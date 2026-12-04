@@ -11,13 +11,10 @@ import {
   X,
   Users,
   Activity,
-  UserRound,
-  ChevronLeft,
 } from 'lucide-react'
 import { useAppearance } from './AppearanceContext'
 import { useApi } from './api'
 import { billions1, fa, dayLabel } from './format'
-import { ThemeToggle } from './AppearanceSwitcher'
 
 function parseTierThresholds(raw) {
   if (Array.isArray(raw) && raw.length >= 3) {
@@ -46,24 +43,21 @@ export default function DynamicIslandHeader({
   syncProgress = 0,
   onRefresh,
   canSync = false,
-  pageTitle = '',
-  groupTitle = '',
-  user = '',
-  isAdmin = false,
-  onOpenPassword,
 }) {
-  const { isDark } = useAppearance()
+  const { isDark, isSolid } = useAppearance()
   const [expanded, setExpanded] = useState(false)
   const containerRef = useRef(null)
 
   const running = syncState === 'running'
   const isHealthy = syncState === 'ok' || Boolean(lastDataDate)
 
+  // 1. Top visitors query (backend returns { visitors: [{ code, name, sales_rial, net_rial, ... }] })
   const visitorsApi = useApi('/visitors', { core }, expanded)
   const rawVisitors = Array.isArray(visitorsApi.data?.visitors) ? visitorsApi.data.visitors : []
   const topVisitors = rawVisitors.slice(0, 3)
   const topVisitorMax = topVisitors[0]?.sales_rial || topVisitors[0]?.net_rial || 1
 
+  // 2. Club B2B plans & points
   const clubPlans = useApi('/club/b2b/plans', { core }, expanded)
   const plansList = Array.isArray(clubPlans.data?.plans) ? clubPlans.data.plans : []
   const activePlan = plansList[0] ?? null
@@ -96,9 +90,11 @@ export default function DynamicIslandHeader({
     }
   }, [clubMembers, clubPoints.data, clubPoints.error, clubPlans.error, activePlan, chosenPlanId])
 
+  // 3. Overview summary (real net_rial, customer_count, invoice_count)
   const summaryApi = useApi('/overview', { core }, expanded)
   const summary = summaryApi.data || {}
 
+  // Click outside or Escape to collapse
   useEffect(() => {
     if (!expanded) return
     const handleClickOutside = (e) => {
@@ -129,167 +125,149 @@ export default function DynamicIslandHeader({
   return (
     <div
       ref={containerRef}
-      className="sticky top-3 z-40 w-full max-w-[1600px] mx-auto px-1 sm:px-4 mb-4"
+      className="sticky top-2.5 z-40 w-full flex justify-center px-3 sm:px-6 pointer-events-none mb-3"
     >
       <motion.div
         layout
         transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-        className={`relative overflow-hidden select-none transition-colors duration-300 ${
+        onClick={() => !expanded && setExpanded(true)}
+        className={`pointer-events-auto relative overflow-hidden select-none transition-colors duration-300 ${
           expanded
-            ? 'glass-elevated rounded-3xl p-5'
-            : 'glass-surface rounded-2xl sm:rounded-full px-3 sm:px-4 py-2'
+            ? 'w-full max-w-5xl rounded-3xl p-5 shadow-[0_24px_70px_rgba(0,0,0,0.45)]'
+            : 'rounded-full px-3.5 py-1.5 cursor-pointer hover:shadow-[0_12px_32px_rgba(16,185,129,0.14)] active:scale-[0.99] shadow-[0_10px_28px_rgba(0,0,0,0.18)]'
+        } ${
+          isDark
+            ? isSolid
+              ? 'bg-[#0B100E] border border-white/[0.1] text-slate-100'
+              : 'bg-[#0A0F0D]/90 backdrop-blur-2xl border border-white/[0.09] text-slate-100'
+            : isSolid
+            ? 'bg-white border border-slate-200 text-slate-900'
+            : 'bg-white/90 backdrop-blur-2xl border border-slate-200/90 text-slate-900'
         }`}
       >
+        {/* Top Emerald-Gold Hairline Glow */}
+        <div className="absolute top-0 inset-x-6 h-[1.5px] bg-gradient-to-l from-emerald-500/0 via-emerald-400/75 to-amber-400/60 pointer-events-none" />
+
+        {/* ── Compact Capsule Mode ── */}
         {!expanded ? (
-          <div className="flex items-center justify-between gap-3 flex-wrap">
-            {/* Right: Breadcrumb & Active Page Title */}
-            <div className="flex items-center gap-2.5 min-w-0">
-              {groupTitle && (
-                <div className={`hidden sm:flex items-center gap-1.5 text-[11px] font-semibold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                  <span>کوپا گستر</span>
-                  <ChevronLeft size={12} className="opacity-60" />
-                  <span>{groupTitle}</span>
-                  <ChevronLeft size={12} className="opacity-60" />
-                </div>
+          <div className="flex items-center justify-between gap-2.5 sm:gap-3 text-xs">
+            {/* Core Segmented Switcher */}
+            <div
+              className={`flex items-center p-0.5 rounded-full border ${
+                isDark ? 'bg-white/[0.05] border-white/[0.06]' : 'bg-slate-100 border-slate-200/70'
+              }`}
+              onClick={(e) => e.stopPropagation()}
+            >
+              {Object.keys(cores).length > 0 ? (
+                Object.entries(cores).map(([k, label]) => {
+                  const active = k === core
+                  return (
+                    <button
+                      key={k}
+                      type="button"
+                      onClick={(e) => handleCoreSwitch(e, k)}
+                      className={`min-h-[44px] sm:min-h-0 px-3 py-1 rounded-full text-[11px] font-bold transition-all cursor-pointer flex items-center ${
+                        active
+                          ? 'bg-gradient-to-l from-emerald-600 to-teal-500 text-white shadow-sm shadow-emerald-500/25'
+                          : isDark
+                          ? 'text-slate-400 hover:text-white'
+                          : 'text-slate-500 hover:text-slate-900'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  )
+                })
+              ) : (
+                <span className="px-3 py-1 font-bold text-[11px] text-emerald-500">
+                  {coreLabel}
+                </span>
               )}
-              <span className={`text-xs sm:text-sm font-bold truncate ${isDark ? 'text-[#F8FAFC]' : 'text-[#0F172A]'}`}>
-                {pageTitle || 'نبض فروش'}
+            </div>
+
+            <div className={`h-3.5 w-px ${isDark ? 'bg-white/10' : 'bg-slate-200'}`} />
+
+            {/* Live Data Status Indicator */}
+            <div className="flex items-center gap-2">
+              <span className="relative flex h-2 w-2">
+                <span
+                  className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
+                    running ? 'bg-amber-400' : isHealthy ? 'bg-emerald-400' : 'bg-rose-400'
+                  }`}
+                />
+                <span
+                  className={`relative inline-flex rounded-full h-2 w-2 ${
+                    running ? 'bg-amber-500' : isHealthy ? 'bg-emerald-500' : 'bg-rose-500'
+                  }`}
+                />
+              </span>
+              <span className="text-[11.5px] font-semibold whitespace-nowrap">
+                {running
+                  ? (syncMessage || 'در حال دریافت از سرور BI…')
+                  : lastDataDate
+                  ? `به‌روز تا ${dayLabel(lastDataDate)}`
+                  : 'پایگاه داده متصل'}
               </span>
             </div>
 
-            {/* Center: Core Capsules + Live BI Status Pill */}
-            <div className="flex items-center gap-2 flex-wrap">
-              {/* Core Segmented Switcher */}
-              <div
-                className={`flex items-center p-0.5 rounded-full border ${
-                  isDark ? 'bg-white/[0.05] border-white/[0.09]' : 'bg-slate-900/[0.04] border-slate-900/[0.06]'
-                }`}
-              >
-                {Object.keys(cores).length > 0 ? (
-                  Object.entries(cores).map(([k, label]) => {
-                    const active = k === core
-                    return (
-                      <button
-                        key={k}
-                        type="button"
-                        onClick={(e) => handleCoreSwitch(e, k)}
-                        className={`min-h-[36px] sm:min-h-0 px-3 py-1 rounded-full text-[11px] font-bold transition-all cursor-pointer flex items-center ${
-                          active
-                            ? 'bg-[#0A84FF] text-white shadow-[0_2px_10px_rgba(10,132,255,0.35)]'
-                            : isDark
-                            ? 'text-slate-400 hover:text-white'
-                            : 'text-slate-600 hover:text-slate-900'
-                        }`}
-                      >
-                        {label}
-                      </button>
-                    )
-                  })
-                ) : (
-                  <span className="px-3 py-1 font-bold text-[11px] text-[#0A84FF]">
-                    {coreLabel}
-                  </span>
-                )}
-              </div>
-
-              {/* Live BI Status Pill (Click to expand Telemetry Drawer) */}
-              <button
-                type="button"
-                onClick={() => setExpanded(true)}
-                className={`hidden md:inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-semibold border transition-all cursor-pointer ${
-                  isDark
-                    ? 'bg-white/[0.05] hover:bg-white/[0.09] border-white/[0.09] text-slate-200'
-                    : 'bg-white/70 hover:bg-white border-slate-200/70 text-slate-700'
-                }`}
-                title="باز کردن دیده‌بان زنده"
-              >
-                <span className="relative flex h-2 w-2">
-                  <span
-                    className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
-                      running ? 'bg-[#FF9F0A]' : isHealthy ? 'bg-[#30D158]' : 'bg-[#FF453A]'
-                    }`}
-                  />
-                  <span
-                    className={`relative inline-flex rounded-full h-2 w-2 ${
-                      running ? 'bg-[#FF9F0A]' : isHealthy ? 'bg-[#30D158]' : 'bg-[#FF453A]'
-                    }`}
-                  />
-                </span>
-                <span className="whitespace-nowrap">
-                  {running
-                    ? (syncMessage || 'در حال دریافت…')
-                    : lastDataDate
-                    ? `به‌روز تا ${dayLabel(lastDataDate)}`
-                    : 'پایگاه داده متصل'}
-                </span>
-                <ChevronDown size={13} className="opacity-70" />
-              </button>
+            {/* 3-Procedure Live Reconciliation Pill */}
+            <div
+              className={`hidden md:flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10.5px] font-bold border ${
+                isDark
+                  ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-300'
+                  : 'bg-emerald-50 border-emerald-200 text-emerald-700'
+              }`}
+            >
+              <CheckCircle2 size={12} className="text-emerald-500" />
+              <span>تطابق ۱۰۰٪ BI</span>
             </div>
 
-            {/* Left: Refresh + Theme Switcher Pill + User RBAC Profile Badge */}
-            <div className="flex items-center gap-2">
+            {/* Quick Refresh & Expand */}
+            <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
               {canSync && (
                 <button
                   type="button"
                   title="به‌روزرسانی داده‌ها از سرور BI"
                   onClick={onRefresh}
                   disabled={running}
-                  className={`w-8 h-8 flex items-center justify-center rounded-full border transition-all cursor-pointer ${
+                  className={`min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:p-1.5 flex items-center justify-center rounded-full transition-all cursor-pointer ${
                     running ? 'cursor-wait opacity-60' : ''
                   } ${
                     isDark
-                      ? 'bg-white/[0.05] hover:bg-white/[0.1] border-white/[0.09] text-slate-300'
-                      : 'bg-white/75 hover:bg-white border-slate-200/70 text-slate-600'
+                      ? 'hover:bg-white/10 text-slate-400 hover:text-white'
+                      : 'hover:bg-slate-100 text-slate-500 hover:text-slate-900'
                   }`}
                 >
-                  <RefreshCw size={13} className={running ? 'animate-spin text-[#FF9F0A]' : ''} />
+                  <RefreshCw size={13} className={running ? 'animate-spin text-amber-400' : ''} />
                 </button>
               )}
-
-              <ThemeToggle />
-
-              {user && (
-                <button
-                  type="button"
-                  onClick={onOpenPassword}
-                  title="حساب کاربری و تغییر رمز"
-                  className={`hidden sm:inline-flex items-center gap-2 pl-2.5 pr-1.5 py-1 rounded-full border text-[11px] font-bold transition-all cursor-pointer ${
-                    isDark
-                      ? 'bg-white/[0.06] hover:bg-white/[0.1] border-white/[0.10] text-slate-200'
-                      : 'bg-white/80 hover:bg-white border-slate-200/70 text-slate-800'
-                  }`}
-                >
-                  <span className="w-6 h-6 rounded-full bg-[#0A84FF] text-white flex items-center justify-center shrink-0">
-                    <UserRound size={12} />
-                  </span>
-                  <span dir="ltr" className="max-w-[90px] truncate">{user}</span>
-                  <span
-                    className={`px-1.5 py-0.5 rounded-full text-[9.5px] ${
-                      isAdmin
-                        ? isDark ? 'bg-[#FF9F0A]/20 text-[#FF9F0A]' : 'bg-[#FF9F0A]/15 text-[#D97706]'
-                        : isDark ? 'bg-[#0A84FF]/20 text-[#60A5FA]' : 'bg-[#0A84FF]/10 text-[#0A84FF]'
-                    }`}
-                  >
-                    {isAdmin ? 'مدیر' : 'کاربر'}
-                  </span>
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={() => setExpanded(true)}
+                aria-label="باز کردن دیده‌بان"
+                className={`min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:p-1 flex items-center justify-center rounded-full cursor-pointer transition-colors ${
+                  isDark ? 'hover:bg-white/10 text-slate-400' : 'hover:bg-slate-100 text-slate-500'
+                }`}
+              >
+                <ChevronDown size={14} />
+              </button>
             </div>
           </div>
         ) : (
           /* ── Expanded Executive Command Tray ── */
-          <div className="space-y-4">
+          <div className="space-y-4" onClick={(e) => e.stopPropagation()}>
+            {/* Header Row */}
             <div
               className={`flex flex-wrap items-center justify-between gap-3 border-b pb-3.5 ${
-                isDark ? 'border-white/[0.08]' : 'border-slate-200/70'
+                isDark ? 'border-white/[0.08]' : 'border-slate-200/80'
               }`}
             >
               <div className="flex items-center gap-3">
                 <div
                   className={`w-9 h-9 rounded-2xl flex items-center justify-center border ${
                     isDark
-                      ? 'bg-[#0A84FF]/15 border-[#0A84FF]/30 text-[#60A5FA]'
-                      : 'bg-[#0A84FF]/10 border-[#0A84FF]/20 text-[#0A84FF]'
+                      ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-400'
+                      : 'bg-emerald-50 border-emerald-200 text-emerald-600'
                   }`}
                 >
                   <Sparkles size={16} />
@@ -299,11 +277,12 @@ export default function DynamicIslandHeader({
                     دیده‌بان هوشمند فروش و باشگاه مشتریان
                   </div>
                   <div className={`text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                    هسته فعال: <b className="text-[#0A84FF]">{coreLabel}</b>
+                    هسته فعال:{' '}
+                    <b className="text-emerald-500">{coreLabel}</b>
                     {summary.net_rial != null && (
                       <>
                         {' · '}خالص کل:{' '}
-                        <b className={`tabular-nums ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
+                        <b className={isDark ? 'text-slate-200' : 'text-slate-800'}>
                           {billions1(summary.net_rial)}
                         </b>
                       </>
@@ -314,8 +293,8 @@ export default function DynamicIslandHeader({
 
               <div className="flex items-center gap-2">
                 <div
-                  className={`flex items-center p-0.5 rounded-full border ${
-                    isDark ? 'bg-white/[0.05] border-white/[0.08]' : 'bg-slate-900/[0.04] border-slate-900/[0.06]'
+                  className={`flex items-center p-0.5 rounded-xl border ${
+                    isDark ? 'bg-white/[0.05] border-white/[0.07]' : 'bg-slate-100 border-slate-200/70'
                   }`}
                 >
                   {Object.entries(cores).map(([k, label]) => {
@@ -325,12 +304,12 @@ export default function DynamicIslandHeader({
                         key={k}
                         type="button"
                         onClick={(e) => handleCoreSwitch(e, k)}
-                        className={`px-3 py-1 rounded-full text-xs font-bold transition-all cursor-pointer ${
+                        className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                           active
-                            ? 'bg-[#0A84FF] text-white shadow-xs'
+                            ? 'bg-gradient-to-l from-emerald-600 to-teal-500 text-white shadow-xs'
                             : isDark
                             ? 'text-slate-400 hover:text-white'
-                            : 'text-slate-600 hover:text-slate-900'
+                            : 'text-slate-500 hover:text-slate-900'
                         }`}
                       >
                         {label}
@@ -341,10 +320,10 @@ export default function DynamicIslandHeader({
                 <button
                   type="button"
                   onClick={() => setExpanded(false)}
-                  className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold border transition-all cursor-pointer ${
+                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
                     isDark
-                      ? 'bg-white/[0.05] border-white/[0.09] text-slate-300 hover:bg-white/[0.1]'
-                      : 'bg-white/80 border-slate-200 text-slate-600 hover:bg-white'
+                      ? 'bg-white/[0.04] border-white/[0.08] text-slate-300 hover:bg-white/[0.08]'
+                      : 'bg-slate-100 border-slate-200 text-slate-600 hover:bg-slate-200/70'
                   }`}
                 >
                   <span>بستن</span>
@@ -353,15 +332,18 @@ export default function DynamicIslandHeader({
               </div>
             </div>
 
+            {/* 3 Telemetry Cards */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               {/* Card 1: Top 3 Visitors */}
               <div
                 className={`p-4 rounded-2xl border transition-all ${
-                  isDark ? 'bg-white/[0.03] border-white/[0.08]' : 'bg-white/60 border-slate-200/60'
+                  isDark
+                    ? 'bg-white/[0.025] border-white/[0.07] hover:border-amber-500/25'
+                    : 'bg-slate-50/80 border-slate-200/80 hover:border-amber-300'
                 }`}
               >
                 <div className="flex items-center justify-between mb-3">
-                  <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#FF9F0A]">
+                  <div className="flex items-center gap-1.5 text-xs font-extrabold text-amber-500">
                     <Crown size={14} />
                     <span>برترین ویزیتورهای هسته</span>
                   </div>
@@ -374,7 +356,12 @@ export default function DynamicIslandHeader({
                   {visitorsApi.loading ? (
                     <div className="space-y-2">
                       {[0, 1, 2].map((i) => (
-                        <div key={i} className={`h-8 rounded-xl animate-pulse ${isDark ? 'bg-white/[0.06]' : 'bg-slate-200/70'}`} />
+                        <div
+                          key={i}
+                          className={`h-8 rounded-xl animate-pulse ${
+                            isDark ? 'bg-white/[0.05]' : 'bg-slate-200/70'
+                          }`}
+                        />
                       ))}
                     </div>
                   ) : visitorsApi.error ? (
@@ -389,28 +376,32 @@ export default function DynamicIslandHeader({
                         <div
                           key={v.code || v.name || idx}
                           className={`relative overflow-hidden flex items-center justify-between text-xs py-1.5 px-2.5 rounded-xl border ${
-                            isDark ? 'bg-white/[0.03] border-white/[0.06]' : 'bg-white/80 border-slate-200/60'
+                            isDark
+                              ? 'bg-white/[0.03] border-white/[0.05]'
+                              : 'bg-white border-slate-200/70'
                           }`}
                         >
                           <div
-                            className="absolute inset-y-0 right-0 bg-[#0A84FF]/[0.09] pointer-events-none"
+                            className="absolute inset-y-0 right-0 bg-emerald-500/[0.08] pointer-events-none"
                             style={{ width: `${barPct}%` }}
                           />
                           <div className="relative flex items-center gap-2 min-w-0">
                             <span
                               className={`w-5 h-5 rounded-full flex items-center justify-center font-black text-[10px] shrink-0 ${
                                 idx === 0
-                                  ? 'bg-[#FF9F0A] text-white'
+                                  ? 'bg-amber-400 text-amber-950'
                                   : idx === 1
-                                  ? 'bg-slate-400 text-white'
-                                  : 'bg-[#FF9F0A]/25 text-[#FF9F0A]'
+                                  ? 'bg-slate-300 text-slate-800'
+                                  : 'bg-amber-700/35 text-amber-300'
                               }`}
                             >
                               {fa(idx + 1)}
                             </span>
-                            <span className="font-bold truncate text-[11px]">{v.name || v.code || 'ویزیتور'}</span>
+                            <span className="font-bold truncate text-[11px]">
+                              {v.name || v.code || 'ویزیتور'}
+                            </span>
                           </div>
-                          <span className="relative text-[11px] font-extrabold text-[#0A84FF] tabular-nums shrink-0 mr-2">
+                          <span className="relative text-[11px] font-extrabold text-emerald-500 tabular-nums shrink-0 mr-2">
                             {billions1(val)}
                           </span>
                         </div>
@@ -427,17 +418,21 @@ export default function DynamicIslandHeader({
               {/* Card 2: Club B2B or Live Core Customer Summary */}
               <div
                 className={`p-4 rounded-2xl border transition-all ${
-                  isDark ? 'bg-white/[0.03] border-white/[0.08]' : 'bg-white/60 border-slate-200/60'
+                  isDark
+                    ? 'bg-white/[0.025] border-white/[0.07] hover:border-sky-500/25'
+                    : 'bg-slate-50/80 border-slate-200/80 hover:border-sky-300'
                 }`}
               >
                 <div className="flex items-center justify-between mb-3">
-                  <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#0A84FF]">
+                  <div className="flex items-center gap-1.5 text-xs font-extrabold text-sky-400">
                     {clubStats.hasPlan ? <Award size={14} /> : <Users size={14} />}
                     <span>{clubStats.hasPlan ? 'باشگاه مشتریان B2B' : 'خلاصه شبکه مشتریان'}</span>
                   </div>
                   <span
                     className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                      isDark ? 'bg-[#0A84FF]/15 border-[#0A84FF]/30 text-[#60A5FA]' : 'bg-[#0A84FF]/10 border-[#0A84FF]/20 text-[#0A84FF]'
+                      isDark
+                        ? 'bg-sky-500/12 border-sky-500/25 text-sky-300'
+                        : 'bg-sky-50 border-sky-200 text-sky-700'
                     }`}
                   >
                     {clubStats.hasPlan ? (clubStats.planName || 'طرح فعال') : coreLabel}
@@ -446,23 +441,34 @@ export default function DynamicIslandHeader({
 
                 {clubPlans.loading || clubPoints.loading ? (
                   <div className="space-y-2.5">
-                    <div className={`h-8 w-24 rounded-xl animate-pulse ${isDark ? 'bg-white/[0.06]' : 'bg-slate-200/70'}`} />
-                    <div className={`h-9 rounded-xl animate-pulse ${isDark ? 'bg-white/[0.06]' : 'bg-slate-200/70'}`} />
+                    <div className={`h-8 w-24 rounded-xl animate-pulse ${isDark ? 'bg-white/[0.05]' : 'bg-slate-200/70'}`} />
+                    <div className={`h-9 rounded-xl animate-pulse ${isDark ? 'bg-white/[0.05]' : 'bg-slate-200/70'}`} />
                   </div>
                 ) : clubStats.hasPlan && clubStats.total > 0 ? (
                   <div className="space-y-3">
                     <div className="flex items-baseline justify-between">
-                      <span className="text-2xl font-black tabular-nums">{fa(clubStats.total)}</span>
-                      <span className={`text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>مشتریان دارای امتیاز</span>
+                      <span className="text-2xl font-black tabular-nums">
+                        {fa(clubStats.total)}
+                      </span>
+                      <span className={`text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                        مشتریان دارای امتیاز
+                      </span>
                     </div>
+
                     <div className="grid grid-cols-3 gap-1.5 text-center text-[10.5px]">
-                      <div className="p-1.5 rounded-xl bg-[#FF9F0A]/15 border border-[#FF9F0A]/25 text-[#FF9F0A] font-bold">
+                      <div className="p-1.5 rounded-xl bg-amber-500/12 border border-amber-500/20 text-amber-400 font-bold">
                         طلا: {fa(clubStats.gold)}
                       </div>
-                      <div className={`p-1.5 rounded-xl border font-bold ${isDark ? 'bg-slate-500/15 border-slate-500/25 text-slate-300' : 'bg-slate-100 border-slate-200 text-slate-700'}`}>
+                      <div
+                        className={`p-1.5 rounded-xl border font-bold ${
+                          isDark
+                            ? 'bg-slate-500/15 border-slate-500/25 text-slate-300'
+                            : 'bg-slate-100 border-slate-200 text-slate-700'
+                        }`}
+                      >
                         نقره: {fa(clubStats.silver)}
                       </div>
-                      <div className="p-1.5 rounded-xl bg-orange-500/15 border border-orange-500/25 text-orange-400 font-bold">
+                      <div className="p-1.5 rounded-xl bg-orange-500/12 border border-orange-500/20 text-orange-400 font-bold">
                         برنز: {fa(clubStats.bronze)}
                       </div>
                     </div>
@@ -470,14 +476,22 @@ export default function DynamicIslandHeader({
                 ) : (
                   <div className="space-y-2.5 text-[11.5px]">
                     <div className="flex items-baseline justify-between">
-                      <span className="text-2xl font-black tabular-nums text-[#0A84FF]">
+                      <span className="text-2xl font-black tabular-nums text-sky-400">
                         {summary.customer_count != null ? fa(summary.customer_count) : '—'}
                       </span>
-                      <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>مشتریان خریدکننده</span>
+                      <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>
+                        مشتریان خریدکننده
+                      </span>
                     </div>
-                    <div className={`flex items-center justify-between p-2 rounded-xl border ${isDark ? 'bg-white/[0.03] border-white/[0.06]' : 'bg-white/80 border-slate-200/60'}`}>
+                    <div
+                      className={`flex items-center justify-between p-2 rounded-xl border ${
+                        isDark ? 'bg-white/[0.03] border-white/[0.05]' : 'bg-white border-slate-200/70'
+                      }`}
+                    >
                       <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>تعداد فاکتور:</span>
-                      <b className="tabular-nums">{summary.invoice_count != null ? fa(summary.invoice_count) : '—'}</b>
+                      <b className="tabular-nums">
+                        {summary.invoice_count != null ? fa(summary.invoice_count) : '—'}
+                      </b>
                     </div>
                   </div>
                 )}
@@ -486,20 +500,23 @@ export default function DynamicIslandHeader({
               {/* Card 3: Live 3-Procedure BI Health & Sync */}
               <div
                 className={`p-4 rounded-2xl border transition-all ${
-                  isDark ? 'bg-white/[0.03] border-white/[0.08]' : 'bg-white/60 border-slate-200/60'
+                  isDark
+                    ? 'bg-white/[0.025] border-white/[0.07] hover:border-emerald-500/25'
+                    : 'bg-slate-50/80 border-slate-200/80 hover:border-emerald-300'
                 }`}
               >
                 <div className="flex items-center justify-between mb-3">
-                  <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#16A34A] dark:text-[#30D158]">
+                  <div className="flex items-center gap-1.5 text-xs font-extrabold text-emerald-400">
                     <Database size={14} />
                     <span>سلامت تجمیع ۳ پروسیجر BI</span>
                   </div>
                   <span
-                    className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                      isDark ? 'bg-[#30D158]/15 border-[#30D158]/30 text-[#30D158]' : 'bg-[#16A34A]/10 border-[#16A34A]/25 text-[#16A34A]'
+                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                      isDark
+                        ? 'bg-emerald-500/12 border-emerald-500/25 text-emerald-300'
+                        : 'bg-emerald-50 border-emerald-200 text-emerald-700'
                     }`}
                   >
-                    <CheckCircle2 size={11} />
                     تطابق ۱۰۰٪
                   </span>
                 </div>
@@ -507,21 +524,21 @@ export default function DynamicIslandHeader({
                 <div className="space-y-1.5 text-[11px]">
                   <div className="flex justify-between">
                     <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>آخرین به‌روزرسانی:</span>
-                    <b className="font-bold tabular-nums">{lastDataDate ? dayLabel(lastDataDate) : 'نامشخص'}</b>
+                    <b className="font-bold">{lastDataDate ? dayLabel(lastDataDate) : 'نامشخص'}</b>
                   </div>
                   <div className="flex justify-between">
                     <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>فرمول خالص:</span>
-                    <span className="font-semibold text-[#16A34A] dark:text-[#30D158]">فروش + پروموشن - مرجوعی</span>
+                    <span className="font-semibold text-emerald-500">فروش + پروموشن - مرجوعی</span>
                   </div>
                   <div className="flex justify-between">
                     <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>اتصال زنده:</span>
                     <span
                       className={`font-bold flex items-center gap-1 ${
                         running
-                          ? 'text-[#FF9F0A]'
+                          ? 'text-amber-400'
                           : isHealthy
-                          ? 'text-[#16A34A] dark:text-[#30D158]'
-                          : 'text-[#FF453A]'
+                          ? 'text-emerald-400'
+                          : 'text-rose-400'
                       }`}
                     >
                       <Activity size={12} />
@@ -532,7 +549,7 @@ export default function DynamicIslandHeader({
                   {running && syncProgress > 0 && (
                     <div className="w-full h-1.5 rounded-full bg-white/10 overflow-hidden mt-1">
                       <div
-                        className="h-full bg-gradient-to-l from-[#0A84FF] to-[#30D158] transition-all duration-300"
+                        className="h-full bg-gradient-to-l from-emerald-500 to-amber-400 transition-all duration-300"
                         style={{ width: `${Math.min(100, Math.max(5, syncProgress))}%` }}
                       />
                     </div>
@@ -543,14 +560,18 @@ export default function DynamicIslandHeader({
                       type="button"
                       onClick={onRefresh}
                       disabled={running}
-                      className={`w-full mt-2 py-2 px-3 rounded-full text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                      className={`w-full mt-2 py-2 px-3 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                         running
                           ? 'opacity-60 cursor-wait bg-white/10 text-slate-300'
-                          : 'bg-[#0A84FF] hover:bg-[#0077ED] text-white shadow-[0_4px_14px_rgba(10,132,255,0.3)]'
+                          : 'bg-gradient-to-l from-emerald-600 via-emerald-500 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white shadow-md shadow-emerald-500/20'
                       }`}
                     >
                       <RefreshCw size={13} className={running ? 'animate-spin' : ''} />
-                      <span>{running ? (syncMessage || 'در حال دریافت…') : 'همگام‌سازی فوری از سرور BI'}</span>
+                      <span>
+                        {running
+                          ? (syncMessage || 'در حال دریافت از سرور BI…')
+                          : 'همگام‌سازی فوری از سرور BI'}
+                      </span>
                     </button>
                   )}
                 </div>

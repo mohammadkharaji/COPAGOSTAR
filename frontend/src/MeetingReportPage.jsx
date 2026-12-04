@@ -23,7 +23,7 @@ import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YA
 import { useAppearance } from './AppearanceContext'
 import { useApi } from './api'
 import { billions1, dayLabel, fa, fa2, monthLabel } from './format'
-import { AppleCard, AppleKpiCard, Table, Toggle, GLASS_TOOLTIP_STYLE } from './ui'
+import { AppleCard, AppleKpiCard, Table, Toggle } from './ui'
 
 function DeltaPill({ value, isDark = true }) {
   if (value == null) return null
@@ -31,8 +31,8 @@ function DeltaPill({ value, isDark = true }) {
   return (
     <span className={`inline-flex items-center rounded-lg px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
       pos
-        ? (isDark ? 'bg-[#30D158]/15 text-[#30D158]' : 'bg-[#16A34A]/12 text-[#16A34A]')
-        : (isDark ? 'bg-[#FF453A]/15 text-[#FF453A]' : 'bg-[#FF453A]/12 text-[#FF453A]')
+        ? (isDark ? 'bg-emerald-500/15 text-emerald-300' : 'bg-emerald-100 text-emerald-800')
+        : (isDark ? 'bg-rose-500/15 text-rose-300' : 'bg-rose-100 text-rose-800')
     }`}>
       {pos ? '+' : ''}{fa2(value * 100)}٪
     </span>
@@ -137,10 +137,10 @@ export default function MeetingReportPage({ p, core, month, dims, openCustomer, 
       value: (r) => r.key,
       render: (r) => {
         if (bdBy === 'customer' && openCustomer) {
-          return <button type="button" className="text-[#0A84FF] hover:underline font-medium cursor-pointer" onClick={() => openCustomer(r.key)}>{r.key}</button>
+          return <button type="button" className={`${isDark ? 'text-emerald-400' : 'text-emerald-700'} hover:underline font-medium cursor-pointer`} onClick={() => openCustomer(r.key)}>{r.key}</button>
         }
         if (bdBy === 'visitor' && openVisitor) {
-          return <button type="button" className="text-[#0A84FF] hover:underline font-medium cursor-pointer" onClick={() => openVisitor(r.key)}>{r.key}</button>
+          return <button type="button" className={`${isDark ? 'text-emerald-400' : 'text-emerald-700'} hover:underline font-medium cursor-pointer`} onClick={() => openVisitor(r.key)}>{r.key}</button>
         }
         return <span className="font-medium">{r.key}</span>
       },
@@ -177,7 +177,7 @@ export default function MeetingReportPage({ p, core, month, dims, openCustomer, 
       dir="rtl"
       className={`meeting-report-root space-y-5 ${
         presenter
-          ? `fixed inset-0 z-50 overflow-y-auto p-6 sm:p-8 ${isDark ? 'bg-[#07090E] text-[#F8FAFC]' : 'bg-[#F4F6FA] text-[#0F172A]'}`
+          ? `fixed inset-0 z-50 overflow-y-auto p-6 sm:p-8 ${isDark ? 'bg-[#090C0B] text-slate-100' : 'bg-[#F6F8F7] text-slate-900'}`
           : ''
       }`}
     >
@@ -186,7 +186,7 @@ export default function MeetingReportPage({ p, core, month, dims, openCustomer, 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="flex items-center gap-2">
-              <BarChart3 className="w-5 h-5 text-[#0A84FF]" />
+              <BarChart3 className={`w-5 h-5 ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`} />
               <h2 className="text-base sm:text-lg font-bold">گزارش تحلیلی جلسات مدیریت</h2>
             </div>
             <p className={`text-xs ${textSub} mt-1`}>
@@ -210,7 +210,7 @@ export default function MeetingReportPage({ p, core, month, dims, openCustomer, 
               onClick={copyLink}
               className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium transition cursor-pointer ${surfaceBtn}`}
             >
-              {copied ? <Check className={`w-3.5 h-3.5 ${isDark ? 'text-[#30D158]' : 'text-[#16A34A]'}`} /> : <Copy className="w-3.5 h-3.5" />}
+              {copied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
               {copied ? 'لینک کپی شد' : 'کپی لینک گزارش'}
             </button>
             <button
@@ -226,8 +226,8 @@ export default function MeetingReportPage({ p, core, month, dims, openCustomer, 
               onClick={() => { setPresenter((v) => !v); setSlideIdx(0) }}
               className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition cursor-pointer ${
                 isDark
-                  ? 'bg-[#0A84FF]/20 border-[#0A84FF]/35 text-[#60A5FA] hover:bg-[#0A84FF]/30'
-                  : 'bg-[#0A84FF]/10 border-[#0A84FF]/30 text-[#0A84FF] hover:bg-[#0A84FF]/18'
+                  ? 'bg-emerald-500/20 border-emerald-400/30 text-emerald-300 hover:bg-emerald-500/30'
+                  : 'bg-emerald-50 border-emerald-300 text-emerald-800 hover:bg-emerald-100'
               }`}
             >
               {presenter ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
@@ -262,7 +262,7 @@ export default function MeetingReportPage({ p, core, month, dims, openCustomer, 
                   onClick={() => setSlideIdx(i)}
                   className={`rounded-lg px-3 py-1.5 text-xs font-medium transition cursor-pointer ${
                     slideIdx === i
-                      ? 'bg-[#0A84FF] text-white'
+                      ? 'bg-emerald-500 text-black'
                       : (isDark ? 'bg-white/[0.05] text-white/70 hover:bg-white/10' : 'bg-slate-100 text-slate-700 hover:bg-slate-200')
                   }`}
                 >
@@ -408,7 +408,7 @@ export default function MeetingReportPage({ p, core, month, dims, openCustomer, 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
               <AppleCard className="lg:col-span-5 p-5 space-y-3">
                 <div className="flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-[#0A84FF]" />
+                  <Sparkles className="w-4 h-4 text-emerald-400" />
                   <h3 className="text-sm font-bold">جمع‌بندی و نکات کلیدی جلسه</h3>
                 </div>
                 {insights.length === 0 ? (
@@ -420,14 +420,14 @@ export default function MeetingReportPage({ p, core, month, dims, openCustomer, 
                         key={i}
                         className={`rounded-xl border p-3 text-xs leading-6 flex items-start gap-2 ${
                           ins.type === 'positive'
-                            ? (isDark ? 'border-[#30D158]/25 bg-[#30D158]/10 text-[#30D158]' : 'border-[#16A34A]/25 bg-[#16A34A]/10 text-[#16A34A]')
+                            ? (isDark ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-100' : 'border-emerald-200 bg-emerald-50 text-emerald-900')
                             : ins.type === 'warning'
                             ? (isDark ? 'border-amber-500/25 bg-amber-500/10 text-amber-100' : 'border-amber-200 bg-amber-50 text-amber-900')
                             : (isDark ? 'border-rose-500/25 bg-rose-500/10 text-rose-100' : 'border-rose-200 bg-rose-50 text-rose-900')
                         }`}
                       >
                         {ins.type === 'positive' ? (
-                          <TrendingUp className={`w-4 h-4 shrink-0 mt-1 ${isDark ? 'text-[#30D158]' : 'text-[#16A34A]'}`} />
+                          <TrendingUp className="w-4 h-4 shrink-0 mt-1 text-emerald-500" />
                         ) : ins.type === 'warning' ? (
                           <AlertTriangle className="w-4 h-4 shrink-0 mt-1 text-amber-500" />
                         ) : (
@@ -450,28 +450,34 @@ export default function MeetingReportPage({ p, core, month, dims, openCustomer, 
                     <AreaChart data={trend}>
                       <defs>
                         <linearGradient id="meetingTrendGrad" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0%" stopColor="#0A84FF" stopOpacity={0.35} />
-                          <stop offset="100%" stopColor="#0A84FF" stopOpacity={0} />
+                          <stop offset="5%" stopColor="#10B981" stopOpacity={0.35} />
+                          <stop offset="95%" stopColor="#10B981" stopOpacity={0} />
                         </linearGradient>
                       </defs>
-                      <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="rgba(148, 163, 184, 0.12)" />
+                      <CartesianGrid strokeDasharray="3 3" stroke={isDark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.08)'} />
                       <XAxis
                         dataKey="period"
                         reversed
-                        tick={{ fill: isDark ? '#94A3B8' : '#475569', fontSize: 11 }}
+                        tick={{ fill: isDark ? '#9ca3af' : '#475569', fontSize: 11 }}
                         tickFormatter={(v) => (String(v).length === 8 ? dayLabel(v) : monthLabel(v))}
                       />
                       <YAxis
                         orientation="right"
-                        tick={{ fill: isDark ? '#94A3B8' : '#475569', fontSize: 11 }}
+                        tick={{ fill: isDark ? '#9ca3af' : '#475569', fontSize: 11 }}
                         tickFormatter={(v) => fa((v / 1e9).toFixed(0))}
                       />
                       <Tooltip
-                        contentStyle={GLASS_TOOLTIP_STYLE}
+                        contentStyle={{
+                          background: isDark ? '#111614' : '#ffffff',
+                          border: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(15,23,42,0.12)',
+                          color: isDark ? '#f8fafc' : '#0f172a',
+                          borderRadius: 12,
+                          fontSize: 12,
+                        }}
                         labelFormatter={(v) => (String(v).length === 8 ? dayLabel(v) : monthLabel(v))}
                         formatter={(v) => [billions1(v), 'فروش خالص']}
                       />
-                      <Area type="monotone" dataKey="net_rial" stroke="#0A84FF" strokeWidth={2.5} fill="url(#meetingTrendGrad)" />
+                      <Area type="monotone" dataKey="net_rial" stroke="#10B981" strokeWidth={2} fill="url(#meetingTrendGrad)" />
                     </AreaChart>
                   </ResponsiveContainer>
                 </div>
@@ -536,7 +542,7 @@ export default function MeetingReportPage({ p, core, month, dims, openCustomer, 
                     >
                       <div className={`flex items-center justify-between text-[11px] ${textMuted}`}>
                         <span>رتبه {fa(idx + 1)}</span>
-                        <span className={`font-semibold ${isDark ? 'text-[#30D158]' : 'text-[#16A34A]'}`}>{pct(item.share)}</span>
+                        <span className={`font-semibold ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>{pct(item.share)}</span>
                       </div>
                       <div className="mt-1 text-xs font-semibold truncate" title={item.key}>{item.key}</div>
                       <div className={`mt-1.5 text-xs ${textBody} tabular-nums`}>{billions1(item.net_rial)}</div>

@@ -1,21 +1,120 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
 import {
+  Activity,
   AlertCircle,
+  Award,
   Check,
+  CheckCircle2,
   Eye,
   EyeOff,
+  Layers,
   LockKeyhole,
   LogIn,
   ShieldCheck,
+  Sparkles,
+  Target,
+  TrendingUp,
   UserRound,
+  Users,
 } from 'lucide-react'
 import { login } from './api'
 import { useAppearance } from './AppearanceContext'
-import AmbientCanvas from './AmbientCanvas'
-import { ThemeToggle } from './AppearanceSwitcher'
+import AppearanceSwitcher from './AppearanceSwitcher'
 
 const REMEMBER_USER_KEY = 'sr_remembered_username'
+
+const MODULES = [
+  {
+    id: 'analytics',
+    title: 'هوش تجاری و نبض فروش',
+    subtitle: 'پایش لحظه‌ای فروش مویرگی و زنجیره‌ای',
+    desc: 'تحلیل ریال خالص و ناخالص، محاسبه دقیق تعداد کالا به تفکیک قلم، تحلیل پارتو ۲۰/۸۰ و روندهای روزانه و ماهانه شعب.',
+    badge: 'هسته تحلیلی OLAP',
+    accent: '#10B981',
+    accentSoft: 'rgba(16, 185, 129, 0.14)',
+    accentBorder: 'rgba(16, 185, 129, 0.32)',
+    icon: Activity,
+    highlights: ['تطابق ۱۰۰٪ تعداد کالا', 'تفکیک کوپا گستر و زنجیره‌ای', 'پایش مرجوعی و خالص'],
+    visualBars: [42, 68, 55, 84, 73, 95, 88],
+  },
+  {
+    id: 'customer-club',
+    title: 'باشگاه مشتریان B2B',
+    subtitle: 'شبکه جامع وفاداری و رتبه‌بندی فروشگاه‌ها',
+    desc: 'مدیریت پلکان وفاداری الماس، طلایی، نقره‌ای و برنزی، پایش تنوع سبد خرید و رصد مشتریان فعال و راکد سراسر کشور.',
+    badge: '۸۴,۷۸۰+ مشتری',
+    accent: '#F59E0B',
+    accentSoft: 'rgba(245, 158, 11, 0.14)',
+    accentBorder: 'rgba(245, 158, 11, 0.32)',
+    icon: Award,
+    highlights: ['رتبه‌بندی اعتباری VIP تا D', 'تحلیل نرخ نفوذ بازاریابی', 'پایش مشتریان راکد'],
+    tiers: [
+      { label: 'الماس', color: '#38BDF8', pct: '92%' },
+      { label: 'طلایی', color: '#F59E0B', pct: '76%' },
+      { label: 'نقره‌ای', color: '#94A3B8', pct: '58%' },
+    ],
+  },
+  {
+    id: 'visitor-club',
+    title: 'باشگاه قدرت فروش',
+    subtitle: 'مدیریت تارگت، پورسانت و عملکرد ویزیتورها',
+    desc: 'مقایسه روزشمار فروش با بودجه مصوب، محاسبه نرخ رشد مورد نیاز تا پایان ماه (Run Rate) و ارزیابی لاین‌های فروش.',
+    badge: 'تیم فروش و پخش',
+    accent: '#8B5CF6',
+    accentSoft: 'rgba(139, 92, 246, 0.14)',
+    accentBorder: 'rgba(139, 92, 246, 0.32)',
+    icon: Target,
+    highlights: ['پایش تحقق بودجه شعب', 'عملکرد لاین‌ها و ویزیتورها', 'شاخص Run Rate روزانه'],
+    visualBars: [58, 64, 79, 71, 86, 91, 97],
+  },
+]
+
+function PulseWaveform() {
+  return (
+    <svg
+      viewBox="0 0 280 48"
+      className="w-full h-11 overflow-visible"
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id="pulseStroke" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stopColor="#10B981" stopOpacity="0.15" />
+          <stop offset="45%" stopColor="#10B981" stopOpacity="0.95" />
+          <stop offset="75%" stopColor="#F59E0B" stopOpacity="0.95" />
+          <stop offset="100%" stopColor="#10B981" stopOpacity="0.2" />
+        </linearGradient>
+        <linearGradient id="pulseFill" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stopColor="#10B981" stopOpacity="0.22" />
+          <stop offset="100%" stopColor="#10B981" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <path
+        d="M0,32 L44,32 L56,28 L66,35 L78,12 L90,41 L102,22 L114,32 L158,32 L170,27 L180,36 L192,8 L204,42 L216,24 L228,32 L280,32 L280,48 L0,48 Z"
+        fill="url(#pulseFill)"
+      />
+      <motion.path
+        d="M0,32 L44,32 L56,28 L66,35 L78,12 L90,41 L102,22 L114,32 L158,32 L170,27 L180,36 L192,8 L204,42 L216,24 L228,32 L280,32"
+        fill="none"
+        stroke="url(#pulseStroke)"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        initial={{ pathLength: 0.2, opacity: 0.6 }}
+        animate={{ pathLength: 1, opacity: 1 }}
+        transition={{ duration: 1.8, ease: 'easeOut' }}
+      />
+      <motion.circle
+        cx="192"
+        cy="8"
+        r="3.5"
+        fill="#F59E0B"
+        animate={{ scale: [1, 1.5, 1], opacity: [0.9, 0.35, 0.9] }}
+        transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
+      />
+    </svg>
+  )
+}
 
 export default function LoginPage({ onSuccess }) {
   const { isDark } = useAppearance()
@@ -40,6 +139,32 @@ export default function LoginPage({ onSuccess }) {
   const [error, setError] = useState('')
   const [focusedField, setFocusedField] = useState(null)
   const [capsLockOn, setCapsLockOn] = useState(false)
+  const [activeModuleIndex, setActiveModuleIndex] = useState(0)
+  const [autoCyclePaused, setAutoCyclePaused] = useState(false)
+
+  const jalaliToday = useMemo(() => {
+    try {
+      return new Intl.DateTimeFormat('fa-IR', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      }).format(new Date())
+    } catch {
+      return 'سال مالی ۱۴۰۵'
+    }
+  }, [])
+
+  useEffect(() => {
+    if (autoCyclePaused) return undefined
+    const timer = setInterval(() => {
+      setActiveModuleIndex((prev) => (prev + 1) % MODULES.length)
+    }, 5200)
+    return () => clearInterval(timer)
+  }, [autoCyclePaused])
+
+  const activeModule = MODULES[activeModuleIndex]
+  const ActiveIcon = activeModule.icon
 
   const handleKeyState = (e) => {
     if (typeof e.getModifierState === 'function') {
@@ -75,279 +200,570 @@ export default function LoginPage({ onSuccess }) {
   return (
     <div
       dir="rtl"
-      className="min-h-screen w-full flex flex-col items-center justify-center p-4 sm:p-6 relative overflow-hidden select-none font-sans antialiased text-right"
-      style={{ color: 'var(--text-primary)' }}
+      className={`min-h-screen w-full flex flex-col justify-between p-4 sm:p-6 lg:p-8 relative overflow-hidden select-none font-sans antialiased text-right transition-colors duration-500 ${
+        isDark
+          ? 'bg-[#060908] text-[#F1F5F9]'
+          : 'bg-[#F3F6F4] text-[#0F172A]'
+      }`}
     >
       <style>{`
         .sr-login-input:-webkit-autofill,
         .sr-login-input:-webkit-autofill:hover,
         .sr-login-input:-webkit-autofill:focus {
-          -webkit-text-fill-color: ${isDark ? '#F8FAFC' : '#0F172A'};
-          -webkit-box-shadow: 0 0 0px 1000px ${isDark ? 'rgba(22, 27, 38, 0.92)' : 'rgba(255, 255, 255, 0.92)'} inset;
+          -webkit-text-fill-color: ${isDark ? '#F1F5F9' : '#0F172A'};
+          -webkit-box-shadow: 0 0 0px 1000px ${isDark ? '#121916' : '#F8FAFC'} inset;
           transition: background-color 5000s ease-in-out 0s;
-          caret-color: ${isDark ? '#F8FAFC' : '#0F172A'};
+          caret-color: ${isDark ? '#F1F5F9' : '#0F172A'};
         }
       `}</style>
-
-      {/* Full-Viewport Ambient Mesh Background */}
-      <AmbientCanvas page="overview" />
-
-      {/* Floating Theme Toggle Pill (Top-Left Corner in RTL) */}
-      <div className="fixed top-5 left-5 z-30">
-        <ThemeToggle showLabels />
+      {/* ── Architectural Ambient Background ────────────────────────── */}
+      <div className="fixed inset-0 pointer-events-none -z-10 overflow-hidden">
+        {/* Emerald Top-Right Aurora */}
+        <motion.div
+          animate={{ scale: [1, 1.07, 1], opacity: isDark ? [0.16, 0.24, 0.16] : [0.18, 0.26, 0.18] }}
+          transition={{ duration: 10, repeat: Infinity, ease: 'easeInOut' }}
+          className="absolute -top-40 -right-32 w-[620px] h-[620px] rounded-full blur-[140px] bg-emerald-500"
+        />
+        {/* Warm Amber Bottom-Left Aurora */}
+        <motion.div
+          animate={{ scale: [1, 1.09, 1], opacity: isDark ? [0.11, 0.18, 0.11] : [0.14, 0.22, 0.14] }}
+          transition={{ duration: 12, repeat: Infinity, ease: 'easeInOut', delay: 1.5 }}
+          className="absolute -bottom-44 -left-32 w-[640px] h-[640px] rounded-full blur-[150px] bg-amber-500"
+        />
+        {/* Subtle Architectural Grid */}
+        <div
+          className={`absolute inset-0 ${isDark ? 'opacity-[0.045]' : 'opacity-[0.035]'}`}
+          style={{
+            backgroundImage: isDark
+              ? 'linear-gradient(to right, rgba(255,255,255,0.5) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.5) 1px, transparent 1px)'
+              : 'linear-gradient(to right, rgba(15,23,42,0.5) 1px, transparent 1px), linear-gradient(to bottom, rgba(15,23,42,0.5) 1px, transparent 1px)',
+            backgroundSize: '48px 48px',
+            maskImage: 'radial-gradient(ellipse 80% 70% at 50% 50%, #000 40%, transparent 100%)',
+            WebkitMaskImage: 'radial-gradient(ellipse 80% 70% at 50% 50%, #000 40%, transparent 100%)',
+          }}
+        />
       </div>
 
-      {/* Centered Floating Glass Login Card */}
-      <motion.div
-        initial={{ opacity: 0, y: 18, scale: 0.985 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-        className="w-full max-w-[420px] rounded-3xl p-8 backdrop-blur-2xl glass-elevated relative z-10 overflow-hidden"
-      >
-        {/* Top subtle specular highlight */}
-        <div className="absolute top-0 inset-x-8 h-[1.5px] bg-gradient-to-l from-transparent via-[#0A84FF]/60 to-transparent pointer-events-none" />
-
-        {/* COPA Brand Logo + Halo */}
-        <div className="flex flex-col items-center text-center mb-7">
-          <div className="relative mb-4">
-            <div
-              className={`absolute -inset-2 rounded-3xl blur-xl pointer-events-none ${
-                isDark ? 'bg-[#0A84FF]/25' : 'bg-[#0A84FF]/20'
-              }`}
-            />
-            <div
-              className={`relative w-16 h-16 rounded-2xl p-1.5 flex items-center justify-center border backdrop-blur-xl ${
-                isDark
-                  ? 'bg-[#202737]/90 border-white/15 shadow-[0_12px_30px_rgba(0,0,0,0.5)]'
-                  : 'bg-white/95 border-white shadow-[0_10px_28px_rgba(15,23,42,0.08)]'
-              }`}
-            >
-              <img
-                src="/login-logo.jpg"
-                alt="COPA"
-                className="w-full h-full object-contain rounded-xl"
-              />
-            </div>
-            <span
-              className={`absolute -bottom-1 -left-1 w-3.5 h-3.5 rounded-full border-2 ${
-                isDark ? 'bg-[#30D158] border-[#161B26]' : 'bg-[#16A34A] border-white'
-              }`}
-              title="سامانه فعال"
-            />
-          </div>
-
-          <span
-            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold mb-2.5 border ${
+      {/* ── Top Executive Header Bar ────────────────────────────────── */}
+      <header className="w-full max-w-6xl mx-auto flex items-center justify-between gap-3 z-20 py-1">
+        <div className="flex items-center gap-3">
+          <div
+            className={`w-11 h-11 rounded-2xl p-1.5 flex items-center justify-center border transition-colors ${
               isDark
-                ? 'bg-[#0A84FF]/15 text-[#60A5FA] border-[#0A84FF]/30'
-                : 'bg-[#0A84FF]/10 text-[#0A84FF] border-[#0A84FF]/20'
+                ? 'bg-[#0F1412]/90 border-emerald-500/25 shadow-[0_8px_24px_rgba(16,185,129,0.12)]'
+                : 'bg-white border-slate-200/90 shadow-md shadow-slate-900/5'
             }`}
           >
-            <ShieldCheck size={13} />
-            <span>COPA · سال مالی ۱۴۰۵</span>
-          </span>
-
-          <h1 className={`text-xl sm:text-2xl font-black tracking-tight ${isDark ? 'text-[#F8FAFC]' : 'text-[#0F172A]'}`}>
-            نبض فروش | کوپا گستر
-          </h1>
-          <p className={`text-xs mt-1.5 leading-relaxed ${isDark ? 'text-[#94A3B8]' : 'text-[#475569]'}`}>
-            ورود به سامانه هوش تجاری و باشگاه مشتریان
-          </p>
+            <img
+              src="/login-logo.jpg"
+              alt="کوپا گستر"
+              className="w-full h-full object-contain rounded-xl"
+            />
+          </div>
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="font-black text-base sm:text-lg tracking-tight">
+                نبض فروش
+              </span>
+              <span
+                className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${
+                  isDark
+                    ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                    : 'bg-emerald-500/10 text-emerald-700 border-emerald-500/25'
+                }`}
+              >
+                کوپا گستر
+              </span>
+            </div>
+            <p
+              className={`text-[11px] hidden sm:block ${
+                isDark ? 'text-slate-400' : 'text-slate-500'
+              }`}
+            >
+              هلدینگ آماده لذیذ · سامانه یکپارچه هوش تجاری و تصمیم‌گیری مدیریتی
+            </p>
+          </div>
         </div>
 
-        {/* Auth Form */}
-        <form onSubmit={submit} className="space-y-4">
-          {/* Username */}
-          <div>
-            <label
-              htmlFor="login-username"
-              className={`block text-xs font-bold mb-1.5 ${isDark ? 'text-slate-300' : 'text-slate-700'}`}
-            >
-              نام کاربری یا شماره موبایل
-            </label>
-            <div className="relative flex items-center">
-              <span
-                className={`absolute right-3.5 pointer-events-none transition-colors ${
-                  focusedField === 'username'
-                    ? 'text-[#0A84FF]'
-                    : isDark
-                    ? 'text-slate-500'
-                    : 'text-slate-400'
-                }`}
-              >
-                <UserRound size={17} />
-              </span>
-              <input
-                id="login-username"
-                type="text"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                onFocus={() => setFocusedField('username')}
-                onBlur={() => setFocusedField(null)}
-                autoComplete="username"
-                autoCapitalize="none"
-                spellCheck={false}
-                dir="ltr"
-                placeholder="username"
-                className={`sr-login-input w-full h-12 rounded-2xl pr-11 pl-4 text-sm transition-all outline-none font-medium text-left tabular-nums border ${
-                  isDark
-                    ? 'bg-white/[0.05] border-white/[0.10] text-[#F8FAFC] placeholder:text-slate-500 focus:bg-white/[0.08] focus:border-[#0A84FF] focus:ring-4 focus:ring-[#0A84FF]/20'
-                    : 'bg-white/65 border-slate-200/70 text-[#0F172A] placeholder:text-slate-400 focus:bg-white focus:border-[#0A84FF] focus:ring-4 focus:ring-[#0A84FF]/15'
-                }`}
-                autoFocus={!username}
-                required
-              />
-            </div>
-          </div>
-
-          {/* Password */}
-          <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label
-                htmlFor="login-password"
-                className={`block text-xs font-bold ${isDark ? 'text-slate-300' : 'text-slate-700'}`}
-              >
-                رمز عبور
-              </label>
-              <div className="flex items-center gap-2">
-                {capsLockOn && (
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#FF9F0A]/15 text-[#FF9F0A] border border-[#FF9F0A]/30">
-                    Caps Lock روشن است
-                  </span>
-                )}
-                {password.length > 0 && (
-                  <span className="text-[11px] font-bold text-[#0A84FF] tabular-nums">
-                    {password.length.toLocaleString('fa-IR')} کاراکتر
-                  </span>
-                )}
-              </div>
-            </div>
-            <div className="relative flex items-center">
-              <span
-                className={`absolute right-3.5 pointer-events-none transition-colors ${
-                  focusedField === 'password'
-                    ? 'text-[#0A84FF]'
-                    : isDark
-                    ? 'text-slate-500'
-                    : 'text-slate-400'
-                }`}
-              >
-                <LockKeyhole size={17} />
-              </span>
-              <input
-                id="login-password"
-                type={show ? 'text' : 'password'}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                onKeyUp={handleKeyState}
-                onKeyDown={handleKeyState}
-                onFocus={() => setFocusedField('password')}
-                onBlur={() => {
-                  setFocusedField(null)
-                  setCapsLockOn(false)
-                }}
-                autoComplete="current-password"
-                dir="ltr"
-                placeholder="••••••••"
-                className={`sr-login-input w-full h-12 rounded-2xl pr-11 pl-11 text-sm transition-all outline-none font-medium text-left tabular-nums border ${
-                  isDark
-                    ? 'bg-white/[0.05] border-white/[0.10] text-[#F8FAFC] placeholder:text-slate-500 focus:bg-white/[0.08] focus:border-[#0A84FF] focus:ring-4 focus:ring-[#0A84FF]/20'
-                    : 'bg-white/65 border-slate-200/70 text-[#0F172A] placeholder:text-slate-400 focus:bg-white focus:border-[#0A84FF] focus:ring-4 focus:ring-[#0A84FF]/15'
-                }`}
-                autoFocus={Boolean(username)}
-                required
-              />
-              <button
-                type="button"
-                onClick={() => setShow((v) => !v)}
-                className={`absolute left-3 p-1.5 rounded-xl transition-colors cursor-pointer ${
-                  isDark ? 'text-slate-400 hover:text-white hover:bg-white/10' : 'text-slate-500 hover:text-slate-900 hover:bg-slate-900/5'
-                }`}
-                aria-label={show ? 'پنهان کردن رمز عبور' : 'نمایش رمز عبور'}
-              >
-                {show ? <EyeOff size={17} /> : <Eye size={17} />}
-              </button>
-            </div>
-          </div>
-
-          {/* Remember Username */}
-          <div className="flex items-center justify-between pt-0.5">
-            <button
-              type="button"
-              onClick={() => setRememberUser((v) => !v)}
-              className="inline-flex items-center gap-2 text-xs font-medium cursor-pointer group"
-            >
-              <span
-                className={`w-4 h-4 rounded-md flex items-center justify-center border transition-all ${
-                  rememberUser
-                    ? 'bg-[#0A84FF] border-[#0A84FF] text-white shadow-sm shadow-[#0A84FF]/30'
-                    : isDark
-                    ? 'border-white/20 bg-white/5 group-hover:border-white/35'
-                    : 'border-slate-300 bg-white/80 group-hover:border-slate-400'
-                }`}
-              >
-                {rememberUser && <Check size={12} strokeWidth={3} />}
-              </span>
-              <span className={isDark ? 'text-slate-300' : 'text-slate-600'}>
-                ذخیره نام کاربری
-              </span>
-            </button>
-            <span className={`text-[11px] ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
-              نشست امن RBAC
-            </span>
-          </div>
-
-          {/* Error Alert Banner (Reserved min-height or smooth AnimatePresence) */}
-          <AnimatePresence>
-            {error && (
-              <motion.div
-                initial={{ opacity: 0, y: -4, scale: 0.98 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: -4, scale: 0.98 }}
-                transition={{ duration: 0.22 }}
-                className={`p-3 rounded-2xl border text-xs font-semibold flex items-center gap-2.5 backdrop-blur-md ${
-                  isDark
-                    ? 'bg-[#FF453A]/15 border-[#FF453A]/30 text-[#FF6961]'
-                    : 'bg-[#FF453A]/10 border-[#FF453A]/25 text-[#DC2626]'
-                }`}
-                role="alert"
-              >
-                <AlertCircle size={16} className="shrink-0" />
-                <span>{error}</span>
-              </motion.div>
-            )}
-          </AnimatePresence>
-
-          {/* Primary Apple Submit CTA */}
-          <button
-            type="submit"
-            disabled={busy || !username.trim() || !password}
-            className="relative w-full h-12 mt-2 rounded-2xl bg-[#0A84FF] hover:bg-[#0077ED] active:scale-[0.985] text-white text-sm font-bold flex items-center justify-center gap-2 transition-all duration-200 disabled:opacity-45 disabled:pointer-events-none cursor-pointer shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_10px_28px_rgba(10,132,255,0.35)]"
+        <div className="flex items-center gap-2 sm:gap-3">
+          <div
+            className={`hidden lg:flex items-center gap-2 px-3 py-1.5 rounded-full border text-[11px] font-medium backdrop-blur-xl ${
+              isDark
+                ? 'bg-[#0F1412]/80 border-white/10 text-slate-300'
+                : 'bg-white/80 border-slate-200/90 text-slate-600'
+            }`}
           >
-            {busy ? (
-              <>
-                <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                <span>در حال احراز هویت…</span>
-              </>
-            ) : (
-              <>
-                <LogIn size={17} />
-                <span>ورود به سامانه</span>
-              </>
-            )}
-          </button>
-        </form>
+            <span>{jalaliToday}</span>
+          </div>
 
-        {/* Bottom Copyright Strip */}
-        <div
-          className={`mt-7 pt-4 border-t flex items-center justify-between text-[11px] ${
-            isDark ? 'border-white/[0.08] text-slate-400' : 'border-slate-200/60 text-slate-500'
+          <div
+            className={`hidden md:flex items-center gap-2 px-3 py-1.5 rounded-full border text-[11px] font-semibold backdrop-blur-xl ${
+              isDark
+                ? 'bg-[#0F1412]/80 border-emerald-500/20 text-emerald-300'
+                : 'bg-white/80 border-emerald-200 text-emerald-700'
+            }`}
+          >
+            <span className="relative flex h-2 w-2">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+            </span>
+            <span>هسته تحلیلی فعال</span>
+          </div>
+
+          <AppearanceSwitcher compact />
+        </div>
+      </header>
+
+      {/* ── Main Asymmetric Executive Vault ─────────────────────────── */}
+      <main className="w-full max-w-6xl mx-auto my-auto py-5 sm:py-7 z-10 flex items-center justify-center">
+        <motion.div
+          initial={{ opacity: 0, y: 18, scale: 0.985 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+          className={`w-full relative grid grid-cols-1 lg:grid-cols-12 rounded-[28px] sm:rounded-[36px] overflow-hidden transition-all duration-300 ${
+            isDark
+              ? 'bg-[#0D1210]/92 backdrop-blur-2xl border border-white/[0.08] shadow-[0_32px_90px_rgba(0,0,0,0.7)]'
+              : 'bg-white/90 backdrop-blur-2xl border border-slate-200/90 shadow-[0_28px_70px_rgba(15,23,42,0.08)]'
           }`}
         >
-          <span>هلدینگ آماده لذیذ</span>
-          <span className="font-bold text-[#0A84FF]">کوپا گستر</span>
-        </div>
-      </motion.div>
+          {/* Top Emerald-Gold Hairline Glow */}
+          <div className="absolute top-0 inset-x-0 h-[2px] bg-gradient-to-l from-emerald-500/0 via-emerald-400/70 to-amber-400/60 pointer-events-none z-30" />
+
+          {/* ── Right Side (RTL Start): Precision Auth Console (5 Cols) ─ */}
+          <div className="order-2 lg:order-1 lg:col-span-5 p-6 sm:p-9 lg:p-11 flex flex-col justify-between relative z-20">
+            <div>
+              {/* Security Badge */}
+              <div
+                className={`inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-bold border mb-5 ${
+                  isDark
+                    ? 'bg-emerald-500/12 text-emerald-300 border-emerald-500/25'
+                    : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                }`}
+              >
+                <ShieldCheck size={14} className="text-emerald-500" />
+                <span>درگاه ورود امن مدیران و سرپرستان</span>
+              </div>
+
+              <h1 className="text-2xl sm:text-3xl font-black tracking-tight">
+                ورود به میز کار
+              </h1>
+              <p
+                className={`text-xs sm:text-sm mt-2 mb-7 font-medium leading-relaxed ${
+                  isDark ? 'text-slate-400' : 'text-slate-500'
+                }`}
+              >
+                برای دسترسی به گزارش‌های فروش، تارگت شعب و باشگاه مشتریان وارد شوید.
+              </p>
+
+              <form onSubmit={submit} className="space-y-4">
+                {/* Username */}
+                <div>
+                  <label
+                    htmlFor="login-username"
+                    className="block text-xs font-bold mb-2"
+                  >
+                    نام کاربری
+                  </label>
+                  <div className="relative flex items-center">
+                    <span
+                      className={`absolute right-3.5 pointer-events-none transition-colors ${
+                        focusedField === 'username'
+                          ? 'text-emerald-500'
+                          : isDark
+                          ? 'text-slate-500'
+                          : 'text-slate-400'
+                      }`}
+                    >
+                      <UserRound size={18} />
+                    </span>
+                    <input
+                      id="login-username"
+                      type="text"
+                      value={username}
+                      onChange={(e) => setUsername(e.target.value)}
+                      onFocus={() => setFocusedField('username')}
+                      onBlur={() => setFocusedField(null)}
+                      autoComplete="username"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                      dir="ltr"
+                      placeholder="username"
+                      className={`sr-login-input w-full rounded-2xl pr-11 pl-4 py-3.5 text-sm transition-all outline-none font-medium text-left ${
+                        isDark
+                          ? 'bg-white/[0.04] border border-white/[0.09] text-slate-100 placeholder:text-slate-600 focus:bg-white/[0.07] focus:border-emerald-500/70 focus:ring-4 focus:ring-emerald-500/15'
+                          : 'bg-slate-50 border border-slate-200 text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/15'
+                      }`}
+                      autoFocus={!username}
+                      required
+                    />
+                  </div>
+                </div>
+
+                {/* Password */}
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <label
+                      htmlFor="login-password"
+                      className="block text-xs font-bold"
+                    >
+                      رمز عبور
+                    </label>
+                    <div className="flex items-center gap-2">
+                      {capsLockOn && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-500 border border-amber-500/30">
+                          Caps Lock روشن است
+                        </span>
+                      )}
+                      {password.length > 0 && (
+                        <span className="text-[11px] font-bold text-emerald-500 tabular-nums">
+                          {password.length.toLocaleString('fa-IR')} کاراکتر
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <div className="relative flex items-center">
+                    <span
+                      className={`absolute right-3.5 pointer-events-none transition-colors ${
+                        focusedField === 'password'
+                          ? 'text-emerald-500'
+                          : isDark
+                          ? 'text-slate-500'
+                          : 'text-slate-400'
+                      }`}
+                    >
+                      <LockKeyhole size={18} />
+                    </span>
+                    <input
+                      id="login-password"
+                      type={show ? 'text' : 'password'}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      onKeyUp={handleKeyState}
+                      onKeyDown={handleKeyState}
+                      onFocus={() => setFocusedField('password')}
+                      onBlur={() => {
+                        setFocusedField(null)
+                        setCapsLockOn(false)
+                      }}
+                      autoComplete="current-password"
+                      dir="ltr"
+                      placeholder="••••••••"
+                      className={`sr-login-input w-full rounded-2xl pr-11 pl-11 py-3.5 text-sm transition-all outline-none font-medium text-left ${
+                        isDark
+                          ? 'bg-white/[0.04] border border-white/[0.09] text-slate-100 placeholder:text-slate-600 focus:bg-white/[0.07] focus:border-emerald-500/70 focus:ring-4 focus:ring-emerald-500/15'
+                          : 'bg-slate-50 border border-slate-200 text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/15'
+                      }`}
+                      autoFocus={Boolean(username)}
+                      required
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShow((v) => !v)}
+                      className={`absolute left-3.5 p-1 rounded-lg transition-colors cursor-pointer ${
+                        isDark
+                          ? 'text-slate-400 hover:text-white'
+                          : 'text-slate-400 hover:text-slate-700'
+                      }`}
+                      aria-label={show ? 'پنهان کردن رمز عبور' : 'نمایش رمز عبور'}
+                    >
+                      {show ? <EyeOff size={18} /> : <Eye size={18} />}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Remember Username */}
+                <div className="flex items-center justify-between pt-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setRememberUser((v) => !v)}
+                    className="inline-flex items-center gap-2 text-xs font-medium cursor-pointer group"
+                  >
+                    <span
+                      className={`w-4 h-4 rounded-md flex items-center justify-center border transition-all ${
+                        rememberUser
+                          ? 'bg-emerald-500 border-emerald-500 text-white shadow-sm shadow-emerald-500/30'
+                          : isDark
+                          ? 'border-white/20 bg-white/5 group-hover:border-white/35'
+                          : 'border-slate-300 bg-white group-hover:border-slate-400'
+                      }`}
+                    >
+                      {rememberUser && <Check size={12} strokeWidth={3} />}
+                    </span>
+                    <span className={isDark ? 'text-slate-300' : 'text-slate-600'}>
+                      ذخیره نام کاربری در این دستگاه
+                    </span>
+                  </button>
+                  <span className={`text-[11px] ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
+                    نشست امن کوکی
+                  </span>
+                </div>
+
+                {/* Error Alert */}
+                <AnimatePresence>
+                  {error && (
+                    <motion.div
+                      initial={{ opacity: 0, y: -6, scale: 0.97 }}
+                      animate={{ opacity: 1, y: 0, scale: 1, x: [-5, 5, -3, 3, 0] }}
+                      exit={{ opacity: 0, y: -6, scale: 0.97 }}
+                      transition={{ duration: 0.3 }}
+                      className="p-3 rounded-2xl bg-rose-500/12 border border-rose-500/25 text-xs font-semibold text-rose-600 dark:text-rose-400 flex items-center gap-2.5"
+                      role="alert"
+                    >
+                      <AlertCircle size={16} className="shrink-0" />
+                      <span>{error}</span>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+
+                {/* Primary CTA */}
+                <button
+                  type="submit"
+                  disabled={busy || !username.trim() || !password}
+                  className="group relative w-full mt-2 py-3.5 px-5 rounded-2xl overflow-hidden bg-gradient-to-l from-emerald-600 via-emerald-500 to-teal-500 hover:from-emerald-500 hover:via-emerald-500 hover:to-teal-400 active:scale-[0.985] text-white text-sm font-extrabold flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/25 hover:shadow-emerald-500/40 transition-all duration-200 disabled:opacity-45 disabled:pointer-events-none disabled:shadow-none cursor-pointer"
+                >
+                  <span className="absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-1000 bg-gradient-to-r from-transparent via-white/20 to-transparent pointer-events-none" />
+                  {busy ? (
+                    <>
+                      <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                      <span>در حال احراز هویت…</span>
+                    </>
+                  ) : (
+                    <>
+                      <LogIn size={18} />
+                      <span>ورود به داشبورد مدیریتی</span>
+                    </>
+                  )}
+                </button>
+              </form>
+            </div>
+
+            {/* Bottom Security Meta */}
+            <div
+              className={`mt-8 pt-4 border-t flex items-center justify-between text-[11px] ${
+                isDark
+                  ? 'border-white/[0.08] text-slate-400'
+                  : 'border-slate-200/80 text-slate-500'
+              }`}
+            >
+              <div className="flex items-center gap-1.5">
+                <ShieldCheck size={14} className="text-emerald-500" />
+                <span>احراز هویت مبتنی بر نقش (RBAC)</span>
+              </div>
+              <span className="font-bold text-amber-500">سال مالی ۱۴۰۵</span>
+            </div>
+          </div>
+
+          {/* ── Left Side (RTL End): Interactive Executive Showcase (7 Cols) ── */}
+          <div
+            className="order-1 lg:order-2 lg:col-span-7 relative p-6 sm:p-9 lg:p-11 flex flex-col justify-between text-white overflow-hidden"
+            style={{
+              background:
+                'radial-gradient(circle at 85% 15%, rgba(16, 185, 129, 0.22), transparent 45%), radial-gradient(circle at 15% 85%, rgba(245, 158, 11, 0.16), transparent 45%), linear-gradient(145deg, #090F0D 0%, #0D1714 55%, #070B0A 100%)',
+            }}
+          >
+            {/* Subtle Dot Texture inside Showcase */}
+            <div
+              className="absolute inset-0 opacity-[0.06] pointer-events-none"
+              style={{
+                backgroundImage: 'radial-gradient(rgba(255,255,255,0.75) 1px, transparent 1px)',
+                backgroundSize: '24px 24px',
+              }}
+            />
+
+            {/* Showcase Top Header + Pulse */}
+            <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-white/10">
+              <div>
+                <div className="inline-flex items-center gap-2 text-[11px] font-bold text-emerald-300/90 mb-1.5">
+                  <Sparkles size={13} className="text-amber-400" />
+                  <span>مرکز فرماندهی فروش کوپا گستر</span>
+                </div>
+                <h2 className="text-xl sm:text-2xl font-black tracking-tight leading-snug">
+                  تصمیم‌گیری دقیق،{' '}
+                  <span className="bg-gradient-to-l from-emerald-300 via-teal-200 to-amber-300 bg-clip-text text-transparent">
+                    در نبض لحظه
+                  </span>
+                </h2>
+              </div>
+
+              <div className="w-full sm:w-48 shrink-0 rounded-2xl bg-white/[0.04] border border-white/10 px-3 py-1.5 backdrop-blur-md">
+                <div className="flex items-center justify-between text-[10px] text-slate-300 mb-0.5">
+                  <span>پایش زنده شبکه پخش</span>
+                  <span className="text-emerald-400 font-bold">OLAP</span>
+                </div>
+                <PulseWaveform />
+              </div>
+            </div>
+
+            {/* Interactive Module Switcher Tabs */}
+            <div className="relative z-10 my-6 space-y-4">
+              <div className="grid grid-cols-3 gap-2">
+                {MODULES.map((mod, idx) => {
+                  const Icon = mod.icon
+                  const selected = idx === activeModuleIndex
+                  return (
+                    <button
+                      key={mod.id}
+                      type="button"
+                      onClick={() => {
+                        setActiveModuleIndex(idx)
+                        setAutoCyclePaused(true)
+                      }}
+                      className={`text-right p-3 rounded-2xl border transition-all cursor-pointer relative overflow-hidden ${
+                        selected
+                          ? 'bg-white/[0.09] border-white/25 shadow-lg'
+                          : 'bg-white/[0.03] border-white/[0.07] hover:bg-white/[0.06] opacity-75 hover:opacity-100'
+                      }`}
+                    >
+                      {selected && (
+                        <motion.div
+                          layoutId="activePillarBar"
+                          className="absolute top-0 inset-x-0 h-[2px]"
+                          style={{ backgroundColor: mod.accent }}
+                        />
+                      )}
+                      <div className="flex items-center gap-2 mb-1.5">
+                        <div
+                          className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
+                          style={{
+                            backgroundColor: mod.accentSoft,
+                            color: mod.accent,
+                          }}
+                        >
+                          <Icon size={15} />
+                        </div>
+                        <span className="text-[10px] font-bold text-slate-300 truncate hidden sm:inline">
+                          {mod.badge}
+                        </span>
+                      </div>
+                      <div className="text-xs font-extrabold text-white truncate">
+                        {mod.title}
+                      </div>
+                    </button>
+                  )
+                })}
+              </div>
+
+              {/* Active Module Spotlight Card */}
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={activeModule.id}
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -8 }}
+                  transition={{ duration: 0.25 }}
+                  className="rounded-3xl p-5 sm:p-6 border backdrop-blur-xl relative overflow-hidden"
+                  style={{
+                    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+                    borderColor: activeModule.accentBorder,
+                  }}
+                >
+                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+                    <div className="space-y-2 flex-1">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className="w-8 h-8 rounded-xl flex items-center justify-center"
+                          style={{
+                            backgroundColor: activeModule.accentSoft,
+                            color: activeModule.accent,
+                          }}
+                        >
+                          <ActiveIcon size={18} />
+                        </span>
+                        <div>
+                          <h3 className="text-sm sm:text-base font-black text-white">
+                            {activeModule.title}
+                          </h3>
+                          <p className="text-[11px] text-slate-300">
+                            {activeModule.subtitle}
+                          </p>
+                        </div>
+                      </div>
+                      <p className="text-xs text-slate-300/90 leading-relaxed pt-1">
+                        {activeModule.desc}
+                      </p>
+                    </div>
+
+                    {/* Illustrative Visual Mini-Widget */}
+                    {activeModule.visualBars ? (
+                      <div className="sm:w-36 shrink-0 rounded-2xl bg-black/30 border border-white/10 p-3 flex items-end justify-between gap-1.5 h-24">
+                        {activeModule.visualBars.map((h, i) => (
+                          <motion.div
+                            key={i}
+                            initial={{ height: 0 }}
+                            animate={{ height: `${h}%` }}
+                            transition={{ duration: 0.45, delay: i * 0.04 }}
+                            className="flex-1 rounded-t-md"
+                            style={{
+                              backgroundColor: activeModule.accent,
+                              opacity: 0.45 + i * 0.08,
+                            }}
+                          />
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="sm:w-40 shrink-0 rounded-2xl bg-black/30 border border-white/10 p-3 space-y-2">
+                        {activeModule.tiers.map((t) => (
+                          <div key={t.label} className="space-y-1">
+                            <div className="flex justify-between text-[10px] font-bold">
+                              <span style={{ color: t.color }}>{t.label}</span>
+                              <span className="text-slate-400">سطح وفاداری</span>
+                            </div>
+                            <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
+                              <motion.div
+                                initial={{ width: 0 }}
+                                animate={{ width: t.pct }}
+                                transition={{ duration: 0.5 }}
+                                className="h-full rounded-full"
+                                style={{ backgroundColor: t.color }}
+                              />
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Capability Chips */}
+                  <div className="mt-4 pt-3.5 border-t border-white/10 flex flex-wrap gap-2">
+                    {activeModule.highlights.map((item) => (
+                      <span
+                        key={item}
+                        className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-white/[0.06] border border-white/10 text-slate-200"
+                      >
+                        <CheckCircle2 size={12} style={{ color: activeModule.accent }} />
+                        <span>{item}</span>
+                      </span>
+                    ))}
+                  </div>
+                </motion.div>
+              </AnimatePresence>
+            </div>
+
+            {/* Bottom Architecture Metrics Strip */}
+            <div className="relative z-10 pt-4 border-t border-white/10 grid grid-cols-3 gap-2 sm:gap-4 text-xs">
+              <div className="flex items-center gap-2 text-slate-300">
+                <Users size={15} className="text-sky-400 shrink-0" />
+                <span className="truncate font-semibold">۸۴,۷۸۰+ مشتری</span>
+              </div>
+              <div className="flex items-center gap-2 text-slate-300">
+                <Layers size={15} className="text-violet-400 shrink-0" />
+                <span className="truncate font-semibold">محاسبه دقیق تعداد کالا</span>
+              </div>
+              <div className="flex items-center gap-2 text-emerald-300 font-semibold justify-end">
+                <TrendingUp size={15} className="shrink-0" />
+                <span className="truncate">کوپا گستر طلایی</span>
+              </div>
+            </div>
+          </div>
+        </motion.div>
+      </main>
+
+      {/* ── Footer Copyright ────────────────────────────────────────── */}
+      <footer className="w-full text-center py-1.5 z-20">
+        <p className={`text-xs font-medium ${isDark ? 'text-slate-500' : 'text-slate-500'}`}>
+          © ۱۴۰۵ شرکت کوپا گستر · هلدینگ آماده لذیذ · تمامی حقوق محفوظ است
+        </p>
+      </footer>
     </div>
   )
 }

@@ -1,30 +1,39 @@
-import { useMemo, useState, useEffect } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   Activity,
+  ArrowDownLeft,
   BarChart3,
   BookOpen,
   Building2,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  CircleDollarSign,
   Crown,
   FileText,
   Medal,
   Store,
+  Filter,
   HeartPulse,
   LayoutDashboard,
   LayoutGrid,
+  ListOrdered,
   LogOut,
   MapPin,
   Menu,
   PackageSearch,
   Percent,
+  Printer,
+  Receipt,
+  RefreshCw,
   Search,
   ShoppingBag,
   Sparkles,
+  PackageX,
   ShieldCheck,
   Smartphone,
   Target,
+  TrendingDown,
   TrendingUp,
   Undo2,
   UserCheck,
@@ -35,21 +44,23 @@ import {
   X,
   MessageSquare,
 } from 'lucide-react'
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { PasswordDialog } from './exec/ExecWidgets'
-import { fa } from './format'
+import { postJson, useApi } from './api'
+import { billions1, dayLabel, fa, fa2, faDigits, monthLabel, monthName } from './format'
+import { Table } from './ui'
 import { motion, AnimatePresence } from 'motion/react'
-import SalesOverview from './overview/SalesOverview'
-import { OverviewHeader } from './overview/OverviewHeader'
+import SalesOverview, { OverviewHeader } from './overview/SalesOverview'
 import { useAppearance } from './AppearanceContext'
 import AmbientCanvas from './AmbientCanvas'
-import { ThemeToggle } from './AppearanceSwitcher'
+import AppearanceSwitcher from './AppearanceSwitcher'
 import DynamicIslandHeader from './DynamicIslandHeader'
 
 export const NAV = [
   ['overview', 'نمای کلی', LayoutDashboard], ['trend', 'روند روزانه', Activity], ['monthly', 'روند ماهانه', BarChart3],
   ['growth', 'آنالیز رشد و افت', Percent], ['target', 'تارگت', Target], ['meeting_report', 'گزارش تحلیلی جلسات مدیریت', FileText],
   ['branch', 'شعب و مناطق', MapPin], ['product', 'کالا و برند', ShoppingBag], ['profile', 'تحلیل شعبه و برند', Building2],
-  ['pareto', 'تحلیل پارتو', TrendingUp], ['customer_status', 'وضعیت مشتریان دیتابیس', UserCheck], ['customer_metrics', 'آنالیز شاخص‌های خرید مشتریان', Users], ['vip_customers', 'مشتریان VIP', Crown], ['inactive', 'مشتریان غیرفعال', UserX], ['potential', 'مشتریان بالقوه', UserPlus], ['returns', 'برگشتی حواله', Undo2],
+  ['pareto', 'تحلیل پارتو', TrendingUp], ['customer_status', 'وضعیت مشتریان دیتابیس', UserCheck], ['customer_metrics', 'آنالیز شاخصهای خرید مشتریان', Users], ['vip_customers', 'مشتریان VIP', Crown], ['inactive', 'مشتریان غیرفعال', UserX], ['potential', 'مشتریان بالقوه', UserPlus], ['returns', 'برگشتی حواله', Undo2],
   ['quantity', 'تحلیل تعداد کالا', PackageSearch],
   ['invoice', 'تحلیل فاکتور', FileText], ['customer', 'پروفایل مشتری', UserRound], ['visitor', 'پروفایل ویزیتور', UserCheck],
   ['supervisor', 'پروفایل سرپرست', UserCheck],
@@ -107,12 +118,14 @@ export function getDockTabs(allowedPages = [], isAdmin = false, scopeMode = 'all
 
 export const ADMIN_NAV = ['admin', 'مدیریت کاربران و نقش‌ها', ShieldCheck]
 
+/* ---------------- 3-Pillar Modular Definitions ---------------- */
 export const MODULAR_PILLARS = [
   {
     id: 'sales',
     label: 'آنالیز و فروش',
     badge: 'تحلیلی',
     accentColor: '#10B981',
+    activeClass: 'active-sales',
     icon: BarChart3,
     subgroups: [
       {
@@ -147,7 +160,7 @@ export const MODULAR_PILLARS = [
         icon: Users,
         items: [
           { id: 'customer_status', label: 'وضعیت مشتریان دیتابیس', icon: UserCheck },
-          { id: 'customer_metrics', label: 'آنالیز شاخص‌های خرید مشتریان', icon: Users },
+          { id: 'customer_metrics', label: 'آنالیز شاخصهای خرید مشتریان', icon: Users },
           { id: 'vip_customers', label: 'مشتریان VIP', icon: Crown },
           { id: 'inactive', label: 'مشتریان غیرفعال', icon: UserX },
           { id: 'potential', label: 'مشتریان بالقوه', icon: UserPlus },
@@ -164,6 +177,7 @@ export const MODULAR_PILLARS = [
     label: 'Customer Club',
     badge: 'طلایی',
     accentColor: '#F59E0B',
+    activeClass: 'active-club',
     icon: Store,
     items: [
       { id: 'club_b2b', arg: 'dashboard', label: 'داشبورد Customer Club', icon: Store },
@@ -174,6 +188,7 @@ export const MODULAR_PILLARS = [
     label: 'Sales Power Club',
     badge: 'تیم فروش',
     accentColor: '#14B8A6',
+    activeClass: 'active-visitor',
     icon: Medal,
     items: [
       { id: 'club_visitor', arg: 'dashboard', label: 'داشبورد Sales Power Club', icon: Medal },
@@ -184,7 +199,8 @@ export const MODULAR_PILLARS = [
 export const UTILITY_PILLAR = {
   id: 'utility',
   label: 'امکانات و سامانه',
-  accentColor: '#0A84FF',
+  accentColor: '#06B6D4',
+  activeClass: 'active-utility',
   icon: Sparkles,
   items: [
     { id: 'widget', label: 'ویجت و نصب روی گوشی', icon: Smartphone },
@@ -214,16 +230,20 @@ export function isItemActive(item, currentPage, currentArg = '') {
   return currentPage === item.id
 }
 
+/* ---------- پوستهٔ مشترک همهٔ صفحه‌ها ---------- */
 export function ExecShell({
   page, arg = '', onNavigate, core, cores, setCore, title, subtitle, month, setMonth, filters = {}, dims = {}, onFilterChange, onReset,
   showFilters = true, hideMonth = false, error, partial, lastDataDate, syncState = 'never', syncNotice, syncMessage = '', syncProgress = 0, onDismissNotice, onRefresh, onLogout, user, allowedPages = null, isAdmin = false, scopeMode = 'all', canSync = false, children,
 }) {
-  const { isDark } = useAppearance()
+  const { mode, isDark, isSolid, isLight } = useAppearance()
   const [pwOpen, setPwOpen] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
+  const [advanced, setAdvanced] = useState(false)
   const running = syncState === 'running'
+  const hasFilters = Boolean(month) || Object.keys(dims).length > 0
 
+  // Filter pillars by user permissions
   const filteredPillars = useMemo(() => {
     return MODULAR_PILLARS.map((pillar) => {
       if (pillar.id === 'sales') {
@@ -250,12 +270,14 @@ export function ExecShell({
   const filteredUtility = useMemo(() => {
     const items = UTILITY_PILLAR.items.filter((item) => {
       if (item.adminOnly) return isAdmin
+      // The widget is paused (see WIDGET_ENABLED in backend/app/widget.py): hidden until it is reworked.
       if (item.id === 'widget') return false
       return !allowedPages || allowedPages.includes(item.id)
     })
     return { ...UTILITY_PILLAR, items }
   }, [allowedPages, isAdmin])
 
+  // Accordion state for the 3 pillars + utility section
   const [openPillars, setOpenPillars] = useState(() => ({
     sales: true,
     club_b2b: page === 'club_b2b',
@@ -263,12 +285,14 @@ export function ExecShell({
     utility: ['widget', 'knowledge_base', 'chat', 'tickets', 'admin', 'health'].includes(page),
   }))
 
+  // Accordion state for the 3 independent subgroups under 'sales'
   const [openSubgroups, setOpenSubgroups] = useState(() => ({
     sales_perf: !page || ['overview', 'trend', 'monthly', 'growth', 'target', 'meeting_report'].includes(page),
     branches_products: ['branch', 'product', 'profile', 'pareto', 'returns', 'quantity'].includes(page),
     customers_invoices: ['customer_status', 'customer_metrics', 'vip_customers', 'inactive', 'potential', 'invoice', 'customer', 'visitor', 'supervisor'].includes(page),
   }))
 
+  // Auto-expand pillar and the specific subgroup that contains the active page
   const [menuQuery, setMenuQuery] = useState('')
 
   useEffect(() => {
@@ -290,58 +314,53 @@ export function ExecShell({
     }
   }, [page, arg])
 
-  const { currentPageLabel, currentGroupLabel } = useMemo(() => {
-    if (page === 'admin') return { currentPageLabel: 'مدیریت کاربران و نقش‌ها', currentGroupLabel: 'امکانات و سامانه' }
-    if (page === 'widget') return { currentPageLabel: 'ویجت و نصب روی گوشی', currentGroupLabel: 'امکانات و سامانه' }
-    if (page === 'club_b2b') return { currentPageLabel: 'داشبورد Customer Club', currentGroupLabel: 'Customer Club' }
-    if (page === 'club_visitor') return { currentPageLabel: 'داشبورد Sales Power Club', currentGroupLabel: 'Sales Power Club' }
-    if (['knowledge_base', 'chat', 'tickets', 'health'].includes(page)) {
-      const found = NAV.find(([id]) => id === page)
-      return { currentPageLabel: found?.[1] || title || 'سامانه', currentGroupLabel: 'امکانات و سامانه' }
-    }
+  const currentPageLabel = useMemo(() => {
+    if (page === 'admin') return 'مدیریت کاربران'
+    if (page === 'widget') return 'ویجت و نصب روی گوشی'
     const found = NAV.find(([id]) => id === page)
-    return { currentPageLabel: found ? found[1] : (title || 'صفحه اصلی'), currentGroupLabel: 'آنالیز و فروش' }
+    return found ? found[1] : (title || 'صفحه اصلی')
   }, [page, title])
 
   const DOCK_TABS = useMemo(() => getDockTabs(allowedPages ?? [], isAdmin, scopeMode), [allowedPages, isAdmin, scopeMode])
   const isMoreActive = mobileMenuOpen || !DOCK_TABS.some((t) => t.id === page)
 
-  // Apple-style floating glass pill themes per pillar
-  const PILLAR_STYLES = {
+  // Color & active token themes per pillar
+  const PILLAR_THEMES = {
     sales: {
-      pillDark: 'bg-[#0A84FF]/18 border-[#0A84FF]/35 text-[#F8FAFC] font-bold shadow-[0_6px_20px_rgba(10,132,255,0.18),inset_0_1px_0_rgba(255,255,255,0.14)]',
-      pillLight: 'bg-white/90 border-white text-[#0F172A] font-bold shadow-[0_6px_20px_rgba(10,132,255,0.12),0_0_0_1px_rgba(10,132,255,0.18)]',
-      iconDark: 'bg-[#0A84FF] text-white shadow-[0_4px_12px_rgba(10,132,255,0.4)]',
-      iconLight: 'bg-[#0A84FF] text-white shadow-[0_4px_12px_rgba(10,132,255,0.3)]',
-      badgeColor: '#0A84FF',
+      activeClassDark: 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300 font-bold shadow-[0_0_15px_rgba(16,185,129,0.12)]',
+      activeClassLight: 'bg-emerald-50/90 border-emerald-300/80 text-emerald-950 font-bold shadow-xs',
+      indicator: 'bg-emerald-400 shadow-[0_0_8px_#10B981]',
+      iconActiveDark: 'bg-emerald-500/25 text-emerald-300 shadow-[0_0_8px_rgba(16,185,129,0.3)]',
+      iconActiveLight: 'bg-emerald-100 text-emerald-800',
     },
     club_b2b: {
-      pillDark: 'bg-[#FF9F0A]/18 border-[#FF9F0A]/35 text-[#F8FAFC] font-bold shadow-[0_6px_20px_rgba(255,159,10,0.16),inset_0_1px_0_rgba(255,255,255,0.14)]',
-      pillLight: 'bg-white/90 border-white text-[#0F172A] font-bold shadow-[0_6px_20px_rgba(255,159,10,0.14),0_0_0_1px_rgba(255,159,10,0.22)]',
-      iconDark: 'bg-[#FF9F0A] text-white shadow-[0_4px_12px_rgba(255,159,10,0.4)]',
-      iconLight: 'bg-[#FF9F0A] text-white shadow-[0_4px_12px_rgba(255,159,10,0.3)]',
-      badgeColor: '#FF9F0A',
+      activeClassDark: 'bg-amber-500/15 border-amber-500/30 text-amber-300 font-bold shadow-[0_0_15px_rgba(245,158,11,0.12)]',
+      activeClassLight: 'bg-amber-50/90 border-amber-300/80 text-amber-950 font-bold shadow-xs',
+      indicator: 'bg-amber-400 shadow-[0_0_8px_#F59E0B]',
+      iconActiveDark: 'bg-amber-500/25 text-amber-300 shadow-[0_0_8px_rgba(245,158,11,0.3)]',
+      iconActiveLight: 'bg-amber-100 text-amber-800',
     },
     club_visitor: {
-      pillDark: 'bg-[#30D158]/18 border-[#30D158]/35 text-[#F8FAFC] font-bold shadow-[0_6px_20px_rgba(48,209,88,0.16),inset_0_1px_0_rgba(255,255,255,0.14)]',
-      pillLight: 'bg-white/90 border-white text-[#0F172A] font-bold shadow-[0_6px_20px_rgba(22,163,74,0.12),0_0_0_1px_rgba(22,163,74,0.2)]',
-      iconDark: 'bg-[#30D158] text-slate-950 shadow-[0_4px_12px_rgba(48,209,88,0.4)]',
-      iconLight: 'bg-[#16A34A] text-white shadow-[0_4px_12px_rgba(22,163,74,0.3)]',
-      badgeColor: isDark ? '#30D158' : '#16A34A',
+      activeClassDark: 'bg-teal-500/15 border-teal-500/30 text-teal-300 font-bold shadow-[0_0_15px_rgba(20,184,166,0.12)]',
+      activeClassLight: 'bg-teal-50/90 border-teal-300/80 text-teal-950 font-bold shadow-xs',
+      indicator: 'bg-teal-400 shadow-[0_0_8px_#14B8A6]',
+      iconActiveDark: 'bg-teal-500/25 text-teal-300 shadow-[0_0_8px_rgba(20,184,166,0.3)]',
+      iconActiveLight: 'bg-teal-100 text-teal-800',
     },
     utility: {
-      pillDark: 'bg-[#BF5AF2]/18 border-[#BF5AF2]/35 text-[#F8FAFC] font-bold shadow-[0_6px_20px_rgba(191,90,242,0.18),inset_0_1px_0_rgba(255,255,255,0.14)]',
-      pillLight: 'bg-white/90 border-white text-[#0F172A] font-bold shadow-[0_6px_20px_rgba(191,90,242,0.12),0_0_0_1px_rgba(191,90,242,0.2)]',
-      iconDark: 'bg-[#BF5AF2] text-white shadow-[0_4px_12px_rgba(191,90,242,0.4)]',
-      iconLight: 'bg-[#BF5AF2] text-white shadow-[0_4px_12px_rgba(191,90,242,0.3)]',
-      badgeColor: '#BF5AF2',
+      activeClassDark: 'bg-cyan-500/15 border-cyan-500/30 text-cyan-300 font-bold shadow-[0_0_15px_rgba(6,182,212,0.12)]',
+      activeClassLight: 'bg-cyan-50/90 border-cyan-300/80 text-cyan-950 font-bold shadow-xs',
+      indicator: 'bg-cyan-400 shadow-[0_0_8px_#06B6D4]',
+      iconActiveDark: 'bg-cyan-500/25 text-cyan-300 shadow-[0_0_8px_rgba(6,182,212,0.3)]',
+      iconActiveLight: 'bg-cyan-100 text-cyan-800',
     },
   }
 
+  // Render individual navigation menu item with sleek modern active state
   const renderMenuItem = (item, pillar, isCollapsed) => {
     const active = isItemActive(item, page, arg)
     const Icon = item.icon
-    const style = PILLAR_STYLES[pillar.id] || PILLAR_STYLES.sales
+    const theme = PILLAR_THEMES[pillar.id] || PILLAR_THEMES.sales
 
     const handleClick = () => {
       if (item.arg) {
@@ -356,27 +375,22 @@ export function ExecShell({
         <button
           type="button"
           key={`${item.id}-${item.arg || ''}`}
-          className={`group relative w-11 h-11 mx-auto rounded-2xl flex items-center justify-center transition-all select-none border outline-none ${
+          className={`relative w-10 h-10 mx-auto rounded-xl flex items-center justify-center transition-all select-none border outline-none focus:outline-none ${
             active
-              ? (isDark ? style.pillDark : style.pillLight)
+              ? (isDark ? theme.activeClassDark : theme.activeClassLight)
               : (isDark
-                  ? 'border-transparent text-slate-400 hover:text-slate-100 hover:bg-white/[0.06]'
-                  : 'border-transparent text-slate-500 hover:text-slate-900 hover:bg-white/70')
+                  ? 'border-transparent text-slate-400 hover:text-slate-100 hover:bg-white/[0.05]'
+                  : 'border-transparent text-slate-500 hover:text-slate-900 hover:bg-slate-100')
           }`}
           onClick={handleClick}
           title={item.label}
           aria-label={item.label}
           aria-current={active ? 'page' : undefined}
         >
-          <span
-            className={`w-8 h-8 rounded-xl flex items-center justify-center transition-all ${
-              active
-                ? (isDark ? style.iconDark : style.iconLight)
-                : 'bg-transparent'
-            }`}
-          >
-            <Icon size={16} />
-          </span>
+          {active && (
+            <span className={`absolute right-0 top-2 bottom-2 w-1 rounded-l-full ${theme.indicator}`} />
+          )}
+          <Icon size={17} />
         </button>
       )
     }
@@ -385,24 +399,27 @@ export function ExecShell({
       <button
         type="button"
         key={`${item.id}-${item.arg || ''}`}
-        className={`group relative flex items-center gap-2.5 w-full px-2.5 py-2 rounded-2xl text-xs transition-all text-right select-none border outline-none ${
+        className={`group relative flex items-center gap-2.5 w-full px-2.5 py-1.5 rounded-xl text-xs transition-all text-right select-none border outline-none focus:outline-none ${
           active
-            ? (isDark ? style.pillDark : style.pillLight)
+            ? (isDark ? theme.activeClassDark : theme.activeClassLight)
             : (isDark
-                ? 'border-transparent text-slate-400 hover:text-slate-100 hover:bg-white/[0.05] font-medium'
-                : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-white/60 font-medium')
+                ? 'border-transparent text-slate-400 hover:text-slate-100 hover:bg-white/[0.04] font-medium'
+                : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100/70 font-medium')
         }`}
         onClick={handleClick}
         title={item.label}
         aria-current={active ? 'page' : undefined}
       >
+        {active && (
+          <span className={`absolute right-0 top-1.5 bottom-1.5 w-1 rounded-l-full ${theme.indicator}`} />
+        )}
         <div
-          className={`w-7 h-7 rounded-xl flex items-center justify-center transition-all shrink-0 ${
+          className={`w-7 h-7 rounded-lg flex items-center justify-center transition-colors shrink-0 ${
             active
-              ? (isDark ? style.iconDark : style.iconLight)
+              ? (isDark ? theme.iconActiveDark : theme.iconActiveLight)
               : (isDark
-                  ? 'bg-white/[0.04] text-slate-400 group-hover:bg-white/[0.08] group-hover:text-slate-100'
-                  : 'bg-slate-900/[0.04] text-slate-500 group-hover:bg-white group-hover:text-slate-900')
+                  ? 'bg-white/[0.03] text-slate-400 group-hover:bg-white/[0.06] group-hover:text-slate-200'
+                  : 'bg-slate-100 text-slate-500 group-hover:bg-slate-200/80 group-hover:text-slate-800')
           }`}
           aria-hidden="true"
         >
@@ -418,369 +435,312 @@ export function ExecShell({
   return (
     <div
       className={`exec-root ${collapsed ? 'exec-collapsed' : ''} transition-colors duration-500 min-h-screen`}
-      style={{ color: 'var(--text-primary)' }}
+      style={{
+        backgroundColor: isDark ? '#0B0C10' : '#F5F5F7',
+        color: isDark ? '#F5F5F7' : '#1D1D1F',
+      }}
       dir="rtl"
     >
-      {/* ── Ambient Mesh Canvas ── */}
+      {/* ── Contextual Ambient Glow Engine ── */}
       <AmbientCanvas page={page} />
 
-      {/* ── 1. Mobile Top Glass Bar (< 1024px) ── */}
+      {/* ── 1. Minimalist iOS Frosted Top Bar (Mobile / Tablet < 1024px) ── */}
       <header
         data-mobile-topbar
-        className={`flex lg:!hidden sticky top-0 z-40 h-14 px-4 items-center justify-between w-full shrink-0 select-none backdrop-blur-2xl border-b transition-colors duration-300 ${
+        className={`flex lg:!hidden sticky top-0 z-40 h-14 px-4 items-center justify-between w-full shrink-0 select-none shadow-xs transition-colors duration-300 ${
           isDark
-            ? 'bg-[#161B26]/80 border-white/[0.09] text-[#F8FAFC]'
-            : 'bg-white/80 border-slate-200/70 text-[#0F172A]'
+            ? 'bg-[#1C1C1E]/85 backdrop-blur-2xl border-b border-white/10 text-[#F5F5F7]'
+            : isSolid
+            ? 'bg-white border-b border-slate-200 text-[#1D1D1F]'
+            : 'bg-white/85 backdrop-blur-2xl border-b border-slate-200/90 text-[#1D1D1F]'
         }`}
       >
+        {/* Right side (RTL): squircle logo + title + active page badge */}
         <div className="flex items-center gap-2.5 min-w-0">
-          <span className="w-8 h-8 rounded-xl bg-white flex items-center justify-center overflow-hidden shrink-0 shadow-sm border border-white/80">
-            <img src="/logo.jpg" alt="COPA" className="w-full h-full object-cover" />
+          <span className="w-8 h-8 rounded-xl bg-white flex items-center justify-center overflow-hidden shrink-0 shadow-sm border border-slate-200/80">
+            <img src="/logo.jpg" alt="لوگوی کوپا گستر" className="w-full h-full object-cover" />
           </span>
-          <b className="text-sm font-bold tracking-tight shrink-0">نبض فروش</b>
-          <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full truncate max-w-[130px] border ${
-            isDark ? 'text-[#60A5FA] bg-[#0A84FF]/15 border-[#0A84FF]/30' : 'text-[#0A84FF] bg-[#0A84FF]/10 border-[#0A84FF]/20'
+          <b className={`text-sm font-bold tracking-tight shrink-0 ${isDark ? 'text-[#F5F5F7]' : 'text-[#1D1D1F]'}`}>
+            نبض فروش
+          </b>
+          <span className={`text-[11px] font-semibold border px-2.5 py-0.5 rounded-full truncate max-w-[130px] ${
+            isDark ? 'text-emerald-400 bg-emerald-500/15 border-emerald-500/25' : 'text-emerald-800 bg-emerald-50 border-emerald-200'
           }`}>
             {currentPageLabel}
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
-          <ThemeToggle compact />
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen(true)}
-            className={`border rounded-full p-2 transition-all shrink-0 flex items-center justify-center ${
-              isDark
-                ? 'bg-white/10 hover:bg-white/15 text-[#F8FAFC] border-white/10'
-                : 'bg-white/80 hover:bg-white text-[#0F172A] border-slate-200/70'
-            }`}
-            aria-label="باز کردن منو"
-            title="منوها"
-          >
-            <Menu size={18} />
-          </button>
-        </div>
+        {/* Left side (RTL): sleek glass trigger button */}
+        <button
+          type="button"
+          onClick={() => setMobileMenuOpen(true)}
+          className={`border rounded-full p-2 transition-all shrink-0 flex items-center justify-center shadow-xs ${
+            isDark
+              ? 'bg-white/10 hover:bg-white/15 text-[#F5F5F7] border-white/10'
+              : 'bg-black/[0.04] hover:bg-black/[0.08] text-[#1D1D1F] border-black/[0.06]'
+          }`}
+          aria-label="باز کردن منو"
+          title="منوها"
+        >
+          <Menu size={18} />
+        </button>
       </header>
 
-      {/* ── 2. Floating Collapsible RTL Glass Sidebar (Desktop) ── */}
+      {/* ── 2. Modular 3-Pillar Floating Sidebar (Desktop RTL: lg:my-3 lg:mr-3 lg:rounded-3xl) ── */}
       <div
         data-sidebar-placeholder
         className={`hidden lg:block shrink-0 transition-all duration-300 ${
-          collapsed ? 'w-[80px] mr-4' : 'w-[272px] mr-4'
+          collapsed ? 'w-20 mr-3' : 'w-72 mr-3'
         }`}
       >
         <aside
           data-desktop-sidebar
-          className={`exec-sidebar hidden lg:flex flex-col rounded-3xl backdrop-blur-2xl select-none transition-all duration-300 z-30 ${
-            collapsed ? 'overflow-hidden' : 'overflow-hidden'
+          className={`exec-sidebar hidden lg:flex flex-col fixed top-3 right-3 h-[calc(100vh-24px)] rounded-3xl select-none transition-all duration-300 z-30 ${
+            isDark
+              ? 'bg-[#080C0A]/95 backdrop-blur-2xl border border-white/[0.08] text-slate-100 shadow-[0_20px_60px_rgba(0,0,0,0.75)]'
+              : isSolid
+              ? 'bg-white border border-slate-200 text-slate-900 shadow-[0_8px_30px_rgba(0,0,0,0.06)]'
+              : 'bg-white/92 backdrop-blur-2xl border border-slate-200/90 text-slate-900 shadow-[0_16px_45px_rgba(15,23,42,0.08)]'
+          } ${
+            collapsed
+              ? 'w-20 min-w-20 max-w-20 overflow-hidden overflow-y-hidden [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]'
+              : 'w-72 min-w-72 max-w-72 overflow-hidden px-2.5'
           }`}
         >
-          {/* Sidebar Header */}
-          <div className={`exec-brand flex items-center gap-2.5 px-2 pb-3.5 border-b mb-3 shrink-0 ${
-            isDark ? 'border-white/[0.08]' : 'border-slate-900/[0.06]'
-          }`}>
-            <div className="relative shrink-0">
-              <span className={`w-10 h-10 rounded-2xl flex items-center justify-center overflow-hidden border ${
-                isDark
-                  ? 'bg-[#202737] border-white/15 shadow-[0_6px_18px_rgba(10,132,255,0.2)]'
-                  : 'bg-white border-white shadow-[0_6px_18px_rgba(15,23,42,0.08)]'
-              }`}>
-                <img src="/logo.jpg" alt="COPA" className="w-full h-full object-cover" />
-              </span>
-              <span className={`absolute -bottom-0.5 -left-0.5 w-2.5 h-2.5 rounded-full border-2 ${
-                isDark ? 'bg-[#30D158] border-[#161B26]' : 'bg-[#16A34A] border-white'
-              }`} />
-            </div>
+        {/* Top Emerald-Gold Hairline Glow */}
+        <div className="absolute top-0 inset-x-4 h-[2px] rounded-full bg-gradient-to-l from-emerald-500/0 via-emerald-400/75 to-amber-400/60 pointer-events-none z-20" />
 
-            {!collapsed && (
-              <div className="exec-brand-copy flex-1 min-w-0">
-                <div className="flex items-center gap-1.5">
-                  <b className={`text-sm font-black tracking-tight block ${isDark ? 'text-[#F8FAFC]' : 'text-[#0F172A]'}`}>
-                    نبض فروش
-                  </b>
-                  <span className="text-[9.5px] font-black px-1.5 py-0.5 rounded-full bg-[#0A84FF]/15 text-[#0A84FF]">
-                    COPA
-                  </span>
-                </div>
-                <small className={`text-[11px] truncate block font-medium ${isDark ? 'text-[#94A3B8]' : 'text-[#475569]'}`}>
-                  کوپا گستر · {cores[core] || '۱۴۰۵'}
-                </small>
-              </div>
-            )}
-
-            <button
-              type="button"
-              className={`exec-collapse w-8 h-8 rounded-full border flex items-center justify-center transition-all shrink-0 ${
-                isDark
-                  ? 'border-white/[0.10] bg-white/[0.05] text-slate-300 hover:text-white hover:bg-white/[0.12]'
-                  : 'border-slate-200/70 bg-white/75 text-slate-600 hover:text-slate-900 hover:bg-white'
-              }`}
-              aria-label={collapsed ? 'باز کردن منو' : 'جمع کردن منو'}
-              title={collapsed ? 'باز کردن سایدبار' : 'جمع کردن سایدبار'}
-              onClick={() => setCollapsed((v) => !v)}
-            >
-              {collapsed ? <ChevronLeft size={15} /> : <ChevronRight size={15} />}
-            </button>
+        {/* Brand Header */}
+        <div className={`exec-brand flex items-center gap-2.5 px-2.5 py-3.5 border-b mb-2.5 shrink-0 ${
+          isDark ? 'border-white/[0.07]' : 'border-slate-200/80'
+        }`}>
+          <div className="relative shrink-0">
+            <span className={`w-10 h-10 rounded-2xl flex items-center justify-center overflow-hidden border transition-all ${
+              isDark
+                ? 'bg-[#0F1512] border-emerald-500/30 shadow-[0_4px_16px_rgba(16,185,129,0.16)]'
+                : 'bg-white border-slate-200/90 shadow-xs'
+            }`}>
+              <img src="/logo.jpg" alt="لوگوی کوپا گستر" className="w-full h-full object-cover" />
+            </span>
+            <span className={`absolute -bottom-0.5 -left-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 shadow-xs ${
+              isDark ? 'border-[#080C0A]' : 'border-white'
+            }`} />
           </div>
-
-          {/* Quick Page Search Pill (Expanded only) */}
           {!collapsed && (
-            <div className="px-0.5 mb-3 shrink-0">
-              <div className="relative flex items-center">
-                <Search
-                  size={14}
-                  className={`absolute right-3.5 pointer-events-none transition-colors ${
-                    menuQuery ? 'text-[#0A84FF]' : isDark ? 'text-slate-500' : 'text-slate-400'
-                  }`}
-                />
-                <input
-                  type="text"
-                  value={menuQuery}
-                  onChange={(e) => setMenuQuery(e.target.value)}
-                  placeholder="جستجوی سریع صفحه..."
-                  className={`w-full rounded-full pr-9 pl-8 py-2 text-[11.5px] font-medium outline-none transition-all border ${
-                    isDark
-                      ? 'bg-white/[0.05] border-white/[0.09] text-[#F8FAFC] placeholder:text-slate-500 focus:bg-white/[0.08] focus:border-[#0A84FF]'
-                      : 'bg-white/70 border-slate-200/70 text-[#0F172A] placeholder:text-slate-400 focus:bg-white focus:border-[#0A84FF]'
-                  }`}
-                />
-                {menuQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setMenuQuery('')}
-                    className={`absolute left-2.5 p-0.5 rounded-full transition-colors ${
-                      isDark ? 'text-slate-400 hover:text-white' : 'text-slate-400 hover:text-slate-700'
-                    }`}
-                    aria-label="پاک کردن جستجو"
-                  >
-                    <X size={13} />
-                  </button>
-                )}
+            <div className="exec-brand-copy flex-1 min-w-0">
+              <div className="flex items-center gap-1.5">
+                <b className={`text-sm font-black tracking-tight block ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                  نبض فروش
+                </b>
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#10B981] animate-pulse" />
               </div>
+              <small className={`text-[10.5px] truncate block font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                {cores[core] || 'کوپا گستر · سال ۱۴۰۵'}
+              </small>
             </div>
           )}
-
-          {/* 4-Group Navigation Tree */}
-          <nav
-            className={`exec-nav flex-1 py-1 ${
-              collapsed
-                ? 'overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]'
-                : 'overflow-y-auto exec-hover-scrollbar'
+          <button
+            type="button"
+            className={`exec-collapse w-8 h-8 rounded-xl border flex items-center justify-center transition-all outline-none focus:outline-none shrink-0 ${
+              isDark
+                ? 'border-white/[0.07] bg-white/[0.03] text-slate-400 hover:text-white hover:bg-white/[0.08] hover:border-white/[0.14]'
+                : 'border-slate-200/80 bg-slate-50 text-slate-500 hover:text-slate-900 hover:bg-slate-100'
             }`}
-            aria-label="بخش‌های اصلی سامانه"
+            aria-label={collapsed ? 'باز کردن منو' : 'جمع کردن منو'}
+            onClick={() => setCollapsed((v) => !v)}
           >
-            {collapsed ? (
-              <div className="space-y-3 py-1">
-                {filteredPillars.map((pillar, pi) => (
-                  <div
-                    key={pillar.id}
-                    className={pi > 0 ? `pt-2.5 border-t ${isDark ? 'border-white/[0.07]' : 'border-slate-900/[0.06]'}` : ''}
-                  >
-                    <div className="space-y-1.5 flex flex-col items-center">
-                      {pillar.id === 'sales'
-                        ? pillar.subgroups.flatMap((sg) => sg.items).map((item) => renderMenuItem(item, pillar, true))
-                        : pillar.items.map((item) => renderMenuItem(item, pillar, true))}
-                    </div>
+            {collapsed ? <ChevronLeft size={15} /> : <ChevronRight size={15} />}
+          </button>
+        </div>
+
+        {/* Quick Search Filter (Expanded only) */}
+        {!collapsed && (
+          <div className="px-1 mb-2.5 shrink-0">
+            <div className="relative flex items-center">
+              <Search
+                size={14}
+                className={`absolute right-3 pointer-events-none transition-colors ${
+                  menuQuery
+                    ? 'text-emerald-400'
+                    : isDark
+                    ? 'text-slate-500'
+                    : 'text-slate-400'
+                }`}
+              />
+              <input
+                type="text"
+                value={menuQuery}
+                onChange={(e) => setMenuQuery(e.target.value)}
+                placeholder="جستجوی سریع صفحه..."
+                className={`w-full rounded-xl pr-8 pl-7 py-1.5 text-[11.5px] font-medium outline-none transition-all border ${
+                  isDark
+                    ? 'bg-white/[0.035] border-white/[0.07] text-slate-100 placeholder:text-slate-500 focus:bg-white/[0.06] focus:border-emerald-500/50'
+                    : 'bg-slate-100/70 border-slate-200/80 text-slate-800 placeholder:text-slate-400 focus:bg-white focus:border-emerald-500/60'
+                }`}
+              />
+              {menuQuery && (
+                <button
+                  type="button"
+                  onClick={() => setMenuQuery('')}
+                  className={`absolute left-2 p-0.5 rounded-md transition-colors ${
+                    isDark ? 'text-slate-400 hover:text-white' : 'text-slate-400 hover:text-slate-700'
+                  }`}
+                  aria-label="پاک کردن جستجو"
+                >
+                  <X size={13} />
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* 3 Modular Macro-Sections (Pillars) */}
+        <nav
+          className={`exec-nav flex-1 py-1 ${
+            collapsed
+              ? 'overflow-hidden overflow-y-hidden [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]'
+              : 'overflow-y-auto [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-white/10'
+          }`}
+          aria-label="بخش‌های اصلی سامانه"
+        >
+          {collapsed ? (
+            /* Collapsed view: compact icon pills grouped by pillar */
+            <div className="space-y-3 py-1">
+              {filteredPillars.map((pillar, pi) => (
+                <div
+                  key={pillar.id}
+                  className={
+                    pi > 0
+                      ? `pt-2.5 border-t ${isDark ? 'border-white/[0.06]' : 'border-slate-200/80'}`
+                      : ''
+                  }
+                >
+                  <div className="space-y-1.5 flex flex-col items-center">
+                    {pillar.id === 'sales'
+                      ? pillar.subgroups.flatMap((sg) => sg.items).map((item) => renderMenuItem(item, pillar, true))
+                      : pillar.items.map((item) => renderMenuItem(item, pillar, true))}
                   </div>
-                ))}
-                {filteredUtility.items.length > 0 && (
-                  <div className={`pt-2.5 border-t ${isDark ? 'border-white/[0.07]' : 'border-slate-900/[0.06]'}`}>
-                    <div className="space-y-1.5 flex flex-col items-center">
-                      {filteredUtility.items.map((item) => renderMenuItem(item, filteredUtility, true))}
-                    </div>
+                </div>
+              ))}
+              {filteredUtility.items.length > 0 && (
+                <div className={`pt-2.5 border-t ${isDark ? 'border-white/[0.06]' : 'border-slate-200/80'}`}>
+                  <div className="space-y-1.5 flex flex-col items-center">
+                    {filteredUtility.items.map((item) => renderMenuItem(item, filteredUtility, true))}
                   </div>
-                )}
-              </div>
-            ) : menuQuery.trim() ? (
-              (() => {
-                const q = menuQuery.trim().toLowerCase()
-                const matches = []
-                filteredPillars.forEach((p) => {
-                  const items = p.id === 'sales' ? p.subgroups.flatMap((sg) => sg.items) : p.items
-                  items.forEach((item) => {
-                    if (item.label.toLowerCase().includes(q)) matches.push({ item, pillar: p })
-                  })
+                </div>
+              )}
+            </div>
+          ) : menuQuery.trim() ? (
+            /* Instant Search Results View */
+            (() => {
+              const q = menuQuery.trim().toLowerCase()
+              const matches = []
+              filteredPillars.forEach((p) => {
+                const items = p.id === 'sales' ? p.subgroups.flatMap((sg) => sg.items) : p.items
+                items.forEach((item) => {
+                  if (item.label.toLowerCase().includes(q)) {
+                    matches.push({ item, pillar: p })
+                  }
                 })
-                filteredUtility.items.forEach((item) => {
-                  if (item.label.toLowerCase().includes(q)) matches.push({ item, pillar: filteredUtility })
-                })
-                if (matches.length === 0) {
-                  return (
-                    <div className={`py-8 text-center text-xs ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
-                      صفحه‌ای با این عنوان یافت نشد
-                    </div>
-                  )
+              })
+              filteredUtility.items.forEach((item) => {
+                if (item.label.toLowerCase().includes(q)) {
+                  matches.push({ item, pillar: filteredUtility })
                 }
+              })
+              if (matches.length === 0) {
                 return (
-                  <div className="space-y-1 px-0.5">
-                    <div className={`px-2 pb-1 text-[10.5px] font-bold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                      نتایج جستجو ({fa(matches.length)})
-                    </div>
-                    {matches.map(({ item, pillar }) => renderMenuItem(item, pillar, false))}
+                  <div className={`py-8 text-center text-xs ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
+                    صفحه‌ای با این عنوان یافت نشد
                   </div>
                 )
-              })()
-            ) : (
-              <div className="space-y-2 px-0.5">
-                {filteredPillars.map((pillar) => {
-                  const isOpen = !!openPillars[pillar.id]
-                  const PillarIcon = pillar.icon
-                  const pStyle = PILLAR_STYLES[pillar.id] || PILLAR_STYLES.sales
-                  const hasActiveItem = pillar.id === 'sales'
-                    ? pillar.subgroups.some((sg) => sg.items.some((item) => isItemActive(item, page, arg)))
-                    : pillar.items.some((item) => isItemActive(item, page, arg))
+              }
+              return (
+                <div className="space-y-1 px-0.5">
+                  <div className={`px-2 pb-1 text-[10.5px] font-bold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                    نتایج جستجو ({fa(matches.length)})
+                  </div>
+                  {matches.map(({ item, pillar }) => renderMenuItem(item, pillar, false))}
+                </div>
+              )
+            })()
+          ) : (
+            /* Expanded view: Elevated modular accordion containers */
+            <div className="space-y-2 px-0.5">
+              {filteredPillars.map((pillar) => {
+                const isOpen = !!openPillars[pillar.id]
+                const PillarIcon = pillar.icon
+                const hasActiveItem = pillar.id === 'sales'
+                  ? pillar.subgroups.some((sg) => sg.items.some((item) => isItemActive(item, page, arg)))
+                  : pillar.items.some((item) => isItemActive(item, page, arg))
 
-                  return (
-                    <div
-                      key={pillar.id}
-                      className={`rounded-2xl border transition-all duration-200 ${
-                        isOpen || hasActiveItem
-                          ? isDark
-                            ? 'bg-white/[0.03] border-white/[0.08]'
-                            : 'bg-white/45 border-white/75'
-                          : 'bg-transparent border-transparent'
-                      }`}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => setOpenPillars((s) => ({ ...s, [pillar.id]: !isOpen }))}
-                        className={`w-full flex items-center justify-between px-2.5 py-2.5 rounded-2xl text-xs font-bold transition-all select-none outline-none ${
-                          isDark ? 'text-[#F8FAFC] hover:bg-white/[0.04]' : 'text-[#0F172A] hover:bg-white/60'
-                        }`}
-                        aria-expanded={isOpen}
-                      >
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span
-                            className="w-7 h-7 rounded-xl flex items-center justify-center shrink-0"
-                            style={{
-                              backgroundColor: `${pStyle.badgeColor}18`,
-                              color: pStyle.badgeColor,
-                            }}
-                          >
-                            <PillarIcon size={14} />
-                          </span>
-                          <span className="font-extrabold tracking-tight truncate text-[12px]">{pillar.label}</span>
-                          {pillar.badge && (
-                            <span
-                              className="text-[9.5px] px-2 py-0.5 rounded-full font-bold shrink-0"
-                              style={{
-                                backgroundColor: `${pStyle.badgeColor}18`,
-                                color: pStyle.badgeColor,
-                              }}
-                            >
-                              {pillar.badge}
-                            </span>
-                          )}
-                        </div>
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          {!isOpen && hasActiveItem && (
-                            <span className="w-2 h-2 rounded-full" style={{ backgroundColor: pStyle.badgeColor }} />
-                          )}
-                          <ChevronDown
-                            size={14}
-                            className={`transition-transform duration-200 text-slate-400 ${isOpen ? 'rotate-180' : ''}`}
-                          />
-                        </div>
-                      </button>
-
-                      <AnimatePresence initial={false}>
-                        {isOpen && (
-                          <motion.div
-                            initial={{ height: 0, opacity: 0 }}
-                            animate={{ height: 'auto', opacity: 1 }}
-                            exit={{ height: 0, opacity: 0 }}
-                            transition={{ duration: 0.2, ease: 'easeOut' }}
-                            className="overflow-hidden"
-                          >
-                            <div className="px-2 pb-2 pt-0.5 space-y-1">
-                              {pillar.id === 'sales' ? (
-                                <div className="space-y-1.5">
-                                  {pillar.subgroups.map((sg) => {
-                                    const isSubOpen = !!openSubgroups[sg.id]
-                                    const SgIcon = sg.icon || BarChart3
-                                    const hasActive = sg.items.some((item) => isItemActive(item, page, arg))
-
-                                    return (
-                                      <div key={sg.id} className="rounded-xl transition-all">
-                                        <button
-                                          type="button"
-                                          onClick={() => setOpenSubgroups((prev) => ({ ...prev, [sg.id]: !isSubOpen }))}
-                                          className={`w-full flex items-center justify-between px-2 py-1.5 rounded-xl text-xs font-bold transition-all select-none outline-none ${
-                                            isSubOpen || hasActive
-                                              ? isDark ? 'text-slate-200 bg-white/[0.04]' : 'text-slate-800 bg-white/60'
-                                              : isDark ? 'text-slate-400 hover:text-slate-200 hover:bg-white/[0.03]' : 'text-slate-600 hover:text-slate-900 hover:bg-white/40'
-                                          }`}
-                                          aria-expanded={isSubOpen}
-                                        >
-                                          <div className="flex items-center gap-2 min-w-0">
-                                            <span
-                                              className="w-5 h-5 rounded-lg flex items-center justify-center shrink-0"
-                                              style={{ backgroundColor: `${pStyle.badgeColor}18`, color: pStyle.badgeColor }}
-                                            >
-                                              <SgIcon size={12} />
-                                            </span>
-                                            <span className="font-bold tracking-tight truncate text-[11px]">{sg.label}</span>
-                                          </div>
-                                          <ChevronDown
-                                            size={12}
-                                            className={`transition-transform duration-200 text-slate-400 ${isSubOpen ? 'rotate-180' : ''}`}
-                                          />
-                                        </button>
-
-                                        {isSubOpen && (
-                                          <div className="space-y-0.5 mt-1 pr-1">
-                                            {sg.items.map((item) => renderMenuItem(item, pillar, false))}
-                                          </div>
-                                        )}
-                                      </div>
-                                    )
-                                  })}
-                                </div>
-                              ) : (
-                                <div className="space-y-0.5">
-                                  {pillar.items.map((item) => renderMenuItem(item, pillar, false))}
-                                </div>
-                              )}
-                            </div>
-                          </motion.div>
-                        )}
-                      </AnimatePresence>
-                    </div>
-                  )
-                })}
-
-                {/* Group 4: امکانات و سامانه */}
-                {filteredUtility.items.length > 0 && (
+                return (
                   <div
+                    key={pillar.id}
                     className={`rounded-2xl border transition-all duration-200 ${
-                      openPillars.utility || filteredUtility.items.some((item) => isItemActive(item, page, arg))
-                        ? isDark ? 'bg-white/[0.03] border-white/[0.08]' : 'bg-white/45 border-white/75'
+                      isOpen || hasActiveItem
+                        ? isDark
+                          ? 'bg-white/[0.025] border-white/[0.07]'
+                          : 'bg-slate-50/80 border-slate-200/80'
                         : 'bg-transparent border-transparent'
                     }`}
                   >
+                    {/* Pillar Accordion Header */}
                     <button
                       type="button"
-                      onClick={() => setOpenPillars((s) => ({ ...s, utility: !openPillars.utility }))}
-                      className={`w-full flex items-center justify-between px-2.5 py-2.5 rounded-2xl text-xs font-bold transition-all select-none outline-none ${
-                        isDark ? 'text-[#F8FAFC] hover:bg-white/[0.04]' : 'text-[#0F172A] hover:bg-white/60'
+                      onClick={() => setOpenPillars((s) => ({ ...s, [pillar.id]: !isOpen }))}
+                      className={`w-full flex items-center justify-between px-2.5 py-2.5 rounded-2xl text-xs font-bold transition-all select-none outline-none focus:outline-none ${
+                        isDark
+                          ? 'text-slate-100 hover:bg-white/[0.04]'
+                          : 'text-slate-800 hover:bg-slate-100/70'
                       }`}
-                      aria-expanded={openPillars.utility}
+                      aria-expanded={isOpen}
                     >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span className="w-7 h-7 rounded-xl flex items-center justify-center shrink-0 bg-[#BF5AF2]/15 text-[#BF5AF2]">
-                          <Sparkles size={14} />
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span
+                          className="w-7 h-7 rounded-xl flex items-center justify-center shrink-0 border"
+                          style={{
+                            backgroundColor: `${pillar.accentColor}16`,
+                            color: pillar.accentColor,
+                            borderColor: `${pillar.accentColor}30`,
+                          }}
+                        >
+                          <PillarIcon size={14} />
                         </span>
-                        <span className="font-extrabold tracking-tight truncate text-[12px]">{filteredUtility.label}</span>
+                        <span className="font-extrabold tracking-tight truncate text-[12px]">{pillar.label}</span>
+                        {pillar.badge && (
+                          <span
+                            className="text-[9.5px] px-2 py-0.5 rounded-full font-bold shrink-0 border"
+                            style={{
+                              backgroundColor: `${pillar.accentColor}14`,
+                              color: pillar.accentColor,
+                              borderColor: `${pillar.accentColor}28`,
+                            }}
+                          >
+                            {pillar.badge}
+                          </span>
+                        )}
                       </div>
-                      <ChevronDown
-                        size={14}
-                        className={`transition-transform duration-200 text-slate-400 ${openPillars.utility ? 'rotate-180' : ''}`}
-                      />
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {!isOpen && hasActiveItem && (
+                          <span
+                            className="w-2 h-2 rounded-full animate-pulse shadow-xs"
+                            style={{ backgroundColor: pillar.accentColor }}
+                            aria-label="آیتم فعال در این بخش است"
+                          />
+                        )}
+                        <ChevronDown
+                          size={14}
+                          className={`transition-transform duration-200 text-slate-400 ${
+                            isOpen ? 'rotate-180' : ''
+                          }`}
+                        />
+                      </div>
                     </button>
 
+                    {/* Pillar Accordion Content */}
                     <AnimatePresence initial={false}>
-                      {openPillars.utility && (
+                      {isOpen && (
                         <motion.div
                           initial={{ height: 0, opacity: 0 }}
                           animate={{ height: 'auto', opacity: 1 }}
@@ -788,100 +748,243 @@ export function ExecShell({
                           transition={{ duration: 0.2, ease: 'easeOut' }}
                           className="overflow-hidden"
                         >
-                          <div className="px-2 pb-2 pt-0.5 space-y-0.5">
-                            {filteredUtility.items.map((item) => renderMenuItem(item, filteredUtility, false))}
+                          <div className="px-2 pb-2 pt-0.5 space-y-1">
+                            {pillar.id === 'sales' ? (
+                              <div className="space-y-1.5">
+                                {pillar.subgroups.map((sg) => {
+                                  const isSubOpen = !!openSubgroups[sg.id]
+                                  const SgIcon = sg.icon || BarChart3
+                                  const hasActive = sg.items.some((item) => isItemActive(item, page, arg))
+
+                                  return (
+                                    <div key={sg.id} className="rounded-xl transition-all">
+                                      {/* Subgroup Accordion Header */}
+                                      <button
+                                        type="button"
+                                        onClick={() => setOpenSubgroups((prev) => ({ ...prev, [sg.id]: !isSubOpen }))}
+                                        className={`w-full flex items-center justify-between px-2 py-1.5 rounded-xl text-xs font-bold transition-all select-none outline-none focus:outline-none ${
+                                          isSubOpen || hasActive
+                                            ? isDark
+                                              ? 'text-slate-200 bg-white/[0.03]'
+                                              : 'text-slate-800 bg-white/80'
+                                            : isDark
+                                            ? 'text-slate-400 hover:text-slate-200 hover:bg-white/[0.03]'
+                                            : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/70'
+                                        }`}
+                                        aria-expanded={isSubOpen}
+                                      >
+                                        <div className="flex items-center gap-2 min-w-0">
+                                          <span
+                                            className="w-5 h-5 rounded-lg flex items-center justify-center shrink-0"
+                                            style={{ backgroundColor: `${pillar.accentColor}16`, color: pillar.accentColor }}
+                                          >
+                                            <SgIcon size={12} />
+                                          </span>
+                                          <span className="font-bold tracking-tight truncate text-[11px]">
+                                            {sg.label}
+                                          </span>
+                                        </div>
+                                        <div className="flex items-center gap-1.5 shrink-0">
+                                          {!isSubOpen && hasActive && (
+                                            <span
+                                              className="w-1.5 h-1.5 rounded-full animate-pulse shadow-xs"
+                                              style={{ backgroundColor: pillar.accentColor }}
+                                            />
+                                          )}
+                                          <ChevronDown
+                                            size={12}
+                                            className={`transition-transform duration-200 text-slate-400 ${
+                                              isSubOpen ? 'rotate-180' : ''
+                                            }`}
+                                          />
+                                        </div>
+                                      </button>
+
+                                      {/* Subgroup Accordion Content with glowing vertical rail */}
+                                      {isSubOpen && (
+                                        <div
+                                          className="mr-3 pr-2 border-r-2 space-y-0.5 mt-1"
+                                          style={{ borderColor: `${pillar.accentColor}35` }}
+                                        >
+                                          {sg.items.map((item) => renderMenuItem(item, pillar, false))}
+                                        </div>
+                                      )}
+                                    </div>
+                                  )
+                                })}
+                              </div>
+                            ) : (
+                              <div className="space-y-0.5">
+                                {pillar.items.map((item) => renderMenuItem(item, pillar, false))}
+                              </div>
+                            )}
                           </div>
                         </motion.div>
                       )}
                     </AnimatePresence>
                   </div>
-                )}
-              </div>
-            )}
-          </nav>
+                )
+              })}
 
-          {/* Sidebar Footer: Profile Dock */}
-          <div className={`exec-sidebar-bottom mt-auto pt-3 border-t shrink-0 ${
-            isDark ? 'border-white/[0.08]' : 'border-slate-900/[0.06]'
-          } ${collapsed ? 'flex flex-col items-center gap-2' : ''}`}>
-            {collapsed ? (
-              <div className="flex flex-col items-center gap-2 w-full">
-                <ThemeToggle compact />
-                <button
-                  type="button"
-                  onClick={() => setPwOpen(true)}
-                  className="w-9 h-9 rounded-full bg-[#0A84FF] text-white flex items-center justify-center shadow-[0_4px_14px_rgba(10,132,255,0.35)]"
-                  title="تغییر رمز"
-                  aria-label="تغییر رمز"
+              {/* Utility / System Pillar */}
+              {filteredUtility.items.length > 0 && (
+                <div
+                  className={`mt-2 rounded-2xl border transition-all duration-200 ${
+                    openPillars.utility || filteredUtility.items.some((item) => isItemActive(item, page, arg))
+                      ? isDark
+                        ? 'bg-white/[0.025] border-white/[0.07]'
+                        : 'bg-slate-50/80 border-slate-200/80'
+                      : `border-transparent pt-1 border-t ${isDark ? 'border-t-white/[0.06]' : 'border-t-slate-200/80'}`
+                  }`}
                 >
-                  <UserRound size={15} />
-                </button>
-                {onLogout && (
                   <button
                     type="button"
-                    className="w-9 h-9 rounded-full flex items-center justify-center text-slate-400 hover:text-[#FF453A] hover:bg-[#FF453A]/10 transition-colors"
-                    onClick={onLogout}
-                    aria-label="خروج از حساب"
-                    title="خروج از حساب"
-                  >
-                    <LogOut size={15} />
-                  </button>
-                )}
-              </div>
-            ) : (
-              <div
-                className={`flex items-center gap-2 p-2.5 rounded-2xl border transition-all ${
-                  isDark
-                    ? 'bg-white/[0.04] border-white/[0.08]'
-                    : 'bg-white/65 border-white/90'
-                }`}
-              >
-                <button
-                  type="button"
-                  onClick={() => setPwOpen(true)}
-                  title="تغییر رمز"
-                  className="w-9 h-9 rounded-full bg-[#0A84FF] text-white flex items-center justify-center shadow-[0_4px_12px_rgba(10,132,255,0.35)] shrink-0"
-                >
-                  <UserRound size={15} />
-                </button>
-                <div className="min-w-0 flex-1 px-1">
-                  <button
-                    type="button"
-                    className={`text-right font-bold text-xs truncate block w-full hover:text-[#0A84FF] transition-colors ${
-                      isDark ? 'text-[#F8FAFC]' : 'text-[#0F172A]'
+                    onClick={() => setOpenPillars((s) => ({ ...s, utility: !openPillars.utility }))}
+                    className={`w-full flex items-center justify-between px-2.5 py-2.5 rounded-2xl text-xs font-bold transition-all select-none outline-none focus:outline-none ${
+                      isDark
+                        ? 'text-slate-100 hover:bg-white/[0.04]'
+                        : 'text-slate-800 hover:bg-slate-100/70'
                     }`}
-                    onClick={() => setPwOpen(true)}
-                    title="تغییر رمز"
+                    aria-expanded={openPillars.utility}
                   >
-                    <b dir="ltr">{user || 'کاربر'}</b>
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span
+                        className="w-7 h-7 rounded-xl flex items-center justify-center shrink-0 border"
+                        style={{
+                          backgroundColor: `${filteredUtility.accentColor}16`,
+                          color: filteredUtility.accentColor,
+                          borderColor: `${filteredUtility.accentColor}30`,
+                        }}
+                      >
+                        <Sparkles size={14} />
+                      </span>
+                      <span className="font-extrabold tracking-tight truncate text-[12px]">{filteredUtility.label}</span>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {!openPillars.utility && filteredUtility.items.some((item) => isItemActive(item, page, arg)) && (
+                        <span
+                          className="w-2 h-2 rounded-full animate-pulse shadow-xs"
+                          style={{ backgroundColor: filteredUtility.accentColor }}
+                          aria-label="آیتم فعال در این بخش است"
+                        />
+                      )}
+                      <ChevronDown
+                        size={14}
+                        className={`transition-transform duration-200 text-slate-400 ${
+                          openPillars.utility ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </div>
                   </button>
-                  <span className={`inline-block text-[10px] font-semibold ${
-                    isDark ? 'text-slate-400' : 'text-slate-500'
-                  }`}>
-                    {isAdmin ? 'مدیر سیستم' : 'حساب کاربری'}
-                  </span>
+
+                  <AnimatePresence initial={false}>
+                    {openPillars.utility && (
+                      <motion.div
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: 'auto', opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        transition={{ duration: 0.2, ease: 'easeOut' }}
+                        className="overflow-hidden"
+                      >
+                        <div className="px-2 pb-2 pt-0.5 space-y-0.5">
+                          {filteredUtility.items.map((item) => renderMenuItem(item, filteredUtility, false))}
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
                 </div>
-                {onLogout && (
-                  <button
-                    type="button"
-                    className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors shrink-0 ${
-                      isDark ? 'text-slate-400 hover:text-[#FF453A] hover:bg-[#FF453A]/15' : 'text-slate-500 hover:text-[#FF453A] hover:bg-[#FF453A]/10'
-                    }`}
-                    onClick={onLogout}
-                    aria-label="خروج از حساب"
-                    title="خروج از حساب"
-                  >
-                    <LogOut size={15} />
-                  </button>
-                )}
+              )}
+            </div>
+          )}
+        </nav>
+
+        {/* ── Sidebar Footer: Executive Profile Dock ── */}
+        <div className={`exec-sidebar-bottom mt-auto pt-2.5 border-t shrink-0 ${
+          isDark ? 'border-white/[0.07]' : 'border-slate-200/80'
+        } ${collapsed ? 'px-0 flex flex-col items-center gap-2' : ''}`}>
+          {collapsed ? (
+            <div className="flex flex-col items-center gap-2 mb-2 w-full">
+              <AppearanceSwitcher compact={true} />
+              <span
+                className="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-500 text-white flex items-center justify-center shadow-xs shrink-0 cursor-pointer ring-2 ring-emerald-500/20"
+                aria-hidden="true"
+                onClick={() => setPwOpen(true)}
+                title="تغییر رمز"
+              >
+                <UserRound size={16} />
+              </span>
+              {onLogout && (
+                <button
+                  type="button"
+                  className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition-colors outline-none"
+                  onClick={onLogout}
+                  aria-label="خروج از حساب"
+                  title="خروج از حساب"
+                >
+                  <LogOut size={15} />
+                </button>
+              )}
+            </div>
+          ) : (
+            <div
+              className={`exec-profile relative flex items-center gap-2 p-2.5 mb-1.5 rounded-2xl transition-all border ${
+                isDark
+                  ? 'bg-gradient-to-l from-white/[0.04] to-white/[0.02] border-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]'
+                  : 'bg-slate-50/90 border-slate-200/90 shadow-xs'
+              }`}
+            >
+              <div className="relative shrink-0">
+                <span
+                  className="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-500 text-white flex items-center justify-center shadow-sm cursor-pointer ring-2 ring-emerald-500/20"
+                  aria-hidden="true"
+                  onClick={() => setPwOpen(true)}
+                  title="تغییر رمز"
+                >
+                  <UserRound size={16} />
+                </span>
+                <span className={`absolute -bottom-0.5 -left-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 border-2 ${
+                  isDark ? 'border-[#0D1311]' : 'border-white'
+                }`} />
               </div>
-            )}
-          </div>
-        </aside>
-      </div>
+              <div className="exec-profile-copy min-w-0 flex-1 px-1">
+                <button
+                  type="button"
+                  className={`exec-user-btn text-right font-extrabold text-xs truncate block w-full outline-none focus:outline-none hover:text-emerald-400 transition-colors ${
+                    isDark ? 'text-slate-100' : 'text-slate-800'
+                  }`}
+                  onClick={() => setPwOpen(true)}
+                  title="تغییر رمز"
+                >
+                  <b dir="ltr">{user || 'کاربر'}</b>
+                </button>
+                <span className={`inline-block text-[10px] font-semibold mt-0.5 ${
+                  isDark ? 'text-emerald-400/90' : 'text-emerald-700'
+                }`}>
+                  {isAdmin ? 'مدیر سیستم' : 'حساب کاربری'}
+                </span>
+              </div>
+              <AppearanceSwitcher compact={false} />
+              {onLogout && (
+                <button
+                  type="button"
+                  className={`exec-logout w-8 h-8 rounded-xl flex items-center justify-center transition-colors shrink-0 outline-none ${
+                    isDark ? 'text-slate-400 hover:text-rose-400 hover:bg-rose-500/12' : 'text-slate-500 hover:text-rose-600 hover:bg-rose-50'
+                  }`}
+                  onClick={onLogout}
+                  aria-label="خروج از حساب"
+                  title="خروج از حساب"
+                >
+                  <LogOut size={15} />
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      </aside>
+    </div>
 
       <main className="exec-main min-w-0 flex-1 overflow-x-hidden transition-all duration-300">
-        {/* ── Top Floating Glass Header ── */}
+        {/* ── Top Smart Dynamic Island Bar ── */}
         <DynamicIslandHeader
           core={core}
           cores={cores}
@@ -892,16 +995,12 @@ export function ExecShell({
           syncProgress={syncProgress}
           onRefresh={onRefresh}
           canSync={canSync}
-          pageTitle={currentPageLabel}
-          groupTitle={currentGroupLabel}
-          user={user}
-          isAdmin={isAdmin}
-          onOpenPassword={() => setPwOpen(true)}
+          page={page}
         />
 
-        {/* Page Filter Bar for analytical pages */}
+        {/* Unified Apple-style header with filters for analytical pages */}
         {page !== 'overview' && page !== 'club_b2b' && page !== 'club_visitor' && page !== 'health' && (
-          <div className="w-full max-w-[1600px] mx-auto px-1 sm:px-4">
+          <div className="w-full max-w-[1600px] mx-auto px-2 sm:px-6">
             <OverviewHeader
               title={title}
               subtitle={subtitle}
@@ -930,16 +1029,18 @@ export function ExecShell({
           </div>
         )}
 
-        <div className="exec-page w-full max-w-[1600px] mx-auto px-1 sm:px-4 pb-24 lg:pb-8">{children}</div>
+        <div className="exec-page w-full max-w-[1600px] mx-auto px-2 sm:px-6 pb-24 lg:pb-6">{children}</div>
       </main>
 
-      {/* ── Mobile Floating Glass Dock (< 1024px) ── */}
+      {/* ── 2. Floating iOS Glass Bottom Dock (Mobile / Tablet < 1024px) ── */}
       <nav
         data-mobile-dock
-        className={`flex lg:!hidden fixed bottom-3 inset-x-3 z-40 h-16 rounded-3xl px-2 items-center justify-around select-none backdrop-blur-2xl border transition-colors duration-300 ${
+        className={`flex lg:!hidden fixed bottom-3 inset-x-3 z-40 h-16 shadow-lg rounded-[26px] px-2 items-center justify-around select-none transition-colors duration-300 ${
           isDark
-            ? 'bg-[#161B26]/85 border-white/[0.10] text-[#F8FAFC] shadow-[0_12px_40px_rgba(0,0,0,0.5)]'
-            : 'bg-white/85 border-white text-[#0F172A] shadow-[0_12px_36px_rgba(15,23,42,0.10)]'
+            ? 'bg-[#1C1C1E]/85 backdrop-blur-2xl border border-white/10 text-[#F5F5F7]'
+            : isSolid
+            ? 'bg-white border border-slate-200 text-[#1D1D1F]'
+            : 'bg-white/90 backdrop-blur-2xl border border-slate-200/90 text-[#1D1D1F]'
         }`}
         aria-label="ناوبری اصلی موبایل"
       >
@@ -954,42 +1055,52 @@ export function ExecShell({
                 setMobileMenuOpen(false)
                 onNavigate(tab.id)
               }}
+              style={active ? { backgroundColor: '#047857', color: '#FFFFFF' } : {}}
               className={`flex items-center min-h-[44px] gap-1.5 transition-all duration-200 outline-none ${
                 active
-                  ? 'active bg-[#0A84FF] text-white rounded-2xl px-3 py-1.5 shadow-[0_4px_14px_rgba(10,132,255,0.35)]'
-                  : 'flex-col justify-center text-slate-500 dark:text-slate-400 hover:text-slate-900 py-1 px-2'
+                  ? 'active !bg-[#047857] !text-white rounded-2xl px-3 py-1.5 shadow-[0_4px_14px_rgba(4,120,87,0.35)]'
+                  : 'flex-col justify-center text-slate-600 dark:text-slate-300 hover:text-slate-900 py-1 px-2'
               }`}
             >
-              <Icon size={active ? 16 : 18} />
-              <span className={active ? 'text-[10px] font-bold whitespace-nowrap' : 'text-[10px] font-medium whitespace-nowrap mt-0.5'}>
+              <Icon size={active ? 16 : 18} style={active ? { color: '#FFFFFF' } : {}} className={active ? '!text-white' : undefined} />
+              <span
+                style={active ? { color: '#FFFFFF' } : {}}
+                className={active ? 'text-[10px] font-bold whitespace-nowrap !text-white' : 'text-[10px] font-medium whitespace-nowrap mt-0.5'}
+              >
                 {tab.label}
               </span>
             </button>
           )
         })}
 
+        {/* 5th Tab: منوها (More button) */}
         <button
           type="button"
           onClick={() => setMobileMenuOpen((v) => !v)}
+          style={isMoreActive ? { backgroundColor: '#047857', color: '#FFFFFF' } : {}}
           className={`flex items-center min-h-[44px] gap-1.5 transition-all duration-200 outline-none ${
             isMoreActive
-              ? 'active bg-[#0A84FF] text-white rounded-2xl px-3 py-1.5 shadow-[0_4px_14px_rgba(10,132,255,0.35)]'
-              : 'flex-col justify-center text-slate-500 dark:text-slate-400 hover:text-slate-900 py-1 px-2'
+              ? 'active !bg-[#047857] !text-white rounded-2xl px-3 py-1.5 shadow-[0_4px_14px_rgba(4,120,87,0.35)]'
+              : 'flex-col justify-center text-slate-600 dark:text-slate-300 hover:text-slate-900 py-1 px-2'
           }`}
           aria-expanded={mobileMenuOpen}
           aria-label="سایر منوها"
         >
-          <LayoutGrid size={isMoreActive ? 16 : 18} />
-          <span className={isMoreActive ? 'text-[10px] font-bold whitespace-nowrap' : 'text-[10px] font-medium whitespace-nowrap mt-0.5'}>
+          <LayoutGrid size={isMoreActive ? 16 : 18} style={isMoreActive ? { color: '#FFFFFF' } : {}} className={isMoreActive ? '!text-white' : undefined} />
+          <span
+            style={isMoreActive ? { color: '#FFFFFF' } : {}}
+            className={isMoreActive ? 'text-[10px] font-bold whitespace-nowrap !text-white' : 'text-[10px] font-medium whitespace-nowrap mt-0.5'}
+          >
             منوها
           </span>
         </button>
       </nav>
 
-      {/* ── Mobile Grouped Glass Sheet (< 1024px) ── */}
+      {/* ── 3. iOS Grouped Menu Sheet (Mobile / Tablet < 1024px) ── */}
       <AnimatePresence>
         {mobileMenuOpen && (
           <>
+            {/* Backdrop */}
             <motion.div
               key="mobileMenuBackdrop"
               data-mobile-backdrop
@@ -998,10 +1109,11 @@ export function ExecShell({
               exit={{ opacity: 0 }}
               transition={{ duration: 0.2 }}
               onClick={() => setMobileMenuOpen(false)}
-              className="fixed inset-0 bg-black/45 backdrop-blur-xs z-50 lg:!hidden"
+              className="fixed inset-0 bg-black/40 backdrop-blur-xs z-50 lg:!hidden"
               aria-hidden="true"
             />
 
+            {/* Bottom Sheet */}
             <motion.div
               key="mobileMenuSheet"
               data-mobile-sheet
@@ -1009,25 +1121,37 @@ export function ExecShell({
               animate={{ y: 0 }}
               exit={{ y: '100%' }}
               transition={{ type: 'spring', damping: 28, stiffness: 300 }}
-              className={`fixed bottom-0 inset-x-0 z-50 rounded-t-[32px] max-h-[85vh] overflow-y-auto p-5 pb-8 lg:!hidden flex flex-col gap-4 text-right glass-elevated`}
+              className={`fixed bottom-0 inset-x-0 z-50 rounded-t-[32px] max-h-[85vh] overflow-y-auto p-5 pb-8 lg:!hidden flex flex-col gap-4 text-right shadow-[0_-10px_40px_rgb(0,0,0,0.25)] transition-colors duration-300 ${
+                isDark
+                  ? 'bg-[#1C1C1E]/95 backdrop-blur-3xl border-t border-white/10 text-[#F5F5F7]'
+                  : isSolid
+                  ? 'bg-white border-t border-slate-200 text-[#1D1D1F]'
+                  : 'bg-[#F5F5F7]/95 backdrop-blur-3xl border-t border-slate-200/90 text-[#1D1D1F]'
+              }`}
               role="dialog"
               aria-modal="true"
               aria-label="منوی بخش‌ها"
             >
-              <div className="w-10 h-1.5 bg-slate-400/40 rounded-full mx-auto mb-1 shrink-0" />
+              {/* Drag Handle Pill */}
+              <div className="w-10 h-1.5 bg-black/20 dark:bg-white/20 rounded-full mx-auto mb-1 shrink-0" />
 
+              {/* Sheet Header */}
               <div className={`flex items-center justify-between pb-2 border-b shrink-0 ${
-                isDark ? 'border-white/10' : 'border-slate-200/70'
+                isDark ? 'border-white/10' : 'border-slate-200/80'
               }`}>
                 <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#0A84FF]" />
-                  <h3 className="text-sm font-bold">منوی بخش‌های سامانه</h3>
+                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
+                  <h3 className={`text-sm font-bold ${isDark ? 'text-[#F5F5F7]' : 'text-[#1D1D1F]'}`}>
+                    منوی بخش‌های سامانه
+                  </h3>
                 </div>
                 <button
                   type="button"
                   onClick={() => setMobileMenuOpen(false)}
                   className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors ${
-                    isDark ? 'bg-white/10 text-slate-300' : 'bg-slate-900/5 text-slate-600'
+                    isDark
+                      ? 'bg-white/10 hover:bg-white/15 text-[#98989D] hover:text-[#F5F5F7]'
+                      : 'bg-black/[0.05] hover:bg-black/[0.1] text-[#86868B] hover:text-[#1D1D1F]'
                   }`}
                   aria-label="بستن"
                 >
@@ -1035,11 +1159,13 @@ export function ExecShell({
                 </button>
               </div>
 
+              {/* Modular 3-Pillars for Mobile Sheet */}
               <div className="space-y-4 flex-1">
                 {filteredPillars.map((pillar) => {
                   const PillarIcon = pillar.icon
-                  const pStyle = PILLAR_STYLES[pillar.id] || PILLAR_STYLES.sales
-                  const items = pillar.id === 'sales' ? pillar.subgroups.flatMap((sg) => sg.items) : pillar.items
+                  const items = pillar.id === 'sales'
+                    ? pillar.subgroups.flatMap((sg) => sg.items)
+                    : pillar.items
 
                   return (
                     <div key={pillar.id} className="space-y-1.5">
@@ -1047,27 +1173,31 @@ export function ExecShell({
                         <div className="flex items-center gap-2">
                           <span
                             className="w-5 h-5 rounded-md flex items-center justify-center"
-                            style={{ backgroundColor: `${pStyle.badgeColor}20`, color: pStyle.badgeColor }}
+                            style={{ backgroundColor: `${pillar.accentColor}20`, color: pillar.accentColor }}
                           >
                             <PillarIcon size={12} />
                           </span>
-                          <span className="text-[11px] font-bold block">{pillar.label}</span>
+                          <span className="text-[11px] font-bold tracking-wider block">
+                            {pillar.label}
+                          </span>
                         </div>
                         {pillar.badge && (
                           <span
                             className="text-[10px] px-2 py-0.5 rounded-full font-semibold"
-                            style={{ backgroundColor: `${pStyle.badgeColor}18`, color: pStyle.badgeColor }}
+                            style={{ backgroundColor: `${pillar.accentColor}18`, color: pillar.accentColor }}
                           >
                             {pillar.badge}
                           </span>
                         )}
                       </div>
-                      <div className={`rounded-2xl p-1.5 grid grid-cols-2 gap-1.5 border ${
-                        isDark ? 'bg-white/[0.03] border-white/[0.08]' : 'bg-white/60 border-white'
+                      <div className={`rounded-2xl p-1.5 grid grid-cols-2 gap-1.5 shadow-xs border ${
+                        isDark ? 'bg-white/[0.03] border-white/[0.06]' : 'bg-white border-slate-200/80'
                       }`}>
                         {items.map((item) => {
                           const active = isItemActive(item, page, arg)
                           const Icon = item.icon
+                          const theme = PILLAR_THEMES[pillar.id] || PILLAR_THEMES.sales
+
                           return (
                             <button
                               key={`${item.id}-${item.arg || ''}`}
@@ -1080,18 +1210,28 @@ export function ExecShell({
                                 }
                                 setMobileMenuOpen(false)
                               }}
-                              className={`flex items-center gap-2 p-2 rounded-xl text-xs transition-all text-right border ${
+                              className={`flex items-center gap-2 p-2 rounded-xl text-xs transition-all text-right select-none border outline-none focus:outline-none ${
                                 active
-                                  ? (isDark ? pStyle.pillDark : pStyle.pillLight)
-                                  : (isDark ? 'border-transparent text-slate-300 hover:bg-white/10' : 'border-transparent text-slate-700 hover:bg-white/80')
+                                  ? (isDark ? theme.activeClassDark : theme.activeClassLight)
+                                  : (isDark
+                                      ? 'border-transparent text-slate-300 hover:bg-white/10'
+                                      : 'border-transparent text-slate-700 hover:bg-slate-100')
                               }`}
                             >
-                              <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
-                                active ? (isDark ? pStyle.iconDark : pStyle.iconLight) : (isDark ? 'bg-white/5 text-slate-400' : 'bg-slate-900/5 text-slate-500')
-                              }`}>
+                              <div
+                                className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
+                                  active
+                                    ? (isDark ? theme.iconActiveDark : theme.iconActiveLight)
+                                    : (isDark
+                                        ? 'bg-white/5 text-slate-400'
+                                        : 'bg-black/[0.04] text-slate-500')
+                                }`}
+                              >
                                 <Icon size={14} />
                               </div>
-                              <span className="truncate flex-1 font-medium text-[11.5px]">{item.label}</span>
+                              <span className="truncate flex-1 font-medium text-[11.5px]">
+                                {item.label}
+                              </span>
                             </button>
                           )
                         })}
@@ -1100,16 +1240,20 @@ export function ExecShell({
                   )
                 })}
 
+                {/* Utility Pillar for Mobile Sheet */}
                 {filteredUtility.items.length > 0 && (
                   <div className="space-y-1.5">
-                    <span className="text-[11px] font-bold text-slate-400 px-2 block">{filteredUtility.label}</span>
-                    <div className={`rounded-2xl p-1.5 grid grid-cols-2 gap-1.5 border ${
-                      isDark ? 'bg-white/[0.03] border-white/[0.08]' : 'bg-white/60 border-white'
+                    <span className="text-[11px] font-bold text-slate-400 px-2 tracking-wider block">
+                      {filteredUtility.label}
+                    </span>
+                    <div className={`rounded-2xl p-1.5 grid grid-cols-2 gap-1.5 shadow-xs border ${
+                      isDark ? 'bg-white/[0.03] border-white/[0.06]' : 'bg-white border-slate-200/80'
                     }`}>
                       {filteredUtility.items.map((item) => {
                         const active = isItemActive(item, page, arg)
                         const Icon = item.icon
-                        const pStyle = PILLAR_STYLES.utility
+                        const theme = PILLAR_THEMES.utility
+
                         return (
                           <button
                             key={item.id}
@@ -1118,18 +1262,28 @@ export function ExecShell({
                               onNavigate(item.id)
                               setMobileMenuOpen(false)
                             }}
-                            className={`flex items-center gap-2 p-2 rounded-xl text-xs transition-all text-right border ${
+                            className={`flex items-center gap-2 p-2 rounded-xl text-xs transition-all text-right select-none border outline-none focus:outline-none ${
                               active
-                                ? (isDark ? pStyle.pillDark : pStyle.pillLight)
-                                : (isDark ? 'border-transparent text-slate-300 hover:bg-white/10' : 'border-transparent text-slate-700 hover:bg-white/80')
+                                ? (isDark ? theme.activeClassDark : theme.activeClassLight)
+                                : (isDark
+                                    ? 'border-transparent text-slate-300 hover:bg-white/10'
+                                    : 'border-transparent text-slate-700 hover:bg-slate-100')
                             }`}
                           >
-                            <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
-                              active ? (isDark ? pStyle.iconDark : pStyle.iconLight) : (isDark ? 'bg-white/5 text-slate-400' : 'bg-slate-900/5 text-slate-500')
-                            }`}>
+                            <div
+                              className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
+                                active
+                                  ? (isDark ? theme.iconActiveDark : theme.iconActiveLight)
+                                  : (isDark
+                                      ? 'bg-white/5 text-slate-400'
+                                      : 'bg-black/[0.04] text-slate-500')
+                              }`}
+                            >
                               <Icon size={14} />
                             </div>
-                            <span className="truncate flex-1 font-medium text-[11.5px]">{item.label}</span>
+                            <span className="truncate flex-1 font-medium text-[11.5px]">
+                              {item.label}
+                            </span>
                           </button>
                         )
                       })}
@@ -1138,30 +1292,34 @@ export function ExecShell({
                 )}
               </div>
 
-              <div className={`mt-2 pt-3 border-t flex items-center justify-between p-3 rounded-2xl shrink-0 ${
-                isDark ? 'border-white/10 bg-white/5' : 'border-slate-200/70 bg-white/60'
+              {/* User Profile & Appearance Settings at Bottom */}
+              <div className={`relative mt-2 pt-3 border-t flex items-center justify-between p-3 rounded-2xl shrink-0 ${
+                isDark ? 'border-white/10 bg-white/5' : 'border-slate-200/80 bg-black/[0.02]'
               }`}>
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <span className="w-9 h-9 rounded-full bg-[#0A84FF] text-white flex items-center justify-center shrink-0">
+                  <span className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#FF9500] to-[#FFB340] text-white flex items-center justify-center shadow-md shadow-orange-500/25 shrink-0">
                     <UserRound size={16} />
                   </span>
                   <div className="min-w-0">
                     <button
                       type="button"
-                      className="text-right font-bold text-xs truncate block hover:text-[#0A84FF]"
+                      className={`text-right font-bold text-xs truncate block hover:text-emerald-400 ${
+                        isDark ? 'text-[#F5F5F7]' : 'text-[#1D1D1F]'
+                      }`}
                       onClick={() => {
                         setPwOpen(true)
                         setMobileMenuOpen(false)
                       }}
+                      title="تغییر رمز"
                     >
                       <span dir="ltr">{user || 'کاربر'}</span>
                     </button>
-                    <small className="text-[10px] text-slate-400 block">حساب کاربری</small>
+                    <small className="text-[10px] text-[#86868B] dark:text-[#98989D] block">حساب کاربری</small>
                   </div>
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <ThemeToggle />
+                  <AppearanceSwitcher compact={false} />
                   {onLogout && (
                     <button
                       type="button"
@@ -1169,7 +1327,8 @@ export function ExecShell({
                         setMobileMenuOpen(false)
                         onLogout()
                       }}
-                      className="flex items-center gap-1.5 text-xs font-semibold text-[#FF453A] bg-[#FF453A]/10 px-3 py-1.5 rounded-full"
+                      className="flex items-center gap-1.5 text-xs font-semibold text-rose-600 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/40 px-3 py-1.5 rounded-xl transition-colors shrink-0"
+                      aria-label="خروج از حساب"
                     >
                       <LogOut size={14} />
                       <span>خروج</span>

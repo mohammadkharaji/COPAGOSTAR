@@ -68,46 +68,46 @@ const STATUS_CAPSULES = [
     key: 'ahead',
     title: 'در مسیر یا جلوتر',
     desc: '۱۰۰٪ یا بیشتر از برنامه تا امروز',
-    activeDark: 'bg-[#30D158]/20 border-[#30D158]/50 shadow-[0_0_16px_rgba(48,209,88,0.22)]',
-    activeLight: 'bg-[#16A34A]/15 border-[#16A34A]/45 shadow-sm',
-    idleDark: 'bg-[#30D158]/10 border-[#30D158]/20 hover:bg-[#30D158]/15',
-    idleLight: 'bg-[#16A34A]/5 border-[#16A34A]/20 hover:bg-[#16A34A]/10',
-    titleDark: 'text-[#30D158]',
-    titleLight: 'text-[#16A34A]',
-    subDark: 'text-emerald-300/80',
+    activeDark: 'bg-emerald-500/20 border-emerald-500/50 shadow-[0_0_16px_rgba(16,185,129,0.2)]',
+    activeLight: 'bg-emerald-100 border-emerald-400 shadow-sm',
+    idleDark: 'bg-emerald-500/10 border-emerald-500/20 hover:bg-emerald-500/15',
+    idleLight: 'bg-emerald-50/80 border-emerald-200 hover:bg-emerald-100/60',
+    titleDark: 'text-emerald-300',
+    titleLight: 'text-emerald-900',
+    subDark: 'text-emerald-400/80',
     subLight: 'text-emerald-700',
-    numDark: 'text-[#30D158]',
-    numLight: 'text-[#16A34A]',
+    numDark: 'text-emerald-300',
+    numLight: 'text-emerald-800',
   },
   {
     key: 'near',
     title: 'کمی عقب‌تر',
     desc: '۹۰٪ تا ۱۰۰٪ برنامه تا امروز',
-    activeDark: 'bg-[#FF9F0A]/20 border-[#FF9F0A]/50 shadow-[0_0_16px_rgba(255,159,10,0.22)]',
-    activeLight: 'bg-[#FF9F0A]/15 border-[#FF9F0A]/45 shadow-sm',
-    idleDark: 'bg-[#FF9F0A]/10 border-[#FF9F0A]/20 hover:bg-[#FF9F0A]/15',
-    idleLight: 'bg-[#FF9F0A]/5 border-[#FF9F0A]/20 hover:bg-[#FF9F0A]/10',
-    titleDark: 'text-[#FF9F0A]',
-    titleLight: 'text-amber-700',
-    subDark: 'text-amber-300/80',
+    activeDark: 'bg-amber-500/20 border-amber-500/50 shadow-[0_0_16px_rgba(245,158,11,0.2)]',
+    activeLight: 'bg-amber-100 border-amber-400 shadow-sm',
+    idleDark: 'bg-amber-500/10 border-amber-500/20 hover:bg-amber-500/15',
+    idleLight: 'bg-amber-50/80 border-amber-200 hover:bg-amber-100/60',
+    titleDark: 'text-amber-300',
+    titleLight: 'text-amber-900',
+    subDark: 'text-amber-400/80',
     subLight: 'text-amber-700',
-    numDark: 'text-[#FF9F0A]',
-    numLight: 'text-amber-700',
+    numDark: 'text-amber-300',
+    numLight: 'text-amber-800',
   },
   {
     key: 'behind',
     title: 'عقب‌تر از مسیر',
     desc: 'کمتر از ۹۰٪ برنامه تا امروز',
-    activeDark: 'bg-[#FF453A]/20 border-[#FF453A]/50 shadow-[0_0_16px_rgba(255,69,58,0.22)]',
-    activeLight: 'bg-[#FF453A]/15 border-[#FF453A]/45 shadow-sm',
-    idleDark: 'bg-[#FF453A]/10 border-[#FF453A]/20 hover:bg-[#FF453A]/15',
-    idleLight: 'bg-[#FF453A]/5 border-[#FF453A]/20 hover:bg-[#FF453A]/10',
-    titleDark: 'text-[#FF453A]',
-    titleLight: 'text-rose-700',
-    subDark: 'text-rose-300/80',
+    activeDark: 'bg-rose-500/20 border-rose-500/50 shadow-[0_0_16px_rgba(244,63,94,0.2)]',
+    activeLight: 'bg-rose-100 border-rose-400 shadow-sm',
+    idleDark: 'bg-rose-500/10 border-rose-500/20 hover:bg-rose-500/15',
+    idleLight: 'bg-rose-50/80 border-rose-200 hover:bg-rose-100/60',
+    titleDark: 'text-rose-300',
+    titleLight: 'text-rose-900',
+    subDark: 'text-rose-400/80',
     subLight: 'text-rose-700',
-    numDark: 'text-[#FF453A]',
-    numLight: 'text-rose-700',
+    numDark: 'text-rose-300',
+    numLight: 'text-rose-800',
   },
 ]
 
@@ -131,39 +131,47 @@ function TrajectoryTooltip({ active, payload, label, isDark }) {
   return (
     <div
       dir="rtl"
-      className="glass-tooltip rounded-2xl p-3.5 text-right min-w-[210px] transition-all"
+      className={`rounded-2xl p-3.5 shadow-2xl backdrop-blur-xl transition-all border text-right min-w-[210px] ${
+        isDark
+          ? 'bg-[#0F1412]/95 border-white/10 text-slate-100 shadow-[0_16px_40px_rgba(0,0,0,0.6)]'
+          : 'bg-white/95 border-slate-200 text-slate-900 shadow-xl'
+      }`}
     >
       <div
         className={`flex items-center justify-between pb-2 mb-2 border-b text-xs font-bold ${
-          isDark ? 'border-white/[0.08] text-slate-200' : 'border-slate-200/70 text-slate-800'
+          isDark ? 'border-white/[0.08] text-slate-300' : 'border-slate-100 text-slate-700'
         }`}
       >
         <span className="flex items-center gap-1.5">
-          <Calendar size={13} className="text-[#0A84FF]" />
+          <Calendar size={13} className="text-emerald-400" />
           <span>{dayLabel(label)}</span>
         </span>
-        <span className="text-[10px] font-mono tabular-nums px-2 py-0.5 rounded-full glass-pill text-[var(--text-secondary)]">
+        <span
+          className={`text-[10px] font-mono px-2 py-0.5 rounded-full ${
+            isDark ? 'bg-white/[0.06] text-slate-400' : 'bg-slate-100 text-slate-600'
+          }`}
+        >
           {label}
         </span>
       </div>
 
       <div className="space-y-2 text-xs">
         <div className="flex items-center justify-between gap-3">
-          <span className="flex items-center gap-1.5 text-[var(--text-secondary)]">
-            <span className="w-2 h-2 rounded-full bg-[#0A84FF] shrink-0" />
+          <span className={`flex items-center gap-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+            <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
             <span>تحقق تجمعی:</span>
           </span>
-          <b className={`font-sans font-bold tabular-nums ${isDark ? 'text-sky-400' : 'text-[#0A84FF]'}`}>
+          <b className={`font-sans font-bold tabular-nums ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>
             {actual != null ? `${fa(actual)} میلیارد ریال` : '—'}
           </b>
         </div>
 
         <div className="flex items-center justify-between gap-3">
-          <span className="flex items-center gap-1.5 text-[var(--text-secondary)]">
+          <span className={`flex items-center gap-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
             <span className="w-2 h-2 rounded-full bg-slate-400 shrink-0" />
             <span>مسیر مورد انتظار:</span>
           </span>
-          <b className="font-sans font-bold tabular-nums text-[var(--text-primary)]">
+          <b className={`font-sans font-bold tabular-nums ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
             {expected != null ? `${fa(expected)} میلیارد ریال` : '—'}
           </b>
         </div>
@@ -171,17 +179,19 @@ function TrajectoryTooltip({ active, payload, label, isDark }) {
         {delta != null && (
           <div
             className={`flex items-center justify-between gap-3 pt-1.5 border-t text-[11px] ${
-              isDark ? 'border-white/[0.06]' : 'border-slate-200/60'
+              isDark ? 'border-white/[0.06]' : 'border-slate-100'
             }`}
           >
-            <span className="text-[var(--text-secondary)]">اختلاف تجمعی:</span>
+            <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>اختلاف تجمعی:</span>
             <span
               className={`font-sans font-bold tabular-nums ${
                 delta >= 0
                   ? isDark
-                    ? 'text-[#30D158]'
-                    : 'text-[#16A34A]'
-                  : 'text-[#FF453A]'
+                    ? 'text-emerald-400'
+                    : 'text-emerald-700'
+                  : isDark
+                  ? 'text-rose-400'
+                  : 'text-rose-700'
               }`}
             >
               {delta >= 0 ? '+' : ''}
@@ -198,7 +208,7 @@ function TrajectoryTooltip({ active, payload, label, isDark }) {
  * Status Badge Component
  */
 function StatusBadge({ status, isDark }) {
-  if (!status) return <span className="text-xs text-[var(--text-muted)]">—</span>
+  if (!status) return <span className={`text-xs ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>—</span>
 
   const isAhead = status === 'ahead'
   const isNear = status === 'near'
@@ -209,11 +219,15 @@ function StatusBadge({ status, isDark }) {
       className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
         isAhead
           ? isDark
-            ? 'bg-[#30D158]/15 border border-[#30D158]/30 text-[#30D158]'
-            : 'bg-[#16A34A]/10 border border-[#16A34A]/25 text-[#16A34A]'
+            ? 'bg-emerald-500/15 border border-emerald-500/30 text-emerald-400'
+            : 'bg-emerald-50 border border-emerald-200 text-emerald-800'
           : isNear
-          ? 'bg-[#FF9F0A]/15 border border-[#FF9F0A]/30 text-[#FF9F0A]'
-          : 'bg-[#FF453A]/15 border border-[#FF453A]/30 text-[#FF453A]'
+          ? isDark
+            ? 'bg-amber-500/15 border border-amber-500/30 text-amber-400'
+            : 'bg-amber-50 border border-amber-200 text-amber-800'
+          : isDark
+          ? 'bg-rose-500/15 border border-rose-500/30 text-rose-400'
+          : 'bg-rose-50 border border-rose-200 text-rose-800'
       }`}
     >
       {text}
@@ -226,7 +240,7 @@ function StatusBadge({ status, isDark }) {
  */
 function TargetProgressBar({ value, expected, isDark }) {
   if (value == null) {
-    return <span className="text-xs font-sans tabular-nums text-[var(--text-muted)]">—</span>
+    return <span className={`text-xs font-sans tabular-nums ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>—</span>
   }
 
   const w = Math.min(value / 1.2, 1) * 100
@@ -241,26 +255,30 @@ function TargetProgressBar({ value, expected, isDark }) {
         className={`text-xs font-bold tabular-nums font-sans min-w-[42px] ${
           isAhead
             ? isDark
-              ? 'text-[#30D158]'
-              : 'text-[#16A34A]'
+              ? 'text-emerald-400'
+              : 'text-emerald-700'
             : isNear
-            ? 'text-[#FF9F0A]'
-            : 'text-[#FF453A]'
+            ? isDark
+              ? 'text-amber-400'
+              : 'text-amber-700'
+            : isDark
+            ? 'text-rose-400'
+            : 'text-rose-700'
         }`}
       >
         {pct(value)}
       </span>
       <div
-        className={`relative w-24 h-2 rounded-full overflow-hidden shrink-0 ${isDark ? 'bg-white/10' : 'bg-slate-200/80'}`}
+        className={`relative w-24 h-2 rounded-full overflow-hidden shrink-0 ${isDark ? 'bg-white/10' : 'bg-slate-200'}`}
         title={`تحقق: ${pct(value)} · انتظار تا امروز: ${pct(expected)}`}
       >
         <div
           className={`h-full rounded-full transition-all duration-500 ${
             isAhead
-              ? 'bg-[#30D158] shadow-[0_0_8px_rgba(48,209,88,0.45)]'
+              ? 'bg-gradient-to-r from-emerald-500 to-teal-400 shadow-[0_0_8px_#10B981]'
               : isNear
-              ? 'bg-[#FF9F0A]'
-              : 'bg-[#FF453A]'
+              ? 'bg-gradient-to-r from-amber-500 to-yellow-400'
+              : 'bg-gradient-to-r from-rose-500 to-red-400'
           }`}
           style={{ width: `${w}%` }}
         />
@@ -393,7 +411,9 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
     return (
       <div className="w-full max-w-[1600px] mx-auto p-4 sm:p-6">
         <div
-          className="glass-surface border border-[#FF453A]/30 p-6 rounded-2xl text-xs font-bold text-center text-[#FF453A]"
+          className={`p-6 rounded-2xl border text-xs font-bold text-center ${
+            isDark ? 'bg-rose-500/10 border-rose-500/30 text-rose-400' : 'bg-rose-50 border-rose-200 text-rose-800'
+          }`}
           role="alert"
         >
           <p>دریافت داده‌های تارگت با خطا مواجه شد. لطفاً دوباره تلاش فرمایید.</p>
@@ -401,7 +421,7 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
             <button
               type="button"
               onClick={() => setMonth('')}
-              className="px-4 py-2 rounded-full bg-[#0A84FF] hover:opacity-90 text-white font-bold text-xs cursor-pointer transition-all shadow-sm"
+              className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs cursor-pointer transition-colors shadow-xs"
             >
               مشاهده آخرین ماه تارگت موجود
             </button>
@@ -413,8 +433,8 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
 
   if (r.loading && !r.data) {
     return (
-      <div className="flex items-center justify-center p-16 text-xs text-[var(--text-secondary)] gap-2">
-        <Sparkles size={16} className="animate-spin text-[#0A84FF]" />
+      <div className="flex items-center justify-center p-16 text-xs text-slate-400 gap-2">
+        <Sparkles size={16} className="animate-spin text-emerald-400" />
         <span>در حال بارگذاری اطلاعات تارگت و تحلیل تحقق…</span>
       </div>
     )
@@ -425,9 +445,15 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
   if (!d.available) {
     return (
       <div className="w-full max-w-[1600px] mx-auto p-4 sm:p-6">
-        <div className="glass-surface rounded-3xl p-8 text-center space-y-3 text-[var(--text-secondary)]">
-          <AlertTriangle className="mx-auto text-[#FF9F0A]" size={36} />
-          <h3 className="text-base font-bold text-[var(--text-primary)]">
+        <div
+          className={`rounded-[28px] p-8 text-center space-y-3 border ${
+            isDark
+              ? 'bg-[#0F1412] border-white/[0.06] text-slate-400 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
+              : 'bg-white border-slate-200 text-slate-600 shadow-sm'
+          }`}
+        >
+          <AlertTriangle className="mx-auto text-amber-500" size={36} />
+          <h3 className={`text-base font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
             داده تارگت برای این دوره در دسترس نیست
           </h3>
           <p className="text-sm max-w-md mx-auto">{d.reason}</p>
@@ -450,8 +476,10 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
 
   const isTargetAhead = s.status === 'ahead'
   const isTargetNear = s.status === 'near'
-  const cardBorder = isDark ? 'border-white/[0.06]' : 'border-slate-200/60'
-  const cardSurface = 'glass-surface text-[var(--text-primary)]'
+  const cardBorder = isDark ? 'border-white/[0.06]' : 'border-slate-200/80'
+  const cardSurface = isDark
+    ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_4px_20px_rgba(0,0,0,0.25)]'
+    : 'bg-white border-slate-200/90 text-slate-900 shadow-sm'
   const canDrill = Boolean(DRILL_NEXT[by])
   const currentByLabel = BY.find(([k]) => k === by)?.[1]
 
@@ -459,14 +487,16 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
     <div className={`w-full max-w-[1600px] mx-auto space-y-5 sm:space-y-6 transition-opacity ${r.loading ? 'opacity-70' : ''}`}>
       {r.error && (
         <div
-          className="glass-surface border border-[#FF453A]/30 p-3 rounded-2xl text-xs font-bold flex items-center justify-between gap-2 text-[#FF453A]"
+          className={`p-3 rounded-2xl border text-xs font-bold flex items-center justify-between gap-2 ${
+            isDark ? 'bg-rose-500/10 border-rose-500/30 text-rose-300' : 'bg-rose-50 border-rose-200 text-rose-800'
+          }`}
           role="alert"
         >
           <span>بروزرسانی با خطا مواجه شد: {r.error}</span>
           <button
             type="button"
             onClick={() => setSel({})}
-            className="px-3 py-1 rounded-full bg-[#FF453A] text-white text-[11px] cursor-pointer"
+            className="px-3 py-1 rounded-lg bg-rose-600 text-white text-[11px] cursor-pointer"
           >
             پاک‌سازی فیلترها
           </button>
@@ -474,11 +504,17 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
       )}
 
       {/* ── 1. Floating Filter Strip ── */}
-      <div className="glass-surface rounded-3xl p-4 sm:p-5 flex flex-col gap-3 transition-colors">
+      <div
+        className={`rounded-2xl sm:rounded-3xl p-3.5 sm:p-4 flex flex-col gap-3 transition-colors border ${
+          isDark
+            ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
+            : 'bg-white border-slate-200/90 text-slate-900 shadow-sm'
+        }`}
+      >
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div className="flex items-center gap-4 flex-wrap">
             <div className="flex items-center gap-2">
-              <span className="text-xs font-bold shrink-0 text-[var(--text-secondary)]">
+              <span className={`text-xs font-bold shrink-0 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
                 ماه تارگت:
               </span>
               <select
@@ -487,15 +523,17 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
                   setMonth(e.target.value)
                   setSel({})
                 }}
-                className={`rounded-full glass-pill px-3.5 py-1.5 text-xs font-bold outline-none transition-all cursor-pointer ${
-                  isDark ? 'text-sky-300 border-[#0A84FF]/40' : 'text-[#0A84FF] border-[#0A84FF]/30'
+                className={`rounded-xl px-3 py-1.5 text-xs font-bold outline-none border transition-all cursor-pointer ${
+                  isDark
+                    ? 'bg-emerald-500/10 border-emerald-500/40 text-emerald-300'
+                    : 'bg-emerald-50 border-emerald-300 text-emerald-900'
                 }`}
               >
                 {d.months.map((m) => (
                   <option
                     key={m.month}
                     value={m.month}
-                    className={isDark ? 'bg-slate-900 text-slate-100' : 'bg-white text-slate-900'}
+                    className={isDark ? 'bg-[#0F1412] text-slate-100' : 'bg-white text-slate-900'}
                   >
                     {monthLabel(m.month)}
                   </option>
@@ -504,21 +542,23 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
             </div>
 
             <div className="flex items-center gap-2">
-              <span className="text-xs font-bold shrink-0 text-[var(--text-secondary)]">
+              <span className={`text-xs font-bold shrink-0 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
                 تفکیک گزارش:
               </span>
               <select
                 value={by}
                 onChange={(e) => setBy(e.target.value)}
-                className={`rounded-full glass-pill px-3.5 py-1.5 text-xs font-bold outline-none transition-all cursor-pointer ${
-                  isDark ? 'text-sky-300 border-[#0A84FF]/40' : 'text-[#0A84FF] border-[#0A84FF]/30'
+                className={`rounded-xl px-3 py-1.5 text-xs font-bold outline-none border transition-all cursor-pointer ${
+                  isDark
+                    ? 'bg-emerald-500/10 border-emerald-500/40 text-emerald-300'
+                    : 'bg-emerald-50 border-emerald-300 text-emerald-900'
                 }`}
               >
                 {BY.map(([k, label]) => (
                   <option
                     key={k}
                     value={k}
-                    className={isDark ? 'bg-slate-900 text-slate-100' : 'bg-white text-slate-900'}
+                    className={isDark ? 'bg-[#0F1412] text-slate-100' : 'bg-white text-slate-900'}
                   >
                     {label}
                   </option>
@@ -529,13 +569,13 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
 
           <div className="flex items-center gap-2 text-[11px]">
             {r.loading && (
-              <span className="flex items-center gap-1 text-[#0A84FF] font-medium">
+              <span className="flex items-center gap-1 text-emerald-400 font-medium">
                 <Sparkles size={13} className="animate-spin" />
                 <span>در حال بروزرسانی…</span>
               </span>
             )}
             {activeMonthMeta?.loaded_at && (
-              <span className="text-[var(--text-secondary)] tabular-nums">
+              <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>
                 بارگذاری تارگت: {String(activeMonthMeta.loaded_at).slice(0, 10)}
               </span>
             )}
@@ -553,22 +593,24 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
                 key={k}
                 value={val}
                 onChange={(e) => setFilter(k, e.target.value)}
-                className={`w-full truncate rounded-full glass-pill px-3 py-1.5 text-xs transition-all outline-none cursor-pointer ${
+                className={`w-full truncate rounded-xl px-2.5 py-1.5 text-xs transition-all outline-none border cursor-pointer ${
                   hasVal
                     ? isDark
-                      ? 'border-[#0A84FF]/50 text-sky-300 font-bold'
-                      : 'border-[#0A84FF]/40 text-[#0A84FF] font-bold'
-                    : 'text-[var(--text-primary)]'
+                      ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300 font-bold'
+                      : 'bg-emerald-50 border-emerald-300 text-emerald-900 font-bold'
+                    : isDark
+                    ? 'bg-white/[0.04] border-white/[0.08] text-slate-300 hover:border-white/20'
+                    : 'bg-slate-50 border-slate-200 text-slate-800 hover:border-slate-300'
                 }`}
               >
-                <option value="" className={isDark ? 'bg-slate-900 text-slate-200' : 'bg-white text-slate-800'}>
+                <option value="" className={isDark ? 'bg-[#0F1412] text-slate-200' : 'bg-white text-slate-800'}>
                   همه {label}‌ها
                 </option>
                 {(d.options?.[k] || []).map((o) => (
                   <option
                     key={optValue(o)}
                     value={optValue(o)}
-                    className={isDark ? 'bg-slate-900 text-slate-200' : 'bg-white text-slate-800'}
+                    className={isDark ? 'bg-[#0F1412] text-slate-200' : 'bg-white text-slate-800'}
                   >
                     {optLabel(o)}
                   </option>
@@ -581,7 +623,7 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
             <button
               type="button"
               onClick={() => setSel({})}
-              className="text-xs font-bold text-[#FF453A] px-3 py-1.5 rounded-full bg-[#FF453A]/10 hover:bg-[#FF453A]/20 border border-[#FF453A]/25 transition-all text-center flex items-center justify-center gap-1 cursor-pointer"
+              className="text-xs font-bold text-rose-400 hover:text-rose-300 px-3 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/20 transition-all text-center flex items-center justify-center gap-1 cursor-pointer"
             >
               <RotateCcw size={12} />
               <span>پاک‌سازی</span>
@@ -590,65 +632,83 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
         </div>
       </div>
 
-      {/* ── 2. Top 5-Card Unified Bento KPI Strip ── */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4 w-full">
+      {/* ── 2. Top 5-Card Unified Executive KPI Strip ── */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 sm:gap-2.5 w-full">
         {/* Card 1: Target Month */}
-        <div className={`rounded-3xl p-4 sm:p-5 flex flex-col justify-between transition-all ${cardSurface}`}>
+        <div className={`rounded-xl sm:rounded-2xl p-2.5 sm:p-3 flex flex-col justify-between transition-all border ${cardSurface}`}>
           <div className="flex items-center justify-between text-[11px] font-semibold">
-            <span className="text-[var(--text-secondary)]">هدف کل ماه</span>
-            <span className={`w-8 h-8 rounded-xl glass-inset flex items-center justify-center shrink-0 ${
-              isDark ? 'text-sky-400' : 'text-[#0A84FF]'
-            }`}>
-              <Target size={15} />
+            <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>هدف کل ماه</span>
+            <span
+              className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${
+                isDark ? 'bg-emerald-500/15 text-emerald-400' : 'bg-emerald-50 text-emerald-700'
+              }`}
+            >
+              <Target size={13} />
             </span>
           </div>
-          <div className="my-1.5">
-            <div className="text-lg sm:text-xl font-bold tabular-nums font-sans tracking-tight truncate text-[var(--text-primary)]">
+          <div className="my-1">
+            <div
+              className={`text-base sm:text-lg font-black tabular-nums font-sans tracking-tight truncate ${
+                isDark ? 'text-slate-100' : 'text-slate-900'
+              }`}
+            >
               {bn(s.target_rial)}{' '}
-              <span className={`text-[10px] font-bold ${isDark ? 'text-sky-400' : 'text-[#0A84FF]'}`}>
+              <span className={`text-[10px] font-bold ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>
                 میلیارد ریال
               </span>
             </div>
             <div
               title={`${fa(s.target_rial)} ریال`}
               dir="rtl"
-              className="text-[11px] font-sans font-semibold tabular-nums truncate text-[var(--text-secondary)]"
+              className={`text-[11px] font-sans font-semibold tabular-nums truncate ${
+                isDark ? 'text-slate-300' : 'text-slate-600'
+              }`}
             >
               <span>{fa(s.target_rial)}</span> <span className="text-[10px] font-normal opacity-75">ریال</span>
             </div>
           </div>
-          <div className={`flex items-center gap-1 text-[10px] font-medium pt-2 border-t truncate ${cardBorder} ${
-            isDark ? 'text-sky-400' : 'text-[#0A84FF]'
-          }`}>
+          <div
+            className={`flex items-center gap-1 text-[10px] font-medium pt-1.5 border-t truncate ${cardBorder} ${
+              isDark ? 'text-emerald-400' : 'text-emerald-700'
+            }`}
+          >
             <CheckCircle2 size={11} className="shrink-0" />
             <span className="truncate">بودجه مصوب دوره</span>
           </div>
         </div>
 
         {/* Card 2: Actual Realized */}
-        <div className={`rounded-3xl p-4 sm:p-5 flex flex-col justify-between transition-all ${cardSurface}`}>
+        <div className={`rounded-xl sm:rounded-2xl p-2.5 sm:p-3 flex flex-col justify-between transition-all border ${cardSurface}`}>
           <div className="flex items-center justify-between text-[11px] font-semibold">
-            <span className="text-[var(--text-secondary)]">تحقق تا امروز</span>
-            <span className={`w-8 h-8 rounded-xl glass-inset flex items-center justify-center shrink-0 ${
-              isDark ? 'text-[#30D158]' : 'text-[#16A34A]'
-            }`}>
-              <TrendingUp size={15} />
+            <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>تحقق تا امروز</span>
+            <span
+              className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${
+                isDark ? 'bg-teal-500/15 text-teal-400' : 'bg-teal-50 text-teal-700'
+              }`}
+            >
+              <TrendingUp size={13} />
             </span>
           </div>
-          <div className="my-1.5">
-            <div className="text-lg sm:text-xl font-bold tabular-nums font-sans tracking-tight truncate text-[var(--text-primary)]">
+          <div className="my-1">
+            <div
+              className={`text-base sm:text-lg font-black tabular-nums font-sans tracking-tight truncate ${
+                isDark ? 'text-slate-100' : 'text-slate-900'
+              }`}
+            >
               {bn(s.actual_rial)}{' '}
-              <span className={`text-[10px] font-bold ${isDark ? 'text-[#30D158]' : 'text-[#16A34A]'}`}>
+              <span className={`text-[10px] font-bold ${isDark ? 'text-teal-400' : 'text-teal-700'}`}>
                 میلیارد ریال
               </span>
             </div>
-            <div className="text-[11px] font-sans font-medium truncate text-[var(--text-secondary)]">
+            <div className={`text-[11px] font-sans font-medium truncate ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
               {d.as_of ? `تا تاریخ ${dayLabel(d.as_of)}` : 'در جریان'}
             </div>
           </div>
-          <div className={`flex items-center gap-1 text-[10px] font-medium pt-2 border-t truncate ${cardBorder} ${
-            isDark ? 'text-[#30D158]' : 'text-[#16A34A]'
-          }`}>
+          <div
+            className={`flex items-center gap-1 text-[10px] font-medium pt-1.5 border-t truncate ${cardBorder} ${
+              isDark ? 'text-teal-400' : 'text-teal-700'
+            }`}
+          >
             <Sparkles size={11} className="shrink-0" />
             <span className="truncate">
               {s.targeted_actual_rial != null && s.targeted_actual_rial !== s.actual_rial
@@ -659,44 +719,62 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
         </div>
 
         {/* Card 3: Achieved vs. Expected Pace */}
-        <div className={`rounded-3xl p-4 sm:p-5 flex flex-col justify-between transition-all ${cardSurface}`}>
+        <div className={`rounded-xl sm:rounded-2xl p-2.5 sm:p-3 flex flex-col justify-between transition-all border ${cardSurface}`}>
           <div className="flex items-center justify-between text-[11px] font-semibold">
-            <span className="text-[var(--text-secondary)]">درصد تحقق هدف</span>
+            <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>درصد تحقق هدف</span>
             <span
-              className={`w-8 h-8 rounded-xl glass-inset flex items-center justify-center shrink-0 ${
+              className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${
                 isTargetAhead
-                  ? isDark ? 'text-[#30D158]' : 'text-[#16A34A]'
+                  ? isDark
+                    ? 'bg-emerald-500/15 text-emerald-400'
+                    : 'bg-emerald-50 text-emerald-700'
                   : isTargetNear
-                  ? 'text-[#FF9F0A]'
-                  : 'text-[#FF453A]'
+                  ? isDark
+                    ? 'bg-amber-500/15 text-amber-400'
+                    : 'bg-amber-50 text-amber-700'
+                  : isDark
+                  ? 'bg-rose-500/15 text-rose-400'
+                  : 'bg-rose-50 text-rose-700'
               }`}
             >
-              {isTargetAhead ? <ArrowUpRight size={15} /> : <Clock size={15} />}
+              {isTargetAhead ? <ArrowUpRight size={13} /> : <Clock size={13} />}
             </span>
           </div>
-          <div className="my-1.5">
+          <div className="my-1">
             <div
-              className={`text-lg sm:text-xl font-bold tabular-nums font-sans tracking-tight ${
+              className={`text-base sm:text-lg font-black tabular-nums font-sans tracking-tight ${
                 isTargetAhead
-                  ? isDark ? 'text-[#30D158]' : 'text-[#16A34A]'
+                  ? isDark
+                    ? 'text-emerald-400'
+                    : 'text-emerald-700'
                   : isTargetNear
-                  ? 'text-[#FF9F0A]'
-                  : 'text-[#FF453A]'
+                  ? isDark
+                    ? 'text-amber-400'
+                    : 'text-amber-700'
+                  : isDark
+                  ? 'text-rose-400'
+                  : 'text-rose-700'
               }`}
             >
               {pct(s.achieved_pct)}
             </div>
-            <div className="text-[11px] font-sans font-medium truncate tabular-nums text-[var(--text-secondary)]">
+            <div className={`text-[11px] font-sans font-medium truncate ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
               انتظار تا امروز: <b>{pct(exp)}</b> ({fa(d.elapsed_working_days)}/{fa(d.working_days)} روز)
             </div>
           </div>
           <div
-            className={`flex items-center gap-1 text-[10px] font-medium pt-2 border-t truncate ${cardBorder} ${
+            className={`flex items-center gap-1 text-[10px] font-medium pt-1.5 border-t truncate ${cardBorder} ${
               isTargetAhead
-                ? isDark ? 'text-[#30D158]' : 'text-[#16A34A]'
+                ? isDark
+                  ? 'text-emerald-400'
+                  : 'text-emerald-700'
                 : isTargetNear
-                ? 'text-[#FF9F0A]'
-                : 'text-[#FF453A]'
+                ? isDark
+                  ? 'text-amber-400'
+                  : 'text-amber-700'
+                : isDark
+                ? 'text-rose-400'
+                : 'text-rose-700'
             }`}
           >
             <span className="truncate">
@@ -706,57 +784,75 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
         </div>
 
         {/* Card 4: Required Daily Sales Run-Rate */}
-        <div className={`rounded-3xl p-4 sm:p-5 flex flex-col justify-between transition-all ${cardSurface}`}>
+        <div className={`rounded-xl sm:rounded-2xl p-2.5 sm:p-3 flex flex-col justify-between transition-all border ${cardSurface}`}>
           <div className="flex items-center justify-between text-[11px] font-semibold">
-            <span className="text-[var(--text-secondary)]">فروش روزانه لازم</span>
-            <span className={`w-8 h-8 rounded-xl glass-inset flex items-center justify-center shrink-0 ${
-              isDark ? 'text-sky-400' : 'text-[#0A84FF]'
-            }`}>
-              <Calendar size={15} />
+            <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>فروش روزانه لازم</span>
+            <span
+              className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${
+                isDark ? 'bg-cyan-500/15 text-cyan-400' : 'bg-cyan-50 text-cyan-700'
+              }`}
+            >
+              <Calendar size={13} />
             </span>
           </div>
-          <div className="my-1.5">
-            <div className="text-lg sm:text-xl font-bold tabular-nums font-sans tracking-tight truncate text-[var(--text-primary)]">
+          <div className="my-1">
+            <div
+              className={`text-base sm:text-lg font-black tabular-nums font-sans tracking-tight truncate ${
+                isDark ? 'text-slate-100' : 'text-slate-900'
+              }`}
+            >
               {bn(s.needed_per_day_rial)}{' '}
-              <span className={`text-[10px] font-bold ${isDark ? 'text-sky-400' : 'text-[#0A84FF]'}`}>
+              <span className={`text-[10px] font-bold ${isDark ? 'text-cyan-400' : 'text-cyan-700'}`}>
                 میلیارد ریال
               </span>
             </div>
-            <div className="text-[11px] font-sans font-medium truncate tabular-nums text-[var(--text-secondary)]">
+            <div className={`text-[11px] font-sans font-medium truncate ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
               میانگین فعلی: <b>{bn(s.actual_per_day_rial)}</b> · {fa(d.remaining_working_days)} روز مانده
             </div>
           </div>
-          <div className={`flex items-center gap-1 text-[10px] font-medium pt-2 border-t truncate ${cardBorder} ${
-            isDark ? 'text-sky-400' : 'text-[#0A84FF]'
-          }`}>
+          <div
+            className={`flex items-center gap-1 text-[10px] font-medium pt-1.5 border-t truncate ${cardBorder} ${
+              isDark ? 'text-cyan-400' : 'text-cyan-700'
+            }`}
+          >
             <Clock size={11} className="shrink-0" />
             <span className="truncate">فروش روزانه مورد نیاز تا پایان ماه</span>
           </div>
         </div>
 
         {/* Card 5: Month-End Projection */}
-        <div className={`rounded-3xl p-4 sm:p-5 flex flex-col justify-between transition-all col-span-2 sm:col-span-1 ${cardSurface}`}>
+        <div className={`rounded-xl sm:rounded-2xl p-2.5 sm:p-3 flex flex-col justify-between transition-all border col-span-2 sm:col-span-1 ${cardSurface}`}>
           <div className="flex items-center justify-between text-[11px] font-semibold">
-            <span className="text-[var(--text-secondary)]">پیش‌بینی پایان ماه</span>
-            <span className={`w-8 h-8 rounded-xl glass-inset flex items-center justify-center shrink-0 ${
-              isDark ? 'text-purple-400' : 'text-[#BF5AF2]'
-            }`}>
-              <Award size={15} />
+            <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>پیش‌بینی پایان ماه</span>
+            <span
+              className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${
+                isDark ? 'bg-purple-500/15 text-purple-400' : 'bg-purple-50 text-purple-700'
+              }`}
+            >
+              <Award size={13} />
             </span>
           </div>
-          <div className="my-1.5">
-            <div className={`text-lg sm:text-xl font-bold tabular-nums font-sans tracking-tight ${
-              isDark ? 'text-purple-400' : 'text-purple-700'
-            }`}>
+          <div className="my-1">
+            <div
+              className={`text-base sm:text-lg font-black tabular-nums font-sans tracking-tight ${
+                isDark ? 'text-purple-400' : 'text-purple-700'
+              }`}
+            >
               {pct(s.projected_pct)}
             </div>
-            <div className="text-[11px] font-sans font-medium tabular-nums truncate text-[var(--text-secondary)]">
+            <div
+              className={`text-[11px] font-sans font-medium tabular-nums truncate ${
+                isDark ? 'text-slate-300' : 'text-slate-600'
+              }`}
+            >
               تخمین: {bn(s.projected_rial)} میلیارد ریال
             </div>
           </div>
-          <div className={`flex items-center gap-1 text-[10px] font-medium pt-2 border-t truncate ${cardBorder} ${
-            isDark ? 'text-purple-400' : 'text-purple-700'
-          }`}>
+          <div
+            className={`flex items-center gap-1 text-[10px] font-medium pt-1.5 border-t truncate ${cardBorder} ${
+              isDark ? 'text-purple-400' : 'text-purple-700'
+            }`}
+          >
             <Sparkles size={11} className="shrink-0" />
             <span className="truncate">برآورد بر اساس روند فعلی ماه</span>
           </div>
@@ -765,26 +861,36 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
 
       {/* ── 3. Middle Grid: Trajectory Chart + Status Distribution ── */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch w-full">
-        <div className="lg:col-span-8 glass-surface rounded-3xl p-5 sm:p-7 flex flex-col justify-between transition-colors">
+        <div
+          className={`lg:col-span-8 rounded-[24px] sm:rounded-[28px] p-5 sm:p-7 flex flex-col justify-between transition-colors border ${
+            isDark
+              ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
+              : 'bg-white border-slate-200/90 text-slate-900 shadow-[0_4px_24px_rgba(15,23,42,0.05)]'
+          }`}
+        >
           <div className="flex items-center justify-between flex-wrap gap-3 mb-4">
             <div>
               <div className="flex items-center gap-2">
-                <span className={`w-2.5 h-2.5 rounded-full bg-[#0A84FF] ${isDark ? 'shadow-[0_0_10px_#0A84FF]' : ''}`} />
-                <h2 className="text-base sm:text-lg font-bold text-[var(--text-primary)]">
+                <span
+                  className={`w-2.5 h-2.5 rounded-full ${
+                    isDark ? 'bg-emerald-400 shadow-[0_0_10px_#10B981]' : 'bg-emerald-500'
+                  }`}
+                />
+                <h2 className={`text-base sm:text-lg font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
                   مسیر تجمعی تحقق در برابر خط انتظار
                 </h2>
               </div>
-              <p className="text-xs mt-1 text-[var(--text-secondary)]">
+              <p className={`text-xs mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                 فروش تجمعی واقعی در برابر مسیر خطی مورد انتظار بر پایه روزهای کاری ماه (میلیارد ریال)
               </p>
             </div>
 
             <div className="flex items-center gap-4 text-xs font-semibold">
-              <span className={`flex items-center gap-1.5 ${isDark ? 'text-sky-400' : 'text-[#0A84FF]'}`}>
-                <span className="w-2.5 h-2.5 rounded-full bg-[#0A84FF]" />
+              <span className={`flex items-center gap-1.5 ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>
+                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
                 <span>تحقق تجمعی</span>
               </span>
-              <span className="flex items-center gap-1.5 text-[var(--text-secondary)]">
+              <span className={`flex items-center gap-1.5 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
                 <span className="w-3 h-0.5 bg-slate-400" />
                 <span>مسیر مورد انتظار</span>
               </span>
@@ -796,7 +902,7 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
               <LineChart data={lineChartData} margin={{ top: 12, right: 12, left: 0, bottom: 0 }}>
                 <CartesianGrid
                   vertical={false}
-                  stroke="rgba(148, 163, 184, 0.12)"
+                  stroke={isDark ? 'rgba(255,255,255,0.06)' : '#E2E8F0'}
                   strokeDasharray="3 3"
                 />
                 <XAxis
@@ -806,7 +912,7 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
                   tickLine={false}
                   axisLine={false}
                   minTickGap={24}
-                  tick={{ fill: isDark ? '#94A3B8' : '#475569', fontSize: 11, fontFamily: 'Vazirmatn' }}
+                  tick={{ fill: isDark ? '#94A3B8' : '#64748B', fontSize: 11, fontFamily: 'Vazirmatn' }}
                 />
                 <YAxis
                   orientation="right"
@@ -814,11 +920,11 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
                   tickLine={false}
                   axisLine={false}
                   width={52}
-                  tick={{ fill: isDark ? '#94A3B8' : '#475569', fontSize: 11, fontFamily: 'Vazirmatn' }}
+                  tick={{ fill: isDark ? '#94A3B8' : '#64748B', fontSize: 11, fontFamily: 'Vazirmatn' }}
                 />
                 <Tooltip
                   content={<TrajectoryTooltip isDark={isDark} />}
-                  cursor={{ stroke: 'rgba(10,132,255,0.3)', strokeWidth: 2 }}
+                  cursor={{ stroke: isDark ? 'rgba(16,185,129,0.3)' : 'rgba(16,185,129,0.2)', strokeWidth: 2 }}
                 />
                 <Line
                   type="monotone"
@@ -833,14 +939,14 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
                   type="monotone"
                   dataKey="actual"
                   name="تحقق تجمعی"
-                  stroke="#0A84FF"
-                  strokeWidth={2.5}
+                  stroke="#10B981"
+                  strokeWidth={3}
                   dot={false}
                   connectNulls={false}
                   activeDot={{
                     r: 6,
-                    fill: '#0A84FF',
-                    stroke: isDark ? '#07090E' : '#FFFFFF',
+                    fill: '#10B981',
+                    stroke: isDark ? '#0F1412' : '#FFFFFF',
                     strokeWidth: 3,
                   }}
                 />
@@ -850,16 +956,26 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
         </div>
 
         {/* Status Distribution */}
-        <div className="lg:col-span-4 glass-surface rounded-3xl p-5 sm:p-7 flex flex-col justify-between transition-colors">
+        <div
+          className={`lg:col-span-4 rounded-[24px] sm:rounded-[28px] p-5 sm:p-7 flex flex-col justify-between transition-colors border ${
+            isDark
+              ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
+              : 'bg-white border-slate-200/90 text-slate-900 shadow-[0_4px_24px_rgba(15,23,42,0.05)]'
+          }`}
+        >
           <div>
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
-                <span className={`w-2 h-2 rounded-full bg-[#30D158] ${isDark ? 'shadow-[0_0_8px_#30D158]' : ''}`} />
-                <h3 className="text-base font-bold text-[var(--text-primary)]">
+                <span
+                  className={`w-2 h-2 rounded-full ${
+                    isDark ? 'bg-cyan-400 shadow-[0_0_8px_#06B6D4]' : 'bg-cyan-500'
+                  }`}
+                />
+                <h3 className={`text-base font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
                   وضعیت واحدهای تحت پوشش
                 </h3>
               </div>
-              <span className="text-xs text-[var(--text-secondary)]">
+              <span className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                 بر اساس {currentByLabel}
               </span>
             </div>
@@ -872,7 +988,7 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
                     key={c.key}
                     type="button"
                     onClick={() => setStatusFilter((cur) => (cur === c.key ? null : c.key))}
-                    className={`w-full p-4 rounded-2xl flex items-center justify-between transition-all cursor-pointer text-right border backdrop-blur-md ${
+                    className={`w-full p-4 rounded-2xl flex items-center justify-between transition-all cursor-pointer text-right border ${
                       active
                         ? isDark
                           ? c.activeDark
@@ -889,7 +1005,7 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
                       <span className={`text-[11px] ${isDark ? c.subDark : c.subLight}`}>{c.desc}</span>
                     </div>
                     <div className="flex items-baseline gap-1">
-                      <b className={`text-2xl font-bold font-sans tabular-nums ${isDark ? c.numDark : c.numLight}`}>
+                      <b className={`text-2xl font-black font-sans tabular-nums ${isDark ? c.numDark : c.numLight}`}>
                         {fa(counts[c.key] ?? 0)}
                       </b>
                       <span className={`text-xs ${isDark ? c.subDark : c.subLight}`}>واحد</span>
@@ -902,11 +1018,11 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
 
           {statusFilter && (
             <div className={`pt-3 mt-3 border-t flex items-center justify-between text-xs ${cardBorder}`}>
-              <span className="text-[var(--text-secondary)]">فیلتر وضعیت جدول فعال است</span>
+              <span className={isDark ? 'text-slate-400' : 'text-slate-600'}>فیلتر وضعیت جدول فعال است</span>
               <button
                 type="button"
                 onClick={() => setStatusFilter(null)}
-                className="text-xs font-bold text-[#FF453A] hover:opacity-80 cursor-pointer"
+                className="text-xs font-bold text-rose-500 hover:text-rose-400 cursor-pointer"
               >
                 نمایش همه واحدها
               </button>
@@ -916,35 +1032,45 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
       </div>
 
       {/* ── 4. Main Target Ledger Table ── */}
-      <div className="glass-surface rounded-3xl p-5 sm:p-7 overflow-hidden transition-colors">
+      <div
+        className={`rounded-[24px] sm:rounded-[28px] p-5 sm:p-7 overflow-hidden transition-colors border ${
+          isDark
+            ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
+            : 'bg-white border-slate-200/90 text-slate-900 shadow-[0_4px_24px_rgba(15,23,42,0.05)]'
+        }`}
+      >
         <div className="flex items-center justify-between mb-4 flex-wrap gap-3">
           <div>
-            <h3 className="text-base font-bold text-[var(--text-primary)]">
+            <h3 className={`text-base font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
               جدول تحقق تارگت به تفکیک {currentByLabel}
             </h3>
-            <p className="text-xs mt-0.5 text-[var(--text-secondary)]">
+            <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
               خط عمودی داخل نوار پیشرفت، سهم مورد انتظار تا امروز را نشان می‌دهد
               {canDrill ? ' · برای ریز شدن در هر ردیف کلیک کنید' : ''}
             </p>
           </div>
 
           <div className="flex items-center gap-3">
-            <div className="glass-inset relative flex items-center rounded-full px-1">
-              <Search size={14} className="mr-2.5 text-[var(--text-muted)]" />
+            <div
+              className={`relative flex items-center rounded-xl border ${
+                isDark ? 'bg-white/[0.04] border-white/[0.08]' : 'bg-slate-50 border-slate-200'
+              }`}
+            >
+              <Search size={14} className="mr-3 text-slate-400" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={`جستجو در ${currentByLabel}‌ها…`}
-                className="bg-transparent px-2.5 py-1.5 text-xs outline-none w-36 sm:w-48 text-right font-medium text-[var(--text-primary)]"
+                className="bg-transparent px-2.5 py-1.5 text-xs outline-none w-36 sm:w-48 text-right font-medium"
               />
             </div>
 
             <span
-              className={`px-3 py-1 rounded-full text-xs font-bold border tabular-nums ${
+              className={`px-3 py-1 rounded-full text-xs font-bold border ${
                 isDark
-                  ? 'bg-[#0A84FF]/15 border-[#0A84FF]/30 text-sky-300'
-                  : 'bg-[#0A84FF]/10 border-[#0A84FF]/25 text-[#0A84FF]'
+                  ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400'
+                  : 'bg-emerald-50 border-emerald-200 text-emerald-800'
               }`}
             >
               {fa(filteredRows.length)} مورد
@@ -955,8 +1081,8 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
         <div className="w-full overflow-x-auto exec-hover-scrollbar">
           <table className="w-full text-right text-xs">
             <thead>
-              <tr className={`border-b ${isDark ? 'border-white/[0.08] text-slate-400' : 'border-slate-200/60 text-slate-500'}`}>
-                <th className="py-3.5 px-4 font-bold">{currentByLabel}</th>
+              <tr className={`border-b ${isDark ? 'border-white/[0.08] text-slate-400' : 'border-slate-200 text-slate-600'}`}>
+                <th className="py-3 px-3 font-bold">{currentByLabel}</th>
                 {[
                   ['target_rial', 'هدف ماه (میلیارد ریال)'],
                   ['actual_rial', 'تحقق تا امروز (میلیارد ریال)'],
@@ -965,28 +1091,28 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
                   ['needed_per_day_rial', 'لازم در هر روز باقی‌مانده'],
                   ['projected_pct', 'پیش‌بینی پایان ماه'],
                 ].map(([colKey, colLabel]) => (
-                  <th key={colKey} className="py-3.5 px-4 font-bold">
+                  <th key={colKey} className="py-3 px-3 font-bold">
                     <button
                       type="button"
                       onClick={() => toggleSort(colKey)}
-                      className="inline-flex items-center gap-1 cursor-pointer hover:text-[#0A84FF] transition-colors"
+                      className="inline-flex items-center gap-1 cursor-pointer hover:text-emerald-500 transition-colors"
                     >
                       <span>{colLabel}</span>
                       <ArrowUpDown
                         size={11}
-                        className={sortBy.key === colKey ? 'text-[#0A84FF]' : 'opacity-40'}
+                        className={sortBy.key === colKey ? 'text-emerald-500' : 'opacity-40'}
                       />
                     </button>
                   </th>
                 ))}
-                <th className="py-3.5 px-4 font-bold">وضعیت</th>
+                <th className="py-3 px-3 font-bold">وضعیت</th>
               </tr>
             </thead>
-            <tbody className={`divide-y ${isDark ? 'divide-white/[0.05]' : 'divide-slate-200/40'}`}>
+            <tbody className={`divide-y ${isDark ? 'divide-white/[0.04]' : 'divide-slate-100'}`}>
               {filteredRows.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="py-10 text-center">
-                    <p className="text-xs mb-3 text-[var(--text-secondary)]">
+                    <p className={`text-xs mb-3 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                       موردی مطابق با فیلتر یا جستجوی فعلی یافت نشد.
                     </p>
                     {(statusFilter || searchQuery) && (
@@ -996,7 +1122,7 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
                           setStatusFilter(null)
                           setSearchQuery('')
                         }}
-                        className="px-4 py-1.5 rounded-full bg-[#0A84FF] hover:opacity-90 text-white text-xs font-bold cursor-pointer"
+                        className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer"
                       >
                         نمایش همه ردیف‌ها
                       </button>
@@ -1014,37 +1140,39 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
                       key={x.key || x.label || idx}
                       onClick={rowClickable ? () => handleDrillDown(x) : undefined}
                       className={`transition-colors ${rowClickable ? 'cursor-pointer' : ''} ${
-                        isDark ? 'hover:bg-white/[0.03]' : 'hover:bg-white/60'
+                        isDark ? 'hover:bg-white/[0.03]' : 'hover:bg-slate-50'
                       }`}
                     >
-                      <td className="py-3.5 px-4 font-bold">
+                      <td className="py-3 px-3 font-bold">
                         <div>{x.label}</div>
                         {by === 'visitor' && (x.branch || x.supervisor) && (
-                          <div className="text-[10px] font-normal mt-0.5 text-[var(--text-secondary)]">
+                          <div className={`text-[10px] font-normal mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                             {[x.branch, x.supervisor].filter(Boolean).join(' · ')}
                           </div>
                         )}
                       </td>
-                      <td className="py-3.5 px-4 font-sans font-medium tabular-nums text-[var(--text-primary)]">
+                      <td className={`py-3 px-3 font-sans font-medium tabular-nums ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
                         {bn(x.target_rial)}
                       </td>
-                      <td className={`py-3.5 px-4 font-sans font-bold tabular-nums ${isDark ? 'text-sky-400' : 'text-[#0A84FF]'}`}>
+                      <td className={`py-3 px-3 font-sans font-bold tabular-nums ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>
                         {bn(x.actual_rial)}
                       </td>
-                      <td className="py-3.5 px-4 font-sans tabular-nums">
+                      <td className="py-3 px-3 font-sans tabular-nums">
                         <TargetProgressBar value={x.achieved_pct} expected={exp} isDark={isDark} />
                       </td>
-                      <td className="py-3.5 px-4 font-sans tabular-nums" dir="ltr">
+                      <td className="py-3 px-3 font-sans tabular-nums" dir="ltr">
                         {x.synthetic && !x.target_rial ? (
-                          <span className="text-[var(--text-muted)]">—</span>
+                          <span className={isDark ? 'text-slate-500' : 'text-slate-400'}>—</span>
                         ) : (
                           <span
-                            className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                            className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold ${
                               isPositiveGap
                                 ? isDark
-                                  ? 'bg-[#30D158]/15 text-[#30D158]'
-                                  : 'bg-[#16A34A]/10 text-[#16A34A]'
-                                : 'bg-[#FF453A]/15 text-[#FF453A]'
+                                  ? 'bg-emerald-500/15 text-emerald-400'
+                                  : 'bg-emerald-50 text-emerald-800'
+                                : isDark
+                                ? 'bg-rose-500/15 text-rose-400'
+                                : 'bg-rose-50 text-rose-800'
                             }`}
                           >
                             {isPositiveGap ? '+' : ''}
@@ -1052,23 +1180,25 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
                           </span>
                         )}
                       </td>
-                      <td className="py-3.5 px-4 font-sans font-medium tabular-nums text-[var(--text-secondary)]">
+                      <td className={`py-3 px-3 font-sans font-medium tabular-nums ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
                         {bn(x.needed_per_day_rial)}
                       </td>
-                      <td className="py-3.5 px-4 font-sans font-bold tabular-nums">
+                      <td className="py-3 px-3 font-sans font-bold tabular-nums">
                         <span
                           className={
                             x.projected_pct >= 1
                               ? isDark
-                                ? 'text-[#30D158]'
-                                : 'text-[#16A34A]'
-                              : 'text-[var(--text-primary)]'
+                                ? 'text-emerald-400'
+                                : 'text-emerald-700'
+                              : isDark
+                              ? 'text-slate-300'
+                              : 'text-slate-700'
                           }
                         >
                           {pct(x.projected_pct)}
                         </span>
                       </td>
-                      <td className="py-3.5 px-4">
+                      <td className="py-3 px-3">
                         <StatusBadge status={x.status} isDark={isDark} />
                       </td>
                     </tr>
@@ -1081,22 +1211,28 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
       </div>
 
       {/* ── 5. Compact Data Governance & Quality Control ── */}
-      <div className="glass-surface rounded-3xl p-4 sm:p-6 transition-colors">
+      <div
+        className={`rounded-[24px] sm:rounded-[28px] p-4 sm:p-6 transition-colors border ${
+          isDark
+            ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
+            : 'bg-white border-slate-200/90 text-slate-900 shadow-[0_4px_24px_rgba(15,23,42,0.05)]'
+        }`}
+      >
         <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
           <div className="flex items-center gap-2">
-            <ShieldCheck size={18} className="text-[#0A84FF]" />
+            <ShieldCheck size={18} className={isDark ? 'text-teal-400' : 'text-teal-600'} />
             <div>
-              <h3 className="text-sm sm:text-base font-bold text-[var(--text-primary)]">
+              <h3 className={`text-sm sm:text-base font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
                 کنترل کیفیت و حاکمیت داده تارگت
               </h3>
-              <p className="text-xs mt-0.5 text-[var(--text-secondary)]">
+              <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                 {d.method || 'روش تطبیق هوشمند کدهای پرسنلی و دسته‌بندی‌های مصوب فایل بودجه'}
               </p>
             </div>
           </div>
           <span
-            className={`px-3 py-1 rounded-full text-xs font-bold border ${
-              isDark ? 'bg-[#30D158]/15 text-[#30D158] border-[#30D158]/25' : 'bg-[#16A34A]/10 text-[#16A34A] border-[#16A34A]/20'
+            className={`px-3 py-1 rounded-full text-xs font-bold ${
+              isDark ? 'bg-teal-500/10 text-teal-400 border border-teal-500/20' : 'bg-teal-50 text-teal-800'
             }`}
           >
             سلامت فایل کل ماه
@@ -1104,38 +1240,38 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
-          <div className="glass-inset p-3.5 rounded-2xl">
-            <span className="text-xs block mb-1 font-medium text-[var(--text-secondary)]">
+          <div className={`p-3.5 rounded-2xl border ${isDark ? 'bg-white/[0.03] border-white/[0.06]' : 'bg-slate-50 border-slate-200'}`}>
+            <span className={`text-xs block mb-1 font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
               ویزیتورهای فایل تارگت
             </span>
-            <b className="text-base font-bold block tabular-nums text-[var(--text-primary)]">
+            <b className={`text-base font-bold block ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
               {fa(q.visitors_in_target)} نفر
             </b>
-            <span className="text-[11px] mt-1 block tabular-nums text-[var(--text-secondary)]">
+            <span className={`text-[11px] mt-1 block ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
               بدون کد سیستمی: {fa(q.visitors_without_code)} نفر ({billions1(q.target_rial_without_code)} میلیارد ریال)
             </span>
           </div>
 
-          <div className="glass-inset p-3.5 rounded-2xl">
-            <span className="text-xs block mb-1 font-medium text-[var(--text-secondary)]">
+          <div className={`p-3.5 rounded-2xl border ${isDark ? 'bg-white/[0.03] border-white/[0.06]' : 'bg-slate-50 border-slate-200'}`}>
+            <span className={`text-xs block mb-1 font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
               فروش خارج از دسته‌های تارگتی
             </span>
-            <b className="text-base font-bold block tabular-nums text-[var(--text-primary)]">
+            <b className={`text-base font-bold block ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
               {billions1(q.sales_outside_target_categories_rial)} میلیارد ریال
             </b>
-            <span className="text-[11px] mt-1 block text-[var(--text-secondary)]">
+            <span className={`text-[11px] mt-1 block ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
               در ردیف «سایر» به طور شفاف تفکیک و لحاظ می‌گردد
             </span>
           </div>
 
-          <div className="glass-inset p-3.5 rounded-2xl">
-            <span className="text-xs block mb-1 font-medium text-[var(--text-secondary)]">
+          <div className={`p-3.5 rounded-2xl border ${isDark ? 'bg-white/[0.03] border-white/[0.06]' : 'bg-slate-50 border-slate-200'}`}>
+            <span className={`text-xs block mb-1 font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
               دسته‌های کالایی تحت بودجه
             </span>
-            <b className="text-base font-bold block tabular-nums text-[var(--text-primary)]">
+            <b className={`text-base font-bold block ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
               {fa(q.target_categories)} دسته کالا
             </b>
-            <span className="text-[11px] mt-1 block text-[var(--text-secondary)]">
+            <span className={`text-[11px] mt-1 block ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
               مطابق با ساختار استاندارد فایل مرجع
             </span>
           </div>

@@ -43,8 +43,8 @@ export function Msg({ msg }) {
   if (!msg) return null
   const ok = msg.tone === 'ok'
   return (
-    <div className={`glass-inset px-4 py-3 rounded-2xl text-xs font-semibold flex items-center justify-between mb-4 border ${
-      ok ? 'border-[#30D158]/30 text-[#30D158]' : 'border-[#FF453A]/30 text-[#FF453A]'
+    <div className={`px-4 py-3 rounded-2xl text-xs font-semibold flex items-center justify-between mb-4 ${
+      ok ? 'bg-emerald-500/10 border border-emerald-500/20 text-emerald-800' : 'bg-rose-500/10 border border-rose-500/20 text-rose-800'
     }`} role={ok ? 'status' : 'alert'}>
       <span>{msg.text}</span>
     </div>
@@ -73,41 +73,47 @@ export function AuditTab() {
       subtitle="ثبت تمامی ورودها، تغییرات کاربران و نقش‌ها با جزئیات IP و زمان (پالایش خودکار و نگهداری ۱۴ روز اخیر)"
       badge={d ? `${fa(count)} رویداد (۱۴ روز اخیر)` : 'در حال بارگذاری'}
     >
-      <div className={`glass-inset flex items-center gap-2 mb-4 px-3.5 py-2.5 rounded-2xl text-xs border ${
-        isDark ? 'border-[#0A84FF]/25 text-sky-300' : 'border-[#0A84FF]/20 text-[#0A84FF]'
+      <div className={`flex items-center gap-2 mb-4 px-3.5 py-2.5 rounded-xl text-xs ${
+        isDark ? 'bg-emerald-500/10 border border-emerald-500/20 text-emerald-400' : 'bg-emerald-50 border border-emerald-200 text-emerald-800'
       }`}>
         <History size={15} className="shrink-0" />
         <span>سیاست نگهداری ۱۴ روزه فعال است: رویدادهای قدیمی‌تر از ۲ هفته به‌طور خودکار پالایش و حذف می‌شوند.</span>
       </div>
       <form className="flex items-center gap-3 mb-5 flex-wrap" onSubmit={apply}>
         <div className="flex items-center gap-2">
-          <span className="text-xs font-medium text-[var(--text-secondary)]">کاربر:</span>
+          <span className={`text-xs font-medium ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>کاربر:</span>
           <input
             dir="ltr"
             value={draft.actor}
             onChange={(e) => setDraft({ ...draft, actor: e.target.value })}
             placeholder="مثلاً admin"
-            className="glass-input rounded-2xl px-3 py-1.5 text-xs"
+            className={`border rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/25 ${
+              isDark ? 'bg-white/5 border-white/10 text-slate-100 placeholder-slate-500' : 'bg-[#F5F5F7] border-black/[0.06] text-[#1D1D1F]'
+            }`}
           />
         </div>
         <div className="flex items-center gap-2">
-          <span className="text-xs font-medium text-[var(--text-secondary)]">نوع رویداد:</span>
+          <span className={`text-xs font-medium ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>نوع رویداد:</span>
           <input
             dir="ltr"
             list="adm-actions"
             value={draft.action}
             onChange={(e) => setDraft({ ...draft, action: e.target.value })}
             placeholder="مثلاً login"
-            className="glass-input rounded-2xl px-3 py-1.5 text-xs"
+            className={`border rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/25 ${
+              isDark ? 'bg-white/5 border-white/10 text-slate-100 placeholder-slate-500' : 'bg-[#F5F5F7] border-black/[0.06] text-[#1D1D1F]'
+            }`}
           />
           <datalist id="adm-actions">{KNOWN_ACTIONS.map((a) => <option key={a} value={a} />)}</datalist>
         </div>
-        <button type="submit" className="px-4 py-1.5 rounded-full text-xs font-semibold bg-[#0A84FF] hover:opacity-90 text-white transition-all shadow-[0_4px_12px_rgba(10,132,255,0.3)] cursor-pointer">
+        <button type="submit" className="px-4 py-1.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white transition-all shadow-sm shadow-emerald-500/25 cursor-pointer">
           اعمال فیلتر
         </button>
         <button
           type="button"
-          className="glass-pill px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer text-[var(--text-primary)]"
+          className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+            isDark ? 'bg-white/10 hover:bg-white/15 text-slate-200' : 'bg-black/[0.05] hover:bg-black/[0.08] text-[#1D1D1F]'
+          }`}
           onClick={reset}
         >
           پاک کردن
@@ -120,38 +126,38 @@ export function AuditTab() {
         <div className="overflow-x-auto">
           <table className="w-full text-right text-xs">
             <thead>
-              <tr className={`border-b ${isDark ? 'border-white/10 text-slate-400' : 'border-slate-200/60 text-slate-500'}`}>
-                <th className="py-3.5 px-4 font-semibold">زمان</th>
-                <th className="py-3.5 px-4 font-semibold">کاربر</th>
-                <th className="py-3.5 px-4 font-semibold">رویداد</th>
-                <th className="py-3.5 px-4 font-semibold">هدف</th>
-                <th className="py-3.5 px-4 font-semibold">IP</th>
-                <th className="py-3.5 px-4 font-semibold">دستگاه</th>
-                <th className="py-3.5 px-4 font-semibold">جزئیات</th>
+              <tr className={`border-b ${isDark ? 'border-white/10 text-slate-400' : 'border-black/[0.06] text-[#86868B]'}`}>
+                <th className="py-3 px-3 font-semibold">زمان</th>
+                <th className="py-3 px-3 font-semibold">کاربر</th>
+                <th className="py-3 px-3 font-semibold">رویداد</th>
+                <th className="py-3 px-3 font-semibold">هدف</th>
+                <th className="py-3 px-3 font-semibold">IP</th>
+                <th className="py-3 px-3 font-semibold">دستگاه</th>
+                <th className="py-3 px-3 font-semibold">جزئیات</th>
               </tr>
             </thead>
-            <tbody className={`divide-y ${isDark ? 'divide-white/[0.05]' : 'divide-slate-200/40'}`}>
+            <tbody>
               {d.rows.map((r) => (
-                <tr key={r.id} className={`transition-colors ${
-                  isDark ? 'hover:bg-white/[0.03]' : 'hover:bg-white/60'
+                <tr key={r.id} className={`border-b transition-colors ${
+                  isDark ? 'border-white/[0.04] hover:bg-white/[0.03]' : 'border-black/[0.03] hover:bg-black/[0.015]'
                 }`}>
-                  <td className="py-3.5 px-4 text-[var(--text-secondary)] tabular-nums" title={r.ts}>{when(r.ts)}</td>
-                  <td className="py-3.5 px-4 font-bold text-[var(--text-primary)]" dir="ltr">{r.actor}</td>
-                  <td className="py-3.5 px-4">
-                    <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium border ${
-                      isDark ? 'bg-[#0A84FF]/15 text-sky-300 border-[#0A84FF]/25' : 'bg-[#0A84FF]/10 text-[#0A84FF] border-[#0A84FF]/20'
+                  <td className={`py-3 px-3 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`} title={r.ts}>{when(r.ts)}</td>
+                  <td className={`py-3 px-3 font-bold ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`} dir="ltr">{r.actor}</td>
+                  <td className="py-3 px-3">
+                    <span className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${
+                      isDark ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/25' : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
                     }`} dir="ltr">
                       {r.action}
                     </span>
                   </td>
-                  <td className="py-3.5 px-4 text-[var(--text-secondary)]" dir="ltr">{[r.target_type, r.target].filter(Boolean).join(': ') || '—'}</td>
-                  <td className="py-3.5 px-4 text-[var(--text-secondary)] tabular-nums" dir="ltr">{r.ip || '—'}</td>
-                  <td className="py-3.5 px-4 text-[var(--text-primary)]">{r.detail?.device || '—'}</td>
-                  <td className="py-3.5 px-4">
+                  <td className={`py-3 px-3 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`} dir="ltr">{[r.target_type, r.target].filter(Boolean).join(': ') || '—'}</td>
+                  <td className={`py-3 px-3 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`} dir="ltr">{r.ip || '—'}</td>
+                  <td className={`py-3 px-3 ${isDark ? 'text-slate-200' : 'text-[#1D1D1F]'}`}>{r.detail?.device || '—'}</td>
+                  <td className="py-3 px-3">
                     {r.detail && Object.keys(r.detail).length ? (
-                      <details className={`cursor-pointer ${isDark ? 'text-sky-400' : 'text-[#0A84FF]'}`}>
+                      <details className={`cursor-pointer ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>
                         <summary className="text-[11px] font-semibold hover:underline">نمایش JSON</summary>
-                        <pre dir="ltr" className="glass-elevated mt-2 p-3 rounded-2xl text-[var(--text-primary)] text-[10px] overflow-auto max-w-xs">{JSON.stringify(r.detail, null, 2)}</pre>
+                        <pre dir="ltr" className="mt-2 p-3 rounded-xl bg-[#0B100E] border border-emerald-500/20 text-slate-200 text-[10px] overflow-auto max-w-xs">{JSON.stringify(r.detail, null, 2)}</pre>
                       </details>
                     ) : '—'}
                   </td>
@@ -160,24 +166,28 @@ export function AuditTab() {
             </tbody>
           </table>
         </div>
-      ) : <div className="text-center py-10 text-xs text-[var(--text-muted)]">رویدادی با این فیلتر پیدا نشد.</div>)}
+      ) : <div className="text-center py-10 text-xs text-[#86868B]">رویدادی با این فیلتر پیدا نشد.</div>)}
 
       {d && count > AUDIT_PAGE && (
-        <div className={`flex items-center justify-between pt-4 border-t mt-4 ${isDark ? 'border-white/10' : 'border-slate-200/60'}`}>
+        <div className={`flex items-center justify-between pt-4 border-t mt-4 ${isDark ? 'border-white/10' : 'border-black/[0.05]'}`}>
           <button
             type="button"
-            className="glass-pill px-3.5 py-1.5 rounded-full text-xs font-semibold disabled:opacity-40 cursor-pointer text-[var(--text-primary)]"
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold disabled:opacity-40 cursor-pointer ${
+              isDark ? 'bg-white/10 hover:bg-white/15 text-slate-200' : 'bg-black/[0.05] hover:bg-black/[0.08] text-[#1D1D1F]'
+            }`}
             disabled={offset === 0 || audit.loading}
             onClick={() => setOffset(Math.max(0, offset - AUDIT_PAGE))}
           >
             صفحهٔ قبل
           </button>
-          <span className="text-xs text-[var(--text-secondary)] tabular-nums">
+          <span className={`text-xs ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>
             ردیف {fa(offset + 1)} تا {fa(last)} از {fa(count)}
           </span>
           <button
             type="button"
-            className="glass-pill px-3.5 py-1.5 rounded-full text-xs font-semibold disabled:opacity-40 cursor-pointer text-[var(--text-primary)]"
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold disabled:opacity-40 cursor-pointer ${
+              isDark ? 'bg-white/10 hover:bg-white/15 text-slate-200' : 'bg-black/[0.05] hover:bg-black/[0.08] text-[#1D1D1F]'
+            }`}
             disabled={offset + AUDIT_PAGE >= count || audit.loading}
             onClick={() => setOffset(offset + AUDIT_PAGE)}
           >
@@ -212,7 +222,7 @@ export function OnlineTab() {
       action={
         <button
           type="button"
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold bg-[#0A84FF] hover:opacity-90 text-white shadow-[0_4px_12px_rgba(10,132,255,0.3)] active:scale-95 transition-all cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-sm shadow-emerald-500/25 active:scale-95 transition-all cursor-pointer"
           onClick={() => setTick((n) => n + 1)}
           disabled={list.loading}
         >
@@ -227,40 +237,40 @@ export function OnlineTab() {
         <div className="overflow-x-auto">
           <table className="w-full text-right text-xs">
             <thead>
-              <tr className={`border-b ${isDark ? 'border-white/10 text-slate-400' : 'border-slate-200/60 text-slate-500'}`}>
-                <th className="py-3.5 px-4 font-semibold">کاربر</th>
-                <th className="py-3.5 px-4 font-semibold">دستگاه</th>
-                <th className="py-3.5 px-4 font-semibold">IP</th>
-                <th className="py-3.5 px-4 font-semibold">ورود</th>
-                <th className="py-3.5 px-4 font-semibold">آخرین فعالیت</th>
-                <th className="py-3.5 px-4 font-semibold">وضعیت</th>
-                <th className="py-3.5 px-4 font-semibold">عملیات</th>
+              <tr className={`border-b ${isDark ? 'border-white/10 text-slate-400' : 'border-black/[0.06] text-[#86868B]'}`}>
+                <th className="py-3 px-3 font-semibold">کاربر</th>
+                <th className="py-3 px-3 font-semibold">دستگاه</th>
+                <th className="py-3 px-3 font-semibold">IP</th>
+                <th className="py-3 px-3 font-semibold">ورود</th>
+                <th className="py-3 px-3 font-semibold">آخرین فعالیت</th>
+                <th className="py-3 px-3 font-semibold">وضعیت</th>
+                <th className="py-3 px-3 font-semibold">عملیات</th>
               </tr>
             </thead>
-            <tbody className={`divide-y ${isDark ? 'divide-white/[0.05]' : 'divide-slate-200/40'}`}>
+            <tbody>
               {d.rows.map((s) => (
-                <tr key={s.sid} className={`transition-colors ${
-                  isDark ? 'hover:bg-white/[0.03]' : 'hover:bg-white/60'
+                <tr key={s.sid} className={`border-b transition-colors ${
+                  isDark ? 'border-white/[0.04] hover:bg-white/[0.03]' : 'border-black/[0.03] hover:bg-black/[0.015]'
                 }`}>
-                  <td className="py-3.5 px-4 font-bold text-[var(--text-primary)]" dir="ltr">{s.username}</td>
-                  <td className="py-3.5 px-4 text-[var(--text-primary)]">{s.device || '—'}</td>
-                  <td className="py-3.5 px-4 text-[var(--text-secondary)] tabular-nums" dir="ltr">{s.ip || '—'}</td>
-                  <td className="py-3.5 px-4 text-[var(--text-secondary)] tabular-nums" title={s.created_at}>{when(s.created_at)}</td>
-                  <td className="py-3.5 px-4 text-[var(--text-secondary)] tabular-nums" title={s.last_seen_at}>{when(s.last_seen_at)}</td>
-                  <td className="py-3.5 px-4">
+                  <td className={`py-3 px-3 font-bold ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`} dir="ltr">{s.username}</td>
+                  <td className={`py-3 px-3 ${isDark ? 'text-slate-200' : 'text-[#1D1D1F]'}`}>{s.device || '—'}</td>
+                  <td className={`py-3 px-3 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`} dir="ltr">{s.ip || '—'}</td>
+                  <td className={`py-3 px-3 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`} title={s.created_at}>{when(s.created_at)}</td>
+                  <td className={`py-3 px-3 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`} title={s.last_seen_at}>{when(s.last_seen_at)}</td>
+                  <td className="py-3 px-3">
                     <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold ${
                       s.active
-                        ? isDark ? 'bg-[#30D158]/15 text-[#30D158]' : 'bg-[#16A34A]/10 text-[#16A34A]'
-                        : 'glass-pill text-[var(--text-muted)]'
+                        ? isDark ? 'bg-emerald-500/15 text-emerald-400' : 'bg-emerald-500/15 text-emerald-700'
+                        : isDark ? 'bg-white/10 text-slate-400' : 'bg-black/[0.06] text-[#86868B]'
                     }`}>
-                      <span className={`w-1.5 h-1.5 rounded-full ${s.active ? (isDark ? 'bg-[#30D158]' : 'bg-[#16A34A]') : 'bg-[var(--text-muted)]'}`} />
+                      <span className={`w-1.5 h-1.5 rounded-full ${s.active ? 'bg-emerald-500' : 'bg-[#86868B]'}`} />
                       {s.active ? 'آنلاین' : 'بی‌فعالیت'}
                     </span>
                   </td>
-                  <td className="py-3.5 px-4">
+                  <td className="py-3 px-3">
                     <button
                       type="button"
-                      className="px-3 py-1 rounded-full text-xs font-semibold bg-[#FF453A]/15 hover:bg-[#FF453A]/25 text-[#FF453A] transition-colors cursor-pointer"
+                      className="px-3 py-1 rounded-lg text-xs font-semibold bg-rose-500/10 hover:bg-rose-500/20 text-rose-700 transition-colors cursor-pointer"
                       onClick={() => kick(s)}
                       disabled={act.busy}
                     >
@@ -272,7 +282,7 @@ export function OnlineTab() {
             </tbody>
           </table>
         </div>
-      ) : <div className="text-center py-10 text-xs text-[var(--text-muted)]">در حال حاضر هیچ نشست بازی وجود ندارد.</div>)}
+      ) : <div className="text-center py-10 text-xs text-[#86868B]">در حال حاضر هیچ نشست بازی وجود ندارد.</div>)}
     </AppleCard>
   )
 }
@@ -306,7 +316,7 @@ export function WidgetTokensTab() {
       badge={d ? `${fa(d.tokens.length)} توکن فعال` : 'در حال بارگذاری'}
       action={
         <button type="button" onClick={reload} disabled={list.loading}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold bg-[#0A84FF] hover:opacity-90 text-white shadow-[0_4px_12px_rgba(10,132,255,0.3)] active:scale-95 transition-all cursor-pointer">
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-sm shadow-emerald-500/25 active:scale-95 transition-all cursor-pointer">
           به‌روزرسانی
         </button>
       }
@@ -319,34 +329,34 @@ export function WidgetTokensTab() {
         <div className="overflow-x-auto mb-6">
           <table className="w-full text-right text-xs">
             <thead>
-              <tr className={`border-b ${isDark ? 'border-white/10 text-slate-400' : 'border-slate-200/60 text-slate-500'}`}>
-                <th className="py-3.5 px-4 font-semibold">کاربر</th>
-                <th className="py-3.5 px-4 font-semibold">دستگاه</th>
-                <th className="py-3.5 px-4 font-semibold">IP</th>
-                <th className="py-3.5 px-4 font-semibold">شناسه</th>
-                <th className="py-3.5 px-4 font-semibold">صدور</th>
-                <th className="py-3.5 px-4 font-semibold">آخرین استفاده</th>
-                <th className="py-3.5 px-4 font-semibold">وضعیت</th>
-                <th className="py-3.5 px-4 font-semibold">عملیات</th>
+              <tr className={`border-b ${isDark ? 'border-white/10 text-slate-400' : 'border-black/[0.06] text-[#86868B]'}`}>
+                <th className="py-3 px-3 font-semibold">کاربر</th>
+                <th className="py-3 px-3 font-semibold">دستگاه</th>
+                <th className="py-3 px-3 font-semibold">IP</th>
+                <th className="py-3 px-3 font-semibold">شناسه</th>
+                <th className="py-3 px-3 font-semibold">صدور</th>
+                <th className="py-3 px-3 font-semibold">آخرین استفاده</th>
+                <th className="py-3 px-3 font-semibold">وضعیت</th>
+                <th className="py-3 px-3 font-semibold">عملیات</th>
               </tr>
             </thead>
-            <tbody className={`divide-y ${isDark ? 'divide-white/[0.05]' : 'divide-slate-200/40'}`}>
+            <tbody>
               {d.tokens.map((t) => (
-                <tr key={t.id} className={`transition-colors ${isDark ? 'hover:bg-white/[0.03]' : 'hover:bg-white/60'}`}>
-                  <td className="py-3.5 px-4 font-bold text-[var(--text-primary)]" dir="ltr">{t.username}</td>
-                  <td className="py-3.5 px-4 text-[var(--text-primary)]">{t.device}</td>
-                  <td className="py-3.5 px-4 text-[var(--text-secondary)] tabular-nums" dir="ltr">{t.ip || '—'}</td>
-                  <td className="py-3.5 px-4 font-mono text-[var(--text-secondary)] tabular-nums" dir="ltr">{t.id}…</td>
-                  <td className="py-3.5 px-4 text-[var(--text-secondary)] tabular-nums">{fmt(t.created_at)}</td>
-                  <td className="py-3.5 px-4 text-[var(--text-secondary)] tabular-nums">{fmt(t.last_used_at)}</td>
-                  <td className="py-3.5 px-4">
+                <tr key={t.id} className={`border-b ${isDark ? 'border-white/[0.04] hover:bg-white/[0.03]' : 'border-black/[0.03] hover:bg-black/[0.015]'}`}>
+                  <td className={`py-3 px-3 font-bold ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`} dir="ltr">{t.username}</td>
+                  <td className={`py-3 px-3 ${isDark ? 'text-slate-200' : 'text-[#1D1D1F]'}`}>{t.device}</td>
+                  <td className={`py-3 px-3 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`} dir="ltr">{t.ip || '—'}</td>
+                  <td className={`py-3 px-3 font-mono ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`} dir="ltr">{t.id}…</td>
+                  <td className={`py-3 px-3 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>{fmt(t.created_at)}</td>
+                  <td className={`py-3 px-3 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>{fmt(t.last_used_at)}</td>
+                  <td className="py-3 px-3">
                     <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold ${
-                      t.expired ? 'glass-pill text-[var(--text-muted)]' : (isDark ? 'bg-[#30D158]/15 text-[#30D158]' : 'bg-[#16A34A]/10 text-[#16A34A]')
+                      t.expired ? (isDark ? 'bg-white/10 text-slate-400' : 'bg-black/[0.06] text-[#86868B]') : (isDark ? 'bg-emerald-500/15 text-emerald-400' : 'bg-emerald-500/15 text-emerald-700')
                     }`}>{t.expired ? 'منقضی' : 'فعال'}</span>
                   </td>
-                  <td className="py-3.5 px-4">
+                  <td className="py-3 px-3">
                     <button type="button" onClick={() => revoke(t)} disabled={act.busy}
-                      className="px-3 py-1 rounded-full text-xs font-semibold bg-[#FF453A]/15 hover:bg-[#FF453A]/25 text-[#FF453A] transition-colors cursor-pointer disabled:opacity-50">
+                      className="px-3 py-1 rounded-lg text-xs font-semibold bg-rose-500/10 hover:bg-rose-500/20 text-rose-700 transition-colors cursor-pointer disabled:opacity-50">
                       ابطال توکن
                     </button>
                   </td>

@@ -2,12 +2,12 @@ import { Bar, BarChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Toolt
 import { Sparkles, Target, Users } from 'lucide-react'
 import { useAppearance } from '../AppearanceContext'
 import { fa, fa2, faDigits, monthLabel } from '../format'
-import { Table, GLASS_TOOLTIP_STYLE } from '../ui'
+import { Table } from '../ui'
 
 const RING = {
-  rial: { color: '#30D158', colorEnd: '#16A34A', icon: Target, label: 'ریالی کل' },
-  coverage: { color: '#BF5AF2', colorEnd: '#A855F7', icon: Users, label: 'پوشش' },
-  basket: { color: '#0A84FF', colorEnd: '#60A5FA', icon: Sparkles, label: 'سبد فروشی' },
+  rial: { color: '#10B981', colorEnd: '#34D399', icon: Target, label: 'ریالی کل' },
+  coverage: { color: '#8B5CF6', colorEnd: '#A78BFA', icon: Users, label: 'پوشش' },
+  basket: { color: '#0071E3', colorEnd: '#42A1EC', icon: Sparkles, label: 'سبد فروشی' },
 }
 
 // One ring per KPI metric; a metric the plan does not score still gets a ring, marked as undefined.
@@ -26,9 +26,6 @@ export function ringsFromScorecard(scorecard) {
       id: metric, label: kpi.label || style.label,
       value: metric === 'basket' ? `${fa(kpi.ratio)} گروه` : fa(Math.round(kpi.actual)),
       target: metric === 'basket' ? `${fa(basketTarget)} گروه` : kpi.target == null ? '—' : fa(Math.round(kpi.target)),
-      remaining: metric === 'basket'
-        ? `${fa(Math.max(basketTarget - kpi.ratio, 0))} گروه`
-        : kpi.target == null ? null : fa(Math.max(Math.round(kpi.target - kpi.actual), 0)),
       progress, percentage: Math.round(Math.max(ratio, 0) * 100),
       color: style.color, colorEnd: style.colorEnd, icon: style.icon,
     }
@@ -58,15 +55,15 @@ export default function ReportCard({ scorecard, months = [], month, onMonth }) {
   if (!scorecard) return null
   const rows = scorecard.kpis ?? []
   const history = (scorecard.history ?? []).map((h) => ({ ...h, label: monthLabel(h.month) }))
-  const tone = 'text-[var(--text-secondary)]'
-  const primaryText = 'text-[var(--text-primary)]'
+  const tone = isDark ? 'text-slate-400' : 'text-[#86868B]'
+  const primaryText = isDark ? 'text-slate-100' : 'text-[#1D1D1F]'
 
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-3 flex-wrap">
         <div>
           <div className={`text-sm font-bold ${primaryText}`}>{scorecard.name || scorecard.code}</div>
-          <div className={`text-[11px] mt-0.5 tabular-nums ${tone}`}>
+          <div className={`text-[11px] mt-0.5 ${tone}`}>
             درجه {scorecard.grade ?? '—'} · {fa(scorecard.tenure ?? 0)} ماه · رتبه کشوری {fa(scorecard.rank_national ?? '—')}
             {' · '}رتبه شعبه و درجه {fa(scorecard.rank_branch ?? '—')}
             {scorecard.prize ? ` · جایزه برآوردی ${fa(scorecard.prize)} ریال` : ''}
@@ -75,13 +72,13 @@ export default function ReportCard({ scorecard, months = [], month, onMonth }) {
         <div className="mr-auto flex items-center gap-2">
           <span className={`text-xs ${tone}`}>ماه:</span>
           <select value={month ?? scorecard.month ?? ''} onChange={(e) => onMonth?.(e.target.value)}
-            className="glass-pill rounded-full px-3.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] outline-none cursor-pointer">
-            {months.map((m) => <option key={m.month} value={m.month} className={isDark ? 'bg-slate-900 text-slate-100' : 'bg-white text-slate-900'}>{monthLabel(m.month)}</option>)}
+            className={`border rounded-xl px-3 py-1.5 text-xs ${isDark ? 'bg-[#0F1412] border-white/10 text-slate-100' : 'bg-white border-black/[0.08] text-[#1D1D1F]'}`}>
+            {months.map((m) => <option key={m.month} value={m.month}>{monthLabel(m.month)}</option>)}
           </select>
         </div>
       </div>
 
-      <div className={`text-xs leading-relaxed tabular-nums ${tone}`}>
+      <div className={`text-xs leading-relaxed ${tone}`}>
         <p>{scorecard.ranking_note}</p>
         {scorecard.data_cutoff && <p>آخرین تاریخ فروش در داده: {faDigits(scorecard.data_cutoff)}</p>}
         <p>
@@ -93,16 +90,13 @@ export default function ReportCard({ scorecard, months = [], month, onMonth }) {
       </div>
 
       {/* First-fold Next Step Action Card for Visitor Mobile UX (CLUB-09) */}
-      {rows.length > 0 && <section aria-label="قدم بعدی" className="glass-inset space-y-2 border border-[#0A84FF]/25 rounded-2xl p-4">
-        <h3 className="text-sm font-bold text-[var(--text-primary)] flex items-center gap-2">
-          <span className="w-2 h-2 rounded-full bg-[#0A84FF]" />
-          <span>قدم بعدی برای ارتقای امتیاز</span>
-        </h3>
+      {rows.length > 0 && <section aria-label="قدم بعدی" className={`space-y-2 border rounded-xl p-3 ${isDark ? 'border-emerald-500/25 bg-emerald-500/[0.05]' : 'border-emerald-200 bg-emerald-50/70'}`}>
+        <h3 className="text-sm font-bold">قدم بعدی برای ارتقای امتیاز</h3>
         {rows.map((k) => (
-          <div key={k.key} className="text-xs leading-relaxed space-y-1 text-[var(--text-primary)] tabular-nums">
+          <div key={k.key} className="text-xs leading-relaxed space-y-1">
             <p>
               {k.label}
-              {k.target_estimated ? <span className="mx-1.5 text-[10px] px-2 py-0.5 rounded-full bg-[#FF9F0A]/15 text-[#FF9F0A] font-bold">تارگت برآوردی</span> : null}:{' '}
+              {k.target_estimated ? <span className="mx-1.5 text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300">تارگت برآوردی</span> : null}:{' '}
               {k.target_missing ? 'هدف ثبت نشده؛ ابتدا هدف این شاخص باید تکمیل شود.'
                 : k.next_step ? (
                   <>
@@ -126,33 +120,30 @@ export default function ReportCard({ scorecard, months = [], month, onMonth }) {
         <div className="h-56 w-full" dir="ltr">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={history} margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>
-              <CartesianGrid vertical={false} stroke="rgba(148, 163, 184, 0.12)" strokeDasharray="3 3" />
-              <XAxis dataKey="label" reversed tickLine={false} axisLine={false} tick={{ fill: isDark ? '#94A3B8' : '#475569', fontSize: 11, fontFamily: 'Vazirmatn' }} />
-              <YAxis orientation="right" tickFormatter={fa} tickLine={false} axisLine={false} width={44} tick={{ fill: isDark ? '#94A3B8' : '#475569', fontSize: 11, fontFamily: 'Vazirmatn' }} />
-              <Tooltip
-                formatter={(v) => [fa(v), 'امتیاز']}
-                contentStyle={GLASS_TOOLTIP_STYLE}
-              />
-              {scorecard.ladder_max ? <ReferenceLine y={scorecard.ladder_max} stroke="#FF9F0A" strokeDasharray="4 4" /> : null}
-              <Bar dataKey="points" name="امتیاز" fill="#0A84FF" radius={[8, 8, 0, 0]} maxBarSize={34} />
+              <CartesianGrid vertical={false} stroke="#E5E5EA" strokeDasharray="3 3" />
+              <XAxis dataKey="label" reversed tickLine={false} axisLine={false} tick={{ fill: '#86868B', fontSize: 11 }} />
+              <YAxis orientation="right" tickFormatter={fa} tickLine={false} axisLine={false} width={44} tick={{ fill: '#86868B', fontSize: 11 }} />
+              <Tooltip formatter={(v) => [fa(v), 'امتیاز']} />
+              {scorecard.ladder_max ? <ReferenceLine y={scorecard.ladder_max} stroke="#e4a53a" strokeDasharray="4 4" /> : null}
+              <Bar dataKey="points" name="امتیاز" fill="#0071E3" radius={[8, 8, 0, 0]} maxBarSize={34} />
             </BarChart>
           </ResponsiveContainer>
         </div>
       )}
 
       {rows.length === 0 ? (
-        <p className="glass-inset text-xs font-semibold rounded-2xl p-3.5 border border-[#FF9F0A]/30 text-[#FF9F0A]" role="status">
+        <p className={`text-xs font-semibold rounded-xl p-3 border ${isDark ? 'text-amber-300 bg-amber-500/10 border-amber-500/25' : 'text-amber-700 bg-amber-50 border-amber-200'}`} role="status">
           {scorecard.note || 'برای این ماه کارنامه‌ای ثبت نشده است.'}
         </p>
       ) : (
         <Table name="شاخص‌های کارنامه" rows={rows.map((k) => ({ ...k, _key: k.key }))} columns={[
           { label: 'شاخص', render: (r) => <b className={`font-bold ${primaryText}`}>{r.label}</b>, value: (r) => r.label },
-          { label: 'هدف', render: (r) => r.metric === 'basket' ? <span className="tabular-nums">{fa(Math.max(...(r.ladder ?? [[0]]).map(([t]) => t)))} گروه</span> : r.metric === 'new_customers' ? <span className="tabular-nums">{fa(Math.max(...(r.ladder ?? [[0]]).map(([t]) => t)))} مشتری</span> : (r.target == null ? '—' : <span className="tabular-nums">{fa(Math.round(r.target))}</span>), value: (r) => r.target ?? 0 },
+          { label: 'هدف', render: (r) => r.metric === 'basket' ? `${fa(Math.max(...(r.ladder ?? [[0]]).map(([t]) => t)))} گروه` : r.metric === 'new_customers' ? `${fa(Math.max(...(r.ladder ?? [[0]]).map(([t]) => t)))} مشتری` : (r.target == null ? '—' : <span className="tabular-nums">{fa(Math.round(r.target))}</span>), value: (r) => r.target ?? 0 },
           { label: 'واقعی', render: (r) => <span className="tabular-nums">{r.metric === 'basket' ? `${fa(r.ratio)} گروه` : r.metric === 'new_customers' ? `${fa(Math.round(r.actual ?? r.ratio ?? 0))} مشتری` : fa(Math.round(r.actual))}</span>, value: (r) => (r.metric === 'basket' || r.metric === 'new_customers') ? r.ratio : r.actual },
           { label: 'تحقق', render: (r) => <span className="tabular-nums">{r.metric === 'basket' ? `${fa(r.ratio)} گروه` : r.metric === 'new_customers' ? `${fa(r.ratio)} مشتری` : `${faDigits(Math.round((r.ratio ?? 0) * 100))}٪`}</span>, value: (r) => r.ratio },
           { label: 'امتیاز', render: (r) => <span className={`tabular-nums font-bold ${primaryText}`}>{fa2(r.score)}</span>, value: (r) => r.score },
           { label: 'ضریب', render: (r) => <span className="tabular-nums">{fa2(r.weight)}</span>, value: (r) => r.weight },
-          { label: 'امتیاز وزنی', render: (r) => <span className={`tabular-nums font-extrabold ${isDark ? 'text-sky-400' : 'text-[#0A84FF]'}`}>{fa2(Number((r.weighted ?? 0).toFixed(2)))}</span>, value: (r) => r.weighted },
+          { label: 'امتیاز وزنی', render: (r) => <span className={`tabular-nums font-extrabold ${isDark ? 'text-sky-400' : 'text-[#0071E3]'}`}>{fa2(Number((r.weighted ?? 0).toFixed(2)))}</span>, value: (r) => r.weighted },
         ]} />
       )}
 

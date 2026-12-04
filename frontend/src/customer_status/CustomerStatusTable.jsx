@@ -3,35 +3,41 @@ import { fa } from '../format'
 import { Status, rial } from '../ui'
 
 const STATUS_COLORS = {
-  'فعال': '#30D158',
-  'غیرفعال': '#FF453A',
-  'غيرفعال': '#FF453A',
-  'ثبت موقت': '#0A84FF',
-  'درحال ویرایش': '#BF5AF2',
+  'فعال': '#10B981',
+  'غیرفعال': '#EF4444',
+  'غيرفعال': '#EF4444',
+  'ثبت موقت': '#06B6D4',
+  'درحال ویرایش': '#8B5CF6',
   'نامشخص': '#64748B',
 }
 
 const GRADE_COLORS = {
-  'VIP': '#FF9F0A',
-  'A': '#30D158',
-  'B': '#0A84FF',
-  'C': '#BF5AF2',
+  'VIP': '#F59E0B',
+  'A': '#10B981',
+  'B': '#06B6D4',
+  'C': '#8B5CF6',
   'D': '#64748B',
   'بدون گرید': '#475569',
 }
 
 export default function CustomerStatusTable({ isDark, list, page, setPage, handleSort, openCustomer }) {
   return (
-    <div className="glass-surface rounded-3xl overflow-hidden transition-all">
-      <div className="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[var(--glass-divider)]">
+    <div className={`rounded-3xl border overflow-hidden transition-all ${
+      isDark ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-sm' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
+    }`}>
+      <div className={`p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b ${
+        isDark ? 'border-white/[0.06]' : 'border-slate-200/80'
+      }`}>
         <div>
-          <h2 className="text-base font-extrabold tracking-tight flex items-center gap-2 text-[var(--text-primary)]">
+          <h2 className="text-base font-extrabold tracking-tight flex items-center gap-2">
             <span>فهرست جامع مشتریان</span>
-            <span className="text-xs px-2.5 py-0.5 rounded-full font-sans font-bold tabular-nums bg-[#0A84FF]/15 border border-[#0A84FF]/25 text-[#0A84FF]">
+            <span className={`text-xs px-2.5 py-0.5 rounded-full font-sans font-bold border ${
+              isDark ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400' : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+            }`}>
               {fa(list.data?.total_count || 0)} مورد یافته‌شده
             </span>
           </h2>
-          <p className="text-xs mt-0.5 text-[var(--text-secondary)] tabular-nums">
+          <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
             صفحه {fa(list.data?.page || 1)} از {fa(list.data?.total_pages || 1)} (نمایش ۴۰ ردیف در هر صفحه)
           </p>
         </div>
@@ -41,15 +47,19 @@ export default function CustomerStatusTable({ isDark, list, page, setPage, handl
             <button
               disabled={page <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="glass-pill p-2 rounded-full text-xs font-bold text-[var(--text-primary)] transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed hover:bg-[#0A84FF]/15"
+              className={`p-2 rounded-xl border text-xs font-bold transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed ${
+                isDark ? 'bg-white/[0.03] border-white/10 text-slate-200 hover:bg-white/[0.08]' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+              }`}
             >
               <ChevronRight size={16} />
             </button>
-            <span className="text-xs font-sans font-bold px-2 tabular-nums text-[var(--text-primary)]">{fa(page)} / {fa(list.data.total_pages)}</span>
+            <span className="text-xs font-sans font-bold px-2">{fa(page)} / {fa(list.data.total_pages)}</span>
             <button
               disabled={page >= list.data?.total_pages}
               onClick={() => setPage((p) => p + 1)}
-              className="glass-pill p-2 rounded-full text-xs font-bold text-[var(--text-primary)] transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed hover:bg-[#0A84FF]/15"
+              className={`p-2 rounded-xl border text-xs font-bold transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed ${
+                isDark ? 'bg-white/[0.03] border-white/10 text-slate-200 hover:bg-white/[0.08]' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+              }`}
             >
               <ChevronLeft size={16} />
             </button>
@@ -61,7 +71,7 @@ export default function CustomerStatusTable({ isDark, list, page, setPage, handl
         const items = data.items || []
         if (!items.length) {
           return (
-            <div className="p-12 text-center text-[var(--text-muted)] text-sm">
+            <div className="p-12 text-center text-slate-400 text-sm">
               موردی مطابق با فیلترهای انتخابی یافت نشد.
             </div>
           )
@@ -69,94 +79,100 @@ export default function CustomerStatusTable({ isDark, list, page, setPage, handl
 
         return (
           <div className="overflow-x-auto">
-            <table className="w-full text-right text-xs tabular-nums">
-              <thead className="sticky top-0 z-10 glass-elevated backdrop-blur-md">
-                <tr className="border-b border-[var(--glass-divider)] text-[11px] font-bold text-[var(--text-secondary)]">
-                  <th className="py-3.5 px-4 cursor-pointer hover:text-[#0A84FF] transition-colors" onClick={() => handleSort('code')}>
+            <table className="w-full text-right text-xs">
+              <thead>
+                <tr className={`border-b text-[11px] font-bold ${
+                  isDark ? 'bg-white/[0.02] border-white/[0.06] text-slate-400' : 'bg-slate-50/80 border-slate-100 text-slate-600'
+                }`}>
+                  <th className="py-3.5 px-4 cursor-pointer hover:text-emerald-400" onClick={() => handleSort('code')}>
                     <div className="flex items-center gap-1"><span>کد مشتری</span><ArrowUpDown size={11} /></div>
                   </th>
-                  <th className="py-3.5 px-4 cursor-pointer hover:text-[#0A84FF] transition-colors" onClick={() => handleSort('name')}>
+                  <th className="py-3.5 px-4 cursor-pointer hover:text-emerald-400" onClick={() => handleSort('name')}>
                     <div className="flex items-center gap-1"><span>نام مشتری</span><ArrowUpDown size={11} /></div>
                   </th>
-                  <th className="py-3.5 px-4 cursor-pointer hover:text-[#0A84FF] transition-colors" onClick={() => handleSort('status')}>
+                  <th className="py-3.5 px-4 cursor-pointer hover:text-emerald-400" onClick={() => handleSort('status')}>
                     <div className="flex items-center gap-1"><span>وضعیت دیتابیس</span><ArrowUpDown size={11} /></div>
                   </th>
-                  <th className="py-3.5 px-4 cursor-pointer hover:text-[#0A84FF] transition-colors" onClick={() => handleSort('branch')}>
+                  <th className="py-3.5 px-4 cursor-pointer hover:text-emerald-400" onClick={() => handleSort('branch')}>
                     <div className="flex items-center gap-1"><span>مرکز فروش (شعبه)</span><ArrowUpDown size={11} /></div>
                   </th>
                   <th className="py-3.5 px-4">لاین فروش</th>
-                  <th className="py-3.5 px-4 cursor-pointer hover:text-[#0A84FF] transition-colors" onClick={() => handleSort('grade')}>
+                  <th className="py-3.5 px-4 cursor-pointer hover:text-emerald-400" onClick={() => handleSort('grade')}>
                     <div className="flex items-center gap-1"><span>گرید</span><ArrowUpDown size={11} /></div>
                   </th>
                   <th className="py-3.5 px-4">صنف</th>
                   <th className="py-3.5 px-4">مسیر</th>
-                  <th className="py-3.5 px-4 text-left cursor-pointer hover:text-[#0A84FF] transition-colors" onClick={() => handleSort('sales')}>
+                  <th className="py-3.5 px-4 text-left cursor-pointer hover:text-emerald-400" onClick={() => handleSort('sales')}>
                     <div className="flex items-center justify-end gap-1"><span>فروش ماه جاری</span><ArrowUpDown size={11} /></div>
                   </th>
                   <th className="py-3.5 px-4 text-center">وضعیت خرید</th>
                   <th className="py-3.5 px-4 text-center">اقدام</th>
                 </tr>
               </thead>
-              <tbody className={`divide-y ${isDark ? 'divide-white/[0.05]' : 'divide-slate-200/40'}`}>
+              <tbody className={`divide-y ${isDark ? 'divide-white/[0.04]' : 'divide-slate-100'}`}>
                 {items.map((row) => {
                   const statusColor = STATUS_COLORS[row.status] || '#64748B'
                   const gradeColor = GRADE_COLORS[row.grade] || '#64748B'
 
                   return (
-                    <tr key={row.customer_code} className={`transition-colors ${isDark ? 'hover:bg-white/[0.03]' : 'hover:bg-white/60'}`}>
-                      <td className="py-3.5 px-4 font-sans font-bold text-[var(--text-secondary)] tabular-nums">{row.customer_code}</td>
+                    <tr key={row.customer_code} className={`transition-colors ${isDark ? 'hover:bg-white/[0.02]' : 'hover:bg-slate-50/80'}`}>
+                      <td className={`py-3.5 px-4 font-sans font-bold ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>{row.customer_code}</td>
                       <td className="py-3.5 px-4">
-                        <div className="font-bold text-[var(--text-primary)]">{row.customer_name}</div>
-                        <div className="text-[10px] mt-0.5 line-clamp-1 text-[var(--text-muted)]">
+                        <div className={`font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>{row.customer_name}</div>
+                        <div className={`text-[10px] mt-0.5 line-clamp-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                           {row.route_no ? `مسیر: ${row.route_no}` : '—'}
                         </div>
                       </td>
                       <td className="py-3.5 px-4">
                         <span
                           className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border"
-                          style={{ backgroundColor: `${statusColor}18`, borderColor: `${statusColor}35`, color: statusColor }}
+                          style={{ backgroundColor: `${statusColor}15`, borderColor: `${statusColor}30`, color: statusColor }}
                         >
                           <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: statusColor }} />
                           {row.status || 'نامشخص'}
                         </span>
                       </td>
-                      <td className="py-3.5 px-4 font-medium text-[var(--text-secondary)]">{row.branch || '—'}</td>
-                      <td className="py-3.5 px-4 text-[11px] text-[var(--text-secondary)]">{row.sales_line || '—'}</td>
+                      <td className={`py-3.5 px-4 font-medium ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>{row.branch || '—'}</td>
+                      <td className={`py-3.5 px-4 text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>{row.sales_line || '—'}</td>
                       <td className="py-3.5 px-4">
                         {row.grade ? (
                           <span
-                            className="font-sans font-extrabold px-2 py-0.5 rounded-md text-[10px] border"
-                            style={{ backgroundColor: `${gradeColor}18`, borderColor: `${gradeColor}35`, color: gradeColor }}
+                            className="font-sans font-extrabold px-2 py-0.5 rounded text-[10px] border"
+                            style={{ backgroundColor: `${gradeColor}15`, borderColor: `${gradeColor}30`, color: gradeColor }}
                           >
                             {row.grade}
                           </span>
                         ) : (
-                          <span className="text-[var(--text-muted)] text-[10px]">—</span>
+                          <span className="text-slate-500 text-[10px]">—</span>
                         )}
                       </td>
-                      <td className="py-3.5 px-4 text-[11px] text-[var(--text-secondary)]">{row.guild || '—'}</td>
-                      <td className="py-3.5 px-4 font-sans text-[11px] text-[var(--text-secondary)] tabular-nums">{row.route_no ? `مسیر ${row.route_no}` : '—'}</td>
+                      <td className={`py-3.5 px-4 text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>{row.guild || '—'}</td>
+                      <td className={`py-3.5 px-4 font-sans text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>{row.route_no ? `مسیر ${row.route_no}` : '—'}</td>
                       <td className="py-3.5 px-4 text-left font-sans tabular-nums font-bold">
-                        {row.month_sales_rial > 0 ? <span className={isDark ? 'text-[#30D158]' : 'text-[#16A34A]'}>{rial(row.month_sales_rial)}</span> : <span className="text-[var(--text-muted)]">—</span>}
+                        {row.month_sales_rial > 0 ? <span className={isDark ? 'text-emerald-400' : 'text-emerald-700'}>{rial(row.month_sales_rial)}</span> : <span className="text-slate-500">—</span>}
                       </td>
                       <td className="py-3.5 px-4 text-center">
                         {row.is_added ? (
-                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#0A84FF]/15 border border-[#0A84FF]/30 text-[#0A84FF]">اضافه شده جدید</span>
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-cyan-500/15 border border-cyan-500/30 text-cyan-400">اضافه شده جدید</span>
                         ) : row.is_churned ? (
-                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#FF453A]/15 border border-[#FF453A]/30 text-[#FF453A]">غیرفعال‌شده (ریزش)</span>
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 border border-rose-500/30 text-rose-400">غیرفعال‌شده (ریزش)</span>
                         ) : row.bought_in_month ? (
-                          <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${isDark ? 'bg-[#30D158]/15 border-[#30D158]/30 text-[#30D158]' : 'bg-[#16A34A]/12 border-[#16A34A]/30 text-[#16A34A]'}`}>خریدار فعال</span>
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 border border-emerald-500/30 text-emerald-400">خریدار فعال</span>
                         ) : row.status === 'فعال' ? (
-                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#FF9F0A]/12 border border-[#FF9F0A]/25 text-[#FF9F0A]">فعال بدون خرید (راکد)</span>
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 border border-amber-500/20 text-amber-400">فعال بدون خرید (راکد)</span>
                         ) : (
-                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-500/12 border border-slate-500/20 text-[var(--text-muted)]">بدون خرید</span>
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-500/10 border border-slate-500/20 text-slate-400">بدون خرید</span>
                         )}
                       </td>
                       <td className="py-3.5 px-4 text-center">
                         {openCustomer && (
                           <button
                             onClick={() => openCustomer(row.customer_code)}
-                            className="glass-pill p-1.5 rounded-full text-xs font-bold text-[#0A84FF] hover:bg-[#0A84FF]/15 transition-all cursor-pointer"
+                            className={`p-1.5 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
+                              isDark
+                                ? 'bg-white/[0.04] border-white/10 text-emerald-400 hover:bg-emerald-500/15 hover:border-emerald-500/30'
+                                : 'bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100'
+                            }`}
                             title="مشاهده پروفایل مشتری"
                           >
                             <ExternalLink size={13} />
@@ -173,37 +189,47 @@ export default function CustomerStatusTable({ isDark, list, page, setPage, handl
       }}</Status>
 
       {list.data?.total_pages > 1 && (
-        <div className="p-4 sm:p-5 border-t border-[var(--glass-divider)] flex items-center justify-between text-xs">
-          <span className="text-[var(--text-secondary)] tabular-nums">
+        <div className={`p-4 sm:p-5 border-t flex items-center justify-between text-xs ${
+          isDark ? 'border-white/[0.06]' : 'border-slate-200/80'
+        }`}>
+          <span className={isDark ? 'text-slate-400' : 'text-slate-600'}>
             نمایش ردیف {fa((page - 1) * 40 + 1)} تا {fa(Math.min(page * 40, list.data.total_count))} از مجموع {fa(list.data.total_count)} مشتری
           </span>
           <div className="flex items-center gap-1.5">
             <button
               disabled={page <= 1}
               onClick={() => setPage(1)}
-              className="glass-pill px-3 py-1.5 rounded-full font-bold text-[var(--text-primary)] transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed hover:bg-[#0A84FF]/15"
+              className={`px-3 py-1.5 rounded-xl border font-bold transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed ${
+                isDark ? 'bg-white/[0.03] border-white/10 text-slate-300 hover:bg-white/[0.08]' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+              }`}
             >
               اولین
             </button>
             <button
               disabled={page <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="glass-pill px-3 py-1.5 rounded-full font-bold text-[var(--text-primary)] transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed hover:bg-[#0A84FF]/15"
+              className={`px-3 py-1.5 rounded-xl border font-bold transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed ${
+                isDark ? 'bg-white/[0.03] border-white/10 text-slate-300 hover:bg-white/[0.08]' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+              }`}
             >
               قبلی
             </button>
-            <span className="font-sans font-bold px-3 tabular-nums text-[var(--text-primary)]">{fa(page)} / {fa(list.data.total_pages)}</span>
+            <span className={`font-sans font-bold px-3 ${isDark ? 'text-slate-200' : 'text-slate-700'}`}>{fa(page)} / {fa(list.data.total_pages)}</span>
             <button
               disabled={page >= list.data.total_pages}
               onClick={() => setPage((p) => p + 1)}
-              className="glass-pill px-3 py-1.5 rounded-full font-bold text-[var(--text-primary)] transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed hover:bg-[#0A84FF]/15"
+              className={`px-3 py-1.5 rounded-xl border font-bold transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed ${
+                isDark ? 'bg-white/[0.03] border-white/10 text-slate-300 hover:bg-white/[0.08]' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+              }`}
             >
               بعدی
             </button>
             <button
               disabled={page >= list.data.total_pages}
               onClick={() => setPage(list.data.total_pages)}
-              className="glass-pill px-3 py-1.5 rounded-full font-bold text-[var(--text-primary)] transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed hover:bg-[#0A84FF]/15"
+              className={`px-3 py-1.5 rounded-xl border font-bold transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed ${
+                isDark ? 'bg-white/[0.03] border-white/10 text-slate-300 hover:bg-white/[0.08]' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+              }`}
             >
               آخرین
             </button>

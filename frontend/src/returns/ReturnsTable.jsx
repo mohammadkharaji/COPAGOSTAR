@@ -13,26 +13,11 @@ export default function ReturnsTable({ q, openCustomer, columns }) {
 
   return (
     <div className="space-y-4">
-      {r.error && (
-        <div
-          className="rounded-2xl p-4 text-xs font-semibold border bg-[#FF453A]/10 border-[#FF453A]/25 text-[#FF453A]"
-          role="alert"
-        >
-          دریافت داده ناموفق بود.
-        </div>
-      )}
-      {r.loading && !r.data && (
-        <div className="text-center py-8 text-xs font-medium text-[var(--text-muted)]">در حال بارگذاری…</div>
-      )}
+      {r.error && <div className="banner err" role="alert">دریافت داده ناموفق بود.</div>}
+      {r.loading && !r.data && <div className="text-center py-8 text-xs text-[#86868B]">در حال بارگذاری…</div>}
       {r.data && (() => {
         const j = r.data
-        if (j.available === false) {
-          return (
-            <div className="text-center py-8 text-xs font-medium text-[var(--text-muted)]" role="status">
-              {j.reason}
-            </div>
-          )
-        }
+        if (j.available === false) return <div className="text-center py-8 text-xs text-[#86868B]" role="status">{j.reason}</div>
         const pages = Math.max(1, Math.ceil(j.count / PAGE_SIZE))
         return (
           <>
@@ -43,22 +28,24 @@ export default function ReturnsTable({ q, openCustomer, columns }) {
               columns={columns}
             />
             {j.count > 0 && (
-              <div className={`flex items-center justify-between pt-3 border-t flex-wrap gap-2 ${
-                isDark ? 'border-white/[0.06]' : 'border-slate-200/40'
-              }`}>
+              <div className="flex items-center justify-between pt-3 border-t border-black/[0.04] dark:border-white/[0.06] flex-wrap gap-2">
                 <button
-                  className="glass-pill rounded-full px-4 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[#0A84FF]/10 transition-all disabled:opacity-40 cursor-pointer"
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all disabled:opacity-40 cursor-pointer ${
+                    isDark ? 'bg-white/10 hover:bg-white/15 text-white' : 'bg-black/[0.05] hover:bg-black/[0.08] text-[#1D1D1F]'
+                  }`}
                   type="button"
                   disabled={page === 0 || r.loading}
                   onClick={() => setPage((n) => n - 1)}
                 >
                   صفحهٔ قبل
                 </button>
-                <span className="text-xs text-[var(--text-secondary)] tabular-nums font-medium" role="status" aria-live="polite">
+                <span className="text-xs text-[#86868B] dark:text-[#98989D] tabular-nums" role="status" aria-live="polite">
                   صفحهٔ {fa(page + 1)} از {fa(pages)} · {fa(j.count)} حواله
                 </span>
                 <button
-                  className="glass-pill rounded-full px-4 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[#0A84FF]/10 transition-all disabled:opacity-40 cursor-pointer"
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all disabled:opacity-40 cursor-pointer ${
+                    isDark ? 'bg-white/10 hover:bg-white/15 text-white' : 'bg-black/[0.05] hover:bg-black/[0.08] text-[#1D1D1F]'
+                  }`}
                   type="button"
                   disabled={page + 1 >= pages || r.loading}
                   onClick={() => setPage((n) => n + 1)}

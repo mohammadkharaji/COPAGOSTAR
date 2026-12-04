@@ -96,18 +96,18 @@ class ErrorBoundary extends Component {
     if (this.state.hasError) {
       return (
         <div className="w-full max-w-[1200px] mx-auto p-6 my-8" dir="rtl">
-          <div className="glass-elevated rounded-3xl p-6 sm:p-8 space-y-4">
+          <div className="rounded-3xl p-6 sm:p-8 bg-[#0B100E]/90 border border-emerald-500/20 text-[#F5F5F7] shadow-2xl backdrop-blur-xl space-y-4">
             <div className="flex items-center gap-3">
-              <span className="w-10 h-10 rounded-2xl bg-[#FF453A]/15 border border-[#FF453A]/30 text-[#FF453A] flex items-center justify-center font-bold text-lg">
+              <span className="w-10 h-10 rounded-2xl bg-rose-500/15 border border-rose-500/30 text-rose-400 flex items-center justify-center font-bold text-lg">
                 ⚠️
               </span>
               <div>
-                <h2 className="text-base font-bold">خطا در بارگذاری بخش</h2>
-                <p className="text-xs opacity-70 mt-0.5">مشکلی در پردازش و نمایش این بخش رخ داده است.</p>
+                <h2 className="text-base font-bold text-slate-100">خطا در بارگذاری بخش</h2>
+                <p className="text-xs text-slate-400 mt-0.5">مشکلی در پردازش و نمایش این بخش رخ داده است.</p>
               </div>
             </div>
             {this.state.error && (
-              <div className="p-4 rounded-2xl bg-black/20 border border-white/10 font-mono text-xs text-[#FF6961] overflow-x-auto" dir="ltr">
+              <div className="p-4 rounded-2xl bg-black/40 border border-white/5 font-mono text-xs text-rose-300 overflow-x-auto" dir="ltr">
                 {this.state.error?.toString()}
               </div>
             )}
@@ -118,7 +118,7 @@ class ErrorBoundary extends Component {
                   this.setState({ hasError: false, error: null })
                   window.location.reload()
                 }}
-                className="px-5 py-2.5 rounded-full text-xs font-semibold bg-[#0A84FF] hover:bg-[#0077ED] text-white transition-all cursor-pointer shadow-[0_4px_14px_rgba(10,132,255,0.3)]"
+                className="px-5 py-2.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition-all cursor-pointer shadow-sm"
               >
                 تلاش مجدد و بارگذاری صفحه
               </button>
@@ -128,7 +128,7 @@ class ErrorBoundary extends Component {
                   this.setState({ hasError: false, error: null })
                   window.location.hash = '#overview'
                 }}
-                className="px-5 py-2.5 rounded-full text-xs font-semibold glass-pill transition-all cursor-pointer"
+                className="px-5 py-2.5 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/15 text-slate-200 transition-all cursor-pointer"
               >
                 بازگشت به داشبورد
               </button>
@@ -349,6 +349,33 @@ export default function App({ onLogout }) {
       error={error} partial={partial} lastDataDate={health?.last_data_date} syncState={syncState} syncNotice={syncNotice} syncMessage={biData?.message} syncProgress={biData?.progress} onDismissNotice={() => setSyncNotice('')} onRefresh={startSync} onLogout={onLogout} user={principal.user}
       allowedPages={allowedPages} isAdmin={isAdmin} scopeMode={principal?.scope_mode || 'all'} canSync={isAdmin}
     >
+      {(() => {
+        const ws = WORKSPACES.find((w) => w.tabs.includes(page))
+        const wsTabs = ws ? ws.tabs.filter((t) => canOpen(t)) : []
+        if (wsTabs.length < 2) return null
+        return (
+          <nav aria-label={`زیربخش‌های ${ws.label}`} className="mb-4 flex flex-row items-center gap-1.5 flex-wrap px-1">
+            {wsTabs.map((tId) => {
+              const label = tId === 'admin' ? 'مدیریت کاربران و نقش‌ها' : (NAV.find(([k]) => k === tId)?.[1] ?? tId)
+              const active = page === tId
+              return (
+                <button
+                  key={tId}
+                  type="button"
+                  onClick={() => go(tId)}
+                  className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                    active
+                      ? 'bg-[#047857] text-white border-[#047857] shadow-xs'
+                      : 'bg-white/80 dark:bg-white/[0.04] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-white/10 hover:border-emerald-500/40'
+                  }`}
+                >
+                  {label}
+                </button>
+              )
+            })}
+          </nav>
+        )
+      })()}
       <ErrorBoundary key={page}>
         <Suspense fallback={pageLoading}>
         {page === 'admin' && isAdmin && <AdminPage />}

@@ -4,7 +4,7 @@ import { Award, CircleDollarSign, Users, Sparkles, Store, TrendingUp, Calendar, 
 import { postJson, useApi } from './api'
 import { useAppearance } from './AppearanceContext'
 import { billions1, fa, faDigits, monthLabel } from './format'
-import { AppleCard, AppleKpiCard, Table, GLASS_TOOLTIP_STYLE } from './ui'
+import { AppleCard, AppleKpiCard, Table } from './ui'
 import ActivityRingsWidget from './ActivityRingsWidget'
 import LadderPlanForm from './club/LadderPlanForm'
 import { DEFAULT_KPIS, validateConfig } from './club/ladder'
@@ -25,30 +25,20 @@ function Progress({ value, label, subtitle }) {
   const { isDark } = useAppearance()
   const pctv = Math.min(100, Math.max(0, Math.round((value ?? 0) * 100)))
   return (
-    <div className="glass-inset rounded-2xl p-3.5 space-y-2.5" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pctv} aria-label={label}>
-      <div className="flex justify-between items-center gap-2 text-xs font-semibold text-[var(--text-primary)]">
+    <div className="space-y-2" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pctv} aria-label={label}>
+      <div className={`flex justify-between items-center text-xs font-semibold ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
         <span>{label}</span>
-        <span className={`tabular-nums font-bold px-2.5 py-0.5 rounded-full ${isDark ? 'bg-[#30D158]/15 text-[#30D158]' : 'bg-[#16A34A]/10 text-[#16A34A]'}`}>
-          {faDigits(pctv)}٪
-        </span>
+        <span className={`tabular-nums font-bold ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>{faDigits(pctv)}٪</span>
       </div>
-      <div className={`relative h-3 rounded-full overflow-hidden p-0.5 ${isDark ? 'bg-white/10' : 'bg-slate-200/80'}`}>
+      <div className={`h-2.5 rounded-full overflow-hidden p-0.5 border ${isDark ? 'bg-black/30 border-white/5' : 'bg-slate-100 border-slate-200'}`}>
         <div
-          className="h-full rounded-full bg-gradient-to-l from-[#0A84FF] via-[#30D158] to-[#30D158] transition-all duration-700 shadow-xs"
+          className="h-full rounded-full bg-gradient-to-r from-emerald-600 via-teal-500 to-emerald-400 transition-all duration-700 shadow-xs"
           style={{ width: `${pctv}%` }}
         />
-        {[25, 50, 75].map((mark) => (
-          <span
-            key={mark}
-            aria-hidden="true"
-            className={`absolute top-0 bottom-0 w-px ${isDark ? 'bg-white/20' : 'bg-slate-900/15'}`}
-            style={{ right: `${mark}%` }}
-          />
-        ))}
       </div>
       {subtitle && (
-        <div className="flex items-center justify-end text-[11px] font-medium tabular-nums text-[var(--text-secondary)]" dir="rtl">
-          <span className="glass-pill px-2.5 py-0.5 rounded-full">{subtitle}</span>
+        <div className={`text-[11px] font-medium text-left ${isDark ? 'text-slate-400' : 'text-slate-500'}`} dir="rtl">
+          {subtitle}
         </div>
       )}
     </div>
@@ -69,26 +59,22 @@ function TierBadge({ tier }) {
 }
 
 function PointsChart({ history, name }) {
-  const { isDark } = useAppearance()
   const data = (history ?? []).map((h) => ({ ...h, label: monthLabel(h.month) }))
-  if (!data.length) return <div className="text-center py-10 text-xs text-[var(--text-muted)]">داده‌ای برای نمایش نیست.</div>
+  if (!data.length) return <div className="text-center py-10 text-xs text-[#86868B]">داده‌ای برای نمایش نیست.</div>
   return (
     <div className="h-72 w-full mt-2" dir="ltr" role="img" aria-label={name}>
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>
           <defs>
             <linearGradient id="appleClubBar" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#0A84FF" stopOpacity={0.95} />
-              <stop offset="100%" stopColor="#0A84FF" stopOpacity={0.45} />
+              <stop offset="0%" stopColor="#10B981" />
+              <stop offset="100%" stopColor="#059669" />
             </linearGradient>
           </defs>
-          <CartesianGrid vertical={false} stroke="rgba(148, 163, 184, 0.12)" strokeDasharray="3 3" />
-          <XAxis dataKey="label" reversed tickLine={false} axisLine={false} tick={{ fill: isDark ? '#94A3B8' : '#475569', fontSize: 12, fontFamily: 'Vazirmatn' }} />
-          <YAxis orientation="right" tickFormatter={(v) => fa(v)} tickLine={false} axisLine={false} width={50} tick={{ fill: isDark ? '#94A3B8' : '#475569', fontSize: 12, fontFamily: 'Vazirmatn' }} />
-          <Tooltip
-            formatter={(v) => [fa(v), 'امتیاز']}
-            contentStyle={GLASS_TOOLTIP_STYLE}
-          />
+          <CartesianGrid vertical={false} stroke="#E5E5EA" strokeDasharray="3 3" />
+          <XAxis dataKey="label" reversed tickLine={false} axisLine={false} tick={{ fill: '#86868B', fontSize: 12 }} />
+          <YAxis orientation="right" tickFormatter={(v) => fa(v)} tickLine={false} axisLine={false} width={50} tick={{ fill: '#86868B', fontSize: 12 }} />
+          <Tooltip formatter={(v) => [fa(v), 'امتیاز']} />
           <Bar dataKey="points" name="امتیاز" fill="url(#appleClubBar)" radius={[8, 8, 0, 0]} maxBarSize={36} />
         </BarChart>
       </ResponsiveContainer>
@@ -137,91 +123,117 @@ function PlanForm({ kind, core, onCreated }) {
       .catch((err) => setMsg(err.message))
   }
   return (
-    <form onSubmit={submit} className="glass-surface mb-6 p-6 rounded-3xl space-y-4" dir="rtl">
-      <h3 className="text-sm font-bold text-[var(--text-primary)]">تعریف طرح جدید گیمیفیکیشن و وفاداری</h3>
+    <form onSubmit={submit} className={`mb-6 p-6 rounded-2xl sm:rounded-3xl border space-y-4 ${
+      isDark ? 'bg-[#0F1412] border-emerald-500/15' : 'bg-[#F5F5F7] border-black/[0.05]'
+    }`} dir="rtl">
+      <h3 className={`text-sm font-bold ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`}>تعریف طرح جدید گیمیفیکیشن و وفاداری</h3>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
         <div>
-          <label className="block text-xs font-medium mb-1 text-[var(--text-secondary)]">نام طرح</label>
-          <input className="glass-input w-full rounded-2xl px-3 py-2 text-xs" placeholder="مثلاً: طرح پاییزه ۱۴۰۵" value={name} onChange={(e) => setName(e.target.value)} required minLength={2} />
-          <span className="block text-[10px] mt-1 text-[var(--text-muted)]">عنوان نمایشی طرح در کارنامه</span>
+          <label className={`block text-xs font-medium mb-1 ${isDark ? 'text-slate-300' : 'text-[#86868B]'}`}>نام طرح</label>
+          <input className={`w-full border rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/25 ${
+            isDark ? 'bg-white/5 border-white/10 text-slate-100' : 'bg-white border-black/[0.08] text-[#1D1D1F]'
+          }`} placeholder="مثلاً: طرح پاییزه ۱۴۰۵" value={name} onChange={(e) => setName(e.target.value)} required minLength={2} />
+          <span className={`block text-[10px] mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>عنوان نمایشی طرح در کارنامه</span>
         </div>
         <div>
-          <label className="block text-xs font-medium mb-1 text-[var(--text-secondary)]">شروع (۱۴۰۵۰۷۰۱)</label>
+          <label className={`block text-xs font-medium mb-1 ${isDark ? 'text-slate-300' : 'text-[#86868B]'}`}>شروع (۱۴۰۵۰۷۰۱)</label>
           <JalaliDatePicker value={start} onChange={setStart} placeholder="14050701" required defaultMonth={7} />
-          <span className="block text-[10px] mt-1 text-[var(--text-muted)]">کلیک کنید و تاریخ شروع را انتخاب کنید</span>
+          <span className={`block text-[10px] mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>کلیک کنید و تاریخ شروع را انتخاب کنید</span>
         </div>
         <div>
-          <label className="block text-xs font-medium mb-1 text-[var(--text-secondary)]">پایان (۱۴۰۵۰۷۳۰)</label>
+          <label className={`block text-xs font-medium mb-1 ${isDark ? 'text-slate-300' : 'text-[#86868B]'}`}>پایان (۱۴۰۵۰۷۳۰)</label>
           <JalaliDatePicker value={end} onChange={setEnd} placeholder="14050930" required defaultMonth={9} />
-          <span className="block text-[10px] mt-1 text-[var(--text-muted)]">کلیک کنید و تاریخ پایان را انتخاب کنید</span>
+          <span className={`block text-[10px] mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>کلیک کنید و تاریخ پایان را انتخاب کنید</span>
         </div>
         {kind === 'visitor' && (
           <div>
-            <label className="block text-xs font-medium mb-1 text-[var(--text-secondary)]">نوع طرح</label>
-            <select className="glass-input w-full rounded-2xl px-3 py-2 text-xs" value={planType} onChange={(e) => setPlanType(e.target.value)}>
-              <option value="linear" className={isDark ? 'bg-slate-900 text-slate-100' : 'bg-white text-slate-900'}>خطی</option><option value="ladder" className={isDark ? 'bg-slate-900 text-slate-100' : 'bg-white text-slate-900'}>نردبان تحقق</option>
+            <label className={`block text-xs font-medium mb-1 ${isDark ? 'text-slate-300' : 'text-[#86868B]'}`}>نوع طرح</label>
+            <select className={`w-full border rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/25 ${
+              isDark ? 'bg-[#0F1412] border-white/10 text-slate-100' : 'bg-white border-black/[0.08] text-[#1D1D1F]'
+            }`} value={planType} onChange={(e) => setPlanType(e.target.value)}>
+              <option value="linear">خطی</option><option value="ladder">نردبان تحقق</option>
             </select>
-            <span className="block text-[10px] mt-1 text-[var(--text-muted)]">خطی (ساده) یا نردبان چندشاخصی</span>
+            <span className={`block text-[10px] mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>خطی (ساده) یا نردبان چندشاخصی</span>
           </div>
         )}
         {!isLadder && <div>
-          <label className="block text-xs font-medium mb-1 text-[var(--text-secondary)]">ریال به ازای امتیاز</label>
-          <input className="glass-input w-full rounded-2xl px-3 py-2 text-xs tabular-nums" dir="ltr" placeholder="10000000" value={rate} onChange={(e) => setRate(e.target.value)} required inputMode="numeric" />
-          <span className="block text-[10px] mt-1 text-[var(--text-muted)]">مبلغ فروش خالص برای ۱ امتیاز</span>
+          <label className={`block text-xs font-medium mb-1 ${isDark ? 'text-slate-300' : 'text-[#86868B]'}`}>ریال به ازای امتیاز</label>
+          <input className={`w-full border rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/25 ${
+            isDark ? 'bg-white/5 border-white/10 text-slate-100' : 'bg-white border-black/[0.08] text-[#1D1D1F]'
+          }`} dir="ltr" placeholder="10000000" value={rate} onChange={(e) => setRate(e.target.value)} required inputMode="numeric" />
+          <span className={`block text-[10px] mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>مبلغ فروش خالص برای ۱ امتیاز</span>
         </div>}
         {!isLadder && <div>
-          <label className="block text-xs font-medium mb-1 text-[var(--text-secondary)]">هدف امتیاز (اختیاری)</label>
-          <input className="glass-input w-full rounded-2xl px-3 py-2 text-xs tabular-nums" dir="ltr" placeholder="1000" value={target} onChange={(e) => setTarget(e.target.value)} inputMode="numeric" />
-          <span className="block text-[10px] mt-1 text-[var(--text-muted)]">سقف ۱۰۰٪ نوار پیشرفت عضو</span>
+          <label className={`block text-xs font-medium mb-1 ${isDark ? 'text-slate-300' : 'text-[#86868B]'}`}>هدف امتیاز (اختیاری)</label>
+          <input className={`w-full border rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/25 ${
+            isDark ? 'bg-white/5 border-white/10 text-slate-100' : 'bg-white border-black/[0.08] text-[#1D1D1F]'
+          }`} dir="ltr" placeholder="1000" value={target} onChange={(e) => setTarget(e.target.value)} inputMode="numeric" />
+          <span className={`block text-[10px] mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>سقف ۱۰۰٪ نوار پیشرفت عضو</span>
         </div>}
         {!isLadder && <div>
-          <label className="block text-xs font-medium mb-1 text-[var(--text-secondary)]">پله‌ها (مثال: 10,20,30,40)</label>
-          <input className="glass-input w-full rounded-2xl px-3 py-2 text-xs tabular-nums" dir="ltr" placeholder="250, 500, 750, 1000" value={tierPoints} onChange={(e) => setTierPoints(e.target.value)} />
-          <span className="block text-[10px] mt-1 text-[var(--text-muted)]">۴ آستانه برای سطوح پله ۱ تا ۴</span>
+          <label className={`block text-xs font-medium mb-1 ${isDark ? 'text-slate-300' : 'text-[#86868B]'}`}>پله‌ها (مثال: 10,20,30,40)</label>
+          <input className={`w-full border rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/25 ${
+            isDark ? 'bg-white/5 border-white/10 text-slate-100' : 'bg-white border-black/[0.08] text-[#1D1D1F]'
+          }`} dir="ltr" placeholder="250, 500, 750, 1000" value={tierPoints} onChange={(e) => setTierPoints(e.target.value)} />
+          <span className={`block text-[10px] mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>۴ آستانه برای سطوح پله ۱ تا ۴</span>
         </div>}
       </div>
 
       {isLadder && <LadderPlanForm value={ladderCfg} onChange={setLadderCfg} />}
-      {!isLadder && <div className="glass-inset p-4 rounded-2xl space-y-3">
+      {!isLadder && <div className={`p-4 rounded-2xl border space-y-3 ${
+        isDark ? 'bg-white/[0.02] border-white/10' : 'bg-white border-black/[0.05]'
+      }`}>
         <div className="flex items-center justify-between">
-          <span className="text-xs font-bold text-[var(--text-primary)]">قوانین و ضرایب گیمیفیکیشن (اختیاری)</span>
+          <span className={`text-xs font-bold ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`}>قوانین و ضرایب گیمیفیکیشن (اختیاری)</span>
           <button
             type="button"
-            className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-[#0A84FF]/15 text-[#0A84FF] hover:bg-[#0A84FF]/25 transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25 transition-colors cursor-pointer"
             onClick={() => setRules((rs) => [...rs, { label: '', metric: 'rial', ratio: '100000', factor: '1', brand: '', new_customers: false }])}
           >
             <Plus size={13} />
             <span>افزودن قانون</span>
           </button>
         </div>
-        <p className="text-[11px] text-[var(--text-secondary)]">اگر خالی بماند: امتیاز = فروش خالص (پس از کسر مرجوعی) ÷ ریال به ازای هر امتیاز.</p>
+        <p className={`text-[11px] ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>اگر خالی بماند: امتیاز = فروش خالص (پس از کسر مرجوعی) ÷ ریال به ازای هر امتیاز.</p>
         {rules.map((r, i) => (
-          <div className="glass-surface grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 items-end p-3 rounded-2xl" key={i}>
+          <div className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 items-end p-3 rounded-xl border ${
+            isDark ? 'bg-white/5 border-white/10' : 'bg-[#F5F5F7] border-black/[0.03]'
+          }`} key={i}>
             <div>
-              <label className="block text-[10px] mb-1 text-[var(--text-secondary)]">عنوان قانون</label>
-              <input className="glass-input w-full rounded-xl px-2.5 py-1.5 text-xs" placeholder="مثلاً: فروش برند کوپا" value={r.label} onChange={(e) => setRule(i, 'label', e.target.value)} />
+              <label className={`block text-[10px] mb-1 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>عنوان قانون</label>
+              <input className={`w-full border rounded-lg px-2.5 py-1.5 text-xs ${
+                isDark ? 'bg-[#0F1412] border-white/10 text-slate-100' : 'bg-white border-black/[0.08] text-[#1D1D1F]'
+              }`} placeholder="مثلاً: فروش برند کوپا" value={r.label} onChange={(e) => setRule(i, 'label', e.target.value)} />
             </div>
             <div>
-              <label className="block text-[10px] mb-1 text-[var(--text-secondary)]">شاخص محاسبه</label>
-              <select className="glass-input w-full rounded-xl px-2.5 py-1.5 text-xs" value={r.metric} onChange={(e) => setRule(i, 'metric', e.target.value)}>
-                <option value="rial" className={isDark ? 'bg-slate-900 text-slate-100' : 'bg-white text-slate-900'}>ریال خالص فروش</option><option value="qty" className={isDark ? 'bg-slate-900 text-slate-100' : 'bg-white text-slate-900'}>تعداد کالای خالص</option>
-                <option value="lines" className={isDark ? 'bg-slate-900 text-slate-100' : 'bg-white text-slate-900'}>سطر فاکتور (غیرمرجوعی)</option><option value="customers" className={isDark ? 'bg-slate-900 text-slate-100' : 'bg-white text-slate-900'}>تعداد مشتری یکتا</option>
+              <label className={`block text-[10px] mb-1 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>شاخص محاسبه</label>
+              <select className={`w-full border rounded-lg px-2.5 py-1.5 text-xs ${
+                isDark ? 'bg-[#0F1412] border-white/10 text-slate-100' : 'bg-white border-black/[0.08] text-[#1D1D1F]'
+              }`} value={r.metric} onChange={(e) => setRule(i, 'metric', e.target.value)}>
+                <option value="rial">ریال خالص فروش</option><option value="qty">تعداد کالای خالص</option>
+                <option value="lines">سطر فاکتور (غیرمرجوعی)</option><option value="customers">تعداد مشتری یکتا</option>
               </select>
             </div>
             <div>
-              <label className="block text-[10px] mb-1 text-[var(--text-secondary)]">نسبت (هر X واحد)</label>
-              <input className="glass-input w-full rounded-xl px-2.5 py-1.5 text-xs tabular-nums" dir="ltr" placeholder="10000000" inputMode="numeric" value={r.ratio} onChange={(e) => setRule(i, 'ratio', e.target.value)} />
+              <label className={`block text-[10px] mb-1 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>نسبت (هر X واحد)</label>
+              <input className={`w-full border rounded-lg px-2.5 py-1.5 text-xs ${
+                isDark ? 'bg-[#0F1412] border-white/10 text-slate-100' : 'bg-white border-black/[0.08] text-[#1D1D1F]'
+              }`} dir="ltr" placeholder="10000000" inputMode="numeric" value={r.ratio} onChange={(e) => setRule(i, 'ratio', e.target.value)} />
             </div>
             <div>
-              <label className="block text-[10px] mb-1 text-[var(--text-secondary)]">ضریب (امتیاز هر پله)</label>
-              <input className="glass-input w-full rounded-xl px-2.5 py-1.5 text-xs tabular-nums" dir="ltr" placeholder="1" inputMode="numeric" value={r.factor} onChange={(e) => setRule(i, 'factor', e.target.value)} />
+              <label className={`block text-[10px] mb-1 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>ضریب (امتیاز هر پله)</label>
+              <input className={`w-full border rounded-lg px-2.5 py-1.5 text-xs ${
+                isDark ? 'bg-[#0F1412] border-white/10 text-slate-100' : 'bg-white border-black/[0.08] text-[#1D1D1F]'
+              }`} dir="ltr" placeholder="1" inputMode="numeric" value={r.factor} onChange={(e) => setRule(i, 'factor', e.target.value)} />
             </div>
             <div>
-              <label className="block text-[10px] mb-1 text-[var(--text-secondary)]">برند (اختیاری)</label>
-              <input className="glass-input w-full rounded-xl px-2.5 py-1.5 text-xs" placeholder="مثلاً: کوپا" value={r.brand} onChange={(e) => setRule(i, 'brand', e.target.value)} />
+              <label className={`block text-[10px] mb-1 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>برند (اختیاری)</label>
+              <input className={`w-full border rounded-lg px-2.5 py-1.5 text-xs ${
+                isDark ? 'bg-[#0F1412] border-white/10 text-slate-100' : 'bg-white border-black/[0.08] text-[#1D1D1F]'
+              }`} placeholder="مثلاً: کوپا" value={r.brand} onChange={(e) => setRule(i, 'brand', e.target.value)} />
             </div>
             <div className="flex justify-end">
-              <button type="button" className="text-[#FF453A] hover:opacity-80 p-1.5 rounded-xl hover:bg-[#FF453A]/10 transition-colors cursor-pointer" onClick={() => setRules((rs) => rs.filter((_, n) => n !== i))}>
+              <button type="button" className="text-rose-400 hover:text-rose-300 p-1.5 rounded-lg hover:bg-rose-500/10 transition-colors cursor-pointer" onClick={() => setRules((rs) => rs.filter((_, n) => n !== i))}>
                 <Trash2 size={15} />
               </button>
             </div>
@@ -230,10 +242,10 @@ function PlanForm({ kind, core, onCreated }) {
       </div>}
 
       <div className="flex items-center gap-3 pt-2">
-        <button type="submit" className="px-5 py-2.5 rounded-full text-xs font-semibold bg-[#0A84FF] hover:opacity-90 text-white shadow-[0_4px_14px_rgba(10,132,255,0.3)] transition-all cursor-pointer">
+        <button type="submit" className="px-5 py-2.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-sm shadow-emerald-500/25 transition-all cursor-pointer">
           ثبت طرح
         </button>
-        {msg && <p className={`text-xs font-semibold ${isDark ? 'text-[#30D158]' : 'text-[#16A34A]'}`} role="status">{msg}</p>}
+        {msg && <p className="text-xs font-semibold text-emerald-400" role="status">{msg}</p>}
       </div>
     </form>
   )
@@ -304,9 +316,11 @@ function PointsView({ kind, core, chosenPlanId, onPlanChange }) {
           <select
             value={chosen ?? ''}
             onChange={(e) => handlePlanChange(Number(e.target.value))}
-            className="glass-pill rounded-full px-3.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] outline-none cursor-pointer"
+            className={`border rounded-xl px-3 py-1.5 text-xs ${
+              isDark ? 'bg-[#0F1412] border-white/10 text-slate-100' : 'bg-[#F5F5F7] border-black/[0.06] text-[#1D1D1F]'
+            }`}
           >
-            {(plans.data?.plans ?? []).map((p) => <option key={p.id} value={p.id} className={isDark ? 'bg-slate-900 text-slate-100' : 'bg-white text-slate-900'}>{p.name}</option>)}
+            {(plans.data?.plans ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
         }
       >
@@ -323,28 +337,32 @@ function PointsView({ kind, core, chosenPlanId, onPlanChange }) {
       badge={`${rows.length} ${kind === 'b2b' ? 'مشتری' : 'عضو'}`}
       action={
         <div className="flex items-center gap-2">
-          <span className="text-xs font-medium text-[var(--text-secondary)]">طرح فعال:</span>
+          <span className={`text-xs font-medium ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>طرح فعال:</span>
           <select
             value={chosen ?? ''}
             onChange={(e) => handlePlanChange(Number(e.target.value))}
-            className="glass-pill rounded-full px-3.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] outline-none cursor-pointer"
+            className={`border rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/25 ${
+              isDark ? 'bg-[#0F1412] border-white/10 text-slate-100' : 'bg-[#F5F5F7] border-black/[0.06] text-[#1D1D1F]'
+            }`}
           >
-            {(plans.data?.plans ?? []).map((p) => <option key={p.id} value={p.id} className={isDark ? 'bg-slate-900 text-slate-100' : 'bg-white text-slate-900'}>{p.name}</option>)}
+            {(plans.data?.plans ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
         </div>
       }
     >
       {/* Seller Quick Profile Drawer (B2B Club) */}
       {selectedSeller && (
-        <div className="glass-elevated p-4 sm:p-5 rounded-2xl mb-5 transition-all">
+        <div className={`p-4 sm:p-5 rounded-2xl border mb-5 transition-all shadow-sm ${
+          isDark ? 'bg-emerald-950/20 border-emerald-500/30 text-slate-100' : 'bg-emerald-50/80 border-emerald-200 text-slate-900'
+        }`}>
           <div className="flex items-center justify-between flex-wrap gap-3 mb-3">
             <div className="flex items-center gap-3">
-              <span className="w-10 h-10 rounded-xl bg-[#0A84FF] text-white flex items-center justify-center shadow-[0_4px_14px_rgba(10,132,255,0.3)]">
+              <span className="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-500 to-teal-500 text-white flex items-center justify-center shadow-xs">
                 <Store size={20} />
               </span>
               <div>
-                <h3 className="text-sm font-bold text-[var(--text-primary)]">{selectedSeller.name}</h3>
-                <span className="text-xs text-[var(--text-secondary)] tabular-nums" dir="ltr">
+                <h3 className="text-sm font-bold">{selectedSeller.name}</h3>
+                <span className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-600'}`} dir="ltr">
                   {kind === 'visitor' ? 'کد ویزیتور' : 'کد مشتری'}: {selectedSeller.code}
                 </span>
               </div>
@@ -353,7 +371,7 @@ function PointsView({ kind, core, chosenPlanId, onPlanChange }) {
               {kind === 'b2b' && (
                 <a
                   href={`#customer/${encodeURIComponent(selectedSeller.code)}`}
-                  className="px-3.5 py-1.5 rounded-full text-xs font-bold bg-[#0A84FF] hover:opacity-90 text-white shadow-xs transition-opacity"
+                  className="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-xs transition-colors"
                 >
                   مشاهده پروفایل جامع مشتری
                 </a>
@@ -361,7 +379,9 @@ function PointsView({ kind, core, chosenPlanId, onPlanChange }) {
               <button
                 type="button"
                 onClick={() => setSelectedSeller(null)}
-                className="inline-flex items-center gap-1 text-xs px-3 py-1.5 rounded-full glass-pill text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+                className={`inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-xl border transition-colors cursor-pointer ${
+                  isDark ? 'border-white/10 text-slate-300 hover:bg-white/10' : 'border-slate-200 text-slate-600 hover:bg-slate-100'
+                }`}
               >
                 <span>بستن</span>
                 <X size={13} />
@@ -369,24 +389,24 @@ function PointsView({ kind, core, chosenPlanId, onPlanChange }) {
             </div>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-            <div className="glass-inset p-3 rounded-2xl">
-              <span className="text-[var(--text-secondary)] block mb-1">فروش خالص ریالی:</span>
-              <span className="font-extrabold text-sm tabular-nums text-[var(--text-primary)]">{billions1(selectedSeller.sales_rial)} میلیارد ریال</span>
-              <span className="text-[10px] block mt-0.5 tabular-nums text-[var(--text-muted)]">{fa(selectedSeller.sales_rial)} ریال</span>
+            <div className="p-3 rounded-xl bg-black/5 dark:bg-white/5 border border-black/5 dark:border-white/5">
+              <span className={`block mb-1 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>فروش خالص ریالی:</span>
+              <span className="font-extrabold text-sm tabular-nums">{billions1(selectedSeller.sales_rial)} میلیارد ریال</span>
+              <span className={`text-[10px] block mt-0.5 tabular-nums ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>{fa(selectedSeller.sales_rial)} ریال</span>
             </div>
-            <div className="glass-inset p-3 rounded-2xl">
-              <span className="text-[var(--text-secondary)] block mb-1">امتیاز کسب‌شده:</span>
-              <span className={`font-extrabold text-sm tabular-nums ${isDark ? 'text-[#30D158]' : 'text-[#16A34A]'}`}>{fa(selectedSeller.points)}</span>
+            <div className="p-3 rounded-xl bg-black/5 dark:bg-white/5 border border-black/5 dark:border-white/5">
+              <span className="text-slate-400 block mb-1">امتیاز کسب‌شده:</span>
+              <span className="font-extrabold text-sm text-emerald-400 tabular-nums">{fa(selectedSeller.points)}</span>
             </div>
-            <div className="glass-inset p-3 rounded-2xl">
-              <span className="text-[var(--text-secondary)] block mb-1">رتبه / جایگاه در طرح:</span>
-              <span className="font-bold text-[#FF9F0A] tabular-nums">
+            <div className="p-3 rounded-xl bg-black/5 dark:bg-white/5 border border-black/5 dark:border-white/5">
+              <span className="text-slate-400 block mb-1">رتبه / جایگاه در طرح:</span>
+              <span className="font-bold text-amber-400">
                 رتبه {fa(rows.findIndex((r) => r.code === selectedSeller.code) + 1 || 1)} از {fa(rows.length)}
               </span>
             </div>
-            <div className="glass-inset p-3 rounded-2xl">
-              <span className="text-[var(--text-secondary)] block mb-1">تفکیک شاخص‌ها:</span>
-              <span className="font-medium truncate block text-[var(--text-primary)]">
+            <div className="p-3 rounded-xl bg-black/5 dark:bg-white/5 border border-black/5 dark:border-white/5">
+              <span className="text-slate-400 block mb-1">تفکیک شاخص‌ها:</span>
+              <span className="font-medium truncate block">
                 {selectedSeller.breakdown?.length ? selectedSeller.breakdown.map((b) => `${b.label}: ${fa(b.points)}`).join(' · ') : 'فروش عادی'}
               </span>
             </div>
@@ -400,10 +420,10 @@ function PointsView({ kind, core, chosenPlanId, onPlanChange }) {
         pageSize={25}
         onRow={(r) => setSelectedSeller(r)}
         columns={[
-          { label: CLUBS[kind]?.codeLabel || 'کد', render: (r) => <span className="font-bold tabular-nums text-[var(--text-primary)]" dir="ltr">{r.code}</span>, value: (r) => r.code },
-          { label: kind === 'visitor' ? 'نام ویزیتور' : 'نام مشتری', render: (r) => <span className={`font-semibold cursor-pointer hover:underline ${isDark ? 'text-sky-400' : 'text-[#0A84FF]'}`}>{r.name}</span>, value: (r) => r.name },
-          { label: 'فروش خالص (ریال)', render: (r) => <span className="tabular-nums font-semibold text-[var(--text-primary)]">{fa(r.sales_rial)}</span>, value: (r) => r.sales_rial },
-          { label: 'امتیاز', render: (r) => <span className={`tabular-nums font-extrabold ${isDark ? 'text-[#30D158]' : 'text-[#16A34A]'}`}>{fa(r.points)}</span>, value: (r) => r.points },
+          { label: CLUBS[kind]?.codeLabel || 'کد', render: (r) => <span className={`font-bold ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`} dir="ltr">{r.code}</span>, value: (r) => r.code },
+          { label: kind === 'visitor' ? 'نام ویزیتور' : 'نام مشتری', render: (r) => <span className="font-semibold cursor-pointer hover:underline text-emerald-500">{r.name}</span>, value: (r) => r.name },
+          { label: 'فروش خالص (ریال)', render: (r) => <span className={`tabular-nums font-semibold ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`}>{fa(r.sales_rial)}</span>, value: (r) => r.sales_rial },
+          { label: 'امتیاز', render: (r) => <span className="tabular-nums font-extrabold text-emerald-400">{fa(r.points)}</span>, value: (r) => r.points },
           { label: 'تفکیک', render: (r) => (r.breakdown?.length ? r.breakdown.map((b) => `${b.label}: ${fa(b.points)}`).join(' · ') : '—'), value: (r) => r.breakdown?.length ?? 0 },
         ]}
       />
@@ -496,12 +516,18 @@ export function ClubPage({ kind, core, arg }) {
   return (
     <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 space-y-6" dir="rtl">
       {/* Executive Club Header Bento */}
-      <div className="glass-surface relative overflow-hidden rounded-3xl p-5 sm:p-6 flex items-center justify-between flex-wrap gap-4">
+      <div
+        className={`relative overflow-hidden rounded-2xl sm:rounded-3xl p-4 sm:p-6 flex items-center justify-between border flex-wrap gap-4 ${
+          isDark
+            ? 'bg-[#0A0F0D]/88 backdrop-blur-2xl border-white/[0.08] text-[#F5F5F7] shadow-[0_16px_48px_rgba(0,0,0,0.55)]'
+            : 'bg-white/92 backdrop-blur-xl border-slate-200/80 shadow-[0_8px_30px_rgb(0,0,0,0.04)]'
+        }`}
+      >
         <div
           className={`absolute top-0 inset-x-6 h-[2px] pointer-events-none ${
             isB2b
-              ? 'bg-gradient-to-l from-[#FF9F0A]/0 via-[#FF9F0A]/85 to-[#0A84FF]/65'
-              : 'bg-gradient-to-l from-[#0A84FF]/0 via-[#0A84FF]/80 to-[#30D158]/60'
+              ? 'bg-gradient-to-l from-amber-500/0 via-amber-400/85 to-emerald-400/65'
+              : 'bg-gradient-to-l from-teal-500/0 via-emerald-400/80 to-sky-400/60'
           }`}
         />
 
@@ -509,35 +535,43 @@ export function ClubPage({ kind, core, arg }) {
           <span
             className={`w-11 h-11 rounded-2xl text-white flex items-center justify-center shadow-md shrink-0 ${
               isB2b
-                ? 'bg-gradient-to-tr from-[#FF9F0A] to-orange-500 shadow-[#FF9F0A]/25'
-                : 'bg-gradient-to-tr from-[#0A84FF] to-sky-400 shadow-[#0A84FF]/25'
+                ? 'bg-gradient-to-tr from-amber-500 via-amber-400 to-orange-500 shadow-amber-500/25'
+                : 'bg-gradient-to-tr from-emerald-500 to-teal-400 shadow-emerald-500/25'
             }`}
           >
             {isB2b ? <Crown size={22} /> : <Award size={22} />}
           </span>
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-base sm:text-lg font-black tracking-tight text-[var(--text-primary)]">
+              <h1 className={`text-base sm:text-lg font-black tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
                 {CLUBS[kind]?.title || 'باشگاه'}
               </h1>
               <span
                 className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${
                   isB2b
-                    ? 'bg-[#FF9F0A]/15 border-[#FF9F0A]/30 text-[#FF9F0A]'
+                    ? isDark
+                      ? 'bg-amber-500/15 border-amber-500/30 text-amber-300'
+                      : 'bg-amber-50 border-amber-200 text-amber-700'
                     : isDark
-                    ? 'bg-[#0A84FF]/15 border-[#0A84FF]/30 text-sky-300'
-                    : 'bg-[#0A84FF]/10 border-[#0A84FF]/25 text-[#0A84FF]'
+                    ? 'bg-teal-500/15 border-teal-500/30 text-teal-300'
+                    : 'bg-teal-50 border-teal-200 text-teal-700'
                 }`}
               >
                 {isB2b ? 'باشگاه طلایی B2B' : 'باشگاه قدرت فروش'}
               </span>
               {activePlan?.name && (
-                <span className="glass-pill text-[10.5px] font-semibold px-2.5 py-0.5 rounded-full text-[var(--text-secondary)]">
+                <span
+                  className={`text-[10.5px] font-semibold px-2.5 py-0.5 rounded-full border ${
+                    isDark
+                      ? 'bg-white/[0.05] border-white/10 text-slate-300'
+                      : 'bg-slate-100 border-slate-200 text-slate-600'
+                  }`}
+                >
                   {activePlan.name}
                 </span>
               )}
             </div>
-            <p className="text-xs mt-1 text-[var(--text-secondary)]">
+            <p className={`text-xs mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
               {isB2b
                 ? 'مدیریت طرح‌های وفاداری فروشگاه‌ها، رتبه‌بندی پله‌های امتیاز و جوایز مشتریان'
                 : 'مدیریت قوانین گیمیفیکیشن، پله‌ها و کارنامه ویزیتورها'}
@@ -546,7 +580,11 @@ export function ClubPage({ kind, core, arg }) {
         </div>
 
         {/* Animated Tab Controls */}
-        <div className="glass-inset flex items-center gap-1 p-1 rounded-full flex-wrap">
+        <div
+          className={`flex items-center gap-1 p-1 rounded-2xl border flex-wrap ${
+            isDark ? 'bg-white/[0.04] border-white/[0.08]' : 'bg-slate-100/90 border-slate-200/80'
+          }`}
+        >
           {tabs.map((tab) => {
             const TabIcon = tab.icon
             const active = activeTab === tab.id
@@ -555,12 +593,14 @@ export function ClubPage({ kind, core, arg }) {
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`relative min-h-[44px] px-4 py-2 rounded-full text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                className={`relative min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
                   active
                     ? isB2b
-                      ? 'bg-[#FF9F0A] text-slate-950 shadow-[0_4px_14px_rgba(255,159,10,0.3)]'
-                      : 'bg-[#0A84FF] text-white shadow-[0_4px_14px_rgba(10,132,255,0.3)]'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                      ? 'bg-gradient-to-l from-amber-500 to-orange-500 text-white shadow-sm shadow-amber-500/25'
+                      : 'bg-gradient-to-l from-emerald-600 to-teal-500 text-white shadow-sm shadow-emerald-500/25'
+                    : isDark
+                    ? 'text-slate-400 hover:text-slate-100 hover:bg-white/[0.04]'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-white/70'
                 }`}
               >
                 <TabIcon size={14} />
@@ -624,32 +664,36 @@ export function ClubPage({ kind, core, arg }) {
                       return (
                         <div
                           key={m.code || idx}
-                          className="glass-inset flex items-center justify-between gap-3 p-3 rounded-2xl transition-all hover:border-[#0A84FF]/30"
+                          className={`flex items-center justify-between gap-3 p-3 rounded-2xl border transition-all ${
+                            isDark
+                              ? 'bg-white/[0.03] border-white/[0.07] hover:border-emerald-500/30'
+                              : 'bg-slate-50/80 border-slate-200/70 hover:border-emerald-300'
+                          }`}
                         >
                           <div className="flex items-center gap-3 min-w-0">
                             <span
-                              className={`w-8 h-8 rounded-xl flex items-center justify-center font-black text-xs shrink-0 tabular-nums ${
+                              className={`w-8 h-8 rounded-xl flex items-center justify-center font-black text-xs shrink-0 ${
                                 idx === 0
-                                  ? 'bg-gradient-to-tr from-[#FF9F0A] to-yellow-300 text-amber-950 shadow-sm shadow-[#FF9F0A]/30'
+                                  ? 'bg-gradient-to-tr from-amber-500 to-yellow-300 text-amber-950 shadow-sm shadow-amber-500/30'
                                   : idx === 1
                                   ? 'bg-slate-300 text-slate-800'
-                                  : 'bg-[#FF9F0A]/20 text-[#FF9F0A] border border-[#FF9F0A]/30'
+                                  : 'bg-orange-500/25 text-orange-400 border border-orange-500/30'
                               }`}
                             >
                               {fa(idx + 1)}
                             </span>
                             <div className="min-w-0">
-                              <div className="text-xs font-extrabold truncate text-[var(--text-primary)]">{m.name || m.code}</div>
-                              <div className="text-[10.5px] tabular-nums text-[var(--text-secondary)]">
+                              <div className="text-xs font-extrabold truncate">{m.name || m.code}</div>
+                              <div className={`text-[10.5px] ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
                                 فروش خالص: {billions1(rial)} میلیارد ریال
                               </div>
                             </div>
                           </div>
                           <div className="text-left shrink-0">
-                            <div className={`text-sm font-black tabular-nums ${isB2b ? 'text-[#FF9F0A]' : (isDark ? 'text-[#30D158]' : 'text-[#16A34A]')}`}>
+                            <div className={`text-sm font-black tabular-nums ${isB2b ? 'text-amber-400' : 'text-emerald-400'}`}>
                               {fa(pts)}
                             </div>
-                            <div className="text-[10px] text-[var(--text-muted)]">امتیاز</div>
+                            <div className={`text-[10px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>امتیاز</div>
                           </div>
                         </div>
                       )
@@ -657,22 +701,24 @@ export function ClubPage({ kind, core, arg }) {
 
                     {/* Tier Distribution Micro Strip */}
                     <div className="grid grid-cols-3 gap-2 pt-2">
-                      <div className="p-2.5 rounded-2xl bg-[#FF9F0A]/12 border border-[#FF9F0A]/25 text-center">
-                        <div className="text-xs font-black text-[#FF9F0A] tabular-nums">{fa(tierCounts.gold)}</div>
-                        <div className="text-[10px] text-[#FF9F0A]/90 font-semibold">سطح طلایی</div>
+                      <div className="p-2 rounded-xl bg-amber-500/12 border border-amber-500/20 text-center">
+                        <div className="text-xs font-black text-amber-400 tabular-nums">{fa(tierCounts.gold)}</div>
+                        <div className="text-[10px] text-amber-300/80 font-semibold">سطح طلایی</div>
                       </div>
-                      <div className="glass-inset p-2.5 rounded-2xl text-center">
-                        <div className="text-xs font-black tabular-nums text-[var(--text-primary)]">{fa(tierCounts.silver)}</div>
-                        <div className="text-[10px] font-semibold text-[var(--text-secondary)]">سطح نقره‌ای</div>
+                      <div className={`p-2 rounded-xl border text-center ${
+                        isDark ? 'bg-slate-500/15 border-slate-500/25' : 'bg-slate-100 border-slate-200'
+                      }`}>
+                        <div className="text-xs font-black tabular-nums">{fa(tierCounts.silver)}</div>
+                        <div className={`text-[10px] font-semibold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>سطح نقره‌ای</div>
                       </div>
-                      <div className="p-2.5 rounded-2xl bg-orange-500/12 border border-orange-500/25 text-center">
+                      <div className="p-2 rounded-xl bg-orange-500/12 border border-orange-500/20 text-center">
                         <div className="text-xs font-black text-orange-400 tabular-nums">{fa(tierCounts.bronze)}</div>
-                        <div className="text-[10px] text-orange-400/90 font-semibold">سطح برنزی</div>
+                        <div className="text-[10px] text-orange-300/80 font-semibold">سطح برنزی</div>
                       </div>
                     </div>
                   </div>
                 ) : (
-                  <div className="py-10 text-center text-xs text-[var(--text-muted)]">
+                  <div className={`py-10 text-center text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                     هنوز امتیازی در طرح فعال ثبت نشده است.
                   </div>
                 )}
@@ -727,20 +773,24 @@ export function MyClub({ arg }) {
   return (
     <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 space-y-6" dir="rtl">
       {/* Header Bento */}
-      <div className="glass-surface relative overflow-hidden rounded-3xl p-5 sm:p-6 flex items-center justify-between flex-wrap gap-4">
-        <div className="absolute top-0 inset-x-6 h-[2px] bg-gradient-to-l from-[#FF9F0A]/0 via-[#FF9F0A]/85 to-[#0A84FF]/65 pointer-events-none" />
+      <div className={`relative overflow-hidden rounded-2xl sm:rounded-3xl p-4 sm:p-6 flex items-center justify-between border flex-wrap gap-4 ${
+        isDark
+          ? 'bg-[#0A0F0D]/88 backdrop-blur-2xl border-white/[0.08] text-[#F5F5F7] shadow-[0_16px_48px_rgba(0,0,0,0.55)]'
+          : 'bg-white/92 backdrop-blur-xl border-slate-200/80 shadow-[0_8px_30px_rgb(0,0,0,0.04)]'
+      }`}>
+        <div className="absolute top-0 inset-x-6 h-[2px] bg-gradient-to-l from-amber-500/0 via-amber-400/85 to-emerald-400/65 pointer-events-none" />
         <div className="flex items-center gap-4">
-          <span className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-[#FF9F0A] to-orange-500 text-white flex items-center justify-center shadow-md shadow-[#FF9F0A]/25">
+          <span className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-amber-500 via-amber-400 to-orange-500 text-white flex items-center justify-center shadow-md shadow-amber-500/25">
             <Crown size={24} />
           </span>
           <div>
-            <h1 className="text-lg font-black tracking-tight text-[var(--text-primary)]">Customer Club — امتیاز من</h1>
-            <p className="text-xs mt-1 text-[var(--text-secondary)]">{name ? `${name} (شناسه: ${code})` : `شناسه مشتری: ${code}`}</p>
+            <h1 className={`text-lg font-black tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>Customer Club — امتیاز من</h1>
+            <p className={`text-xs mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{name ? `${name} (شناسه: ${code})` : `شناسه مشتری: ${code}`}</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
           {activeTier && <TierBadge tier={activeTier} />}
-          <span className="px-3.5 py-1.5 rounded-full text-xs font-bold bg-[#FF9F0A]/15 text-[#FF9F0A] border border-[#FF9F0A]/30">
+          <span className="px-3.5 py-1.5 rounded-full text-xs font-bold bg-amber-500/15 text-amber-400 border border-amber-500/30">
             عضو رسمی باشگاه
           </span>
         </div>
@@ -770,7 +820,7 @@ export function MyClub({ arg }) {
 
       {!plan ? (
         <AppleCard title="طرح‌های من">
-          <div className="text-center py-12 text-xs text-[var(--text-muted)]">هیچ طرح فعالی برای شما تعریف نشده است.</div>
+          <div className="text-center py-12 text-xs text-[#86868B]">هیچ طرح فعالی برای شما تعریف نشده است.</div>
         </AppleCard>
       ) : (
         <>
@@ -780,15 +830,19 @@ export function MyClub({ arg }) {
             subtitle={`بازه طرح: ${faDigits(plan.plan.start_key)} تا ${faDigits(plan.plan.end_key)}`}
             badge={plan.tier ? `سطح: ${plan.tier.level}` : ''}
             action={
-              <div className="glass-inset flex items-center gap-1.5 p-1 rounded-full flex-wrap">
+              <div className={`flex items-center gap-1.5 p-1 rounded-2xl border flex-wrap ${
+                isDark ? 'bg-white/[0.04] border-white/10' : 'bg-[#F5F5F7] border-black/[0.04]'
+              }`}>
                 {plans.map((p, n) => (
                   <button
                     key={p.plan.id}
                     type="button"
-                    className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                       n === i
-                        ? 'bg-[#0A84FF] text-white shadow-[0_4px_12px_rgba(10,132,255,0.3)]'
-                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                        ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-sm'
+                        : isDark
+                        ? 'text-slate-400 hover:text-slate-200'
+                        : 'text-[#86868B] hover:text-[#1D1D1F]'
                     }`}
                     onClick={() => setI(n)}
                   >
@@ -802,13 +856,13 @@ export function MyClub({ arg }) {
               <div className="flex items-center gap-4 flex-wrap">
                 <TierBadge tier={plan.tier} />
                 <div>
-                  <span className="text-2xl font-black tracking-tight tabular-nums text-[var(--text-primary)]">{fa(plan.points)}</span>
-                  <span className="text-xs mr-1.5 font-medium text-[var(--text-secondary)]">امتیاز کسب‌شده</span>
+                  <span className={`text-2xl font-black tracking-tight ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`}>{fa(plan.points)}</span>
+                  <span className={`text-xs mr-1.5 font-medium ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>امتیاز کسب‌شده</span>
                 </div>
                 <div className="mr-auto text-left">
-                  <span className="text-xs text-[var(--text-secondary)]">فروش خالص: </span>
-                  <span className="text-sm font-extrabold tabular-nums text-[var(--text-primary)]">{fa(plan.sales_rial)}</span>
-                  <span className="text-[11px] mr-1 text-[var(--text-secondary)]">ریال</span>
+                  <span className={`text-xs ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>فروش خالص: </span>
+                  <span className={`text-sm font-extrabold tabular-nums ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`}>{fa(plan.sales_rial)}</span>
+                  <span className={`text-[11px] mr-1 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>ریال</span>
                 </div>
               </div>
 
@@ -821,14 +875,16 @@ export function MyClub({ arg }) {
               )}
 
               {!!plan.breakdown?.length && (
-                <div className={`pt-3 border-t ${isDark ? 'border-white/10' : 'border-slate-200/60'}`}>
-                  <span className="text-xs font-bold block mb-2 text-[var(--text-secondary)]">تفکیک امتیازات طبق شاخص‌ها:</span>
+                <div className={`pt-3 border-t ${isDark ? 'border-white/10' : 'border-black/[0.04]'}`}>
+                  <span className={`text-xs font-bold block mb-2 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>تفکیک امتیازات طبق شاخص‌ها:</span>
                   <div className="flex flex-wrap gap-2">
                     {plan.breakdown.map((b, n) => (
-                      <span key={n} className="glass-inset px-3 py-1.5 rounded-full text-xs flex items-center gap-1.5 text-[var(--text-primary)]">
-                        <span className="text-[var(--text-secondary)]">{b.label}:</span>
-                        <b className={`font-bold tabular-nums ${isDark ? 'text-[#30D158]' : 'text-[#16A34A]'}`}>{fa(b.points)}</b>
-                        <span className="text-[10px] text-[var(--text-muted)]">امتیاز</span>
+                      <span key={n} className={`px-3 py-1.5 rounded-xl text-xs border flex items-center gap-1.5 ${
+                        isDark ? 'bg-white/5 border-white/10 text-slate-200' : 'bg-[#F5F5F7] border-black/[0.04] text-[#1D1D1F]'
+                      }`}>
+                        <span className={isDark ? 'text-slate-400' : 'text-[#86868B]'}>{b.label}:</span>
+                        <b className="font-bold text-emerald-400">{fa(b.points)}</b>
+                        <span className={`text-[10px] ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>امتیاز</span>
                       </span>
                     ))}
                   </div>
@@ -904,22 +960,24 @@ export function MyVisitorClub({ arg }) {
   return (
     <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 space-y-6" dir="rtl">
       {/* Visitor Header Bento */}
-      <div className="glass-surface relative overflow-hidden rounded-3xl p-5 sm:p-6 flex items-center justify-between flex-wrap gap-4">
-        <div className="absolute top-0 inset-x-6 h-[2px] bg-gradient-to-l from-[#0A84FF]/0 via-[#0A84FF]/80 to-[#30D158]/60 pointer-events-none" />
+      <div className={`relative overflow-hidden rounded-2xl sm:rounded-3xl p-4 sm:p-6 flex items-center justify-between border flex-wrap gap-4 ${
+        isDark
+          ? 'bg-[#0A0F0D]/88 backdrop-blur-2xl border-white/[0.08] text-[#F5F5F7] shadow-[0_16px_48px_rgba(0,0,0,0.55)]'
+          : 'bg-white/92 backdrop-blur-xl border-slate-200/80 shadow-[0_8px_30px_rgb(0,0,0,0.04)]'
+      }`}>
+        <div className="absolute top-0 inset-x-6 h-[2px] bg-gradient-to-l from-teal-500/0 via-emerald-400/80 to-sky-400/60 pointer-events-none" />
         <div className="flex items-center gap-4">
-          <span className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-[#0A84FF] to-sky-400 text-white flex items-center justify-center shadow-md shadow-[#0A84FF]/25">
+          <span className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-emerald-500 to-teal-400 text-white flex items-center justify-center shadow-md shadow-emerald-500/25">
             <Medal size={24} />
           </span>
           <div>
-            <h1 className="text-lg font-black tracking-tight text-[var(--text-primary)]">Sales Power Club — کارنامه و پرتفوی فروش</h1>
-            <p className="text-xs mt-1 text-[var(--text-secondary)]">{summary.name ? `${summary.name} (کد ویزیتور: ${summary.code})` : `کد ویزیتور: ${summary.code}`}</p>
+            <h1 className={`text-lg font-black tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>Sales Power Club — کارنامه و پرتفوی فروش</h1>
+            <p className={`text-xs mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{summary.name ? `${summary.name} (کد ویزیتور: ${summary.code})` : `کد ویزیتور: ${summary.code}`}</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
           {summary.tier && <TierBadge tier={summary.tier} />}
-          <span className={`px-3.5 py-1.5 rounded-full text-xs font-bold border ${
-            isDark ? 'bg-[#0A84FF]/15 text-sky-300 border-[#0A84FF]/30' : 'bg-[#0A84FF]/10 text-[#0A84FF] border-[#0A84FF]/25'
-          }`}>
+          <span className="px-3.5 py-1.5 rounded-full text-xs font-bold bg-teal-500/15 text-teal-400 border border-teal-500/25">
             پرتفوی رسمی فروش
           </span>
         </div>
@@ -932,15 +990,17 @@ export function MyVisitorClub({ arg }) {
         badge={isLadder ? (sc.data?.month ? monthLabel(sc.data.month) : 'نردبانی') : 'خطی'}
         action={
           <label className="flex items-center gap-2 text-xs font-bold">
-            <span className="text-[var(--text-secondary)]">انتخاب طرح</span>
+            <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>انتخاب طرح</span>
             <select
               aria-label="انتخاب طرح"
               value={plan.id}
               onChange={(e) => { setPlanId(Number(e.target.value)); setMonth(null) }}
-              className="glass-pill rounded-full px-3.5 py-1.5 text-xs font-semibold outline-none text-[var(--text-primary)] cursor-pointer"
+              className={`border rounded-xl px-3 py-1.5 text-xs font-semibold outline-none focus:ring-2 focus:ring-emerald-500/25 ${
+                isDark ? 'bg-[#0F1412] border-white/15 text-slate-100' : 'bg-slate-50 border-slate-200 text-slate-900'
+              }`}
             >
               {(team.data?.plans ?? [plan]).map((p) => (
-                <option key={p.id} value={p.id} className={isDark ? 'bg-slate-900 text-slate-100' : 'bg-white text-slate-900'}>
+                <option key={p.id} value={p.id}>
                   {p.name} — {{ current: 'جاری', upcoming: 'آینده', archived: 'آرشیو', inactive: 'غیرفعال' }[p.status] || 'طرح'}
                 </option>
               ))}
@@ -949,8 +1009,8 @@ export function MyVisitorClub({ arg }) {
         }
       >
         {isLadder && (
-          <p className="text-xs text-[var(--text-secondary)]">
-            ماه کارنامه: <b className={isDark ? 'text-sky-400' : 'text-[#0A84FF]'}>{sc.data?.month ? monthLabel(sc.data.month) : 'بدون داده'}</b>؛{' '}
+          <p className={`text-xs ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
+            ماه کارنامه: <b className="text-emerald-400">{sc.data?.month ? monthLabel(sc.data.month) : 'بدون داده'}</b>؛{' '}
             {sc.data?.month_provisional ? 'امتیاز موقت و قابل تغییر' : 'ماه پایان‌یافته؛ قابل بازنگری با اصلاح داده'}
           </p>
         )}
@@ -1002,13 +1062,13 @@ export function MyVisitorClub({ arg }) {
           <div className="flex items-center gap-4 flex-wrap">
             <TierBadge tier={summary.tier} />
             <div>
-              <span className="text-2xl font-black tracking-tight tabular-nums text-[var(--text-primary)]">{fa(summary.points)}</span>
-              <span className="text-xs mr-1.5 font-medium text-[var(--text-secondary)]">امتیاز تجمیعی ویزیتور</span>
+              <span className={`text-2xl font-black tracking-tight ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`}>{fa(summary.points)}</span>
+              <span className={`text-xs mr-1.5 font-medium ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>امتیاز تجمیعی ویزیتور</span>
             </div>
             <div className="mr-auto text-left">
-              <span className="text-xs text-[var(--text-secondary)]">فروش خالص کل پرتفوی: </span>
-              <span className="text-sm font-extrabold tabular-nums text-[var(--text-primary)]">{fa(summary.sales_rial)}</span>
-              <span className="text-[11px] mr-1 text-[var(--text-secondary)]">ریال</span>
+              <span className={`text-xs ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>فروش خالص کل پرتفوی: </span>
+              <span className={`text-sm font-extrabold tabular-nums ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`}>{fa(summary.sales_rial)}</span>
+              <span className={`text-[11px] mr-1 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>ریال</span>
             </div>
           </div>
 
@@ -1021,14 +1081,16 @@ export function MyVisitorClub({ arg }) {
           )}
 
           {!!summary.breakdown?.length && (
-            <div className={`pt-3 border-t ${isDark ? 'border-white/10' : 'border-slate-200/60'}`}>
-              <span className="text-xs font-bold block mb-2 text-[var(--text-secondary)]">تفکیک امتیازات ویزیتور طبق قوانین طرح:</span>
+            <div className={`pt-3 border-t ${isDark ? 'border-white/10' : 'border-black/[0.04]'}`}>
+              <span className={`text-xs font-bold block mb-2 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>تفکیک امتیازات ویزیتور طبق قوانین طرح:</span>
               <div className="flex flex-wrap gap-2">
                 {summary.breakdown.map((b, n) => (
-                  <span key={n} className="glass-inset px-3 py-1.5 rounded-full text-xs flex items-center gap-1.5 text-[var(--text-primary)]">
-                    <span className="text-[var(--text-secondary)]">{b.label}:</span>
-                    <b className={`font-bold tabular-nums ${isDark ? 'text-[#30D158]' : 'text-[#16A34A]'}`}>{fa(b.points)}</b>
-                    <span className="text-[10px] text-[var(--text-muted)]">امتیاز</span>
+                  <span key={n} className={`px-3 py-1.5 rounded-xl text-xs border flex items-center gap-1.5 ${
+                    isDark ? 'bg-white/5 border-white/10 text-slate-200' : 'bg-[#F5F5F7] border-black/[0.04] text-[#1D1D1F]'
+                  }`}>
+                    <span className={isDark ? 'text-slate-400' : 'text-[#86868B]'}>{b.label}:</span>
+                    <b className="font-bold text-emerald-400">{fa(b.points)}</b>
+                    <span className={`text-[10px] ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>امتیاز</span>
                   </span>
                 ))}
               </div>
@@ -1045,26 +1107,24 @@ export function MyVisitorClub({ arg }) {
         badge={`${customers.length} مشتری`}
       >
         <Table name="رتبه‌بندی مشتریان" rows={customers.map((r) => ({ ...r, _key: r.code }))} columns={[
-          { label: 'رتبه', render: (r) => <span className="font-bold tabular-nums text-[var(--text-primary)]">{fa(r.rank)}</span>, value: (r) => r.rank },
-          { label: 'کد مشتری', render: (r) => <span dir="ltr" className="font-mono text-xs tabular-nums">{r.code}</span>, value: (r) => r.code },
-          { label: 'نام مشتری', render: (r) => <b className="font-bold text-[var(--text-primary)]">{r.name}</b>, value: (r) => r.name },
+          { label: 'رتبه', render: (r) => <span className={`font-bold ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`}>{fa(r.rank)}</span>, value: (r) => r.rank },
+          { label: 'کد مشتری', render: (r) => <span dir="ltr" className="font-mono text-xs">{r.code}</span>, value: (r) => r.code },
+          { label: 'نام مشتری', render: (r) => <b className={`font-bold ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`}>{r.name}</b>, value: (r) => r.name },
           { label: 'فروش خالص (ریال)', render: (r) => <span className="tabular-nums font-semibold">{fa(r.sales_rial)}</span>, value: (r) => r.sales_rial },
-          { label: 'امتیاز', render: (r) => <span className={`tabular-nums font-extrabold ${isDark ? 'text-[#30D158]' : 'text-[#16A34A]'}`}>{fa(r.points)}</span>, value: (r) => r.points },
+          { label: 'امتیاز', render: (r) => <span className="tabular-nums font-extrabold text-emerald-400">{fa(r.points)}</span>, value: (r) => r.points },
           { label: 'سطح مشتری', render: (r) => <TierBadge tier={r.tier} />, value: (r) => r.tier?.step ?? 0 },
           {
             label: 'فاصله تا پله بعدی',
             render: (r) => (
-              <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold tabular-nums ${
-                r.points_to_next_tier > 0
-                  ? isDark ? 'bg-[#0A84FF]/15 text-sky-300 border border-[#0A84FF]/30' : 'bg-[#0A84FF]/10 text-[#0A84FF] border border-[#0A84FF]/25'
-                  : isDark ? 'bg-[#30D158]/15 text-[#30D158] border border-[#30D158]/30' : 'bg-[#16A34A]/10 text-[#16A34A] border border-[#16A34A]/25'
+              <span className={`inline-flex items-center px-2.5 py-1 rounded-xl text-xs font-semibold ${
+                r.points_to_next_tier > 0 ? 'bg-blue-50 text-blue-700 border border-blue-100' : 'bg-emerald-50 text-emerald-700 border border-emerald-100'
               }`}>
                 {r.tier?.points_needed_label || (r.points_to_next_tier > 0 ? `${fa(r.points_to_next_tier)} امتیاز تا ${r.next_tier}` : 'بالاترین سطح')}
               </span>
             ),
             value: (r) => r.points_to_next_tier ?? 0,
           },
-          { label: 'سهم از پرتفوی', render: (r) => <span className="tabular-nums">{faDigits(Math.round((r.sales_rial / (summary.sales_rial || 1)) * 100)) + '٪'}</span>, value: (r) => r.sales_rial },
+          { label: 'سهم از پرتفوی', render: (r) => faDigits(Math.round((r.sales_rial / (summary.sales_rial || 1)) * 100)) + '٪', value: (r) => r.sales_rial },
         ]} />
       </AppleCard>}
 

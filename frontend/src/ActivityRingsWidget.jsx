@@ -141,19 +141,25 @@ export default function ActivityRingsWidget({
 
   return (
     <div
-      className="glass-surface rounded-3xl p-5 sm:p-6 transition-all select-none"
+      className={`rounded-3xl p-5 sm:p-6 transition-all select-none ${
+        isDark
+          ? 'bg-[#1C1C1E]/80 backdrop-blur-2xl border border-white/10 text-[#F5F5F7] shadow-[0_8px_30px_rgba(0,0,0,0.4)]'
+          : isSolid
+          ? 'bg-white border border-slate-200 text-[#1D1D1F] shadow-sm'
+          : 'bg-white/80 backdrop-blur-2xl border border-slate-200/80 text-[#1D1D1F] shadow-[0_8px_30px_rgba(15,23,42,0.06)]'
+      }`}
       dir="rtl"
     >
       <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
         <div>
-          <h2 className="text-base font-extrabold tracking-normal text-[var(--text-primary)]">{title || defaultTitle}</h2>
-          <p className="text-xs text-[var(--text-secondary)] mt-0.5">{subtitle || defaultSubtitle}</p>
+          <h2 className="text-base font-extrabold tracking-normal">{title || defaultTitle}</h2>
+          <p className="text-xs text-[#86868B] dark:text-[#98989D] mt-0.5">{subtitle || defaultSubtitle}</p>
         </div>
         <span
-          className="px-3 py-1 rounded-full text-xs font-bold border border-current/20"
+          className="px-3 py-1 rounded-full text-xs font-bold"
           style={{
-            backgroundColor: `${rings[0]?.color || '#0A84FF'}18`,
-            color: rings[0]?.color || '#0A84FF',
+            backgroundColor: `${rings[0]?.color || '#10B981'}18`,
+            color: rings[0]?.color || '#10B981',
           }}
         >
           Apple Activity
@@ -212,7 +218,7 @@ export default function ActivityRingsWidget({
               <span className="text-2xl font-black tabular-nums tracking-normal" style={{ color: rings[0].color }}>
                 {fa(rings[0].percentage)}٪
               </span>
-              <span className="text-[10px] font-bold text-[var(--text-secondary)] -mt-0.5">
+              <span className="text-[10px] font-bold text-[#86868B] dark:text-[#98989D] -mt-0.5">
                 میانگین تحقق
               </span>
             </div>
@@ -221,11 +227,18 @@ export default function ActivityRingsWidget({
 
         {/* Legend & Breakdown Bars */}
         <div className="md:col-span-7 space-y-3">
-          {rings.map((ring) => {
+          {rings.map((ring, idx) => {
+            const Icon = ring.icon
             return (
               <div
                 key={ring.id}
-                className="glass-inset p-3.5 rounded-2xl transition-all"
+                className={`p-3 rounded-2xl transition-all ${
+                  isDark
+                    ? 'bg-white/5 border border-white/5'
+                    : isSolid
+                    ? 'bg-slate-50 border border-slate-100'
+                    : 'bg-black/[0.02] border border-black/[0.04]'
+                }`}
               >
                 <div className="flex items-center justify-between mb-2">
                   <div className="flex items-center gap-2 min-w-0">
@@ -233,20 +246,20 @@ export default function ActivityRingsWidget({
                       className="w-3 h-3 rounded-full shrink-0 shadow-xs"
                       style={{ backgroundColor: ring.color }}
                     />
-                    <span className="text-xs font-bold truncate text-[var(--text-primary)]">
+                    <span className="text-xs font-bold truncate text-[#1D1D1F] dark:text-[#F5F5F7]">
                       {ring.label}
                     </span>
                   </div>
                   <span
-                    className="text-xs font-black tabular-nums px-2.5 py-0.5 rounded-full whitespace-nowrap"
-                    style={{ backgroundColor: `${ring.color}18`, color: ring.color }}
+                    className="text-xs font-black tabular-nums px-2 py-0.5 rounded-full whitespace-nowrap"
+                    style={{ backgroundColor: `${ring.color}15`, color: ring.color }}
                   >
                     {fa(ring.percentage)}٪
                   </span>
                 </div>
 
                 {/* Progress bar line */}
-                <div className={`h-2 w-full rounded-full overflow-hidden ${isDark ? 'bg-white/10' : 'bg-slate-200/80'}`}>
+                <div className="h-2 w-full bg-black/5 dark:bg-white/10 rounded-full overflow-hidden">
                   <motion.div
                     initial={{ width: 0 }}
                     animate={{ width: `${Math.min(ring.percentage, 100)}%` }}
@@ -256,15 +269,10 @@ export default function ActivityRingsWidget({
                   />
                 </div>
 
-                <div className="flex items-center justify-between text-[11px] text-[var(--text-secondary)] mt-1.5 tabular-nums">
-                  <span>عملکرد: <strong className="text-[var(--text-primary)]">{ring.value}</strong></span>
+                <div className="flex items-center justify-between text-[11px] text-[#86868B] dark:text-[#98989D] mt-1.5">
+                  <span>عملکرد: <strong className="text-[#1D1D1F] dark:text-[#F5F5F7]">{ring.value}</strong></span>
                   <span>هدف: <strong>{ring.target}</strong></span>
                 </div>
-                {ring.remaining != null && (
-                  <div className="text-[11px] text-[var(--text-secondary)] mt-1 tabular-nums">
-                    باقی‌مانده تا هدف: <strong className="text-[var(--text-primary)]">{ring.remaining}</strong>
-                  </div>
-                )}
               </div>
             )
           })}

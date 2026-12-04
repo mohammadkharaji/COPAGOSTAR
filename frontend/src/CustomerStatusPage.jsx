@@ -54,23 +54,23 @@ import {
 import { useApi } from './api'
 import { useAppearance } from './AppearanceContext'
 import { fa, fa2, monthName } from './format'
-import { Status, pct, rial, GLASS_TOOLTIP_STYLE } from './ui'
+import { Status, pct, rial } from './ui'
 import CustomerStatusTable from './customer_status/CustomerStatusTable'
 
 const STATUS_COLORS = {
-  'فعال': '#30D158',
-  'غیرفعال': '#FF453A',
-  'غيرفعال': '#FF453A',
-  'ثبت موقت': '#0A84FF',
-  'درحال ویرایش': '#BF5AF2',
+  'فعال': '#10B981',
+  'غیرفعال': '#EF4444',
+  'غيرفعال': '#EF4444',
+  'ثبت موقت': '#06B6D4',
+  'درحال ویرایش': '#8B5CF6',
   'نامشخص': '#64748B'
 }
 
 const GRADE_COLORS = {
-  'VIP': '#FF9F0A',
-  'A': '#30D158',
-  'B': '#0A84FF',
-  'C': '#BF5AF2',
+  'VIP': '#F59E0B',
+  'A': '#10B981',
+  'B': '#06B6D4',
+  'C': '#8B5CF6',
   'D': '#64748B',
   'بدون گرید': '#475569'
 }
@@ -200,24 +200,21 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
     setPage(1)
   }
 
-  const optionCls = isDark ? 'bg-slate-900 text-slate-100' : 'bg-white text-slate-900'
-  const posText = isDark ? 'text-[#30D158]' : 'text-[#16A34A]'
-  const posBg = isDark ? 'bg-[#30D158]/15 text-[#30D158]' : 'bg-[#16A34A]/12 text-[#16A34A]'
-  const trackBg = isDark ? 'bg-white/[0.08]' : 'bg-slate-200/70'
-
   return (
     <div className="w-full max-w-[1600px] mx-auto space-y-6" dir="rtl">
       {/* ── 1. Advanced Interactive Filter Toolbar ── */}
-      <div className="glass-surface rounded-3xl p-6 transition-all">
+      <div className={`rounded-3xl p-6 border transition-all ${
+        isDark ? 'bg-[#0F1412] border-white/[0.06] text-slate-100' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
+      }`}>
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4">
           <div className="flex items-center gap-2">
-            <Filter size={18} className="text-[#0A84FF]" />
-            <h2 className="text-base font-extrabold tracking-tight text-[var(--text-primary)]">فیلترهای پیشرفته پایگاه داده مشتریان</h2>
+            <Filter size={18} className="text-emerald-400" />
+            <h2 className="text-base font-extrabold tracking-tight">فیلترهای پیشرفته پایگاه داده مشتریان</h2>
           </div>
           {(selectedMonth || selectedBranch || selectedOffice || selectedRegion || selectedState || selectedCity || selectedStatus || selectedGrade || selectedLine || buyingStatus || searchQuery) && (
             <button
               onClick={handleResetFilters}
-              className="flex items-center gap-1.5 text-xs font-bold text-[#FF453A] hover:opacity-80 transition-opacity cursor-pointer self-start md:self-auto"
+              className="flex items-center gap-1.5 text-xs font-bold text-rose-400 hover:text-rose-300 transition-colors cursor-pointer self-start md:self-auto"
             >
               <RotateCcw size={14} />
               <span>بازنشانی تمام فیلترها</span>
@@ -228,91 +225,103 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {/* Filter: Status (وضعیت سیستم) */}
           <div className="space-y-1.5">
-            <label className="text-[11px] font-bold text-[var(--text-secondary)]">
+            <label className={`text-[11px] font-bold ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
               وضعیت در سیستم:
             </label>
             <select
               value={selectedStatus}
               onChange={(e) => { setSelectedStatus(e.target.value); setPage(1); }}
-              className="glass-input w-full p-2.5 rounded-xl text-xs font-semibold outline-none cursor-pointer"
+              className={`w-full p-2.5 rounded-xl text-xs font-semibold border outline-none cursor-pointer transition-all ${
+                isDark ? 'bg-[#151D19] border-white/10 text-slate-100 hover:border-emerald-500/50' : 'bg-slate-50 border-slate-200 text-slate-800'
+              }`}
             >
-              <option className={optionCls} value="">همه وضعیت‌ها</option>
-              <option className={optionCls} value="فعال">فعال</option>
-              <option className={optionCls} value="ثبت موقت">ثبت موقت</option>
-              <option className={optionCls} value="غیرفعال">غیرفعال</option>
-              <option className={optionCls} value="درحال ویرایش">درحال ویرایش</option>
+              <option value="">همه وضعیت‌ها</option>
+              <option value="فعال">فعال</option>
+              <option value="ثبت موقت">ثبت موقت</option>
+              <option value="غیرفعال">غیرفعال</option>
+              <option value="درحال ویرایش">درحال ویرایش</option>
             </select>
           </div>
 
           {/* Filter: Buying Status (وضعیت خرید در ماه) */}
           <div className="space-y-1.5">
-            <label className="text-[11px] font-bold text-[var(--text-secondary)]">
+            <label className={`text-[11px] font-bold ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
               وضعیت خرید در دوره:
             </label>
             <select
               value={buyingStatus}
               onChange={(e) => { setBuyingStatus(e.target.value); setPage(1); }}
-              className="glass-input w-full p-2.5 rounded-xl text-xs font-semibold outline-none cursor-pointer"
+              className={`w-full p-2.5 rounded-xl text-xs font-semibold border outline-none cursor-pointer transition-all ${
+                isDark ? 'bg-[#151D19] border-white/10 text-slate-100 hover:border-emerald-500/50' : 'bg-slate-50 border-slate-200 text-slate-800'
+              }`}
             >
-              <option className={optionCls} value="">همه مشتریان</option>
-              <option className={optionCls} value="bought">خریدار در ماه</option>
-              <option className={optionCls} value="added">مشتری اضافه شده (جذب جدید)</option>
-              <option className={optionCls} value="churned">غیرفعال‌شده (ریزش در ماه)</option>
-              <option className={optionCls} value="dormant_active">فعال بدون خرید (راکد)</option>
-              <option className={optionCls} value="never_bought">بدون هیچ خرید در سال</option>
+              <option value="">همه مشتریان</option>
+              <option value="bought">خریدار در ماه</option>
+              <option value="added">مشتری اضافه شده (جذب جدید)</option>
+              <option value="churned">غیرفعال‌شده (ریزش در ماه)</option>
+              <option value="dormant_active">فعال بدون خرید (راکد)</option>
+              <option value="never_bought">بدون هیچ خرید در سال</option>
             </select>
           </div>
 
           {/* Filter: Grade (گرید) */}
           <div className="space-y-1.5">
-            <label className="text-[11px] font-bold text-[var(--text-secondary)]">
+            <label className={`text-[11px] font-bold ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
               گرید مشتری:
             </label>
             <select
               value={selectedGrade}
               onChange={(e) => { setSelectedGrade(e.target.value); setPage(1); }}
-              className="glass-input w-full p-2.5 rounded-xl text-xs font-semibold outline-none cursor-pointer"
+              className={`w-full p-2.5 rounded-xl text-xs font-semibold border outline-none cursor-pointer transition-all ${
+                isDark ? 'bg-[#151D19] border-white/10 text-slate-100 hover:border-emerald-500/50' : 'bg-slate-50 border-slate-200 text-slate-800'
+              }`}
             >
-              <option className={optionCls} value="">همه گریدها</option>
+              <option value="">همه گریدها</option>
               {(summary.data?.filter_options?.grades || []).map((g) => (
-                <option className={optionCls} key={g} value={g}>{g || 'بدون گرید'}</option>
+                <option key={g} value={g}>{g || 'بدون گرید'}</option>
               ))}
             </select>
           </div>
 
           {/* Filter: Sales Line (لاین فروش) */}
           <div className="space-y-1.5">
-            <label className="text-[11px] font-bold text-[var(--text-secondary)]">
+            <label className={`text-[11px] font-bold ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
               لاین فروش:
             </label>
             <select
               value={selectedLine}
               onChange={(e) => { setSelectedLine(e.target.value); setPage(1); }}
-              className="glass-input w-full p-2.5 rounded-xl text-xs font-semibold outline-none cursor-pointer"
+              className={`w-full p-2.5 rounded-xl text-xs font-semibold border outline-none cursor-pointer transition-all ${
+                isDark ? 'bg-[#151D19] border-white/10 text-slate-100 hover:border-emerald-500/50' : 'bg-slate-50 border-slate-200 text-slate-800'
+              }`}
             >
-              <option className={optionCls} value="">همه لاین‌ها</option>
+              <option value="">همه لاین‌ها</option>
               {(summary.data?.filter_options?.sales_lines || []).map((l) => (
-                <option className={optionCls} key={l} value={l}>{l}</option>
+                <option key={l} value={l}>{l}</option>
               ))}
             </select>
           </div>
         </div>
 
         {/* Search Box */}
-        <div className="mt-4 pt-4 border-t border-[var(--glass-divider)]">
+        <div className="mt-4 pt-4 border-t border-white/[0.06]">
           <div className="relative">
             <input
               type="text"
               placeholder="جستجوی پیشرفته بر اساس نام مشتری، کد مشتری، شماره تلفن، موبایل، مسیر یا آدرس..."
               value={searchQuery}
               onChange={(e) => { setSearchQuery(e.target.value); setPage(1); }}
-              className="glass-input w-full pr-10 pl-4 py-3 rounded-2xl text-xs font-medium placeholder:text-[var(--text-muted)]"
+              className={`w-full pr-10 pl-4 py-3 rounded-2xl text-xs font-medium border outline-none transition-all ${
+                isDark
+                  ? 'bg-[#121A16] border-white/10 text-slate-100 placeholder-slate-500 focus:border-emerald-500/60'
+                  : 'bg-slate-50 border-slate-200 text-slate-900 placeholder-slate-400 focus:border-emerald-600'
+              }`}
             />
-            <Search className="w-4 h-4 text-[var(--text-muted)] absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             {searchQuery && (
               <button
                 onClick={() => setSearchQuery('')}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-slate-200"
               >
                 پاک کردن
               </button>
@@ -328,222 +337,262 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
           <>
             <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-3 sm:gap-3.5 w-full">
               {/* Card 1: Total Customers */}
-              <div className="glass-surface rounded-3xl p-4 flex flex-col justify-between transition-all">
+              <div className={`rounded-2xl p-3.5 flex flex-col justify-between border transition-all ${
+                isDark ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-sm' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
+              }`}>
                 <div className="flex items-center justify-between text-xs font-semibold">
-                  <span className="text-[var(--text-secondary)]">کل دیتابیس</span>
-                  <span className="glass-inset w-7 h-7 rounded-xl flex items-center justify-center text-[var(--text-secondary)]">
+                  <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>کل دیتابیس</span>
+                  <span className={`w-7 h-7 rounded-lg flex items-center justify-center ${
+                    isDark ? 'bg-slate-500/15 text-slate-300' : 'bg-slate-100 text-slate-700'
+                  }`}>
                     <Users size={14} />
                   </span>
                 </div>
                 <div className="my-2">
-                  <div className="text-lg sm:text-xl font-black font-sans tabular-nums text-[var(--text-primary)]">
+                  <div className={`text-lg sm:text-xl font-black font-sans tabular-nums ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
                     {fa(k.total_customers)}
                   </div>
-                  <div className="text-[11px] mt-0.5 text-[var(--text-muted)]">کل مشتریان ثبتی</div>
+                  <div className={`text-[11px] mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>کل مشتریان ثبتی</div>
                 </div>
-                <div className="text-[10px] pt-1.5 border-t border-[var(--glass-divider)] flex items-center justify-between text-[var(--text-secondary)]">
+                <div className={`text-[10px] pt-1.5 border-t flex items-center justify-between ${
+                  isDark ? 'text-slate-400 border-white/[0.06]' : 'text-slate-500 border-slate-200/80'
+                }`}>
                   <span>سهم:</span>
-                  <b className="text-[var(--text-primary)] tabular-nums">۱۰۰٪ پایگاه</b>
+                  <b className={isDark ? 'text-slate-200' : 'text-slate-700'}>۱۰۰٪ پایگاه</b>
                 </div>
               </div>
 
               {/* Card 2: Active in DB */}
-              <div className="glass-surface rounded-3xl p-4 flex flex-col justify-between transition-all">
+              <div className={`rounded-2xl p-3.5 flex flex-col justify-between border transition-all ${
+                isDark ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-sm' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
+              }`}>
                 <div className="flex items-center justify-between text-xs font-semibold">
-                  <span className="text-[var(--text-secondary)]">مشتریان فعال</span>
-                  <span className={`w-7 h-7 rounded-xl flex items-center justify-center ${posBg}`}>
+                  <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>مشتریان فعال</span>
+                  <span className={`w-7 h-7 rounded-lg flex items-center justify-center ${
+                    isDark ? 'bg-emerald-500/15 text-emerald-400' : 'bg-emerald-50 text-emerald-700'
+                  }`}>
                     <UserCheck size={14} />
                   </span>
                 </div>
                 <div className="my-2">
-                  <div className={`text-lg sm:text-xl font-black font-sans tabular-nums ${posText}`}>
+                  <div className="text-lg sm:text-xl font-black font-sans tabular-nums text-emerald-400">
                     {fa(k.active_db)}
                   </div>
-                  <div className={`text-[11px] mt-0.5 opacity-80 ${posText}`}>وضعیت فعال سیستم</div>
+                  <div className="text-[11px] text-emerald-500/80 mt-0.5">وضعیت فعال سیستم</div>
                 </div>
-                <div className={`text-[10px] pt-1.5 border-t border-[var(--glass-divider)] flex items-center justify-between ${posText}`}>
+                <div className="text-[10px] text-emerald-400 pt-1.5 border-t border-white/[0.06] flex items-center justify-between">
                   <span>درصد فعال:</span>
-                  <b className="font-sans font-bold tabular-nums">{k.active_pct}٪</b>
+                  <b className="font-sans font-bold">{k.active_pct}٪</b>
                 </div>
               </div>
 
               {/* Card 3: Added Customers (New) */}
-              <div className="glass-surface rounded-3xl p-4 flex flex-col justify-between transition-all">
+              <div className={`rounded-2xl p-3.5 flex flex-col justify-between border transition-all ${
+                isDark ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-sm' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
+              }`}>
                 <div className="flex items-center justify-between text-xs font-semibold">
-                  <span className="text-[var(--text-secondary)]">اضافه شده</span>
-                  <span className="w-7 h-7 rounded-xl flex items-center justify-center bg-[#0A84FF]/15 text-[#0A84FF]">
+                  <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>اضافه شده</span>
+                  <span className={`w-7 h-7 rounded-lg flex items-center justify-center ${
+                    isDark ? 'bg-cyan-500/15 text-cyan-400' : 'bg-cyan-50 text-cyan-700'
+                  }`}>
                     <UserPlus size={14} />
                   </span>
                 </div>
                 <div className="my-2">
-                  <div className="text-lg sm:text-xl font-black font-sans tabular-nums text-[#0A84FF]">
+                  <div className="text-lg sm:text-xl font-black font-sans tabular-nums text-cyan-400">
                     {fa(k.added_customers)}
                   </div>
-                  <div className="text-[11px] text-[#0A84FF]/80 mt-0.5">جذب جدید دوره/ماه</div>
+                  <div className="text-[11px] text-cyan-500/80 mt-0.5">جذب جدید دوره/ماه</div>
                 </div>
-                <div className="text-[10px] text-[#0A84FF] pt-1.5 border-t border-[var(--glass-divider)] flex items-center justify-between">
+                <div className="text-[10px] text-cyan-400 pt-1.5 border-t border-white/[0.06] flex items-center justify-between">
                   <span>سهم خرید:</span>
-                  <b className="font-sans font-bold tabular-nums">{k.added_pct}٪</b>
+                  <b className="font-sans font-bold">{k.added_pct}٪</b>
                 </div>
               </div>
 
               {/* Card 4: Churned Customers */}
-              <div className="glass-surface rounded-3xl p-4 flex flex-col justify-between transition-all">
+              <div className={`rounded-2xl p-3.5 flex flex-col justify-between border transition-all ${
+                isDark ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-sm' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
+              }`}>
                 <div className="flex items-center justify-between text-xs font-semibold">
-                  <span className="text-[var(--text-secondary)]">غیرفعال‌شده</span>
-                  <span className="w-7 h-7 rounded-xl flex items-center justify-center bg-[#FF453A]/15 text-[#FF453A]">
+                  <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>غیرفعال‌شده</span>
+                  <span className={`w-7 h-7 rounded-lg flex items-center justify-center ${
+                    isDark ? 'bg-rose-500/15 text-rose-400' : 'bg-rose-50 text-rose-700'
+                  }`}>
                     <UserMinus size={14} />
                   </span>
                 </div>
                 <div className="my-2">
-                  <div className="text-lg sm:text-xl font-black font-sans tabular-nums text-[#FF453A]">
+                  <div className="text-lg sm:text-xl font-black font-sans tabular-nums text-rose-400">
                     {fa(k.churned_customers)}
                   </div>
-                  <div className="text-[11px] text-[#FF453A]/80 mt-0.5">ریزش دوره قبل</div>
+                  <div className="text-[11px] text-rose-500/80 mt-0.5">ریزش دوره قبل</div>
                 </div>
-                <div className="text-[10px] text-[#FF453A] pt-1.5 border-t border-[var(--glass-divider)] flex items-center justify-between">
+                <div className="text-[10px] text-rose-400 pt-1.5 border-t border-white/[0.06] flex items-center justify-between">
                   <span>نرخ ریزش:</span>
-                  <b className="font-sans font-bold tabular-nums">{k.churn_pct}٪</b>
+                  <b className="font-sans font-bold">{k.churn_pct}٪</b>
                 </div>
               </div>
 
               {/* Card 5: Temporary Registered */}
-              <div className="glass-surface rounded-3xl p-4 flex flex-col justify-between transition-all">
+              <div className={`rounded-2xl p-3.5 flex flex-col justify-between border transition-all ${
+                isDark ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-sm' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
+              }`}>
                 <div className="flex items-center justify-between text-xs font-semibold">
-                  <span className="text-[var(--text-secondary)]">مشتری موقت</span>
-                  <span className="w-7 h-7 rounded-xl flex items-center justify-center bg-[#FF9F0A]/15 text-[#FF9F0A]">
+                  <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>مشتری موقت</span>
+                  <span className={`w-7 h-7 rounded-lg flex items-center justify-center ${
+                    isDark ? 'bg-amber-500/15 text-amber-400' : 'bg-amber-50 text-amber-700'
+                  }`}>
                     <Clock size={14} />
                   </span>
                 </div>
                 <div className="my-2">
-                  <div className="text-lg sm:text-xl font-black font-sans tabular-nums text-[#FF9F0A]">
+                  <div className="text-lg sm:text-xl font-black font-sans tabular-nums text-amber-400">
                     {fa(k.temp_registered)}
                   </div>
-                  <div className="text-[11px] text-[#FF9F0A]/80 mt-0.5">وضعیت «ثبت موقت»</div>
+                  <div className="text-[11px] text-amber-500/80 mt-0.5">وضعیت «ثبت موقت»</div>
                 </div>
-                <div className="text-[10px] text-[#FF9F0A] pt-1.5 border-t border-[var(--glass-divider)] flex items-center justify-between">
+                <div className="text-[10px] text-amber-400 pt-1.5 border-t border-white/[0.06] flex items-center justify-between">
                   <span>سهم دیتابیس:</span>
-                  <b className="font-sans font-bold tabular-nums">{k.temp_pct}٪</b>
+                  <b className="font-sans font-bold">{k.temp_pct}٪</b>
                 </div>
               </div>
 
               {/* Card 6: Under Edit Customers */}
-              <div className="glass-surface rounded-3xl p-4 flex flex-col justify-between transition-all">
+              <div className={`rounded-2xl p-3.5 flex flex-col justify-between border transition-all ${
+                isDark ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-sm' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
+              }`}>
                 <div className="flex items-center justify-between text-xs font-semibold">
-                  <span className="text-[var(--text-secondary)]">در حال ویرایش</span>
-                  <span className="w-7 h-7 rounded-xl flex items-center justify-center bg-[#BF5AF2]/15 text-[#BF5AF2]">
+                  <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>در حال ویرایش</span>
+                  <span className={`w-7 h-7 rounded-lg flex items-center justify-center ${
+                    isDark ? 'bg-purple-500/15 text-purple-400' : 'bg-purple-50 text-purple-700'
+                  }`}>
                     <Edit3 size={14} />
                   </span>
                 </div>
                 <div className="my-2">
-                  <div className="text-lg sm:text-xl font-black font-sans tabular-nums text-[#BF5AF2]">
+                  <div className="text-lg sm:text-xl font-black font-sans tabular-nums text-purple-400">
                     {fa(k.editing_db)}
                   </div>
-                  <div className="text-[11px] text-[#BF5AF2]/80 mt-0.5">در حال ویرایش سیستم</div>
+                  <div className="text-[11px] text-purple-500/80 mt-0.5">در حال ویرایش سیستم</div>
                 </div>
-                <div className="text-[10px] text-[#BF5AF2] pt-1.5 border-t border-[var(--glass-divider)] flex items-center justify-between">
+                <div className="text-[10px] text-purple-400 pt-1.5 border-t border-white/[0.06] flex items-center justify-between">
                   <span>سهم دیتابیس:</span>
-                  <b className="font-sans font-bold tabular-nums">{k.editing_pct}٪</b>
+                  <b className="font-sans font-bold">{k.editing_pct}٪</b>
                 </div>
               </div>
 
               {/* Card 7: Inactive DB Customers */}
-              <div className="glass-surface rounded-3xl p-4 flex flex-col justify-between transition-all">
+              <div className={`rounded-2xl p-3.5 flex flex-col justify-between border transition-all ${
+                isDark ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-sm' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
+              }`}>
                 <div className="flex items-center justify-between text-xs font-semibold">
-                  <span className="text-[var(--text-secondary)]">غیرفعال دیتابیس</span>
-                  <span className="w-7 h-7 rounded-xl flex items-center justify-center bg-[#FF453A]/15 text-[#FF453A]">
+                  <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>غیرفعال دیتابیس</span>
+                  <span className={`w-7 h-7 rounded-lg flex items-center justify-center ${
+                    isDark ? 'bg-red-500/15 text-red-400' : 'bg-red-50 text-red-700'
+                  }`}>
                     <UserX size={14} />
                   </span>
                 </div>
                 <div className="my-2">
-                  <div className="text-lg sm:text-xl font-black font-sans tabular-nums text-[#FF453A]">
+                  <div className="text-lg sm:text-xl font-black font-sans tabular-nums text-red-400">
                     {fa(k.inactive_db)}
                   </div>
-                  <div className="text-[11px] text-[#FF453A]/80 mt-0.5">وضعیت «غیرفعال»</div>
+                  <div className="text-[11px] text-red-500/80 mt-0.5">وضعیت «غیرفعال»</div>
                 </div>
-                <div className="text-[10px] text-[#FF453A] pt-1.5 border-t border-[var(--glass-divider)] flex items-center justify-between">
+                <div className="text-[10px] text-red-400 pt-1.5 border-t border-white/[0.06] flex items-center justify-between">
                   <span>سهم دیتابیس:</span>
-                  <b className="font-sans font-bold tabular-nums">{k.inactive_pct}٪</b>
+                  <b className="font-sans font-bold">{k.inactive_pct}٪</b>
                 </div>
               </div>
 
               {/* Card 8: Buying in Month / Coverage */}
-              <div className="glass-surface rounded-3xl p-4 flex flex-col justify-between transition-all">
+              <div className={`rounded-2xl p-3.5 flex flex-col justify-between border transition-all ${
+                isDark ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-sm' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
+              }`}>
                 <div className="flex items-center justify-between text-xs font-semibold">
-                  <span className="text-[var(--text-secondary)]">خریداران دوره</span>
-                  <span className="w-7 h-7 rounded-xl flex items-center justify-center bg-[#0A84FF]/15 text-[#0A84FF]">
+                  <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>خریداران دوره</span>
+                  <span className={`w-7 h-7 rounded-lg flex items-center justify-center ${
+                    isDark ? 'bg-teal-500/15 text-teal-400' : 'bg-teal-50 text-teal-700'
+                  }`}>
                     <Store size={14} />
                   </span>
                 </div>
                 <div className="my-2">
-                  <div className="text-lg sm:text-xl font-black font-sans tabular-nums text-[#0A84FF]">
+                  <div className="text-lg sm:text-xl font-black font-sans tabular-nums text-teal-400">
                     {fa(k.buying_customers)}
                   </div>
-                  <div className="text-[11px] text-[#0A84FF]/80 mt-0.5 tabular-nums">پوشش {k.coverage_pct}٪</div>
+                  <div className="text-[11px] text-teal-500/80 mt-0.5">پوشش {k.coverage_pct}٪</div>
                 </div>
-                <div className="text-[10px] text-[#0A84FF] pt-1.5 border-t border-[var(--glass-divider)] flex items-center justify-between">
+                <div className="text-[10px] text-teal-400 pt-1.5 border-t border-white/[0.06] flex items-center justify-between">
                   <span>ضریب نفوذ:</span>
-                  <b className="font-sans font-bold tabular-nums">{k.coverage_pct}٪</b>
+                  <b className="font-sans font-bold">{k.coverage_pct}٪</b>
                 </div>
               </div>
             </div>
 
             {/* ── 2.5. Coverage & Penetration Analytics Strip ── */}
-            <div className="glass-surface rounded-3xl p-5 sm:p-6 transition-all">
+            <div className={`rounded-3xl p-5 sm:p-6 border transition-all ${
+              isDark ? 'bg-[#0F1412] border-emerald-500/15 text-slate-100 shadow-sm' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
+            }`}>
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
                 <div className="flex items-center gap-2">
-                  <Target size={18} className="text-[#0A84FF]" />
-                  <h3 className="text-sm sm:text-base font-extrabold tracking-tight text-[var(--text-primary)]">شاخص‌های تخصصی پوشش و ضریب نفوذ پایگاه مشتریان</h3>
+                  <Target size={18} className="text-teal-400" />
+                  <h3 className="text-sm sm:text-base font-extrabold tracking-tight">شاخص‌های تخصصی پوشش و ضریب نفوذ پایگاه مشتریان</h3>
                 </div>
-                <span className="text-xs text-[var(--text-secondary)]">
+                <span className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                   مبنای پوشش ماه: {data.target_month_label || 'آخرین ماه'} · نسبت خریداران به پایگاه فعال و کل دیتابیس
                 </span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 {/* Coverage 1: Monthly Active Coverage */}
-                <div className="glass-inset rounded-2xl p-4">
+                <div className={`rounded-2xl p-4 border ${
+                  isDark ? 'bg-white/[0.02] border-white/[0.06]' : 'bg-slate-50/70 border-slate-200/80'
+                }`}>
                   <div className="flex items-center justify-between text-xs font-bold mb-2">
-                    <span className="text-[var(--text-primary)]">درصد پوشش پایگاه فعال (ماه)</span>
-                    <span className="px-2 py-0.5 rounded-full text-[11px] font-sans tabular-nums bg-[#0A84FF]/15 text-[#0A84FF]">
+                    <span className={isDark ? 'text-slate-300' : 'text-slate-700'}>درصد پوشش پایگاه فعال (ماه)</span>
+                    <span className="px-2 py-0.5 rounded-full text-[11px] font-sans bg-teal-500/15 text-teal-400">
                       {k.coverage_pct}٪
                     </span>
                   </div>
-                  <div className="text-2xl font-black font-sans tabular-nums text-[#0A84FF]">
+                  <div className="text-2xl font-black font-sans tabular-nums text-teal-400">
                     {k.coverage_pct}٪
                   </div>
-                  <div className={`h-2 w-full rounded-full overflow-hidden my-2.5 ${trackBg}`}>
+                  <div className="h-2 w-full rounded-full bg-white/[0.06] overflow-hidden my-2.5">
                     <div
-                      className="h-full rounded-full bg-gradient-to-l from-[#0A84FF] to-[#30D158] transition-all duration-500"
+                      className="h-full rounded-full bg-gradient-to-l from-teal-400 to-emerald-500 transition-all duration-500"
                       style={{ width: `${Math.min(100, Math.max(0, k.coverage_pct || 0))}%` }}
                     />
                   </div>
-                  <div className="flex items-center justify-between text-[11px] text-[var(--text-secondary)] tabular-nums">
+                  <div className={`flex items-center justify-between text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                     <span>{fa(k.buying_customers)} از {fa(k.active_db)} فعال</span>
-                    <span>از کل دیتابیس: <b className="font-sans text-[var(--text-primary)]">{k.total_db_coverage_pct}٪</b></span>
+                    <span>از کل دیتابیس: <b className={`font-sans ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>{k.total_db_coverage_pct}٪</b></span>
                   </div>
                 </div>
 
                 {/* Coverage 2: Cumulative Year Coverage */}
-                <div className="glass-inset rounded-2xl p-4">
+                <div className={`rounded-2xl p-4 border ${
+                  isDark ? 'bg-white/[0.02] border-white/[0.06]' : 'bg-slate-50/70 border-slate-200/80'
+                }`}>
                   <div className="flex items-center justify-between text-xs font-bold mb-2">
-                    <span className="text-[var(--text-primary)]">پوشش تجمعی از ابتدای سال</span>
-                    <span className={`px-2 py-0.5 rounded-full text-[11px] font-sans tabular-nums ${posBg}`}>
+                    <span className={isDark ? 'text-slate-300' : 'text-slate-700'}>پوشش تجمعی از ابتدای سال</span>
+                    <span className="px-2 py-0.5 rounded-full text-[11px] font-sans bg-emerald-500/15 text-emerald-400">
                       {k.year_coverage_pct}٪
                     </span>
                   </div>
-                  <div className={`text-2xl font-black font-sans tabular-nums ${posText}`}>
+                  <div className="text-2xl font-black font-sans tabular-nums text-emerald-400">
                     {k.year_coverage_pct}٪
                   </div>
-                  <div className={`h-2 w-full rounded-full overflow-hidden my-2.5 ${trackBg}`}>
+                  <div className="h-2 w-full rounded-full bg-white/[0.06] overflow-hidden my-2.5">
                     <div
-                      className="h-full rounded-full bg-gradient-to-l from-[#30D158] to-[#0A84FF] transition-all duration-500"
+                      className="h-full rounded-full bg-gradient-to-l from-emerald-400 to-cyan-500 transition-all duration-500"
                       style={{ width: `${Math.min(100, Math.max(0, k.year_coverage_pct || 0))}%` }}
                     />
                   </div>
-                  <div className="flex items-center justify-between text-[11px] text-[var(--text-secondary)] tabular-nums">
+                  <div className="flex items-center justify-between text-[11px] text-slate-400">
                     <span>{fa(k.total_buyers_all_time)} خریدار سال</span>
-                    <span>بدون خرید سال: <b className="font-sans text-[#FF453A]">{fa(k.never_bought)}</b></span>
+                    <span>بدون خرید سال: <b className="font-sans text-rose-400">{fa(k.never_bought)}</b></span>
                   </div>
                 </div>
 
@@ -551,47 +600,53 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
                 <button
                   type="button"
                   onClick={() => { setBuyingStatus('dormant_active'); setPage(1); }}
-                  className={`text-right rounded-2xl p-4 transition-all cursor-pointer ${
+                  className={`text-right rounded-2xl p-4 border transition-all cursor-pointer ${
                     buyingStatus === 'dormant_active'
-                      ? 'glass-elevated border-[#FF9F0A]/60 bg-[#FF9F0A]/10'
-                      : 'glass-inset hover:border-[#FF9F0A]/40'
+                      ? 'border-amber-500/60 bg-amber-500/10'
+                      : isDark
+                        ? 'bg-white/[0.02] border-white/[0.06] hover:border-amber-500/40'
+                        : 'bg-slate-50/70 border-slate-200/80 hover:border-amber-400'
                   }`}
                 >
                   <div className="flex items-center justify-between text-xs font-bold mb-2">
-                    <span className="text-[var(--text-primary)]">فعالِ بدون خرید (پتانسیل پوشش)</span>
-                    <span className="px-2 py-0.5 rounded-full text-[11px] font-sans tabular-nums bg-[#FF9F0A]/15 text-[#FF9F0A]">
+                    <span className={isDark ? 'text-slate-300' : 'text-slate-700'}>فعالِ بدون خرید (پتانسیل پوشش)</span>
+                    <span className="px-2 py-0.5 rounded-full text-[11px] font-sans bg-amber-500/15 text-amber-400">
                       {k.dormant_active_pct}٪
                     </span>
                   </div>
-                  <div className="text-2xl font-black font-sans tabular-nums text-[#FF9F0A]">
+                  <div className="text-2xl font-black font-sans tabular-nums text-amber-400">
                     {fa(k.dormant_active)}
                   </div>
-                  <div className={`h-2 w-full rounded-full overflow-hidden my-2.5 ${trackBg}`}>
+                  <div className="h-2 w-full rounded-full bg-white/[0.06] overflow-hidden my-2.5">
                     <div
-                      className="h-full rounded-full bg-[#FF9F0A] transition-all duration-500"
+                      className="h-full rounded-full bg-amber-400 transition-all duration-500"
                       style={{ width: `${Math.min(100, Math.max(0, k.dormant_active_pct || 0))}%` }}
                     />
                   </div>
-                  <div className="flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
+                  <div className="flex items-center justify-between text-[11px] text-slate-400">
                     <span>فعالِ راکد در {data.target_month_label?.split(' ')[0] || 'ماه'}</span>
-                    <span className="text-[#FF9F0A] font-bold">فیلتر در جدول ↓</span>
+                    <span className="text-amber-400 font-bold">فیلتر در جدول ↓</span>
                   </div>
                 </button>
 
                 {/* Coverage 4: Depth per Covered Customer */}
-                <div className="glass-inset rounded-2xl p-4">
+                <div className={`rounded-2xl p-4 border ${
+                  isDark ? 'bg-white/[0.02] border-white/[0.06]' : 'bg-slate-50/70 border-slate-200/80'
+                }`}>
                   <div className="flex items-center justify-between text-xs font-bold mb-2">
-                    <span className="text-[var(--text-primary)]">میانگین خرید هر مشتریِ پوشش</span>
-                    <span className="px-2 py-0.5 rounded-full text-[11px] font-sans tabular-nums bg-[#0A84FF]/15 text-[#0A84FF]">
+                    <span className={isDark ? 'text-slate-300' : 'text-slate-700'}>میانگین خرید هر مشتریِ پوشش</span>
+                    <span className="px-2 py-0.5 rounded-full text-[11px] font-sans bg-cyan-500/15 text-cyan-400">
                       {fa2(k.avg_invoices_per_buyer)} فاکتور
                     </span>
                   </div>
-                  <div className="text-xl sm:text-2xl font-black font-sans tabular-nums text-[#0A84FF]">
+                  <div className="text-xl sm:text-2xl font-black font-sans tabular-nums text-cyan-400">
                     {rial(k.avg_sales_per_buyer)}
                   </div>
-                  <div className="text-[11px] mt-3 pt-2 border-t border-[var(--glass-divider)] flex items-center justify-between text-[var(--text-secondary)] tabular-nums">
-                    <span>فروش کل دوره: <b className="font-sans text-[var(--text-primary)]">{rial(k.month_sales_rial)}</b></span>
-                    <span>فاکتورها: <b className="font-sans text-[#0A84FF]">{fa(k.month_invoices)}</b></span>
+                  <div className={`text-[11px] mt-3 pt-2 border-t flex items-center justify-between ${
+                    isDark ? 'text-slate-400 border-white/[0.06]' : 'text-slate-500 border-slate-200/80'
+                  }`}>
+                    <span>فروش کل دوره: <b className={`font-sans ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>{rial(k.month_sales_rial)}</b></span>
+                    <span>فاکتورها: <b className={`font-sans ${isDark ? 'text-cyan-400' : 'text-cyan-700'}`}>{fa(k.month_invoices)}</b></span>
                   </div>
                 </div>
               </div>
@@ -600,28 +655,30 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
             {/* ── 3. Visual Analytics & Charts ── */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               {/* Chart 1: Monthly Customer Flow (Buyers, Added, Churned) */}
-              <div className="lg:col-span-2 glass-surface rounded-3xl p-6 transition-all">
-                <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
+              <div className={`lg:col-span-2 rounded-3xl p-6 border transition-all ${
+                isDark ? 'bg-[#0F1412] border-white/[0.06] text-slate-100' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
+              }`}>
+                <div className="flex items-center justify-between mb-4">
                   <div>
-                    <h3 className="text-sm font-bold flex items-center gap-2 text-[var(--text-primary)]">
-                      <BarChart3 className={posText} size={18} />
+                    <h3 className="text-sm font-bold flex items-center gap-2">
+                      <BarChart3 className="text-emerald-400" size={18} />
                       روند جریان ماهانه مشتریان (خریدار، اضافه شده، غیرفعال‌شده)
                     </h3>
-                    <p className="text-xs mt-0.5 text-[var(--text-secondary)]">
+                    <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                       پویایی پایگاه مشتریان در ماه‌های سال مالی جاری
                     </p>
                   </div>
                   <div className="flex items-center gap-3 text-xs font-semibold">
-                    <span className={`flex items-center gap-1.5 ${posText}`}>
-                      <span className="w-2.5 h-2.5 rounded-sm bg-[#30D158]" />
+                    <span className="flex items-center gap-1.5 text-emerald-400">
+                      <span className="w-2.5 h-2.5 rounded-sm bg-emerald-500" />
                       خریداران ماه
                     </span>
-                    <span className="flex items-center gap-1.5 text-[#0A84FF]">
-                      <span className="w-2.5 h-2.5 rounded-sm bg-[#0A84FF]" />
+                    <span className="flex items-center gap-1.5 text-cyan-400">
+                      <span className="w-2.5 h-2.5 rounded-sm bg-cyan-400" />
                       اضافه شده (جذب)
                     </span>
-                    <span className="flex items-center gap-1.5 text-[#FF453A]">
-                      <span className="w-2.5 h-2.5 rounded-sm bg-[#FF453A]" />
+                    <span className="flex items-center gap-1.5 text-rose-400">
+                      <span className="w-2.5 h-2.5 rounded-sm bg-rose-500" />
                       غیرفعال‌شده (ریزش)
                     </span>
                   </div>
@@ -633,48 +690,43 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
                       data={data.breakdowns?.monthly_flow || []}
                       margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
                     >
-                      <CartesianGrid strokeDasharray="3 3" stroke="rgba(148, 163, 184, 0.12)" />
-                      <XAxis dataKey="label" reversed stroke={isDark ? '#94A3B8' : '#64748B'} fontSize={11} tickLine={false} />
-                      <YAxis orientation="right" stroke={isDark ? '#94A3B8' : '#64748B'} fontSize={11} width={48} tickFormatter={(v) => `${(v/1000).toFixed(0)}k`} />
+                      <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#ffffff10' : '#00000010'} />
+                      <XAxis dataKey="label" reversed stroke={isDark ? '#94A3B8' : '#475569'} fontSize={11} tickLine={false} />
+                      <YAxis orientation="right" stroke={isDark ? '#94A3B8' : '#475569'} fontSize={11} width={48} tickFormatter={(v) => `${(v/1000).toFixed(0)}k`} />
                       <Tooltip
-                        cursor={{ fill: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(10, 132, 255, 0.06)' }}
-                        content={({ active, payload, label }) => {
-                          if (!active || !payload?.length) return null
-                          return (
-                            <div className="glass-tooltip rounded-2xl p-3.5 text-right min-w-[180px]" dir="rtl">
-                              <div className="text-xs font-bold pb-1.5 mb-1.5 border-b border-[var(--glass-divider)] text-[var(--text-primary)]">{label}</div>
-                              <div className="space-y-1">
-                                {payload.map((entry) => {
-                                  const n = entry.name === 'buyers' ? 'خریداران ماه' : entry.name === 'added' ? 'مشتریان جدید (اضافه شده)' : 'غیرفعال‌شده (ریزش)'
-                                  return (
-                                    <div key={entry.name} className="flex items-center justify-between gap-3 text-xs">
-                                      <span className="text-[var(--text-secondary)]">{n}:</span>
-                                      <span className="font-bold tabular-nums text-[var(--text-primary)]">{fa(entry.value)} مشتری</span>
-                                    </div>
-                                  )
-                                })}
-                              </div>
-                            </div>
-                          )
+                        contentStyle={{
+                          backgroundColor: isDark ? '#121A16' : '#ffffff',
+                          borderColor: isDark ? '#10B98130' : '#E2E8F0',
+                          borderRadius: '16px',
+                          color: isDark ? '#F1F5F9' : '#0F172A',
+                          direction: 'rtl',
+                          textAlign: 'right',
+                          fontSize: '12px'
+                        }}
+                        formatter={(val, name) => {
+                          const n = name === 'buyers' ? 'خریداران ماه' : name === 'added' ? 'مشتریان جدید (اضافه شده)' : 'غیرفعال‌شده (ریزش)'
+                          return [fa(val) + ' مشتری', n]
                         }}
                       />
-                      <Bar dataKey="buyers" fill="#30D158" radius={[4, 4, 0, 0]} maxBarSize={28} />
-                      <Bar dataKey="added" fill="#0A84FF" radius={[4, 4, 0, 0]} maxBarSize={28} />
-                      <Bar dataKey="churned" fill="#FF453A" radius={[4, 4, 0, 0]} maxBarSize={28} />
+                      <Bar dataKey="buyers" fill="#10B981" radius={[4, 4, 0, 0]} maxBarSize={28} />
+                      <Bar dataKey="added" fill="#06B6D4" radius={[4, 4, 0, 0]} maxBarSize={28} />
+                      <Bar dataKey="churned" fill="#EF4444" radius={[4, 4, 0, 0]} maxBarSize={28} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
               </div>
 
               {/* Chart 2: Database Status Breakdown (Donut) */}
-              <div className="glass-surface rounded-3xl p-6 transition-all">
+              <div className={`rounded-3xl p-6 border transition-all ${
+                isDark ? 'bg-[#0F1412] border-white/[0.06] text-slate-100' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
+              }`}>
                 <div className="flex items-center justify-between mb-4">
                   <div>
-                    <h3 className="text-sm font-bold flex items-center gap-2 text-[var(--text-primary)]">
-                      <BarChart3 className="text-[#0A84FF]" size={18} />
+                    <h3 className="text-sm font-bold flex items-center gap-2">
+                      <BarChart3 className="text-cyan-400" size={18} />
                       توزیع وضعیت پایگاه داده
                     </h3>
-                    <p className="text-xs mt-0.5 text-[var(--text-secondary)]">
+                    <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                       ترکیب وضعیت ثبتی مشتریان در Master Data
                     </p>
                   </div>
@@ -698,8 +750,15 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
                         ))}
                       </Pie>
                       <Tooltip
-                        contentStyle={GLASS_TOOLTIP_STYLE}
-                        itemStyle={{ color: isDark ? '#F8FAFC' : '#0F172A' }}
+                        contentStyle={{
+                          backgroundColor: isDark ? '#121A16' : '#ffffff',
+                          borderColor: isDark ? '#10B98130' : '#E2E8F0',
+                          borderRadius: '16px',
+                          color: isDark ? '#F1F5F9' : '#0F172A',
+                          direction: 'rtl',
+                          textAlign: 'right',
+                          fontSize: '12px'
+                        }}
                         formatter={(val, name, props) => [
                           `${fa(val)} مشتری (${props.payload.pct}٪)`,
                           `وضعیت: ${name}`
@@ -710,14 +769,14 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
                 </div>
 
                 {/* Status Legend Bars */}
-                <div className="grid grid-cols-2 gap-2 mt-2 pt-3 border-t border-[var(--glass-divider)]">
+                <div className="grid grid-cols-2 gap-2 mt-2 pt-3 border-t border-white/[0.06]">
                   {(data.breakdowns?.by_status || []).map((s) => (
-                    <div key={s.status} className="glass-inset flex items-center justify-between text-xs p-2 rounded-xl">
+                    <div key={s.status} className="flex items-center justify-between text-xs p-1.5 rounded-xl bg-white/[0.02]">
                       <div className="flex items-center gap-1.5">
                         <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: STATUS_COLORS[s.status] || '#64748B' }} />
-                        <span className="text-[var(--text-primary)]">{s.status}</span>
+                        <span className={isDark ? 'text-slate-300' : 'text-slate-700'}>{s.status}</span>
                       </div>
-                      <b className="font-sans text-[11px] text-[var(--text-secondary)] tabular-nums">{s.pct}٪</b>
+                      <b className="font-sans text-[11px] text-slate-400">{s.pct}٪</b>
                     </div>
                   ))}
                 </div>
@@ -727,14 +786,16 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
             {/* Branch & Grade Analysis Bento */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               {/* Branch Analysis */}
-              <div className="lg:col-span-2 glass-surface rounded-3xl p-6 transition-all">
+              <div className={`lg:col-span-2 rounded-3xl p-6 border transition-all ${
+                isDark ? 'bg-[#0F1412] border-white/[0.06] text-slate-100' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
+              }`}>
                 <div className="flex items-center justify-between mb-4">
                   <div>
-                    <h3 className="text-sm font-bold flex items-center gap-2 text-[var(--text-primary)]">
-                      <Building2 className={posText} size={18} />
+                    <h3 className="text-sm font-bold flex items-center gap-2">
+                      <Building2 className="text-emerald-400" size={18} />
                       پوشش و نفوذ فروش به تفکیک شعب
                     </h3>
-                    <p className="text-xs mt-0.5 text-[var(--text-secondary)]">
+                    <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                       مقایسه تعداد کل مشتریان دیتابیس، مشتریان فعال و خریداران هر شعبه
                     </p>
                   </div>
@@ -746,48 +807,43 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
                       data={(data.breakdowns?.by_branch || []).slice(0, 10)}
                       margin={{ top: 10, right: 10, left: -20, bottom: 25 }}
                     >
-                      <CartesianGrid strokeDasharray="3 3" stroke="rgba(148, 163, 184, 0.12)" />
-                      <XAxis dataKey="branch" reversed stroke={isDark ? '#94A3B8' : '#64748B'} fontSize={10} interval={0} angle={-25} textAnchor="start" />
-                      <YAxis orientation="right" stroke={isDark ? '#94A3B8' : '#64748B'} fontSize={11} width={48} tickFormatter={(v) => `${(v/1000).toFixed(0)}k`} />
+                      <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#ffffff10' : '#00000010'} />
+                      <XAxis dataKey="branch" reversed stroke={isDark ? '#94A3B8' : '#475569'} fontSize={10} interval={0} angle={-25} textAnchor="start" />
+                      <YAxis orientation="right" stroke={isDark ? '#94A3B8' : '#475569'} fontSize={11} width={48} tickFormatter={(v) => `${(v/1000).toFixed(0)}k`} />
                       <Tooltip
-                        cursor={{ fill: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(10, 132, 255, 0.06)' }}
-                        content={({ active, payload, label }) => {
-                          if (!active || !payload?.length) return null
-                          return (
-                            <div className="glass-tooltip rounded-2xl p-3.5 text-right min-w-[180px]" dir="rtl">
-                              <div className="text-xs font-bold pb-1.5 mb-1.5 border-b border-[var(--glass-divider)] text-[var(--text-primary)]">{label}</div>
-                              <div className="space-y-1">
-                                {payload.map((entry) => {
-                                  const n = entry.name === 'total' ? 'کل دیتابیس' : entry.name === 'active' ? 'فعال دیتابیس' : 'خریدار'
-                                  return (
-                                    <div key={entry.name} className="flex items-center justify-between gap-3 text-xs">
-                                      <span className="text-[var(--text-secondary)]">{n}:</span>
-                                      <span className="font-bold tabular-nums text-[var(--text-primary)]">{fa(entry.value)} مشتری</span>
-                                    </div>
-                                  )
-                                })}
-                              </div>
-                            </div>
-                          )
+                        contentStyle={{
+                          backgroundColor: isDark ? '#121A16' : '#ffffff',
+                          borderColor: isDark ? '#10B98130' : '#E2E8F0',
+                          borderRadius: '16px',
+                          color: isDark ? '#F1F5F9' : '#0F172A',
+                          direction: 'rtl',
+                          textAlign: 'right',
+                          fontSize: '12px'
+                        }}
+                        formatter={(val, name) => {
+                          const n = name === 'total' ? 'کل دیتابیس' : name === 'active' ? 'فعال دیتابیس' : 'خریدار'
+                          return [fa(val) + ' مشتری', n]
                         }}
                       />
-                      <Bar dataKey="total" fill="#64748B" radius={[4, 4, 0, 0]} maxBarSize={16} />
-                      <Bar dataKey="active" fill="#30D158" radius={[4, 4, 0, 0]} maxBarSize={16} />
-                      <Bar dataKey="buying" fill="#0A84FF" radius={[4, 4, 0, 0]} maxBarSize={16} />
+                      <Bar dataKey="total" fill="#475569" radius={[4, 4, 0, 0]} maxBarSize={16} />
+                      <Bar dataKey="active" fill="#10B981" radius={[4, 4, 0, 0]} maxBarSize={16} />
+                      <Bar dataKey="buying" fill="#06B6D4" radius={[4, 4, 0, 0]} maxBarSize={16} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
               </div>
 
               {/* Customer Grades Breakdown */}
-              <div className="glass-surface rounded-3xl p-6 transition-all">
+              <div className={`rounded-3xl p-6 border transition-all ${
+                isDark ? 'bg-[#0F1412] border-white/[0.06] text-slate-100' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
+              }`}>
                 <div className="flex items-center justify-between mb-4">
                   <div>
-                    <h3 className="text-sm font-bold flex items-center gap-2 text-[var(--text-primary)]">
-                      <Award className="text-[#FF9F0A]" size={18} />
+                    <h3 className="text-sm font-bold flex items-center gap-2">
+                      <Award className="text-amber-400" size={18} />
                       ضریب نفوذ به تفکیک گرید
                     </h3>
-                    <p className="text-xs mt-0.5 text-[var(--text-secondary)]">
+                    <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                       پوشش خریداران در هر رده اعتباری
                     </p>
                   </div>
@@ -799,16 +855,16 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
                     return (
                       <div key={g.grade} className="space-y-1.5">
                         <div className="flex items-center justify-between text-xs">
-                          <div className="flex items-center gap-2 font-bold text-[var(--text-primary)]">
+                          <div className="flex items-center gap-2 font-bold">
                             <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: color }} />
                             <span>گرید {g.grade}</span>
                           </div>
-                          <div className="flex items-center gap-2 text-[var(--text-secondary)] tabular-nums">
+                          <div className={`flex items-center gap-2 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                             <span>{fa(g.buying)} از {fa(g.total)}</span>
-                            <b className="font-sans text-[var(--text-primary)]">{g.coverage_pct}٪</b>
+                            <b className={`font-sans ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>{g.coverage_pct}٪</b>
                           </div>
                         </div>
-                        <div className={`h-2 w-full rounded-full overflow-hidden ${trackBg}`}>
+                        <div className="h-2 w-full rounded-full bg-white/[0.05] overflow-hidden">
                           <div
                             className="h-full rounded-full transition-all duration-500"
                             style={{
@@ -827,14 +883,16 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
             {/* Coverage by Sales Line & Branch Coverage Ranking */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               {/* Branch Coverage Ranking (%) */}
-              <div className="glass-surface rounded-3xl p-6 transition-all">
+              <div className={`rounded-3xl p-6 border transition-all ${
+                isDark ? 'bg-[#0F1412] border-white/[0.06] text-slate-100' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
+              }`}>
                 <div className="flex items-center justify-between mb-4">
                   <div>
-                    <h3 className="text-sm font-bold flex items-center gap-2 text-[var(--text-primary)]">
-                      <Percent className={posText} size={18} />
+                    <h3 className="text-sm font-bold flex items-center gap-2">
+                      <Percent className="text-teal-400" size={18} />
                       رتبه‌بندی درصد پوشش مشتریان در شعب
                     </h3>
-                    <p className="text-xs mt-0.5 text-[var(--text-secondary)]">
+                    <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                       نسبت مشتریان خریدار دوره به مشتریان فعالِ ثبت‌شده در هر شعبه
                     </p>
                   </div>
@@ -846,15 +904,15 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
                     .map((b) => (
                       <div key={b.branch} className="space-y-1">
                         <div className="flex items-center justify-between text-xs">
-                          <span className="font-bold text-[var(--text-primary)]">{b.branch}</span>
-                          <div className="flex items-center gap-2 text-[var(--text-secondary)] tabular-nums">
+                          <span className="font-bold">{b.branch}</span>
+                          <div className="flex items-center gap-2 text-slate-400">
                             <span>{fa(b.buying)} از {fa(b.active)} فعال</span>
-                            <b className={`font-sans ${posText}`}>{b.coverage_pct}٪</b>
+                            <b className="font-sans text-teal-400">{b.coverage_pct}٪</b>
                           </div>
                         </div>
-                        <div className={`h-2 w-full rounded-full overflow-hidden ${trackBg}`}>
+                        <div className="h-2 w-full rounded-full bg-white/[0.05] overflow-hidden">
                           <div
-                            className="h-full rounded-full bg-gradient-to-l from-[#30D158] to-[#0A84FF] transition-all duration-500"
+                            className="h-full rounded-full bg-gradient-to-l from-teal-400 to-emerald-500 transition-all duration-500"
                             style={{ width: `${Math.min(100, Math.max(0, b.coverage_pct || 0))}%` }}
                           />
                         </div>
@@ -864,14 +922,16 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
               </div>
 
               {/* Sales Line Coverage Breakdown */}
-              <div className="glass-surface rounded-3xl p-6 transition-all">
+              <div className={`rounded-3xl p-6 border transition-all ${
+                isDark ? 'bg-[#0F1412] border-white/[0.06] text-slate-100' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
+              }`}>
                 <div className="flex items-center justify-between mb-4">
                   <div>
-                    <h3 className="text-sm font-bold flex items-center gap-2 text-[var(--text-primary)]">
-                      <Layers className="text-[#0A84FF]" size={18} />
+                    <h3 className="text-sm font-bold flex items-center gap-2">
+                      <Layers className="text-cyan-400" size={18} />
                       پوشش مشتریان به تفکیک لاین فروش
                     </h3>
-                    <p className="text-xs mt-0.5 text-[var(--text-secondary)]">
+                    <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                       ضریب نفوذ و پوشش خریداران در هر لاین فروش
                     </p>
                   </div>
@@ -880,15 +940,15 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
                   {(data.breakdowns?.by_sales_line || []).map((l) => (
                     <div key={l.line} className="space-y-1">
                       <div className="flex items-center justify-between text-xs">
-                        <span className="font-bold truncate max-w-[200px] text-[var(--text-primary)]">{l.line}</span>
-                        <div className="flex items-center gap-2 text-[var(--text-secondary)] tabular-nums">
+                        <span className="font-bold truncate max-w-[200px]">{l.line}</span>
+                        <div className="flex items-center gap-2 text-slate-400">
                           <span>{fa(l.buying)} از {fa(l.total)}</span>
-                          <b className="font-sans text-[#0A84FF]">{l.coverage_pct}٪</b>
+                          <b className="font-sans text-cyan-400">{l.coverage_pct}٪</b>
                         </div>
                       </div>
-                      <div className={`h-2 w-full rounded-full overflow-hidden ${trackBg}`}>
+                      <div className="h-2 w-full rounded-full bg-white/[0.05] overflow-hidden">
                         <div
-                          className="h-full rounded-full bg-gradient-to-l from-[#0A84FF] to-[#BF5AF2] transition-all duration-500"
+                          className="h-full rounded-full bg-gradient-to-l from-cyan-400 to-blue-500 transition-all duration-500"
                           style={{ width: `${Math.min(100, Math.max(0, l.coverage_pct || 0))}%` }}
                         />
                       </div>
