@@ -4,7 +4,7 @@ import { motion } from 'motion/react'
 import { CircleDollarSign, Calendar, TrendingUp, TrendingDown, Users, Award, BarChart3, PieChart as PieIcon, Activity, FileText, Send, UserRound, UserCheck, Layers, Store, ShoppingBag, Package, RotateCcw, CheckCircle2, RefreshCw, Server, Clock, Database, ChevronDown, ChevronUp, Search, MapPin, Percent } from 'lucide-react'
 import { postJson, useApi } from './api'
 import { useAppearance } from './AppearanceContext'
-import { dayLabel, fa, fa2, monthLabel, monthName } from './format'
+import { billions1, dayLabel, fa, fa2, monthLabel, monthName } from './format'
 import { AppleCard, AppleKpiCard, ChartTip, Kpi, Panel, Status, Table, Toggle, pct, rial } from './ui'
 import { ReturnsProfileCard, returnsArg } from './ReturnsPage'
 
@@ -153,7 +153,7 @@ function QuantityHeroCard({ p }) {
               </span>
               {last.net_rial > 0 && (
                 <span className="text-xs sm:text-sm font-extrabold px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border border-emerald-500/25 tabular-nums">
-                  ارزش معادل: {billions(last.net_rial).toFixed(1)} میلیارد ریال
+                  ارزش معادل: {billions1(last.net_rial)} میلیارد ریال
                 </span>
               )}
             </div>

@@ -763,8 +763,13 @@ export default function MonthlyTrendPage({ p, branch = '', branches = [], onBran
                   </BarChart>
                 </ResponsiveContainer>
               </div>
-              <div className="h-36 w-full" dir="ltr">
-                <ResponsiveContainer width="100%" height="100%">
+              <div className="pt-2 border-t border-black/[0.05] dark:border-white/[0.06]">
+                <div className={`text-[11px] font-semibold mb-1 px-1 flex items-center gap-1.5 ${isDark ? 'text-violet-300' : 'text-violet-700'}`}>
+                  <span className="w-2 h-2 rounded-full bg-violet-500" />
+                  <span>تعداد کالای فروخته‌شده</span>
+                </div>
+                <div className="h-36 w-full" dir="ltr">
+                  <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={d} margin={{ top: 4, right: 12, left: 12, bottom: 0 }}>
                     <defs>
                       <linearGradient id="violetMonthlyQtyBar" x1="0" y1="0" x2="0" y2="1">
@@ -776,9 +781,10 @@ export default function MonthlyTrendPage({ p, branch = '', branches = [], onBran
                     <XAxis dataKey="year_month" reversed tickFormatter={monthName} tickLine={false} axisLine={false} tick={{ fill: isDark ? '#94A3B8' : '#475569', fontSize: 12, fontFamily: 'Vazirmatn' }} />
                     <YAxis orientation="right" tickFormatter={(v) => fa(Math.round(v))} tickLine={false} axisLine={false} width={54} tick={{ fill: isDark ? '#A78BFA' : '#6D28D9', fontSize: 11, fontFamily: 'Vazirmatn' }} />
                     <Tooltip content={<MonthlyChartTooltip isDark={isDark} />} cursor={{ fill: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)', radius: 8 }} />
-                    <Bar dataKey="sumQty" name="تعداد کالا" fill="url(#violetMonthlyQtyBar)" radius={[8, 8, 2, 2]} maxBarSize={24} />
-                  </BarChart>
-                </ResponsiveContainer>
+                  <Bar dataKey="sumQty" name="تعداد کالا" fill="url(#violetMonthlyQtyBar)" radius={[8, 8, 2, 2]} maxBarSize={24} />
+                </BarChart>
+              </ResponsiveContainer>
+                </div>
               </div>
             </div>
           </div>

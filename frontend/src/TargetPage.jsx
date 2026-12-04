@@ -583,7 +583,7 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
         </div>
 
         <div
-          className={`pt-2.5 border-t grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-2 w-full items-center ${cardBorder}`}
+          className={`pt-2.5 border-t grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 w-full items-center ${cardBorder}`}
         >
           {FILTERS.map(([k, label]) => {
             const val = sel[k] ?? d.filters?.[k]?.[0] ?? ''

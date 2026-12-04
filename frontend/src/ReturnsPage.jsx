@@ -959,16 +959,16 @@ export function ReturnsPage({ p, arg, setArg, openCustomer, onReason }) {
             </AppleCard>
 
             {/* 4. Top Return Customers and Visitors */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 w-full items-start">
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 w-full items-start">
               {scope?.by !== 'customer' && s.customers.length > 0 && (
                 <AppleCard title="مشتریان با بیشترین برگشتی" subtitle="۱۵ مشتری برتر بر پایه مبلغ برگشتی">
                   <Table name="برگشتی-مشتریان" rows={s.customers} rowClassName={(r) => podiumClass(s.customers.indexOf(r))} onRow={openCustomer ? (x) => x.code && openCustomer(x.code) : undefined}
-                    columns={aggCols({ label: 'مشتری', render: (x) => `${x.code} · ${x.name ?? ''}`, value: (x) => `${x.code} ${x.name ?? ''}` })} />
+                    columns={aggCols({ label: 'مشتری', render: (x) => <span className="block max-w-[190px] truncate" title={`${x.code} · ${x.name ?? ''}`}>{x.code} · {x.name ?? ''}</span>, value: (x) => `${x.code} ${x.name ?? ''}` })} />
                 </AppleCard>
               )}
               {scope?.by !== 'visitor' && s.visitors.length > 0 && (
                 <AppleCard title="ویزیتورهای دارای برگشتی" subtitle="۱۵ ویزیتور برتر بر پایه مبلغ برگشتی">
-                  <Table name="برگشتی-ویزیتورها" rows={s.visitors} rowClassName={(r) => podiumClass(s.visitors.indexOf(r))} columns={aggCols({ label: 'ویزیتور', render: (x) => x.visitor, value: (x) => String(x.visitor) })} />
+                  <Table name="برگشتی-ویزیتورها" rows={s.visitors} rowClassName={(r) => podiumClass(s.visitors.indexOf(r))} columns={aggCols({ label: 'ویزیتور', render: (x) => <span className="block max-w-[160px] truncate" title={String(x.visitor ?? '')}>{x.visitor}</span>, value: (x) => String(x.visitor) })} />
                 </AppleCard>
               )}
             </div>
