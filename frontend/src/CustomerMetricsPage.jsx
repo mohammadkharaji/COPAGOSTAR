@@ -994,6 +994,9 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
         rfmSegments={data?.rfm_segments || []}
         earlyChurnRisk={data?.early_churn_risk || []}
         openCustomer={openCustomer}
+        core={core}
+        branch={branch}
+        v={p?.v}
       />
     </div>
   )

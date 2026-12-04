@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 
 from . import rbac
 from .config import CORES, DEFAULT_CORE
@@ -18,6 +18,91 @@ from .queries import distinct_branches as _distinct_branches, distinct_months as
 from .query_helpers import _con, _core, _dims, _range, BREAKDOWN_BY, SALES_ONLY, cache_key, cache_get, cache_set
 
 router = APIRouter()
+
+RFM_SEGMENTS = ("Champions", "Loyal", "Potential", "AtRisk", "Hibernating")
+
+
+def _compute_rfm_and_churn(con, name: str, dim: str, dargs: list):
+    """Classify active customers into RFM segments and extract early churn risk rows."""
+    last_jk = con.execute(
+        f"SELECT MAX(jdate_key) FROM fact_sales WHERE core=? AND jdate_key IS NOT NULL{dim}",
+        [name, *dargs],
+    ).fetchone()[0]
+    rfm_rows = con.execute(
+        f"""SELECT customer_code, MAX(customer_name), MAX(branch),
+                   COUNT(DISTINCT invoice_code) AS freq,
+                   COALESCE(SUM(rial_vat), 0) AS mon,
+                   MIN(jdate_key) AS min_jk,
+                   MAX(jdate_key) AS max_jk
+            FROM fact_sales
+            WHERE core=? AND NOT is_promo AND NOT is_return AND rial_vat > 0
+                  AND customer_code IS NOT NULL AND jdate_key IS NOT NULL{dim}
+            GROUP BY 1""",
+        [name, *dargs],
+    ).fetchall()
+    rfm_counts = {s: [0, 0.0] for s in RFM_SEGMENTS}
+    rfm_by_segment: dict[str, list[dict]] = {s: [] for s in RFM_SEGMENTS}
+    early_churn_risk = []
+    if rfm_rows and last_jk:
+        recs = [_jdate_span(r[6], last_jk) for r in rfm_rows]
+        sorted_r = sorted(recs)
+        sorted_f = sorted(r[3] for r in rfm_rows)
+        sorted_m = sorted(r[4] for r in rfm_rows)
+        med_r = sorted_r[len(sorted_r) // 2]
+        med_f = max(2, sorted_f[len(sorted_f) // 2])
+        med_m = sorted_m[len(sorted_m) // 2]
+        for ccode, cname, br, freq, mon, min_jk, max_jk in rfm_rows:
+            rec = _jdate_span(max_jk, last_jk)
+            if rec <= med_r and freq >= med_f and mon >= med_m:
+                seg = "Champions"
+            elif rec <= max(30, med_r * 1.2) and freq >= med_f:
+                seg = "Loyal"
+            elif rec <= max(35, med_r):
+                seg = "Potential"
+            elif freq >= 2 and rec > max(45, med_r):
+                seg = "AtRisk"
+            else:
+                seg = "Hibernating"
+            sales_val = float(mon or 0.0)
+            rfm_counts[seg][0] += 1
+            rfm_counts[seg][1] += sales_val
+            rfm_by_segment[seg].append({
+                "customer_code": ccode,
+                "customer_name": cname,
+                "branch": br,
+                "invoices": int(freq),
+                "days_since_last": rec,
+                "sales_rial": round(sales_val),
+            })
+            if freq >= 3:
+                avg_cycle = _jdate_span(min_jk, max_jk) / (freq - 1)
+                if avg_cycle >= 3 and rec >= avg_cycle * 2.0:
+                    early_churn_risk.append({
+                        "customer_code": ccode,
+                        "customer_name": cname,
+                        "branch": br,
+                        "invoices": int(freq),
+                        "days_since_last": rec,
+                        "avg_cycle_days": round(avg_cycle, 1),
+                        "risk_ratio": round(rec / avg_cycle, 2),
+                        "total_sales_rial": sales_val,
+                    })
+        for seg_rows in rfm_by_segment.values():
+            seg_rows.sort(key=lambda x: (-x["sales_rial"], -x["invoices"]))
+        early_churn_risk.sort(key=lambda x: (-x["total_sales_rial"], -x["risk_ratio"]))
+        early_churn_risk = early_churn_risk[:20]
+
+    tot_rfm_cust = len(rfm_rows)
+    rfm_segments = [
+        {
+            "segment": seg,
+            "count": cnt,
+            "pct": round(cnt / tot_rfm_cust * 100.0, 1) if tot_rfm_cust else 0.0,
+            "sales_rial": round(val),
+        }
+        for seg, (cnt, val) in rfm_counts.items()
+    ]
+    return rfm_segments, early_churn_risk, rfm_by_segment
 
 
 @router.get("/api/analytics/customer-metrics")
@@ -579,72 +664,14 @@ def customer_metrics(request: Request, core: str = DEFAULT_CORE, target_month: s
                 ],
             })
 
-        last_jk = con.execute(
-            f"SELECT MAX(jdate_key) FROM fact_sales WHERE core=? AND jdate_key IS NOT NULL{dim}",
-            [name, *dargs],
-        ).fetchone()[0]
-        rfm_rows = con.execute(
-            f"""SELECT customer_code, MAX(customer_name), MAX(branch),
-                       COUNT(DISTINCT invoice_code) AS freq,
-                       COALESCE(SUM(rial_vat), 0) AS mon,
-                       MIN(jdate_key) AS min_jk,
-                       MAX(jdate_key) AS max_jk
-                FROM fact_sales
-                WHERE core=? AND NOT is_promo AND NOT is_return AND rial_vat > 0
-                      AND customer_code IS NOT NULL AND jdate_key IS NOT NULL{dim}
-                GROUP BY 1""",
-            [name, *dargs],
-        ).fetchall()
-        rfm_counts = {"Champions": [0, 0.0], "Loyal": [0, 0.0], "Potential": [0, 0.0], "AtRisk": [0, 0.0], "Hibernating": [0, 0.0]}
-        early_churn_risk = []
-        if rfm_rows and last_jk:
-            recs = [_jdate_span(r[6], last_jk) for r in rfm_rows]
-            sorted_r = sorted(recs)
-            sorted_f = sorted(r[3] for r in rfm_rows)
-            sorted_m = sorted(r[4] for r in rfm_rows)
-            med_r = sorted_r[len(sorted_r) // 2]
-            med_f = max(2, sorted_f[len(sorted_f) // 2])
-            med_m = sorted_m[len(sorted_m) // 2]
-            for ccode, cname, br, freq, mon, min_jk, max_jk in rfm_rows:
-                rec = _jdate_span(max_jk, last_jk)
-                if rec <= med_r and freq >= med_f and mon >= med_m:
-                    seg = "Champions"
-                elif rec <= max(30, med_r * 1.2) and freq >= med_f:
-                    seg = "Loyal"
-                elif rec <= max(35, med_r):
-                    seg = "Potential"
-                elif freq >= 2 and rec > max(45, med_r):
-                    seg = "AtRisk"
-                else:
-                    seg = "Hibernating"
-                rfm_counts[seg][0] += 1
-                rfm_counts[seg][1] += float(mon or 0.0)
-                if freq >= 3:
-                    avg_cycle = _jdate_span(min_jk, max_jk) / (freq - 1)
-                    if avg_cycle >= 3 and rec >= avg_cycle * 2.0:
-                        early_churn_risk.append({
-                            "customer_code": ccode,
-                            "customer_name": cname,
-                            "branch": br,
-                            "invoices": int(freq),
-                            "days_since_last": rec,
-                            "avg_cycle_days": round(avg_cycle, 1),
-                            "risk_ratio": round(rec / avg_cycle, 2),
-                            "total_sales_rial": float(mon or 0.0),
-                        })
-            early_churn_risk.sort(key=lambda x: (-x["total_sales_rial"], -x["risk_ratio"]))
-            early_churn_risk = early_churn_risk[:20]
-
-        tot_rfm_cust = len(rfm_rows)
-        rfm_segments = [
-            {
-                "segment": seg,
-                "count": cnt,
-                "pct": round(cnt / tot_rfm_cust * 100.0, 1) if tot_rfm_cust else 0.0,
-                "sales_rial": round(val),
-            }
-            for seg, (cnt, val) in rfm_counts.items()
-        ]
+        rfm_segments, early_churn_risk, rfm_by_segment = _compute_rfm_and_churn(con, name, dim, dargs)
+        rfm_ck = cache_key(
+            "rfm_segments_detail",
+            Request({"type": "http", "method": "GET", "path": "/", "query_string": b"", "headers": []}),
+            core,
+            extra=(branch or "",),
+        )
+        cache_set(rfm_ck, rfm_by_segment)
 
         res = {
             "available": True,
@@ -698,6 +725,56 @@ def customer_metrics(request: Request, core: str = DEFAULT_CORE, target_month: s
         return res
     finally:
         con.close()
+
+
+@router.get("/api/analytics/rfm-customers")
+def rfm_customers(
+    request: Request,
+    segment: str,
+    core: str = DEFAULT_CORE,
+    branch: str | None = None,
+    q: str | None = None,
+    limit: int = Query(200, ge=1, le=1000),
+    offset: int = Query(0, ge=0),
+):
+    """Returns RBAC-scoped customer list for a selected RFM segment."""
+    if segment not in RFM_SEGMENTS:
+        raise HTTPException(400, "بخش RFM نامعتبر است")
+    name = _core(core)
+    rfm_ck = cache_key(
+        "rfm_segments_detail",
+        Request({"type": "http", "method": "GET", "path": "/", "query_string": b"", "headers": []}),
+        core,
+        extra=(branch or "",),
+    )
+    rfm_by_segment = cache_get(rfm_ck)
+    if rfm_by_segment is None:
+        dim, dargs = _dims(request)
+        if branch:
+            dim += " AND branch = ?"
+            dargs = list(dargs) + [branch]
+        con = _con()
+        try:
+            _, _, rfm_by_segment = _compute_rfm_and_churn(con, name, dim, dargs)
+        finally:
+            con.close()
+        cache_set(rfm_ck, rfm_by_segment)
+
+    items = rfm_by_segment.get(segment, [])
+    if q and q.strip():
+        needle = q.strip().lower()
+        items = [
+            r for r in items
+            if needle in str(r.get("customer_code") or "").lower()
+            or needle in str(r.get("customer_name") or "").lower()
+            or needle in str(r.get("branch") or "").lower()
+        ]
+    return {
+        "available": True,
+        "segment": segment,
+        "total": len(items),
+        "items": items[offset : offset + limit],
+    }
 
 
 @router.get("/api/analytics/product-metrics")

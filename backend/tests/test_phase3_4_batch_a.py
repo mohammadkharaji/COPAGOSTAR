@@ -132,6 +132,14 @@ def test_p4_cohort_rfm_churn_basket_and_route_penetration(tmp_path: Path, monkey
     assert isinstance(cm["rfm_segments"], list) and sum(s["count"] for s in cm["rfm_segments"]) >= 1
     assert isinstance(cm["early_churn_risk"], list)
 
+    non_empty_seg = next(s for s in cm["rfm_segments"] if s["count"] > 0)["segment"]
+    rfm_list = admin.get("/api/analytics/rfm-customers", params={"core": "kg", "segment": non_empty_seg}).json()
+    assert rfm_list["available"] is True
+    assert rfm_list["segment"] == non_empty_seg
+    assert rfm_list["total"] == next(s["count"] for s in cm["rfm_segments"] if s["segment"] == non_empty_seg)
+    assert len(rfm_list["items"]) == rfm_list["total"]
+    assert admin.get("/api/analytics/rfm-customers", params={"core": "kg", "segment": "InvalidSeg"}).status_code == 400
+
     pm = admin.get("/api/analytics/product-metrics", params={"core": "kg"}).json()
     assert pm["available"] is True
     assert isinstance(pm["market_basket"], list) and len(pm["market_basket"]) >= 1

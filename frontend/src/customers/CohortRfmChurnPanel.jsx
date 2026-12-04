@@ -1,4 +1,6 @@
-import { AlertTriangle, Layers, Users } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { AlertTriangle, Layers, Search, Users, X } from 'lucide-react'
+import { useApi } from '../api'
 import { useAppearance } from '../AppearanceContext'
 import { fa, fa2 } from '../format'
 import { Table } from '../ui'
@@ -11,8 +13,35 @@ const SEG_FA = {
   Hibernating: 'کم‌فعال / راکد',
 }
 
-export default function CohortRfmChurnPanel({ cohortRetention = [], rfmSegments = [], earlyChurnRisk = [], openCustomer }) {
+export default function CohortRfmChurnPanel({
+  cohortRetention = [],
+  rfmSegments = [],
+  earlyChurnRisk = [],
+  openCustomer,
+  core = 'kg',
+  branch = '',
+  v,
+}) {
   const { isDark } = useAppearance()
+  const [selectedSegment, setSelectedSegment] = useState(null)
+  const [search, setSearch] = useState('')
+  const listRef = useRef(null)
+
+  useEffect(() => {
+    setSelectedSegment(null)
+    setSearch('')
+  }, [core, branch])
+
+  const rfmParams = useMemo(() => {
+    const q = { core, segment: selectedSegment || '', limit: 500 }
+    if (branch) q.branch = branch
+    if (search.trim()) q.q = search.trim()
+    if (v) q.v = v
+    return q
+  }, [core, selectedSegment, branch, search, v])
+
+  const rfmListRes = useApi('/analytics/rfm-customers', rfmParams, Boolean(selectedSegment))
+
   if (!cohortRetention.length && !rfmSegments.length && !earlyChurnRisk.length) return null
 
   const card = isDark
@@ -20,23 +49,57 @@ export default function CohortRfmChurnPanel({ cohortRetention = [], rfmSegments 
     : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
   const sub = isDark ? 'text-slate-400' : 'text-slate-600'
 
+  const handleSelectSegment = (seg) => {
+    if (selectedSegment === seg) {
+      setSelectedSegment(null)
+      return
+    }
+    setSelectedSegment(seg)
+    setSearch('')
+    setTimeout(() => {
+      listRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }, 50)
+  }
+
   return (
     <div className="space-y-5 mt-5">
       {/* RFM Segments */}
       {rfmSegments.length > 0 && (
         <div className={`rounded-2xl sm:rounded-3xl border p-4 sm:p-6 ${card}`}>
-          <div className="flex items-center gap-2 mb-3">
-            <Users size={18} className="text-emerald-600 dark:text-emerald-400" />
-            <h3 className="text-sm sm:text-base font-bold">بخش‌بندی RFM مشتریان (تازگی · تکرار · ارزش)</h3>
+          <div className="flex items-center justify-between gap-2 flex-wrap mb-3">
+            <div className="flex items-center gap-2">
+              <Users size={18} className="text-emerald-600 dark:text-emerald-400" />
+              <h3 className="text-sm sm:text-base font-bold">بخش‌بندی RFM مشتریان (تازگی · تکرار · ارزش)</h3>
+            </div>
+            <span className={`text-[11px] ${sub}`}>برای مشاهده لیست مشتریان هر بخش، روی کارت آن کلیک کنید</span>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-            {rfmSegments.map((s) => (
-              <div key={s.segment} className={`p-3 rounded-xl border ${isDark ? 'bg-white/[0.03] border-white/10' : 'bg-slate-50 border-slate-200'}`}>
-                <div className={`text-[11px] font-bold ${sub}`}>{SEG_FA[s.segment] || s.segment}</div>
-                <div className="text-lg font-black tabular-nums mt-1">{fa(s.count)}</div>
-                <div className={`text-[11px] tabular-nums ${sub}`}>{fa(s.pct)}٪ · {fa(s.sales_rial)} ریال</div>
-              </div>
-            ))}
+            {rfmSegments.map((s) => {
+              const active = selectedSegment === s.segment
+              return (
+                <button
+                  key={s.segment}
+                  type="button"
+                  onClick={() => handleSelectSegment(s.segment)}
+                  aria-pressed={active}
+                  className={`text-right p-3 rounded-xl border transition-all cursor-pointer ${
+                    active
+                      ? isDark
+                        ? 'bg-emerald-500/15 border-emerald-500 ring-1 ring-emerald-500/50'
+                        : 'bg-emerald-50 border-emerald-600 ring-1 ring-emerald-500/40'
+                      : isDark
+                      ? 'bg-white/[0.03] border-white/10 hover:bg-white/[0.06] hover:border-emerald-500/40'
+                      : 'bg-slate-50 border-slate-200 hover:bg-slate-100/80 hover:border-emerald-500/40'
+                  }`}
+                >
+                  <div className={`text-[11px] font-bold ${active ? (isDark ? 'text-emerald-300' : 'text-emerald-800') : sub}`}>
+                    {SEG_FA[s.segment] || s.segment}
+                  </div>
+                  <div className="text-lg font-black tabular-nums mt-1">{fa(s.count)}</div>
+                  <div className={`text-[11px] tabular-nums ${sub}`}>{fa(s.pct)}٪ · {fa(s.sales_rial)} ریال</div>
+                </button>
+              )
+            })}
           </div>
         </div>
       )}
@@ -111,6 +174,73 @@ export default function CohortRfmChurnPanel({ cohortRetention = [], rfmSegments 
               { label: 'فروش تجمعی (ریال)', render: (r) => fa(Math.round(r.total_sales_rial)), value: (r) => r.total_sales_rial },
             ]}
           />
+        </div>
+      )}
+
+      {/* Selected RFM Segment Customer List (at bottom of page) */}
+      {selectedSegment && (
+        <div ref={listRef} className={`rounded-2xl sm:rounded-3xl border p-4 sm:p-6 ${card}`}>
+          <div className="flex items-center justify-between gap-3 flex-wrap mb-4">
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <Users size={18} className="text-emerald-600 dark:text-emerald-400" />
+              <h3 className="text-sm sm:text-base font-bold">
+                لیست مشتریان بخش «{SEG_FA[selectedSegment] || selectedSegment}»
+              </h3>
+              {rfmListRes.data?.total != null && (
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 tabular-nums">
+                  {fa(rfmListRes.data.total)} مشتری
+                </span>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2">
+              <div className="relative">
+                <Search size={14} className={`absolute right-3 top-1/2 -translate-y-1/2 ${sub}`} />
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="جستجوی کد، نام یا شعبه..."
+                  className={`pr-8 pl-3 py-1.5 rounded-xl text-xs border outline-none transition-colors ${
+                    isDark
+                      ? 'bg-white/[0.04] border-white/10 text-slate-100 placeholder:text-slate-500 focus:border-emerald-500/50'
+                      : 'bg-slate-50 border-slate-200 text-slate-900 placeholder:text-slate-400 focus:border-emerald-500'
+                  }`}
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedSegment(null)}
+                aria-label="بستن لیست"
+                className={`p-1.5 rounded-xl border cursor-pointer transition-colors ${
+                  isDark ? 'border-white/10 hover:bg-white/10 text-slate-300' : 'border-slate-200 hover:bg-slate-100 text-slate-600'
+                }`}
+              >
+                <X size={16} />
+              </button>
+            </div>
+          </div>
+
+          {rfmListRes.loading && !rfmListRes.data ? (
+            <div className={`py-8 text-center text-xs ${sub}`}>در حال بارگذاری لیست مشتریان...</div>
+          ) : rfmListRes.error ? (
+            <div className="py-6 text-center text-xs text-rose-500">{rfmListRes.error}</div>
+          ) : (
+            <Table
+              name={`rfm-${selectedSegment}`}
+              rows={rfmListRes.data?.items || []}
+              pageSize={15}
+              onRow={openCustomer ? (r) => openCustomer(r.customer_code) : undefined}
+              columns={[
+                { label: 'کد مشتری', render: (r) => r.customer_code, value: (r) => r.customer_code },
+                { label: 'نام مشتری', render: (r) => <b className="font-bold">{r.customer_name}</b>, value: (r) => r.customer_name },
+                { label: 'شعبه', render: (r) => r.branch || '—', value: (r) => r.branch || '' },
+                { label: 'تعداد فاکتور', render: (r) => fa(r.invoices), value: (r) => r.invoices },
+                { label: 'فاصله آخرین خرید (روز)', render: (r) => fa(r.days_since_last), value: (r) => r.days_since_last },
+                { label: 'فروش تجمعی (ریال)', render: (r) => fa(Math.round(r.sales_rial)), value: (r) => r.sales_rial },
+              ]}
+            />
+          )}
         </div>
       )}
     </div>

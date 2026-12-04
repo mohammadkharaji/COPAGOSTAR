@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { AppearanceProvider } from './AppearanceContext'
 import { getDefaultLandingPage, resolveWorkspaceRoute } from './App'
@@ -61,6 +61,21 @@ describe('Phase 3 & 4 Analytical & Club UI Components', () => {
   })
 
   it('renders Cohort retention matrix, RFM segments, and early churn risk table', () => {
+    vi.spyOn(apiMod, 'useApi').mockImplementation((path) => {
+      if (path === '/analytics/rfm-customers') {
+        return {
+          loading: false,
+          error: null,
+          data: {
+            available: true,
+            segment: 'Champions',
+            total: 1,
+            items: [{ customer_code: 'C01', customer_name: 'فروشگاه قهرمان', branch: 'تهران', invoices: 12, days_since_last: 2, sales_rial: 9500000 }],
+          },
+        }
+      }
+      return { loading: false, error: null, data: null }
+    })
     render(
       <AppearanceProvider>
         <CohortRfmChurnPanel
@@ -72,6 +87,10 @@ describe('Phase 3 & 4 Analytical & Club UI Components', () => {
     )
     expect(screen.getByText(/ماتریس ماندگاری کوهورت/)).toBeInTheDocument()
     expect(screen.getAllByText(/فروشگاه البرز/).length).toBeGreaterThanOrEqual(1)
+    fireEvent.click(screen.getByRole('button', { name: /قهرمانان/ }))
+    expect(screen.getByText(/لیست مشتریان بخش/)).toBeInTheDocument()
+    expect(screen.getAllByText('فروشگاه قهرمان').length).toBeGreaterThanOrEqual(1)
+    vi.restoreAllMocks()
   })
 
   it('renders EGM member redemption statuses and active rules transparently', () => {
