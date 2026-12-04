@@ -14,6 +14,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from . import config, rbac
 from .config import CORES
 from .db import connect
+from .query_helpers import cache_get, cache_key, cache_set
 
 router = APIRouter(prefix="/api/returns")
 
@@ -115,6 +116,9 @@ UNAVAILABLE = {"available": False, "reason": "هنوز هیچ برگشتی حو�
 @router.get("/summary")
 def summary(request: Request, core: str = "kg", start: str | None = None, end: str | None = None):
     name = _core(core)
+    ck = cache_key("returns_summary", request, core, extra=(start or "", end or ""))
+    if (cached := cache_get(ck)) is not None:
+        return cached
     rng, rargs = _range(start, end)
     flt, fargs, ignored = _filters(request, include_status=False)
     where, args = f"core=?{rng}{flt}", [name, *rargs, *fargs]
@@ -162,11 +166,13 @@ def summary(request: Request, core: str = "kg", start: str | None = None, end: s
             for k, col in (("branch", "branch"), ("reason", "return_reason"), ("supervisor", "supervisor"))}
     finally:
         con.close()
-    return {"available": True, "core": core, "first_date": have[1], "last_date": have[2], "total": total, "months": months,
-            "branches": branches, "reasons": reasons, "visitors": visitors, "customers": customers, "options": options,
-            "ignored_filters": ignored, "quality": {"negative_return_orders": negative},
-            "method": "درصد برگشتی = مبلغ برگشتی (کامل + جزئی) ÷ مبلغ حواله‌های همان مجموعه. این گزارش از فایل حواله پخش است و "
-                      "با ردیف‌های مرجوعی داخل فروش (SR) جمع نمی‌شود."}
+    res = {"available": True, "core": core, "first_date": have[1], "last_date": have[2], "total": total, "months": months,
+           "branches": branches, "reasons": reasons, "visitors": visitors, "customers": customers, "options": options,
+           "ignored_filters": ignored, "quality": {"negative_return_orders": negative},
+           "method": "درصد برگشتی = مبلغ برگشتی (کامل + جزئی) ÷ مبلغ حواله‌های همان مجموعه. این گزارش از فایل حواله پخش است و "
+                     "با ردیف‌های مرجوعی داخل فروش (SR) جمع نمی‌شود."}
+    cache_set(ck, res)
+    return res
 
 
 @router.get("/list")

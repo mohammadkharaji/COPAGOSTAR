@@ -339,11 +339,19 @@ def overview(request: Request, core: str = DEFAULT_CORE, start: str | None = Que
     return res
 
 
-def _sub_request(request: Request, drop_keys: tuple[str, ...] = ()) -> Request:
-    """Create a synthetic Request inheriting headers/scope while omitting specified query keys."""
+def _sub_request(
+    request: Request,
+    drop_keys: tuple[str, ...] = (),
+    set_params: dict[str, str] | None = None,
+) -> Request:
+    """Create a synthetic Request inheriting headers/scope while omitting/overriding query keys."""
     from urllib.parse import urlencode
-    drop = set(drop_keys)
+    drop = set(drop_keys) | (set(set_params) if set_params else set())
     pairs = [(k, v) for k, v in request.query_params.multi_items() if k not in drop]
+    if set_params:
+        for k, v in set_params.items():
+            if v is not None:
+                pairs.append((k, v))
     scope = dict(request.scope)
     scope["query_string"] = urlencode(pairs, doseq=True).encode("utf-8")
     return Request(scope)
@@ -366,25 +374,23 @@ def overview_bundle(
             start = f"{jy:04d}/{jm:02d}/01"
             end = f"{jy:04d}/{jm:02d}/{days_in_jalali_month(jy, jm):02d}"
 
-    req_ranged = _sub_request(request, drop_keys=("month",))
+    range_params = {k: v for k, v in (("start", start), ("end", end)) if v}
+    req_ranged = _sub_request(request, drop_keys=("month",), set_params=range_params or None)
     req_dims = _sub_request(request, drop_keys=("month", "start", "end"))
 
     has_page = lambda pg: principal.is_admin or pg in principal.pages
+    branch_targets_res = _target.target_report(req_dims, core=core, month=month, by="branch") if has_page("target") else None
     return {
         "overview": overview(req_ranged, core=core, start=start, end=end),
-        "holding": _analytics_alerts.compute_holding_summary(req_ranged, start=start, end=end),
-        "alerts": _analytics_alerts.compute_alerts_center(
-            req_dims, core=core, month=month,
-            include_target=has_page("target"),
-            include_vip=has_page("vip_customers"),
-        ),
+        "holding": None,
+        "alerts": None,
         "monthly": monthly(req_dims, core=core),
         "growth": growth(req_dims, kind="month", core=core),
         "pace": pace(req_dims, core=core, month=month),
         "trend": trend(req_ranged, core=core, start=start, end=end) if has_page("trend") else None,
         "invoice_lines": invoice_lines(req_ranged, core=core, start=start, end=end) if has_page("invoice") else None,
-        "target": _target.build_report(core, month=month) if has_page("target") else None,
-        "branch_targets": _target.build_report(core, month=month, by="branch") if has_page("target") else None,
+        "target": branch_targets_res,
+        "branch_targets": branch_targets_res,
         "returns_summary": _returns.summary(req_ranged, core=core, start=start, end=end) if has_page("returns") else None,
     }
 
