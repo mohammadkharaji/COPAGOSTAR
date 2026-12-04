@@ -348,33 +348,6 @@ export default function App({ onLogout }) {
       error={error} partial={partial} lastDataDate={health?.last_data_date} syncState={syncState} syncNotice={syncNotice} syncMessage={biData?.message} syncProgress={biData?.progress} onDismissNotice={() => setSyncNotice('')} onRefresh={startSync} onLogout={onLogout} user={principal.user}
       allowedPages={allowedPages} isAdmin={isAdmin} scopeMode={principal?.scope_mode || 'all'} canSync={isAdmin}
     >
-      {(() => {
-        const ws = WORKSPACES.find((w) => w.tabs.includes(page))
-        const wsTabs = ws ? ws.tabs.filter((t) => canOpen(t)) : []
-        if (wsTabs.length < 2) return null
-        return (
-          <nav aria-label={`زیربخش‌های ${ws.label}`} className="mb-4 flex flex-row items-center gap-1.5 flex-wrap px-1">
-            {wsTabs.map((tId) => {
-              const label = tId === 'admin' ? 'مدیریت کاربران و نقش‌ها' : (NAV.find(([k]) => k === tId)?.[1] ?? tId)
-              const active = page === tId
-              return (
-                <button
-                  key={tId}
-                  type="button"
-                  onClick={() => go(tId)}
-                  className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
-                    active
-                      ? 'bg-[#047857] text-white border-[#047857] shadow-xs'
-                      : 'bg-white/80 dark:bg-white/[0.04] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-white/10 hover:border-emerald-500/40'
-                  }`}
-                >
-                  {label}
-                </button>
-              )
-            })}
-          </nav>
-        )
-      })()}
       <ErrorBoundary key={page}>
         <Suspense fallback={pageLoading}>
         {page === 'admin' && isAdmin && <AdminPage />}
