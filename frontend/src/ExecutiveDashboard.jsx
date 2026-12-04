@@ -58,7 +58,7 @@ import DynamicIslandHeader from './DynamicIslandHeader'
 
 export const NAV = [
   ['overview', 'نمای کلی', LayoutDashboard], ['trend', 'روند روزانه', Activity], ['monthly', 'روند ماهانه', BarChart3],
-  ['growth', 'آنالیز رشد و افت', Percent], ['target', 'تارگت', Target], ['meeting_report', 'گزارش تحلیلی جلسات مدیریت', FileText],
+  ['growth', 'آنالیز رشد و افت', Percent], ['target', 'تارگت', Target],
   ['branch', 'شعب و مناطق', MapPin], ['product', 'کالا و برند', ShoppingBag], ['profile', 'تحلیل شعبه و برند', Building2],
   ['pareto', 'تحلیل پارتو', TrendingUp], ['customer_status', 'وضعیت مشتریان دیتابیس', UserCheck], ['customer_metrics', 'آنالیز شاخصهای خرید مشتریان', Users], ['vip_customers', 'مشتریان VIP', Crown], ['inactive', 'مشتریان غیرفعال', UserX], ['potential', 'مشتریان بالقوه', UserPlus], ['returns', 'برگشتی حواله', Undo2],
   ['quantity', 'تحلیل تعداد کالا', PackageSearch],
@@ -76,7 +76,6 @@ export const WORKSPACES = [
   { id: 'products_ws', alias: 'products', label: 'کالا، برند و حجم', tabs: ['product', 'quantity', 'pareto'] },
   { id: 'customers_ws', alias: 'customers', label: 'مرکز مشتریان و رشد', tabs: ['customer_status', 'customer_metrics', 'inactive', 'potential', 'vip_customers', 'customer'] },
   { id: 'returns_ws', label: 'عملیات توزیع و مرجوعی', tabs: ['returns'] },
-  { id: 'meeting_ws', label: 'گزارش جلسات مدیریت', tabs: ['meeting_report'] },
   { id: 'clubs_ws', alias: 'clubs', label: 'باشگاه مشتریان و فروش', tabs: ['club_b2b', 'club_visitor'] },
   { id: 'system_ws', alias: 'system', label: 'امکانات و سامانه', tabs: ['knowledge_base', 'tickets', 'chat', 'admin', 'health'] },
 ]
@@ -138,7 +137,6 @@ export const MODULAR_PILLARS = [
           { id: 'monthly', label: 'روند ماهانه', icon: BarChart3 },
           { id: 'growth', label: 'آنالیز رشد و افت', icon: Percent },
           { id: 'target', label: 'تارگت', icon: Target },
-          { id: 'meeting_report', label: 'گزارش تحلیلی جلسات مدیریت', icon: FileText },
         ],
       },
       {
@@ -287,7 +285,7 @@ export function ExecShell({
 
   // Accordion state for the 3 independent subgroups under 'sales'
   const [openSubgroups, setOpenSubgroups] = useState(() => ({
-    sales_perf: !page || ['overview', 'trend', 'monthly', 'growth', 'target', 'meeting_report'].includes(page),
+    sales_perf: !page || ['overview', 'trend', 'monthly', 'growth', 'target'].includes(page),
     branches_products: ['branch', 'product', 'profile', 'pareto', 'returns', 'quantity'].includes(page),
     customers_invoices: ['customer_status', 'customer_metrics', 'vip_customers', 'inactive', 'potential', 'invoice', 'customer', 'visitor', 'supervisor'].includes(page),
   }))
@@ -296,7 +294,7 @@ export function ExecShell({
   const [menuQuery, setMenuQuery] = useState('')
 
   useEffect(() => {
-    if (['overview', 'trend', 'monthly', 'growth', 'target', 'meeting_report'].includes(page) || !page) {
+    if (['overview', 'trend', 'monthly', 'growth', 'target'].includes(page) || !page) {
       setOpenPillars((s) => ({ ...s, sales: true }))
       setOpenSubgroups((s) => ({ ...s, sales_perf: true }))
     } else if (['branch', 'product', 'profile', 'pareto', 'returns', 'quantity'].includes(page)) {

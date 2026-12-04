@@ -283,10 +283,7 @@ export default function SalesOverview({
       </div>
 
       <HoldingAndAlertsSection
-        holding={b?.holding}
-        alerts={b?.alerts}
         branchTargets={b?.branch_targets}
-        pace={b?.pace}
         onNavigate={onNavigate}
       />
 

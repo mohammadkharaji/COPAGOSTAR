@@ -24,7 +24,6 @@ const PERMISSION_GROUPS = [
       { id: 'monthly', label: 'روند ماهانه' },
       { id: 'growth', label: 'آنالیز رشد و افت' },
       { id: 'target', label: 'تارگت' },
-      { id: 'meeting_report', label: 'گزارش تحلیلی جلسات مدیریت' },
     ],
   },
   {

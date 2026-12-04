@@ -9,7 +9,6 @@ const GrowthPage = lazy(() => import('./growth/GrowthAnalysis'))
 const HealthPage = lazy(() => import('./HealthPage').then((m) => ({ default: m.HealthPage })))
 const InactiveCustomersPage = lazy(() => import('./InactiveCustomersPage').then((m) => ({ default: m.InactiveCustomersPage })))
 const InvoicePage = lazy(() => import('./InvoicePage').then((m) => ({ default: m.InvoicePage })))
-const MeetingReportPage = lazy(() => import('./MeetingReportPage'))
 const MonthlyTrendPage = lazy(() => import('./monthly/MonthlyTrend'))
 const PotentialCustomersPage = lazy(() => import('./InactiveCustomersPage').then((m) => ({ default: m.PotentialCustomersPage })))
 const QuantityPage = lazy(() => import('./pages').then((m) => ({ default: m.QuantityPage })))
@@ -399,16 +398,6 @@ export default function App({ onLogout }) {
             onOpenReturns={() => go('returns')}
             onOpenTickets={() => go('tickets')}
             onNavigate={go}
-          />
-        )}
-        {page === 'meeting_report' && (
-          <MeetingReportPage
-            p={p}
-            core={core}
-            month={month}
-            dims={dims}
-            openCustomer={(c) => go('customer', c)}
-            openVisitor={(v) => go('visitor', v)}
           />
         )}
         {page === 'trend' && <TrendPage p={p} branch={dims.branch} branches={options.data?.branch ?? []} onBranchChange={(b) => setDim('branch', b)} />}

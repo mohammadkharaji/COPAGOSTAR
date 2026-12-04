@@ -1342,8 +1342,6 @@ from . import widget as _widget  # noqa: E402  (mobile widget & PWA pulse endpoi
 app.include_router(_widget.router)
 from . import analytics_metrics as _analytics_metrics  # noqa: E402  (customer and product metrics)
 app.include_router(_analytics_metrics.router)
-from . import meetings as _meetings  # noqa: E402  (meeting analytical report)
-app.include_router(_meetings.router)
 from . import vip as _vip  # noqa: E402  (VIP customer sales, coverage & returns; rbac.PREFIX gates them)
 app.include_router(_vip.router)
 app.include_router(_vip.admin_router)

@@ -93,41 +93,6 @@ def _create_role_and_user(admin_client: TestClient, role_name: str, mode: str, p
     return _login(admin_client.app, username)
 
 
-def test_sec01_meetings_scope_for_supervisor_office_and_empty_branch(tmp_path, monkeypatch):
-    admin_client = _setup_multi_branch_db(tmp_path, monkeypatch)
-
-    sup_client = _create_role_and_user(
-        admin_client, "سرپرست محدود", "supervisor", ["meeting_report", "overview"],
-        "sup1.user", supervisors=["سرپرست ۱"],
-    )
-    r_sup = sup_client.get("/api/meetings/report", params={"core": "kg", "month": "140508"})
-    assert r_sup.status_code == 200
-    body_sup = r_sup.json()
-    assert body_sup["target_summary"]["target_rial"] == 10000.0
-    assert body_sup["returns_summary"]["return_rial"] == 100.0
-
-    off_client = _create_role_and_user(
-        admin_client, "دفتر محدود", "office", ["meeting_report", "overview"],
-        "off1.user", offices=["شعبه تهران|دفتر ۱"],
-    )
-    r_off = off_client.get("/api/meetings/report", params={"core": "kg", "month": "140508"})
-    assert r_off.status_code == 200
-    body_off = r_off.json()
-    assert body_off["target_summary"]["target_rial"] == 30000.0
-    assert body_off["returns_summary"]["return_rial"] == 300.0
-
-    empty_client = _create_role_and_user(
-        admin_client, "شعبه خالی", "branch", ["meeting_report", "overview"],
-        "empty.branch", branches=[],
-    )
-    r_empty = empty_client.get("/api/meetings/report", params={"core": "kg", "month": "140508"})
-    assert r_empty.status_code == 200
-    body_empty = r_empty.json()
-    assert body_empty["target_summary"]["available"] is False
-    assert body_empty["target_summary"].get("target_rial", 0.0) == 0.0
-    assert body_empty["returns_summary"]["return_rial"] == 0.0
-
-
 def test_sec02_returns_and_customer_profile_for_office_scope(tmp_path, monkeypatch):
     admin_client = _setup_multi_branch_db(tmp_path, monkeypatch)
 

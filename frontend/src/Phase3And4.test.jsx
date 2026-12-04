@@ -9,10 +9,10 @@ import EgmClubPanel from './club/EgmClubPanel'
 import * as apiMod from './api'
 
 describe('Phase 3 & 4 Workspaces, Role Landing & Dock', () => {
-  it('defines 10 workspaces covering all analytics and club tabs', () => {
-    expect(WORKSPACES).toHaveLength(10)
+  it('defines 9 workspaces covering all analytics and club tabs', () => {
+    expect(WORKSPACES).toHaveLength(9)
     const allTabs = WORKSPACES.flatMap((w) => w.tabs)
-    for (const req of ['overview', 'trend', 'monthly', 'growth', 'invoice', 'target', 'branch', 'supervisor', 'visitor', 'product', 'customer_status', 'customer_metrics', 'returns', 'meeting_report', 'club_b2b', 'club_visitor', 'admin', 'health']) {
+    for (const req of ['overview', 'trend', 'monthly', 'growth', 'invoice', 'target', 'branch', 'supervisor', 'visitor', 'product', 'customer_status', 'customer_metrics', 'returns', 'club_b2b', 'club_visitor', 'admin', 'health']) {
       expect(allTabs).toContain(req)
     }
   })
@@ -44,34 +44,20 @@ describe('Phase 3 & 4 Workspaces, Role Landing & Dock', () => {
 })
 
 describe('Phase 3 & 4 Analytical & Club UI Components', () => {
-  it('renders merged kg+ch holding, weighted EOM, alerts, and branch target pace', () => {
+  it('renders branch target pace without removed holding or alert center sections', () => {
     render(
       <AppearanceProvider>
         <HoldingAndAlertsSection
-          holding={{
-            available: true,
-            net_rial: 3_000_000_000,
-            active_customers: 450,
-            cores: [
-              { core: 'kg', label: 'کوپا گستر', target_available: true, net_rial: 2_000_000_000, net_share: 0.667 },
-              { core: 'ch', label: 'زنجیره‌ای', target_available: false, net_rial: 1_000_000_000, net_share: 0.333 },
-            ],
-          }}
-          pace={{ weighted_projected_net_rial: 3_500_000_000, low_confidence: true }}
-          alerts={{
-            summary: { total: 1, critical: 1, warning: 0 },
-            alerts: [{ id: 'vip:1', category: 'vip_drop', severity: 'critical', title: 'افت خرید VIP', detail: 'مشتری نمونه' }],
-          }}
           branchTargets={{
             rows: [{ key: 'شعبه تهران', label: 'شعبه تهران', synthetic: false, target_rial: 1_000_000_000, achieved_pct: 0.72, status: 'behind', needed_per_day_rial: 50_000_000 }],
           }}
         />
       </AppearanceProvider>,
     )
-    expect(screen.getByText(/کوپا گستر \+ چیتا/)).toBeInTheDocument()
-    expect(screen.getByText('بدون تارگت رسمی')).toBeInTheDocument()
-    expect(screen.getByText('افت خرید VIP')).toBeInTheDocument()
-    expect(screen.getByText(/کم‌اتکا/)).toBeInTheDocument()
+    expect(screen.getByText(/انحراف شعب از برنامه تارگت/)).toBeInTheDocument()
+    expect(screen.getByText('شعبه تهران')).toBeInTheDocument()
+    expect(screen.queryByText(/کوپا گستر \+ چیتا/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/مرکز هشدارهای مدیریتی/)).not.toBeInTheDocument()
   })
 
   it('renders Cohort retention matrix, RFM segments, and early churn risk table', () => {

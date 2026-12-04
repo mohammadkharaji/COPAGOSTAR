@@ -6,11 +6,6 @@ import { AppearanceProvider } from './AppearanceContext'
 import { HeroSalesCard, CartonHeroCard } from './overview/OverviewKPICards'
 
 describe('Phase 1 Frontend Critical Fixes', () => {
-  it('App.jsx imports MeetingReportPage so #meeting_report does not crash', () => {
-    const src = readFileSync(resolve(__dirname, './App.jsx'), 'utf8')
-    expect(src).toMatch(/MeetingReportPage\s*=\s*lazy\(/)
-  })
-
   it('VipCustomersPage uses /api/vip/template rather than admin-only /api/admin/vip/template', () => {
     const src = readFileSync(resolve(__dirname, './VipCustomersPage.jsx'), 'utf8')
     expect(src).not.toContain('/api/admin/vip/template')

@@ -33,7 +33,7 @@ from . import auth, config
 from .config import CORES
 
 PAGES = ("overview", "trend", "monthly", "growth", "target", "branch", "product", "profile", "pareto", "invoice",
-         "customer", "visitor", "supervisor", "returns", "inactive", "health", "quantity", "potential", "customer_status", "customer_metrics", "vip_customers", "meeting_report", "club_b2b", "club_visitor",
+         "customer", "visitor", "supervisor", "returns", "inactive", "health", "quantity", "potential", "customer_status", "customer_metrics", "vip_customers", "club_b2b", "club_visitor",
          "tickets", "chat", "knowledge_base")
 USERNAME_RE = re.compile(r"^[A-Za-z0-9_.@-]{3,64}$")
 MIN_PASSWORD = 8
@@ -628,7 +628,7 @@ PREFIX = (("/api/visitor", ("visitor",)), ("/api/supervisor/vip", ("vip_customer
           ("/api/returns", ("returns",)), ("/api/target", ("target",)), ("/api/inactive-customers", ("inactive",)),
           ("/api/potential-customers", ("potential",)), ("/api/customer_status", ("customer_status", "overview")),
           ("/api/analytics/customer-metrics", ("customer_metrics", "overview")),
-          ("/api/analytics/product-metrics", ("product", "overview")), ("/api/meetings", ("meeting_report",)), ("/api/vip", ("vip_customers",)), ("/api/club/b2b", ("club_b2b",)),
+          ("/api/analytics/product-metrics", ("product", "overview")), ("/api/vip", ("vip_customers",)), ("/api/club/b2b", ("club_b2b",)),
           ("/api/club/visitor", ("club_visitor",)), ("/api/club/me", ("club_b2b", "club_visitor")), ("/api/club/visitor/team", ("club_visitor",)),
           ("/api/tickets", ("tickets",)), ("/api/knowledge-base", ("knowledge_base",)))
 
