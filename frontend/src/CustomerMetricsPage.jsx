@@ -960,11 +960,11 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
                     </div>
 
                     {/* Progress Bar Track */}
-                    <div className={`w-full h-2 rounded-full overflow-hidden p-0.5 border ${
-                      isDark ? 'bg-black/40 border-white/5' : 'bg-slate-200 border-slate-300'
+                    <div className={`w-full h-2.5 rounded-full overflow-hidden ${
+                      isDark ? 'bg-white/[0.07]' : 'bg-slate-200'
                     }`}>
                       <div
-                        className="h-full rounded-full transition-all duration-500 shadow-sm"
+                        className="h-full rounded-full transition-all duration-500"
                         style={{
                           width: `${percentWidth}%`,
                           backgroundColor: barColor,

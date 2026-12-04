@@ -204,9 +204,14 @@ export default function CohortRfmChurnPanel({
       {/* Cohort Retention Matrix */}
       {cohortRetention.length > 0 && (
         <div className={`rounded-2xl sm:rounded-3xl border p-4 sm:p-6 overflow-x-auto ${card}`}>
-          <div className="flex items-center gap-2 mb-3">
-            <Layers size={18} className="text-sky-600 dark:text-sky-400" />
-            <h3 className="text-sm sm:text-base font-bold">ماتریس ماندگاری کوهورت ماهانه (Cohort Retention)</h3>
+          <div className="flex items-center gap-2.5 mb-4">
+            <div className="w-9 h-9 rounded-xl bg-sky-500/15 text-sky-500 flex items-center justify-center shrink-0">
+              <Layers size={18} />
+            </div>
+            <div>
+              <h3 className="text-sm sm:text-base font-bold">ماتریس ماندگاری کوهورت ماهانه (Cohort Retention)</h3>
+              <p className={`text-[11px] mt-0.5 ${sub}`}>درصد مشتریانی که در ماه‌های پس از اولین خرید مجدداً سفارش ثبت کرده‌اند</p>
+            </div>
           </div>
           <table className="w-full text-right text-xs border-collapse tabular-nums min-w-[520px]">
             <thead>

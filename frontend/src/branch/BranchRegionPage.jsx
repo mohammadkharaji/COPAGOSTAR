@@ -355,23 +355,36 @@ export default function BranchRegionPage({ p, openProfile, openVisitor }) {
               </p>
             </div>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {branchTargets.slice(0, 9).map((bt) => {
               const achPct = bt.achieved_pct != null ? Math.round(bt.achieved_pct * 100) : 0
               const clr = bt.status === 'on_track' ? 'text-emerald-700 dark:text-emerald-400' : bt.status === 'watch' ? 'text-amber-700 dark:text-amber-400' : 'text-rose-600 dark:text-rose-400'
-              const barCls = bt.status === 'on_track' ? 'bg-emerald-600' : bt.status === 'watch' ? 'bg-amber-500' : 'bg-rose-600'
+              const badgeCls = bt.status === 'on_track'
+                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                : bt.status === 'watch'
+                ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                : 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
+              const statusLabel = bt.status === 'on_track' ? 'در مسیر' : bt.status === 'watch' ? 'مرزی' : 'عقب از برنامه'
+              const barCls = bt.status === 'on_track' ? 'bg-emerald-500' : bt.status === 'watch' ? 'bg-amber-500' : 'bg-rose-500'
               return (
-                <div key={bt.key} className={`p-3 rounded-xl border ${isDark ? 'bg-white/[0.03] border-white/10' : 'bg-slate-50 border-slate-200'}`}>
-                  <div className="flex items-center justify-between text-xs font-bold mb-1">
-                    <span>{bt.label}</span>
-                    <span className={`tabular-nums ${clr}`}>{fa(achPct)}٪</span>
+                <div key={bt.key} className={`p-3.5 rounded-2xl border transition-colors ${isDark ? 'bg-white/[0.03] border-white/[0.08] hover:border-white/20' : 'bg-slate-50 border-slate-200 hover:border-slate-300'}`}>
+                  <div className="flex items-center justify-between gap-2 text-xs font-bold mb-2">
+                    <span className="truncate">{bt.label}</span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${badgeCls}`}>{statusLabel}</span>
+                      <span className={`tabular-nums font-black ${clr}`}>{fa(achPct)}٪</span>
+                    </div>
                   </div>
-                  <div className={`h-1.5 rounded-full overflow-hidden mb-1.5 ${isDark ? 'bg-black/40' : 'bg-slate-200'}`}>
-                    <div className={`h-full rounded-full ${barCls}`} style={{ width: `${Math.min(100, Math.max(0, achPct))}%` }} />
+                  <div className={`h-2 rounded-full overflow-hidden mb-2.5 ${isDark ? 'bg-white/[0.07]' : 'bg-slate-200'}`}>
+                    <div className={`h-full rounded-full transition-all duration-500 ${barCls}`} style={{ width: `${Math.min(100, Math.max(0, achPct))}%` }} />
                   </div>
-                  <div className={`text-[11px] flex items-center justify-between ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
-                    <span>تارگت: {fa(Math.round((bt.target_rial || 0) / 1e9))} م.ر</span>
-                    {bt.needed_per_day_rial != null && <span>روزانه: {fa(Math.round(bt.needed_per_day_rial))}</span>}
+                  <div className={`text-[11px] flex items-center justify-between gap-2 tabular-nums ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+                    <span>تارگت: <strong className={isDark ? 'text-slate-200' : 'text-slate-800'}>{fa(Math.round((bt.target_rial || 0) / 1e9))} م.ر</strong></span>
+                    {bt.needed_per_day_rial != null && (
+                      <span title={`${fa(Math.round(bt.needed_per_day_rial))} ریال`}>
+                        سهمیه روزانه: <strong className={isDark ? 'text-slate-200' : 'text-slate-800'}>{billions1(bt.needed_per_day_rial)} م.ر</strong>
+                      </span>
+                    )}
                   </div>
                 </div>
               )

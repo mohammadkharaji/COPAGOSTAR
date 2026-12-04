@@ -763,9 +763,9 @@ export function ProductBrandPage({ p, openProfile }) {
 
       {/* Phase 4: SKU Anomalies & Market Basket Co-occurrence */}
       {(skuAnomalies.length > 0 || marketBasket.length > 0) && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
           {skuAnomalies.length > 0 && (
-            <div className={`rounded-[24px] p-5 border ${cardCls}`}>
+            <div className={`rounded-[24px] p-4 sm:p-5 border ${cardCls}`}>
               <h3 className={`text-sm font-bold mb-1 ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
                 رصد افت و جهش غیرعادی کالاها (N04)
               </h3>
@@ -777,10 +777,10 @@ export function ProductBrandPage({ p, openProfile }) {
                 rows={skuAnomalies}
                 pageSize={8}
                 columns={[
-                  { label: 'کالا', render: (r) => <b className="font-bold">{r.product_name}</b>, value: (r) => r.product_name },
+                  { label: 'کالا', render: (r) => <b className="font-bold block max-w-[170px] truncate" title={r.product_name}>{r.product_name}</b>, value: (r) => r.product_name },
                   { label: 'برند', render: (r) => r.brand || '—', value: (r) => r.brand || '' },
                   { label: 'فروش فعلی', render: (r) => rial(r.current_rial), value: (r) => r.current_rial },
-                  { label: 'میانگین پایه ۳ ماه', render: (r) => rial(r.baseline_rial), value: (r) => r.baseline_rial },
+                  { label: 'میانگین پایه', render: (r) => rial(r.baseline_rial), value: (r) => r.baseline_rial },
                   {
                     label: 'تغییر',
                     render: (r) => (
@@ -796,7 +796,7 @@ export function ProductBrandPage({ p, openProfile }) {
           )}
 
           {marketBasket.length > 0 && (
-            <div className={`rounded-[24px] p-5 border ${cardCls}`}>
+            <div className={`rounded-[24px] p-4 sm:p-5 border ${cardCls}`}>
               <h3 className={`text-sm font-bold mb-1 ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
                 تحلیل سبد هم‌خریدی (Market Basket)
               </h3>
@@ -810,9 +810,9 @@ export function ProductBrandPage({ p, openProfile }) {
                 columns={[
                   { label: 'گروه اول', render: (r) => <b className="font-bold">{r.item_a}</b>, value: (r) => r.item_a },
                   { label: 'گروه دوم', render: (r) => <b className="font-bold">{r.item_b}</b>, value: (r) => r.item_b },
-                  { label: 'تعداد فاکتور مشترک', render: (r) => fa(r.co_invoices), value: (r) => r.co_invoices },
-                  { label: 'پشتیبانی (٪)', render: (r) => `${fa1(r.support_pct)}٪`, value: (r) => r.support_pct },
-                  { label: 'اطمینان (٪)', render: (r) => `${fa1(r.confidence_pct)}٪`, value: (r) => r.confidence_pct },
+                  { label: 'فاکتور مشترک', render: (r) => fa(r.co_invoices), value: (r) => r.co_invoices },
+                  { label: 'پشتیبانی', render: (r) => `${fa1(r.support_pct)}٪`, value: (r) => r.support_pct },
+                  { label: 'اطمینان', render: (r) => `${fa1(r.confidence_pct)}٪`, value: (r) => r.confidence_pct },
                   { label: 'ضریب Lift', render: (r) => fa2(r.lift), value: (r) => r.lift },
                 ]}
               />

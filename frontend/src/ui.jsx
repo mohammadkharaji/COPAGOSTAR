@@ -35,8 +35,17 @@ export function AppleKpiCard({ label, value, unit, icon: Icon, tone = 'teal' }) 
         </div>
       </div>
       <div>
-        <div className={`text-base sm:text-xl font-sans font-bold tracking-tight tabular-nums break-words leading-snug ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>{value}</div>
-        <div className={`text-[10px] sm:text-[11px] mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>{unit}</div>
+        <div
+          title={typeof value === 'string' || typeof value === 'number' ? String(value) : undefined}
+          className={`${
+            String(value ?? '').length > 13
+              ? 'text-sm sm:text-[15px] xl:text-[16px]'
+              : 'text-base sm:text-xl'
+          } font-sans font-bold tracking-tight tabular-nums whitespace-nowrap leading-snug ${isDark ? 'text-slate-100' : 'text-slate-900'}`}
+        >
+          {value}
+        </div>
+        <div className={`text-[10px] sm:text-[11px] mt-0.5 truncate ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>{unit}</div>
       </div>
     </motion.div>
   )
@@ -192,7 +201,7 @@ export function Table({ columns, rows, onRow, highlight, rowClassName, name = '�
   const nextSort = (i) => setSort((s) => (!s || s.i !== i ? { i, dir: 'desc' } : s.dir === 'desc' ? { i, dir: 'asc' } : null))
   if (!rows.length) return <div className="empty">داده‌ای برای این فیلترها وجود ندارد.</div>
   return (
-    <div className="smart-table-surface p-4 sm:p-5 my-4 transition-all">
+    <div className="smart-table-surface p-3 sm:p-4 my-2 transition-all">
       <div className="tbl-tools flex items-center justify-between gap-3 mb-3 flex-wrap">
         {rows.length > 6 && (
           <input
@@ -201,7 +210,7 @@ export function Table({ columns, rows, onRow, highlight, rowClassName, name = '�
             onChange={(e) => setQ(e.target.value)}
             placeholder="جستجو در جدول…"
             aria-label="جستجو در جدول"
-            className="rounded-xl px-3 py-1.5 text-xs bg-black/[0.04] dark:bg-white/10 border-0 text-[#1D1D1F] dark:text-[#F5F5F7] focus:outline-none focus:ring-2 focus:ring-emerald-500/25"
+            className="rounded-xl px-3 py-1.5 text-xs bg-black/[0.04] dark:bg-white/[0.06] border border-slate-200/80 dark:border-white/10 text-[#1D1D1F] dark:text-[#F5F5F7] focus:outline-none focus:ring-2 focus:ring-emerald-500/25"
           />
         )}
         <span className="tbl-count text-xs text-[#86868B] dark:text-[#98989D] tabular-nums font-semibold mr-auto">
@@ -209,7 +218,7 @@ export function Table({ columns, rows, onRow, highlight, rowClassName, name = '�
         </span>
         <button
           type="button"
-          className="tbl-export min-h-[44px] rounded-xl px-3.5 py-2 text-xs font-bold bg-emerald-600/10 hover:bg-emerald-600/20 text-emerald-700 dark:text-emerald-400 border border-emerald-600/25 transition-colors shadow-2xs cursor-pointer"
+          className="min-h-[38px] rounded-xl px-3.5 py-1.5 text-xs font-bold bg-emerald-600/10 hover:bg-emerald-600/20 text-emerald-700 dark:bg-emerald-500/15 dark:hover:bg-emerald-500/25 dark:text-emerald-300 border border-emerald-600/25 dark:border-emerald-500/30 transition-colors cursor-pointer"
           onClick={() => downloadCsv(name, columns, shown)}
         >
           خروجی CSV (اکسل)
@@ -248,7 +257,7 @@ export function Table({ columns, rows, onRow, highlight, rowClassName, name = '�
       </div>
 
       <div className="hidden md:block table-wrap w-full overflow-x-auto exec-hover-scrollbar rounded-2xl" tabIndex={0} role="region" aria-label={`جدول ${name}`}>
-        <table className="w-full text-right border-collapse tabular-nums md:min-w-[820px]">
+        <table className="w-full min-w-full text-right border-collapse tabular-nums">
           <thead>
             <tr>
               {columns.map((c, i) => (
@@ -284,14 +293,24 @@ export function Table({ columns, rows, onRow, highlight, rowClassName, name = '�
       </div>
 
       {pageSize && shown.length > pageSize && (
-        <div className="toolbar flex items-center justify-between gap-3 mt-4 pt-3 border-t border-black/[0.04] dark:border-white/5">
-          <button className="btn ghost min-h-[44px] text-xs px-3.5 py-2 rounded-xl border border-black/[0.08] dark:border-white/10" type="button" disabled={cur === 0} onClick={() => setPage(cur - 1)}>
+        <div className="toolbar flex items-center justify-between gap-3 mt-3 pt-3 border-t border-black/[0.04] dark:border-white/5">
+          <button
+            className="min-h-[38px] text-xs font-semibold px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-white/[0.06] dark:hover:bg-white/[0.12] dark:text-slate-200 border border-slate-200 dark:border-white/10 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+            type="button"
+            disabled={cur === 0}
+            onClick={() => setPage(cur - 1)}
+          >
             صفحهٔ قبل
           </button>
           <span className="tbl-count text-xs text-slate-600 dark:text-[#98989D] tabular-nums" role="status" aria-live="polite">
             صفحهٔ {fa(cur + 1)} از {fa(pages)} · ردیف {fa(cur * pageSize + 1)} تا {fa(Math.min((cur + 1) * pageSize, shown.length))} از {fa(shown.length)}
           </span>
-          <button className="btn ghost min-h-[44px] text-xs px-3.5 py-2 rounded-xl border border-black/[0.08] dark:border-white/10" type="button" disabled={cur + 1 >= pages} onClick={() => setPage(cur + 1)}>
+          <button
+            className="min-h-[38px] text-xs font-semibold px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-white/[0.06] dark:hover:bg-white/[0.12] dark:text-slate-200 border border-slate-200 dark:border-white/10 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+            type="button"
+            disabled={cur + 1 >= pages}
+            onClick={() => setPage(cur + 1)}
+          >
             صفحهٔ بعد
           </button>
         </div>
