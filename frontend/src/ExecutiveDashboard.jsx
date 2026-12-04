@@ -495,10 +495,10 @@ export function ExecShell({
           data-desktop-sidebar
           className={`exec-sidebar hidden lg:flex flex-col fixed top-3 right-3 h-[calc(100vh-24px)] rounded-3xl select-none transition-all duration-300 z-30 ${
             isDark
-              ? 'bg-[#080C0A]/95 backdrop-blur-2xl border border-white/[0.08] text-slate-100 shadow-[0_20px_60px_rgba(0,0,0,0.75)]'
+              ? 'bg-[#161B26]/[0.68] backdrop-blur-[20px] border border-white/[0.09] text-slate-100 shadow-[0_12px_40px_rgba(0,0,0,0.45)]'
               : isSolid
               ? 'bg-white border border-slate-200 text-slate-900 shadow-[0_8px_30px_rgba(0,0,0,0.06)]'
-              : 'bg-white/92 backdrop-blur-2xl border border-slate-200/90 text-slate-900 shadow-[0_16px_45px_rgba(15,23,42,0.08)]'
+              : 'bg-white/75 backdrop-blur-[20px] border border-white/85 text-slate-900 shadow-[0_8px_32px_rgba(15,23,42,0.05)]'
           } ${
             collapsed
               ? 'w-20 min-w-20 max-w-20 overflow-hidden overflow-y-hidden [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]'

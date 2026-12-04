@@ -6,6 +6,27 @@ import { useAppearance } from './AppearanceContext'
 export const pct = (v, d = 1) => (v == null ? '—' : `${new Intl.NumberFormat('fa-IR', { maximumFractionDigits: d }).format(v * 100)}٪`)
 export const rial = (v) => fa(v)
 
+export const GLASS_TOOLTIP_STYLE = {
+  light: {
+    backgroundColor: 'rgba(255, 255, 255, 0.85)',
+    backdropFilter: 'blur(20px)',
+    WebkitBackdropFilter: 'blur(20px)',
+    border: '1px solid rgba(255, 255, 255, 0.9)',
+    borderRadius: '14px',
+    boxShadow: '0 8px 32px rgba(15, 23, 42, 0.08)',
+    color: '#0F172A',
+  },
+  dark: {
+    backgroundColor: 'rgba(22, 27, 38, 0.82)',
+    backdropFilter: 'blur(20px)',
+    WebkitBackdropFilter: 'blur(20px)',
+    border: '1px solid rgba(255, 255, 255, 0.12)',
+    borderRadius: '14px',
+    boxShadow: '0 12px 40px rgba(0, 0, 0, 0.45)',
+    color: '#F5F5F7',
+  },
+}
+
 export function AppleKpiCard({ label, value, unit, icon: Icon, tone = 'teal' }) {
   const { isDark, isSolid } = useAppearance()
   const tones = {
@@ -22,10 +43,10 @@ export function AppleKpiCard({ label, value, unit, icon: Icon, tone = 'teal' }) 
       whileHover={{ y: -2 }}
       className={`apple-kpi-card rounded-2xl border transition-all p-3 sm:p-4 flex flex-col justify-between text-right ${
         isDark
-          ? 'bg-[#0B100E]/80 backdrop-blur-xl border-emerald-500/15 text-[#F5F5F7] shadow-[0_4px_20px_rgba(0,0,0,0.35)] hover:border-emerald-500/30'
+          ? 'bg-[#161B26]/[0.68] backdrop-blur-[20px] border-white/[0.09] text-[#F5F5F7] shadow-[0_12px_40px_rgba(0,0,0,0.45)] hover:border-white/[0.16]'
           : isSolid
           ? 'bg-white border-slate-200 text-[#1D1D1F] shadow-xs hover:shadow-md'
-          : 'bg-white/90 backdrop-blur-xl border-slate-200/80 text-[#1D1D1F] shadow-[0_4px_20px_rgb(0,0,0,0.03)] hover:shadow-[0_8px_25px_rgb(0,0,0,0.06)]'
+          : 'bg-white/75 backdrop-blur-[20px] border-white/85 text-[#1D1D1F] shadow-[0_8px_32px_rgba(15,23,42,0.05)] hover:shadow-[0_12px_36px_rgba(15,23,42,0.08)]'
       }`}
     >
       <div className="flex items-center justify-between mb-2">
@@ -57,10 +78,10 @@ export function AppleCard({ title, subtitle, badge, action, children, className 
     <div
       className={`apple-card relative rounded-2xl sm:rounded-3xl border transition-all p-4 sm:p-6 overflow-hidden w-full max-w-full ${
         isDark
-          ? 'bg-[#0B100E]/75 backdrop-blur-2xl border-emerald-500/15 text-[#F5F5F7] shadow-[0_8px_30px_rgba(0,0,0,0.45)]'
+          ? 'bg-[#161B26]/[0.68] backdrop-blur-[20px] border-white/[0.09] text-[#F5F5F7] shadow-[0_12px_40px_rgba(0,0,0,0.45)]'
           : isSolid
           ? 'bg-white border-slate-200 text-[#1D1D1F] shadow-xs'
-          : 'bg-white/90 backdrop-blur-xl border-slate-200/80 text-[#1D1D1F] shadow-[0_8px_30px_rgb(0,0,0,0.04)]'
+          : 'bg-white/75 backdrop-blur-[20px] border-white/85 text-[#1D1D1F] shadow-[0_8px_32px_rgba(15,23,42,0.05)]'
       } ${className}`}
     >
       {goldAccent && (
@@ -103,9 +124,16 @@ export function Kpi({ label, value, unit, tone, hint }) {
 }
 
 export function ChartTip({ active, payload, label, labelFn, unit, valueFn }) {
+  const { isDark } = useAppearance()
   if (!active || !payload?.length) return null
   return (
-    <div className="tip backdrop-blur-xl border border-white/10 dark:bg-[#1C1C1E]/95 dark:text-white bg-slate-900/95 text-white">
+    <div
+      className={`tip ${
+        isDark
+          ? 'backdrop-blur-[20px] border border-white/[0.12] bg-[#161B26]/85 text-[#F5F5F7]'
+          : 'backdrop-blur-[20px] border border-white/90 bg-white/85 text-slate-900'
+      }`}
+    >
       <b className="block mb-1 font-bold">{labelFn ? labelFn(label) : label}</b>
       {payload.map((p) => {
         let displayVal
@@ -123,9 +151,9 @@ export function ChartTip({ active, payload, label, labelFn, unit, valueFn }) {
         return (
           <div key={p.dataKey} className="flex items-center gap-1.5 py-0.5 text-xs">
             <i style={{ background: p.color || p.fill }} className="w-2 h-2 rounded-xs inline-block ml-1.5 shrink-0" />
-            <span className="font-medium text-slate-200">{p.name}:</span>
-            <span className="font-bold tabular-nums text-white">{displayVal}</span>
-            {unit && <span className="text-[11px] text-slate-300 font-normal">{unit}</span>}
+            <span className={`font-medium ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>{p.name}:</span>
+            <span className={`font-bold tabular-nums ${isDark ? 'text-white' : 'text-slate-900'}`}>{displayVal}</span>
+            {unit && <span className={`text-[11px] font-normal ${isDark ? 'text-slate-300' : 'text-slate-500'}`}>{unit}</span>}
           </div>
         )
       })}

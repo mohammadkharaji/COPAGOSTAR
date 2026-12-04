@@ -202,8 +202,8 @@ export default function LoginPage({ onSuccess }) {
       dir="rtl"
       className={`min-h-screen w-full flex flex-col justify-between p-4 sm:p-6 lg:p-8 relative overflow-hidden select-none font-sans antialiased text-right transition-colors duration-500 ${
         isDark
-          ? 'bg-[#060908] text-[#F1F5F9]'
-          : 'bg-[#F3F6F4] text-[#0F172A]'
+          ? 'bg-[#07090E] text-[#F1F5F9]'
+          : 'bg-[#F4F6FA] text-[#0F172A]'
       }`}
     >
       <style>{`
@@ -322,8 +322,8 @@ export default function LoginPage({ onSuccess }) {
           transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
           className={`w-full relative grid grid-cols-1 lg:grid-cols-12 rounded-[28px] sm:rounded-[36px] overflow-hidden transition-all duration-300 ${
             isDark
-              ? 'bg-[#0D1210]/92 backdrop-blur-2xl border border-white/[0.08] shadow-[0_32px_90px_rgba(0,0,0,0.7)]'
-              : 'bg-white/90 backdrop-blur-2xl border border-slate-200/90 shadow-[0_28px_70px_rgba(15,23,42,0.08)]'
+              ? 'bg-[#161B26]/[0.68] backdrop-blur-[20px] border border-white/[0.09] shadow-[0_12px_40px_rgba(0,0,0,0.45)]'
+              : 'bg-white/75 backdrop-blur-[20px] border border-white/85 shadow-[0_8px_32px_rgba(15,23,42,0.05)]'
           }`}
         >
           {/* Top Emerald-Gold Hairline Glow */}
