@@ -569,7 +569,7 @@ function MonthlyReturnTrend({ rows = [] }) {
 
         <div className="h-72 w-full" dir="ltr" role="img" aria-label="روند ماهانه برگشتی">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={chartData} margin={{ top: 15, right: 10, left: 10, bottom: 25 }}>
+            <BarChart data={chartData} margin={{ top: 15, right: 10, left: 14, bottom: 8 }}>
               <defs>
                 <linearGradient id="roseBarGrad" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor="#FB7185" stopOpacity={0.95} />
@@ -584,10 +584,11 @@ function MonthlyReturnTrend({ rows = [] }) {
               <XAxis
                 dataKey="month"
                 reversed
-                tick={{ fontSize: 11, fill: isDark ? '#98989D' : '#64748B' }}
+                tick={{ fontSize: 11, fill: isDark ? '#98989D' : '#64748B', fontFamily: 'Vazirmatn' }}
                 interval={0}
                 angle={-30}
-                textAnchor="start"
+                textAnchor="end"
+                height={65}
               />
               <YAxis
                 orientation="right"

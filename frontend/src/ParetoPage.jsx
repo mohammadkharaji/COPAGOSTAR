@@ -103,11 +103,22 @@ export function ParetoPage({ p, openCustomer, openVisitor, openProfile }) {
           {j.items?.length > 0 && (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               <AppleCard title={`توزیع فروش ۲۰ ${PARETO_NAMES[by]} برتر`} subtitle="میله‌های سبز جزو آستانه پارتو هستند">
-                <div className="h-[230px] w-full" dir="ltr">
+                <div className="h-[270px] w-full" dir="ltr">
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={j.items.slice(0, 20)} margin={{ top: 10, right: 12, left: 6, bottom: 28 }}>
+                    <BarChart data={j.items.slice(0, 20)} margin={{ top: 10, right: 16, left: 18, bottom: 8 }}>
                       <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={isDark ? 'rgba(255,255,255,0.06)' : '#E2E8F0'} />
-                      <XAxis {...rtlXAxisProps(isDark, { dataKey: 'name', interval: 0, angle: -25, textAnchor: 'start', tick: { fill: isDark ? '#94A3B8' : '#475569', fontSize: 10, fontFamily: 'Vazirmatn' } })} />
+                      <XAxis {...rtlXAxisProps(isDark, {
+                        dataKey: 'name',
+                        interval: 0,
+                        angle: -35,
+                        textAnchor: 'end',
+                        height: 78,
+                        tickFormatter: (v) => {
+                          const s = String(v ?? '')
+                          return s.length > 14 ? `${s.slice(0, 13)}…` : s
+                        },
+                        tick: { fill: isDark ? '#94A3B8' : '#475569', fontSize: 10, fontFamily: 'Vazirmatn' },
+                      })} />
                       <YAxis {...rtlYAxisProps(isDark, { tickFormatter: (v) => rial(v), width: 68 })} />
                       <Tooltip content={<ChartTip unit="ریال" />} />
                       <Bar dataKey="sales_rial" name="فروش عادی" radius={[6, 6, 0, 0]} maxBarSize={28}>

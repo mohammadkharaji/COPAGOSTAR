@@ -794,19 +794,24 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
             {/* Bar Chart (Zero clutter, no overlapping LabelList on bars) */}
             <div className="h-[360px] w-full mt-3" dir="ltr">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={productChartData} margin={{ top: 15, right: 8, left: 8, bottom: 12 }}>
+                <BarChart data={productChartData} margin={{ top: 15, right: 12, left: 16, bottom: 8 }}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={isDark ? '#2D3748' : '#E2E8F0'} opacity={0.5} />
                   <XAxis
                     dataKey="name"
                     reversed
                     interval={0}
                     angle={productChartData.length > 5 ? -30 : 0}
-                    textAnchor={productChartData.length > 5 ? 'start' : 'middle'}
-                    height={productChartData.length > 5 ? 65 : 35}
+                    textAnchor={productChartData.length > 5 ? 'end' : 'middle'}
+                    height={productChartData.length > 5 ? 78 : 35}
+                    tickFormatter={(v) => {
+                      const s = String(v ?? '')
+                      return s.length > 16 ? `${s.slice(0, 15)}…` : s
+                    }}
                     tick={{
                       fill: isDark ? '#E2E8F0' : '#1E293B',
                       fontSize: 10.5,
                       fontWeight: 700,
+                      fontFamily: 'Vazirmatn',
                     }}
                     axisLine={{ stroke: isDark ? '#4A5568' : '#CBD5E1' }}
                     tickLine={false}

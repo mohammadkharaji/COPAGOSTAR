@@ -805,10 +805,10 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart
                       data={(data.breakdowns?.by_branch || []).slice(0, 10)}
-                      margin={{ top: 10, right: 10, left: -20, bottom: 25 }}
+                      margin={{ top: 10, right: 10, left: 12, bottom: 8 }}
                     >
                       <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#ffffff10' : '#00000010'} />
-                      <XAxis dataKey="branch" reversed stroke={isDark ? '#94A3B8' : '#475569'} fontSize={10} interval={0} angle={-25} textAnchor="start" />
+                      <XAxis dataKey="branch" reversed stroke={isDark ? '#94A3B8' : '#475569'} fontSize={10} interval={0} angle={-25} textAnchor="end" height={65} />
                       <YAxis orientation="right" stroke={isDark ? '#94A3B8' : '#475569'} fontSize={11} width={48} tickFormatter={(v) => `${(v/1000).toFixed(0)}k`} />
                       <Tooltip
                         contentStyle={{

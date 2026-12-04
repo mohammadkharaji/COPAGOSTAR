@@ -682,7 +682,7 @@ export function ProductBrandPage({ p, openProfile }) {
 
         <div className="h-[290px] w-full mt-2" dir="ltr">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={top20Rows} margin={{ top: 20, right: 16, left: 10, bottom: 52 }}>
+            <BarChart data={top20Rows} margin={{ top: 20, right: 16, left: 16, bottom: 10 }}>
               <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={isDark ? 'rgba(255,255,255,0.06)' : '#E2E8F0'} />
               <XAxis
                 dataKey="key"
@@ -690,13 +690,13 @@ export function ProductBrandPage({ p, openProfile }) {
                 tickLine={false}
                 axisLine={false}
                 interval={0}
-                height={62}
+                height={top20Rows.length > 6 ? 72 : 36}
                 tickFormatter={(v) => {
                   const s = String(v ?? '')
                   return s.length > 15 ? `${s.slice(0, 14)}…` : s
                 }}
                 angle={top20Rows.length > 6 ? -28 : 0}
-                textAnchor={top20Rows.length > 6 ? 'start' : 'middle'}
+                textAnchor={top20Rows.length > 6 ? 'end' : 'middle'}
                 tick={{ fill: isDark ? '#94A3B8' : '#475569', fontSize: 10, fontFamily: 'Vazirmatn' }}
               />
               <YAxis
