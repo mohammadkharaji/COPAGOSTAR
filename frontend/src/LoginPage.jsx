@@ -21,6 +21,7 @@ import {
 import { login } from './api'
 import { useAppearance } from './AppearanceContext'
 import AppearanceSwitcher from './AppearanceSwitcher'
+import ipRestrictedImg from './assets/ip-restricted.jpg'
 
 const REMEMBER_USER_KEY = 'sr_remembered_username'
 
@@ -195,6 +196,44 @@ export default function LoginPage({ onSuccess }) {
       // Ignore storage errors
     }
     onSuccess()
+  }
+
+  if (error && error.includes('محدوده مجاز')) {
+    return (
+      <div
+        dir="rtl"
+        className={`min-h-screen w-full flex items-center justify-center p-4 sm:p-6 font-sans antialiased ${
+          isDark ? 'bg-[#07090E] text-[#F1F5F9]' : 'bg-[#F4F6FA] text-[#0F172A]'
+        }`}
+      >
+        <motion.div
+          initial={{ opacity: 0, scale: 0.96, y: 12 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          transition={{ duration: 0.35 }}
+          className={`max-w-2xl w-full rounded-3xl overflow-hidden border shadow-2xl ${
+            isDark ? 'bg-[#0F1412] border-white/10' : 'bg-white border-black/[0.06]'
+          }`}
+        >
+          <img
+            src={ipRestrictedImg}
+            alt="شما در محدوده مجاز استفاده از داشبورد نیستید"
+            className="w-full h-auto block object-cover"
+          />
+          <div className="p-5 flex items-center justify-between flex-wrap gap-3">
+            <span className={`text-xs font-semibold ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
+              {error}
+            </span>
+            <button
+              type="button"
+              onClick={() => setError('')}
+              className="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-700 hover:bg-emerald-600 text-white transition-colors cursor-pointer"
+            >
+              بازگشت به صفحهٔ ورود
+            </button>
+          </div>
+        </motion.div>
+      </div>
+    )
   }
 
   return (
