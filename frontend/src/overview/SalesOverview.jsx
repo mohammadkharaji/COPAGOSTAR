@@ -276,6 +276,7 @@ export default function SalesOverview({
 
   const {
     order,
+    sizes,
     editMode,
     setEditMode,
     dragState,
@@ -283,11 +284,12 @@ export default function SalesOverview({
     onDragOver,
     onDrop,
     onDragEnd,
+    onResizeCard,
     resetLayout,
     isCustomized,
   } = useOverviewLayout(defaultOrder)
 
-  const dragHandlers = { dragState, onDragStart, onDragOver, onDrop, onDragEnd, editMode }
+  const dragHandlers = { dragState, onDragStart, onDragOver, onDrop, onDragEnd, onResize: onResizeCard, editMode }
 
   const layoutActions = (
     <div className="flex items-center gap-2">
@@ -332,12 +334,14 @@ export default function SalesOverview({
   const cardRegistry = useMemo(() => {
     const map = {
       calendar: cal ? {
-        span: 'col-span-2 md:col-span-6 lg:col-span-12',
+        defaultCols: 12,
+        span: '',
         label: 'نوار تقویم',
         node: <CalendarStatusBar cal={cal} />,
       } : null,
       hero_sales: {
-        span: 'col-span-2 md:col-span-6 lg:col-span-8 h-full',
+        defaultCols: 8,
+        span: 'h-full',
         label: 'فروش خالص',
         node: (
           <HeroSalesCard
@@ -350,12 +354,14 @@ export default function SalesOverview({
         ),
       },
       forecast: {
-        span: 'col-span-2 md:col-span-6 lg:col-span-4 h-full',
+        defaultCols: 4,
+        span: 'h-full',
         label: 'پیش‌بینی پایان ماه',
         node: <ForecastCard pace={pace} />,
       },
       branch_pace: (b?.branch_targets?.rows ?? []).some((r) => !r.synthetic) ? {
-        span: 'col-span-2 md:col-span-6 lg:col-span-12',
+        defaultCols: 12,
+        span: '',
         label: 'انحراف شعب از تارگت',
         node: (
           <HoldingAndAlertsSection
@@ -365,7 +371,8 @@ export default function SalesOverview({
         ),
       } : null,
       carton_banner: {
-        span: 'col-span-2 md:col-span-6 lg:col-span-12',
+        defaultCols: 12,
+        span: '',
         label: 'عنوان آمار فروش تعدادی',
         node: (
           <div className={`flex items-center justify-between gap-2 px-3 py-2 pl-10 rounded-2xl border ${
@@ -397,7 +404,8 @@ export default function SalesOverview({
         ),
       },
       carton_hero: {
-        span: 'col-span-2 md:col-span-6 lg:col-span-8 h-full',
+        defaultCols: 8,
+        span: 'h-full',
         label: 'فروش تعدادی',
         node: (
           <CartonHeroCard
@@ -410,22 +418,26 @@ export default function SalesOverview({
         ),
       },
       carton_forecast: {
-        span: 'col-span-2 md:col-span-6 lg:col-span-4 h-full',
+        defaultCols: 4,
+        span: 'h-full',
         label: 'پیش‌بینی تعدادی',
         node: <CartonForecastCard pace={pace} />,
       },
       monthly_chart: {
-        span: 'col-span-2 md:col-span-6 lg:col-span-8 h-full',
+        defaultCols: 8,
+        span: 'h-full',
         label: 'روند فروش ماهانه',
         node: <MonthlySalesChart rows={rows} />,
       },
       sales_share: {
-        span: 'col-span-2 md:col-span-6 lg:col-span-4 h-full',
+        defaultCols: 4,
+        span: 'h-full',
         label: 'سهم از فروش',
         node: <SalesShareCard p={p} />,
       },
       month_compare: {
-        span: 'col-span-2 md:col-span-6 lg:col-span-7 h-full',
+        defaultCols: 7,
+        span: 'h-full',
         label: 'مقایسه با ماه قبل',
         node: (
           <MonthCompareCard
@@ -437,15 +449,17 @@ export default function SalesOverview({
         ),
       },
       daily_trend: {
-        span: 'col-span-2 md:col-span-6 lg:col-span-5 h-full',
+        defaultCols: 5,
+        span: 'h-full',
         label: 'روند فروش روزانه',
         node: <DailyTrendCard days={days} month={month} />,
       },
       monthly_table: {
-        span: 'col-span-2 md:col-span-6 lg:col-span-12',
+        defaultCols: 12,
+        span: '',
         label: 'خلاصه ماهانه',
         node: (
-          <div className={`rounded-[24px] p-5 sm:p-6 overflow-hidden w-full transition-colors border ${
+          <div className={`h-full rounded-[24px] p-5 sm:p-6 overflow-hidden w-full transition-colors border ${
             isDark
               ? 'bg-[#0F1412] border-white/[0.06] shadow-[0_8px_30px_rgba(0,0,0,0.35)] text-slate-100'
               : 'bg-white border-slate-200/90 shadow-[0_4px_24px_rgba(15,23,42,0.05)] text-slate-900'
@@ -487,7 +501,8 @@ export default function SalesOverview({
 
     cartonKpiItems.forEach((m, idx) => {
       map[`cartonKpi:${m.label}`] = {
-        span: 'col-span-1 md:col-span-2 lg:col-span-3 h-full rounded-2xl sm:rounded-3xl',
+        defaultCols: 3,
+        span: 'h-full rounded-2xl sm:rounded-3xl',
         label: m.label,
         node: <KpiCard m={m} idx={idx} />,
       }
@@ -495,7 +510,8 @@ export default function SalesOverview({
 
     kpiItems.forEach((m, idx) => {
       map[`mainKpi:${m.label}`] = {
-        span: 'col-span-1 md:col-span-2 lg:col-span-3 h-full rounded-2xl sm:rounded-3xl',
+        defaultCols: 3,
+        span: 'h-full rounded-2xl sm:rounded-3xl',
         label: m.label,
         node: <KpiCard m={m} idx={idx} />,
       }
@@ -533,6 +549,8 @@ export default function SalesOverview({
             <DraggableCard
               key={cardId}
               id={cardId}
+              defaultCols={item.defaultCols}
+              customSize={sizes[cardId]}
               className={item.span}
               label={item.label}
               {...dragHandlers}

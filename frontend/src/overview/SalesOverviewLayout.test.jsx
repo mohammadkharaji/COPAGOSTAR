@@ -117,7 +117,7 @@ describe('Overview floating drag-and-drop layout', () => {
       el.getAttribute('data-overview-card'),
     )
     expect(cardsAfter[0]).toBe(kpiCardId)
-    expect(JSON.parse(window.localStorage.getItem(OVERVIEW_LAYOUT_STORAGE_KEY))[0]).toBe(kpiCardId)
+    expect(JSON.parse(window.localStorage.getItem(OVERVIEW_LAYOUT_STORAGE_KEY)).order[0]).toBe(kpiCardId)
     expect(resetBtn).toBeEnabled()
 
     fireEvent.click(resetBtn)
@@ -128,5 +128,40 @@ describe('Overview floating drag-and-drop layout', () => {
     expect(cardsReset).toEqual(cardsBefore)
     expect(window.localStorage.getItem(OVERVIEW_LAYOUT_STORAGE_KEY)).toBeNull()
     expect(resetBtn).toBeDisabled()
+  })
+
+  it('allows resizing a card via its resize handle, persists size, and resets with ریست چیدمان', () => {
+    const { container } = render(
+      <AppearanceProvider>
+        <SalesOverview
+          p={{}}
+          cal={{ today_label: 'شنبه ۱۵ آبان', working_days: 26, days_passed: 10, days_left: 16 }}
+          month=""
+          setMonth={() => {}}
+          dims={{}}
+          filters={{ branch: ['تهران'], month: ['140501', '140502'] }}
+        />
+      </AppearanceProvider>,
+    )
+
+    const forecastCard = container.querySelector('[data-overview-card="forecast"]')
+    expect(forecastCard).toHaveAttribute('data-card-cols', '4')
+
+    const resizeHandle = screen.getByRole('button', { name: /تغییر اندازه پیش‌بینی پایان ماه/ })
+    fireEvent.pointerDown(resizeHandle, { clientX: 200, clientY: 100 })
+    fireEvent.pointerMove(window, { clientX: 380, clientY: 260 })
+    fireEvent.pointerUp(window, { clientX: 380, clientY: 260 })
+
+    expect(forecastCard).toHaveAttribute('data-card-cols', '6')
+    const saved = JSON.parse(window.localStorage.getItem(OVERVIEW_LAYOUT_STORAGE_KEY))
+    expect(saved.sizes.forecast.cols).toBe(6)
+    expect(saved.sizes.forecast.height).toBeGreaterThan(200)
+
+    const resetBtn = screen.getByRole('button', { name: /ریست چیدمان/ })
+    expect(resetBtn).toBeEnabled()
+    fireEvent.click(resetBtn)
+
+    expect(forecastCard).toHaveAttribute('data-card-cols', '4')
+    expect(window.localStorage.getItem(OVERVIEW_LAYOUT_STORAGE_KEY)).toBeNull()
   })
 })
