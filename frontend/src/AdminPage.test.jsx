@@ -13,7 +13,14 @@ const payloads = {
     { id: 1, ts: '2026-11-21T10:00:00', actor: 'admin', action: 'login', target_type: '', target: '',
       detail: { device: 'آیفون' }, ip: '127.0.0.1' },
   ] },
-  '/api/admin/sessions': { online: 0, count: 0, rows: [] },
+  '/api/admin/sessions': { online: 1, count: 1, rows: [
+    { sid: 's1', username: 'admin', device: 'ویندوز', mac: 'AA:BB:CC:DD:EE:FF', domain: 'copagostar.local', ip: '192.168.1.10', device_id: 'dev-1', created_at: '2026-11-21T10:00:00', last_seen_at: '2026-11-21T10:05:00', active: true },
+  ] },
+  '/api/admin/network-security': {
+    your_ip: '192.168.1.10',
+    allowed_ranges: [{ id: 1, cidr: '192.168.1.0/24', label: 'دفتر مرکزی', is_active: true, updated_at: '2026-11-21T10:00:00' }],
+    blocked: [{ id: 2, kind: 'ip', value: '10.0.0.99/32', label: 'مشکوک', blocked_by: 'admin', created_at: '2026-11-21T10:00:00' }],
+  },
 }
 
 beforeEach(() => {
@@ -39,11 +46,25 @@ describe('AdminPage tabs render', () => {
     expect(screen.getByText('دستگاه')).toBeInTheDocument()
   })
 
-  it('renders the online users tab', async () => {
+  it('renders the online users tab with MAC and domain columns', async () => {
     render(<AppearanceProvider><AdminPage /></AppearanceProvider>)
     await waitFor(() => expect(screen.getByText('کاربران سامانه')).toBeInTheDocument())
     screen.getByRole('button', { name: /کاربران آنلاین/ }).click()
     await waitFor(() => expect(screen.getByText('کاربران آنلاین')).toBeInTheDocument())
+    expect(screen.getByText('MAC دستگاه')).toBeInTheDocument()
+    expect(screen.getByText('دامین')).toBeInTheDocument()
+    expect(screen.getByText('AA:BB:CC:DD:EE:FF')).toBeInTheDocument()
+    expect(screen.getByText('copagostar.local')).toBeInTheDocument()
+  })
+
+  it('renders the network security tab with allowed IP ranges and blocklist', async () => {
+    render(<AppearanceProvider><AdminPage /></AppearanceProvider>)
+    await waitFor(() => expect(screen.getByText('کاربران سامانه')).toBeInTheDocument())
+    screen.getByRole('button', { name: /امنیت IP و دستگاه‌ها/ }).click()
+    await waitFor(() => expect(screen.getByText('رنج‌های IP مجاز (IP Allowlist)')).toBeInTheDocument())
+    expect(screen.getByText('192.168.1.0/24')).toBeInTheDocument()
+    expect(screen.getByText('IPها و دستگاه‌های مسدودشده (Blocklist)')).toBeInTheDocument()
+    expect(screen.getByText('10.0.0.99/32')).toBeInTheDocument()
   })
 
   it('renders the roles tab and shows updated permission groups', async () => {

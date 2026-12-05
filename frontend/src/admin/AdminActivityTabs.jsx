@@ -6,10 +6,11 @@ import { fa } from '../format'
 import { AppleCard } from '../ui'
 
 export const KNOWN_ACTIONS = [
-  'login', 'login.failed', 'logout', 'session.revoke',
+  'login', 'login.failed', 'login.blocked', 'logout', 'session.revoke',
   'role.create', 'role.update', 'role.delete', 'role.defaults',
   'user.create', 'user.update', 'user.deactivate', 'user.reset_password', 'user.change_own_password',
   'widget_token.revoke', 'widget_token.block', 'widget_token.unblock',
+  'ip_range.create', 'ip_range.update', 'ip_range.delete', 'security.block', 'security.unblock',
   'club.plan.create', 'club.plan.delete',
 ]
 const AUDIT_PAGE = 50
@@ -214,6 +215,25 @@ export function OnlineTab() {
     await act.run(() => send('POST', `/admin/sessions/${s.sid}/revoke`), `کاربر «${s.username}» خارج شد.`)
     setTick((n) => n + 1)
   }
+  const blockIp = async (s) => {
+    if (!s.ip) return
+    if (!window.confirm(`آدرس IP «${s.ip}» مسدود و نشست کاربر «${s.username}» قطع شود؟`)) return
+    await act.run(
+      () => send('POST', '/admin/blocked', { kind: 'ip', value: s.ip, label: `نشست ${s.username}` }),
+      `IP ${s.ip} مسدود شد.`
+    )
+    setTick((n) => n + 1)
+  }
+  const blockDevice = async (s) => {
+    const target = s.mac || s.device_id
+    if (!target) return
+    if (!window.confirm(`دستگاه «${target}» مسدود و نشست کاربر «${s.username}» قطع شود؟`)) return
+    await act.run(
+      () => send('POST', '/admin/blocked', { kind: 'device', value: target, label: `${s.device || 'دستگاه'} — ${s.username}` }),
+      `دستگاه ${target} مسدود شد.`
+    )
+    setTick((n) => n + 1)
+  }
   return (
     <AppleCard
       title="کاربران آنلاین"
@@ -240,6 +260,8 @@ export function OnlineTab() {
               <tr className={`border-b ${isDark ? 'border-white/10 text-slate-400' : 'border-black/[0.06] text-[#86868B]'}`}>
                 <th className="py-3 px-3 font-semibold">کاربر</th>
                 <th className="py-3 px-3 font-semibold">دستگاه</th>
+                <th className="py-3 px-3 font-semibold">MAC دستگاه</th>
+                <th className="py-3 px-3 font-semibold">دامین</th>
                 <th className="py-3 px-3 font-semibold">IP</th>
                 <th className="py-3 px-3 font-semibold">ورود</th>
                 <th className="py-3 px-3 font-semibold">آخرین فعالیت</th>
@@ -254,6 +276,20 @@ export function OnlineTab() {
                 }`}>
                   <td className={`py-3 px-3 font-bold ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`} dir="ltr">{s.username}</td>
                   <td className={`py-3 px-3 ${isDark ? 'text-slate-200' : 'text-[#1D1D1F]'}`}>{s.device || '—'}</td>
+                  <td className={`py-3 px-3 font-mono text-[11px] ${isDark ? 'text-slate-300' : 'text-[#1D1D1F]'}`} dir="ltr" title={s.device_id ? `شناسه مرورگر: ${s.device_id}` : undefined}>
+                    {s.mac || 'نامشخص (مرورگر)'}
+                  </td>
+                  <td className="py-3 px-3">
+                    {s.domain ? (
+                      <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                        isDark ? 'bg-blue-500/15 text-blue-300 border border-blue-500/25' : 'bg-blue-50 text-blue-700 border border-blue-200'
+                      }`} dir="ltr">
+                        {s.domain}
+                      </span>
+                    ) : (
+                      <span className={isDark ? 'text-slate-500' : 'text-[#86868B]'}>—</span>
+                    )}
+                  </td>
                   <td className={`py-3 px-3 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`} dir="ltr">{s.ip || '—'}</td>
                   <td className={`py-3 px-3 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`} title={s.created_at}>{when(s.created_at)}</td>
                   <td className={`py-3 px-3 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`} title={s.last_seen_at}>{when(s.last_seen_at)}</td>
@@ -268,14 +304,36 @@ export function OnlineTab() {
                     </span>
                   </td>
                   <td className="py-3 px-3">
-                    <button
-                      type="button"
-                      className="px-3 py-1 rounded-lg text-xs font-semibold bg-rose-500/10 hover:bg-rose-500/20 text-rose-700 transition-colors cursor-pointer"
-                      onClick={() => kick(s)}
-                      disabled={act.busy}
-                    >
-                      خروج از پنل
-                    </button>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <button
+                        type="button"
+                        className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-500/10 hover:bg-rose-500/20 text-rose-700 transition-colors cursor-pointer"
+                        onClick={() => kick(s)}
+                        disabled={act.busy}
+                      >
+                        خروج از پنل
+                      </button>
+                      {s.ip && (
+                        <button
+                          type="button"
+                          className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 transition-colors cursor-pointer"
+                          onClick={() => blockIp(s)}
+                          disabled={act.busy}
+                        >
+                          بلاک IP
+                        </button>
+                      )}
+                      {(s.mac || s.device_id) && (
+                        <button
+                          type="button"
+                          className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-600/15 hover:bg-rose-600/25 text-rose-700 transition-colors cursor-pointer"
+                          onClick={() => blockDevice(s)}
+                          disabled={act.busy}
+                        >
+                          بلاک دستگاه
+                        </button>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))}

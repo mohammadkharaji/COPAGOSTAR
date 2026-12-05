@@ -1,6 +1,27 @@
 import { useEffect, useState } from 'react'
 
 export const UNAUTHORIZED = 'sr-unauthorized'
+const DEVICE_ID_KEY = 'sr_device_id'
+
+export function getDeviceId() {
+  try {
+    let id = window.localStorage.getItem(DEVICE_ID_KEY)
+    if (!id) {
+      id = typeof crypto !== 'undefined' && crypto.randomUUID
+        ? crypto.randomUUID()
+        : `dev-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
+      window.localStorage.setItem(DEVICE_ID_KEY, id)
+    }
+    return id
+  } catch {
+    return ''
+  }
+}
+
+const deviceHeaders = () => {
+  const id = getDeviceId()
+  return id ? { 'X-Device-Id': id } : {}
+}
 const detailOf = (d) => (typeof d === 'string' ? d : Array.isArray(d) ? d.map((x) => x.msg).filter(Boolean).join('، ') : '')
 const reject = async (res) => {
   if (res.status === 401) window.dispatchEvent(new Event(UNAUTHORIZED))
@@ -31,7 +52,7 @@ export async function get(path, params = {}, signal) {
     return hit.data
   }
   if (!signal && INFLIGHT.has(url)) return INFLIGHT.get(url)
-  const req = fetch(url, signal ? { signal } : undefined).then(async (res) => {
+  const req = fetch(url, { ...(signal ? { signal } : {}), headers: deviceHeaders() }).then(async (res) => {
     if (!res.ok) await reject(res)
     const data = await res.json()
     if (path !== '/bi-sync/status' && path !== '/sync-status') {
@@ -48,9 +69,11 @@ export async function get(path, params = {}, signal) {
 
 // JSON mutation (POST/PATCH/DELETE). Errors keep the backend `detail` text as the message; 401 signs the user out like get().
 export async function send(method, path, body, { tolerate409 = false } = {}) {
+  const headers = { ...deviceHeaders(), ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) }
   const res = await fetch(`/api${path}`, {
     method,
-    ...(body !== undefined && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+    headers,
+    ...(body !== undefined && { body: JSON.stringify(body) }),
   })
   if (res.ok) {
     GET_CACHE.clear()
@@ -65,8 +88,11 @@ export const post = (path) => send('POST', path, undefined, { tolerate409: true 
 export const postJson = (path, body) => send('POST', path, body)
 
 export async function login(username, password) {
+  const device_id = getDeviceId()
   const res = await fetch('/api/auth/login', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password }),
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...deviceHeaders() },
+    body: JSON.stringify({ username, password, device_id }),
   })
   if (res.ok) return null
   const body = await res.json().catch(() => ({}))

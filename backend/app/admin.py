@@ -10,11 +10,12 @@ import json
 import sqlite3
 from contextlib import closing
 from datetime import datetime, timedelta
+from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
 
-from . import auth, diagnostics, rbac, widget_tokens
+from . import auth, diagnostics, network_security, rbac, widget_tokens
 from .config import CORES, DB_PATH
 from .db import connect as connect_sales
 
@@ -160,7 +161,7 @@ def _password(pw: str) -> str:
 
 
 def _ip(request: Request) -> str:
-    return request.client.host if request.client else ""
+    return network_security.client_ip(request)
 
 
 def _actor() -> str:
@@ -529,6 +530,158 @@ def widget_token_block(body: WidgetBlockBody, request: Request):
     return {"ok": True, "blocked": body.blocked}
 
 
+# ---------- network security: allowed IP ranges & IP/device blocklist ----------
+
+class AllowedIpBody(BaseModel):
+    cidr: str = Field(min_length=1, max_length=100)
+    label: str = Field("", max_length=120)
+    is_active: bool = True
+
+
+class AllowedIpPatch(BaseModel):
+    cidr: str | None = Field(None, min_length=1, max_length=100)
+    label: str | None = Field(None, max_length=120)
+    is_active: bool | None = None
+
+
+class BlockEntryBody(BaseModel):
+    kind: Literal["ip", "device"]
+    value: str = Field(min_length=1, max_length=100)
+    label: str = Field("", max_length=120)
+
+
+def _allowed_ip_dict(row: sqlite3.Row) -> dict:
+    return {
+        "id": row["id"],
+        "cidr": row["cidr"],
+        "label": row["label"],
+        "is_active": bool(row["is_active"]),
+        "created_at": row["created_at"],
+        "updated_at": row["updated_at"],
+    }
+
+
+def _blocked_dict(row: sqlite3.Row) -> dict:
+    return {
+        "id": row["id"],
+        "kind": row["kind"],
+        "value": row["value"],
+        "label": row["label"],
+        "blocked_by": row["blocked_by"],
+        "created_at": row["created_at"],
+    }
+
+
+@router.get("/network-security")
+def network_security_list(request: Request):
+    """List allowed IP ranges, blocked IPs/devices, and the caller's current IP."""
+    allowed_rows = _read("SELECT * FROM allowed_ip_ranges ORDER BY id DESC")
+    blocked_rows = _read("SELECT * FROM blocked_entries ORDER BY id DESC")
+    return {
+        "your_ip": _ip(request),
+        "allowed_ranges": [_allowed_ip_dict(r) for r in allowed_rows],
+        "blocked": [_blocked_dict(r) for r in blocked_rows],
+    }
+
+
+@router.post("/allowed-ips", status_code=201)
+def create_allowed_ip(body: AllowedIpBody, request: Request):
+    try:
+        cidr = network_security.normalize_ip_rule(body.cidr)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    label = body.label.strip()
+    now = rbac.now_iso()
+    with _Tx() as con:
+        rid = _unique(lambda: con.execute(
+            "INSERT INTO allowed_ip_ranges(cidr, label, is_active, created_at, updated_at) VALUES (?,?,?,?,?)",
+            (cidr, label, int(body.is_active), now, now),
+        ).lastrowid)
+        row = con.execute("SELECT * FROM allowed_ip_ranges WHERE id=?", (rid,)).fetchone()
+        rbac.audit_row(con, _actor(), "ip_range.create", "ip_range", cidr,
+                       {"label": label, "is_active": body.is_active}, _ip(request))
+    return _allowed_ip_dict(row)
+
+
+@router.patch("/allowed-ips/{range_id}")
+def update_allowed_ip(range_id: int, body: AllowedIpPatch, request: Request):
+    with _Tx() as con:
+        cur = con.execute("SELECT * FROM allowed_ip_ranges WHERE id=?", (range_id,)).fetchone()
+        if cur is None:
+            raise HTTPException(404, "رنج IP یافت نشد")
+        cidr = cur["cidr"]
+        if body.cidr is not None:
+            try:
+                cidr = network_security.normalize_ip_rule(body.cidr)
+            except ValueError as exc:
+                raise HTTPException(400, str(exc)) from exc
+        label = cur["label"] if body.label is None else body.label.strip()
+        is_active = cur["is_active"] if body.is_active is None else int(body.is_active)
+        _unique(lambda: con.execute(
+            "UPDATE allowed_ip_ranges SET cidr=?, label=?, is_active=?, updated_at=? WHERE id=?",
+            (cidr, label, is_active, rbac.now_iso(), range_id),
+        ))
+        row = con.execute("SELECT * FROM allowed_ip_ranges WHERE id=?", (range_id,)).fetchone()
+        rbac.audit_row(con, _actor(), "ip_range.update", "ip_range", cidr,
+                       {"label": label, "is_active": bool(is_active)}, _ip(request))
+    return _allowed_ip_dict(row)
+
+
+@router.delete("/allowed-ips/{range_id}")
+def delete_allowed_ip(range_id: int, request: Request):
+    with _Tx() as con:
+        cur = con.execute("SELECT * FROM allowed_ip_ranges WHERE id=?", (range_id,)).fetchone()
+        if cur is None:
+            raise HTTPException(404, "رنج IP یافت نشد")
+        con.execute("DELETE FROM allowed_ip_ranges WHERE id=?", (range_id,))
+        rbac.audit_row(con, _actor(), "ip_range.delete", "ip_range", cur["cidr"],
+                       {"label": cur["label"]}, _ip(request))
+    return {"ok": True}
+
+
+@router.post("/blocked", status_code=201)
+def create_blocked_entry(body: BlockEntryBody, request: Request):
+    raw_val = body.value.strip()
+    if body.kind == "ip":
+        try:
+            value = network_security.normalize_ip_rule(raw_val)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+    else:
+        mac = network_security.normalize_mac(raw_val)
+        value = mac if mac else raw_val
+        if not value or len(value) > 100:
+            raise HTTPException(400, "شناسه یا MAC دستگاه نامعتبر است")
+    label = body.label.strip()
+    now = rbac.now_iso()
+    revoked_sessions = 0
+    with _Tx() as con:
+        bid = _unique(lambda: con.execute(
+            "INSERT INTO blocked_entries(kind, value, label, blocked_by, created_at) VALUES (?,?,?,?,?)",
+            (body.kind, value, label, _actor(), now),
+        ).lastrowid)
+        for s in con.execute("SELECT * FROM sessions").fetchall():
+            if network_security.session_matches_block(s, body.kind, value):
+                con.execute("DELETE FROM sessions WHERE sid=?", (s["sid"],))
+                revoked_sessions += 1
+        row = con.execute("SELECT * FROM blocked_entries WHERE id=?", (bid,)).fetchone()
+        rbac.audit_row(con, _actor(), "security.block", body.kind, value,
+                       {"label": label, "revoked_sessions": revoked_sessions}, _ip(request))
+    return {**_blocked_dict(row), "revoked_sessions": revoked_sessions}
+
+
+@router.delete("/blocked/{entry_id}")
+def delete_blocked_entry(entry_id: int, request: Request):
+    with _Tx() as con:
+        cur = con.execute("SELECT * FROM blocked_entries WHERE id=?", (entry_id,)).fetchone()
+        if cur is None:
+            raise HTTPException(404, "رکورد مسدودیت یافت نشد")
+        con.execute("DELETE FROM blocked_entries WHERE id=?", (entry_id,))
+        rbac.audit_row(con, _actor(), "security.unblock", cur["kind"], cur["value"],
+                       {"label": cur["label"]}, _ip(request))
+    return {"ok": True}
+
+
 # ---------- audit ----------
 
 @router.get("/audit")
@@ -556,6 +709,21 @@ def diagnostics_logs(request: Request, lines: int = Query(120, ge=20, le=500)):
     """Collect system diagnostics, DuckDB core summary, sync status, and service logs (admin-only)."""
     rbac.audit(_actor(), "diagnostics.view", ip=_ip(request))
     return diagnostics.collect_diagnostics(log_lines=lines)
+
+
+class RestartServicesBody(BaseModel):
+    target: Literal["sync", "all"] = "all"
+
+
+@router.post("/diagnostics/restart-services")
+def diagnostics_restart_services(request: Request, body: RestartServicesBody | None = None):
+    """Restart sr-sync (and optionally sr-api) from the admin Data Health panel."""
+    target = body.target if body else "all"
+    rbac.audit(_actor(), "services.restart", detail={"target": target}, ip=_ip(request))
+    try:
+        return diagnostics.restart_services(target=target)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=500, detail=str(exc))
 
 
 @router.get("/diagnostics/logs/download")

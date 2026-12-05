@@ -16,7 +16,7 @@ from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from . import auth, rbac, config, bi_sync_service, bi_scheduler, widget_tokens
+from . import auth, network_security, rbac, config, bi_sync_service, bi_scheduler, widget_tokens
 from .config import CORES, DEFAULT_CORE, HOLIDAYS, PROMO_KALA_SOURCES, RAW_DIR, ROOT, DB_PATH
 from .db import connect
 from .jalali import (JALALI_MONTHS, JALALI_WEEKDAYS, days_in_jalali_month, format_jdate, format_month_label,
@@ -69,6 +69,16 @@ async def require_login(request: Request, call_next):
     req_id = raw_req_id if _REQ_ID_RE.match(raw_req_id) else _secrets.token_hex(6)
     t0 = _time.perf_counter()
     if path.startswith("/api/"):
+        ip_addr = network_security.client_ip(request)
+        dev_id = network_security.device_id_from_request(request)
+        if path != "/api/health":
+            cookie_tok = request.cookies.get(auth.COOKIE)
+            parsed = auth.verify_signed(cookie_tok) if cookie_tok else None
+            sid = parsed[2] if parsed else ""
+            net_ok, net_reason = rbac.check_network_access(ip_addr, dev_id, sid=sid)
+            if not net_ok:
+                return JSONResponse({"detail": net_reason}, status_code=403,
+                                    headers={"Cache-Control": "no-store", "X-Request-ID": req_id})
         principal = None
         if path not in PUBLIC_API:
             authorization = request.headers.get("authorization", "")
@@ -109,10 +119,13 @@ async def require_login(request: Request, call_next):
 class LoginBody(BaseModel):
     username: str = Field(max_length=100)
     password: str = Field(max_length=256)
+    device_id: str = Field("", max_length=100)
+    mac: str = Field("", max_length=32)
+    domain: str = Field("", max_length=120)
 
 
 def _client_key(request: Request) -> str:
-    return request.client.host if request.client else "unknown"
+    return network_security.client_ip(request)
 
 
 def _audit_name(raw: str) -> str:
@@ -125,6 +138,15 @@ def login(body: LoginBody, request: Request, response: Response):
     if not auth.configured():
         raise HTTPException(503, "ورود پیکربندی نشده است")
     key = _client_key(request)
+    dev_id = network_security.device_id_from_request(request, body.device_id)
+    mac, domain = network_security.resolve_device_metadata(
+        request, key, explicit_mac=body.mac, explicit_domain=body.domain
+    )
+    net_ok, net_reason = rbac.check_network_access(key, dev_id, mac)
+    if not net_ok:
+        rbac.audit(_audit_name(body.username), "login.blocked", ip=key,
+                   detail={"reason": net_reason, "device_id": dev_id, "mac": mac, "domain": domain})
+        raise HTTPException(403, net_reason)
     pair = f"{key}|{_audit_name(body.username.strip().casefold())}"
     if limiter.blocked(key) or limiter.blocked(pair):
         raise HTTPException(429, "تلاش ناموفق زیاد بود؛ چند دقیقه بعد دوباره امتحان کنید")
@@ -138,8 +160,15 @@ def login(body: LoginBody, request: Request, response: Response):
     limiter.ok(pair)   # the per-address counter is never cleared by a success, so alternating with a valid login cannot reset it
     # One device per user: start_session ends the user's other sessions, so the previous device gets 401 on its next call.
     device = auth.device_of(request.headers.get("user-agent"))
-    sid = rbac.start_session(principal.user, device, key)
-    rbac.audit(principal.user, "login", ip=key, detail={"device": device})
+    sid = rbac.start_session(principal.user, device, key, device_id=dev_id, mac=mac, domain=domain)
+    audit_detail = {"device": device}
+    if dev_id:
+        audit_detail["device_id"] = dev_id
+    if mac:
+        audit_detail["mac"] = mac
+    if domain:
+        audit_detail["domain"] = domain
+    rbac.audit(principal.user, "login", ip=key, detail=audit_detail)
     response.set_cookie(
         auth.COOKIE, auth.make_token(principal.user, version=principal.token_version, sid=sid),
         max_age=auth.SESSION_SECONDS, httponly=True, samesite="strict",

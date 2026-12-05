@@ -81,9 +81,27 @@ CREATE TABLE IF NOT EXISTS sessions(
     username TEXT NOT NULL,
     device TEXT NOT NULL DEFAULT '',
     ip TEXT NOT NULL DEFAULT '',
+    device_id TEXT NOT NULL DEFAULT '',
+    mac TEXT NOT NULL DEFAULT '',
+    domain TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL,
     last_seen_at TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS sessions_user ON sessions(username);
+CREATE TABLE IF NOT EXISTS allowed_ip_ranges(
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    cidr TEXT NOT NULL UNIQUE,
+    label TEXT NOT NULL DEFAULT '',
+    is_active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS blocked_entries(
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL,
+    value TEXT NOT NULL,
+    label TEXT NOT NULL DEFAULT '',
+    blocked_by TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    UNIQUE(kind, value));
 CREATE TABLE IF NOT EXISTS tickets(
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -157,6 +175,9 @@ def _migrate(con: sqlite3.Connection) -> None:
     for col in ("branches", "supervisors", "offices", "trade_supervisors"):
         if col not in _columns(con, "users"):
             con.execute(f"ALTER TABLE users ADD COLUMN {col} TEXT NOT NULL DEFAULT '[]'")
+    for col in ("device_id", "mac", "domain"):
+        if _columns(con, "sessions") and col not in _columns(con, "sessions"):
+            con.execute(f"ALTER TABLE sessions ADD COLUMN {col} TEXT NOT NULL DEFAULT ''")
     if legacy:
         con.execute("UPDATE users SET branches=(SELECT branches FROM roles WHERE roles.id=users.role_id) "
                     "WHERE role_id IN (SELECT id FROM roles WHERE scope_mode='branch')")
@@ -412,7 +433,14 @@ def _prune_sessions(con: sqlite3.Connection) -> None:
     con.execute("DELETE FROM sessions WHERE created_at < ?", (datetime.fromtimestamp(cutoff).isoformat(timespec="seconds"),))
 
 
-def start_session(user: str, device: str, ip: str) -> str:
+def start_session(
+    user: str,
+    device: str,
+    ip: str,
+    device_id: str = "",
+    mac: str = "",
+    domain: str = "",
+) -> str:
     """Begin a new session for `user`, ending their other sessions, and return its id for the token."""
     sid = secrets.token_hex(16)
     try:
@@ -420,12 +448,35 @@ def start_session(user: str, device: str, ip: str) -> str:
             con.execute("BEGIN IMMEDIATE")
             con.execute("DELETE FROM sessions WHERE username=?", (user,))
             _prune_sessions(con)
-            con.execute("INSERT INTO sessions(sid, username, device, ip, created_at, last_seen_at) VALUES (?,?,?,?,?,?)",
-                        (sid, user, device, ip, now_iso(), now_iso()))
+            con.execute(
+                "INSERT INTO sessions(sid, username, device, ip, device_id, mac, domain, created_at, last_seen_at) "
+                "VALUES (?,?,?,?,?,?,?,?,?)",
+                (sid, user, device, ip, device_id, mac, domain, now_iso(), now_iso()),
+            )
             con.commit()
     except (sqlite3.Error, OSError):
         pass
     return sid
+
+
+def check_network_access(ip_str: str, device_id: str = "", mac: str = "", sid: str = "") -> tuple[bool, str]:
+    """Check IP allowlist and IP/device blocklist against accounts.sqlite."""
+    from . import network_security
+
+    try:
+        con = connect()
+        if con is None:
+            return True, ""
+        with closing(con):
+            sess_dev, sess_mac = device_id, mac
+            if sid:
+                row = con.execute("SELECT device_id, mac FROM sessions WHERE sid=?", (sid,)).fetchone()
+                if row is not None:
+                    sess_dev = sess_dev or row["device_id"]
+                    sess_mac = sess_mac or row["mac"]
+            return network_security.check_access(con, ip_str, sess_dev, sess_mac)
+    except (sqlite3.Error, OSError):
+        return True, ""
 
 
 def touch_session(sid: str) -> bool:

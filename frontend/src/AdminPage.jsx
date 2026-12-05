@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
-  ShieldCheck, UserPlus, Users, KeyRound, History, Search, Check, AlertCircle, Edit2, UserX, UserCheck,
+  ShieldCheck, Shield, UserPlus, Users, KeyRound, History, Search, Check, AlertCircle, Edit2, UserX, UserCheck,
   Trash2, Sparkles, Filter, TrendingUp, BarChart3, MessageSquare, Award, Layers, Activity, Smartphone
 } from 'lucide-react'
 import { motion } from 'motion/react'
@@ -10,6 +10,7 @@ import { fa } from './format'
 import { NAV } from './ExecutiveDashboard'
 import { AppleCard } from './ui'
 import { AuditTab, Msg, OnlineTab, WidgetTokensTab, useAction, when } from './admin/AdminActivityTabs'
+import NetworkSecurityTab from './admin/NetworkSecurityTab'
 
 const PAGE_LABEL = Object.fromEntries(NAV.map(([id, label]) => [id, label]))
 
@@ -1100,6 +1101,7 @@ export default function AdminPage() {
           {[
             ['users', 'کاربران', Users],
             ['online', 'کاربران آنلاین', Activity],
+            ['security', 'امنیت IP و دستگاه‌ها', Shield],
             ['widgets', 'توکن‌های ویجت', Smartphone],
             ['roles', 'نقش‌ها و دسترسی‌ها', KeyRound],
             ['audit', 'گزارش رویدادها', History],
@@ -1126,9 +1128,10 @@ export default function AdminPage() {
 
       {failed && <div className="banner err" role="alert">دریافت اطلاعات مدیریت ناموفق بود: {failed}</div>}
       {tab === 'online' && <OnlineTab />}
+      {tab === 'security' && <NetworkSecurityTab />}
       {tab === 'widgets' && <WidgetTokensTab />}
       {tab === 'audit' && <AuditTab />}
-      {tab !== 'audit' && tab !== 'online' && tab !== 'widgets' && !failed && (!options.data || !roles.data) && <div className="banner">در حال بارگذاری…</div>}
+      {tab !== 'audit' && tab !== 'online' && tab !== 'security' && tab !== 'widgets' && !failed && (!options.data || !roles.data) && <div className="banner">در حال بارگذاری…</div>}
       {tab === 'users' && options.data && roles.data && <UsersTab options={options.data} roles={roles.data} ver={ver} bump={bump} />}
       {tab === 'roles' && options.data && roles.data && <RolesTab options={options.data} roles={roles.data} bump={bump} />}
     </div>
