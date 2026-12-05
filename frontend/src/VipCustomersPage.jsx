@@ -115,7 +115,7 @@ export default function VipCustomersPage({ core = 'kg', isAdmin = false, isVipSt
     setUploading(true)
     setUploadMsg(null)
     try {
-      const res = await fetch('/api/vip/upload', {
+      const res = await fetch(`/api/vip/upload?filename=${encodeURIComponent(file.name)}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' },
         body: file,

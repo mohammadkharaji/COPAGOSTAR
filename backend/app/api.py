@@ -1303,6 +1303,43 @@ def _manual_uploads_status(con) -> list[dict]:
     ordered = sorted(items.values(), key=lambda x: x["_sort"], reverse=True)
     for it in ordered:
         it.pop("_sort", None)
+
+    has_vip = con.execute(
+        "SELECT 1 FROM information_schema.tables WHERE table_name='dim_vip_customer'"
+    ).fetchone()
+    if has_vip:
+        vip_row = con.execute(
+            "SELECT COUNT(*), MAX(updated_at) FROM dim_vip_customer"
+        ).fetchone()
+        vip_count = int(vip_row[0] or 0) if vip_row else 0
+        if vip_count > 0:
+            vip_meta_path = config.DATA_DIR / "vip_upload_meta.json"
+            vip_meta = {}
+            if vip_meta_path.is_file():
+                try:
+                    vip_meta = json.loads(vip_meta_path.read_text(encoding="utf-8"))
+                except Exception:
+                    vip_meta = {}
+            vip_name = vip_meta.get("file_name") or "vip_roster.xlsx"
+            vip_loaded_iso, _ = _parse_manifest_ts(vip_meta.get("loaded_at") or (vip_row[1] if vip_row else None))
+            vip_disk = config.DATA_DIR / "vip_roster.xlsx"
+            vip_size = vip_meta.get("file_size") or (vip_disk.stat().st_size if vip_disk.is_file() else None)
+            vip_mtime = (
+                vip_loaded_iso
+                or (datetime.fromtimestamp(vip_disk.stat().st_mtime, tz=timezone.utc).isoformat() if vip_disk.is_file() else None)
+            )
+            ordered.insert(0, {
+                "file_name": vip_name,
+                "category": "vip",
+                "label": "مشتریان VIP",
+                "row_count": vip_count,
+                "loaded_at": vip_loaded_iso,
+                "file_exists": bool(vip_meta) or vip_disk.is_file(),
+                "file_size": vip_size,
+                "file_mtime": vip_mtime,
+                "status": "loaded",
+            })
+
     return ordered
 
 
@@ -1314,6 +1351,8 @@ def data_health():
     con = _con()
     try:
         q = lambda s: con.execute(f"SELECT COUNT(*) FROM fact_sales WHERE 1=1{scope}{s}", sargs).fetchone()[0]
+        manual_uploads = _manual_uploads_status(con)
+        from . import diagnostics as _diagnostics
         return {
             "rows": q(""),
             "null_customer_code": q(" AND customer_code IS NULL"),
@@ -1321,7 +1360,8 @@ def data_health():
             "negative_rows_non_return": q(" AND rial_vat<0 AND NOT is_return"),
             "limitations": LIMITATIONS,
             "consolidation": CONSOLIDATION_STATUS,
-            "manual_uploads": _manual_uploads_status(con),
+            "manual_uploads": manual_uploads,
+            "service_alert": _diagnostics.get_data_health_service_alert(manual_uploads),
         }
     finally:
         con.close()

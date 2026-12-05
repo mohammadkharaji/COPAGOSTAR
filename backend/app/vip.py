@@ -7,6 +7,7 @@ gross sales, returns (`is_return`), and net sales/cartons.
 from __future__ import annotations
 
 import io
+import json
 import logging
 import os
 import time
@@ -773,16 +774,16 @@ VIP_UPLOAD_ROLES = frozenset({"مدیر VIP", "دستیار VIP"})
 
 
 @router.post("/upload")
-async def upload_vip_excel_roster(request: Request):
+async def upload_vip_excel_roster(request: Request, filename: str = Query("vip_roster.xlsx", max_length=200)):
     """Excel upload for VIP manager/assistant roles (مدیر VIP, دستیار VIP) or admin only."""
     p = rbac.require()
     if not (p.is_admin or p.role in VIP_UPLOAD_ROLES):
         raise HTTPException(403, "بارگذاری اکسل VIP فقط برای مدیر سیستم، مدیر VIP یا دستیار VIP مجاز است")
-    return await upload_vip_excel(request)
+    return await upload_vip_excel(request, filename=filename)
 
 
 @admin_router.post("/upload")
-async def upload_vip_excel(request: Request):
+async def upload_vip_excel(request: Request, filename: str = Query("vip_roster.xlsx", max_length=200)):
     p = rbac.require()
     data = await request.body()
     if not data or len(data) < 100:
@@ -796,8 +797,27 @@ async def upload_vip_excel(request: Request):
     except Exception as exc:
         logging.getLogger("sr.vip").exception("vip excel upload failed")
         raise HTTPException(400, "خطا در خواندن فایل اکسل؛ ساختار و فرمت فایل را بررسی کنید") from exc
+    raw_name = filename if isinstance(filename, str) else "vip_roster.xlsx"
+    clean_name = Path(raw_name).name.strip() or "vip_roster.xlsx"
+    meta_path = config.DATA_DIR / "vip_upload_meta.json"
+    try:
+        meta_path.write_text(
+            json.dumps(
+                {
+                    "file_name": clean_name,
+                    "file_size": len(data),
+                    "row_count": count,
+                    "loaded_at": datetime.now().isoformat(timespec="seconds"),
+                    "uploaded_by": p.user,
+                },
+                ensure_ascii=False,
+            ),
+            encoding="utf-8",
+        )
+    except OSError:
+        pass
     ip = request.client.host if request.client else ""
-    rbac.audit(p.user, "vip.upload", "dim_vip_customer", "excel", {"count": count}, ip=ip)
+    rbac.audit(p.user, "vip.upload", "dim_vip_customer", "excel", {"count": count, "file_name": clean_name}, ip=ip)
     return {"ok": True, "count": count}
 
 

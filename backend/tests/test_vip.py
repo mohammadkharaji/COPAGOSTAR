@@ -129,3 +129,18 @@ def test_vip_upload_allows_manager_and_assistant_only(vip_env):
                 assert exc.value.status_code == 403
         finally:
             rbac.CURRENT.reset(token)
+
+
+def test_manual_uploads_status_includes_vip(vip_env):
+    from app.api import _manual_uploads_status
+
+    con = duckdb.connect(str(vip_env), read_only=True)
+    try:
+        items = _manual_uploads_status(con)
+    finally:
+        con.close()
+    vip_items = [it for it in items if it["category"] == "vip"]
+    assert len(vip_items) == 1
+    assert vip_items[0]["label"] == "مشتریان VIP"
+    assert vip_items[0]["row_count"] == 3
+    assert vip_items[0]["status"] == "loaded"

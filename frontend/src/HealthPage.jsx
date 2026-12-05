@@ -80,6 +80,7 @@ const UPLOAD_CATEGORIES = [
   { id: 'salesunit', label: 'واحد فروش' },
   { id: 'returns', label: 'مرجوعی' },
   { id: 'targets', label: 'تارگت ماهانه' },
+  { id: 'vip', label: 'مشتریان VIP' },
 ]
 
 const HEALTH_TABS = [
@@ -503,7 +504,7 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
       {showSection('uploads') && isAdmin && quality && (
         <HealthCard
           title="وضعیت فایل‌های بارگزاری‌شده دستی"
-          subtitle="آخرین تاریخ بارگزاری و اعمال فایل‌های مشتریان، کالاها، واحد فروش، مرجوعی و تارگت در پایگاه داده"
+          subtitle="آخرین تاریخ بارگزاری و اعمال فایل‌های مشتریان، کالاها، واحد فروش، مرجوعی، تارگت و مشتریان VIP در پایگاه داده"
           badge={`${fa(manualUploads.length)} فایل`}
         >
           {manualUploads.length === 0 ? (
@@ -512,7 +513,7 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
             </div>
           ) : (
             <div className="space-y-4 mt-2">
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-2.5">
                 {latestByCategory.map(({ id, label, item }) => (
                   <div
                     key={id}
