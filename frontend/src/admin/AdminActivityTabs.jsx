@@ -224,6 +224,14 @@ export function OnlineTab() {
     )
     setTick((n) => n + 1)
   }
+  const allowIp = async (s) => {
+    if (!s.ip) return
+    if (!window.confirm(`آدرس IP «${s.ip}» به لیست رنج‌های IP مجاز اضافه شود؟`)) return
+    await act.run(
+      () => send('POST', '/admin/allowed-ips', { cidr: s.ip, label: `نشست ${s.username}`, is_active: true }),
+      `IP ${s.ip} به لیست IPهای مجاز اضافه شد.`
+    )
+  }
   const blockDevice = async (s) => {
     const target = s.mac || s.device_id
     if (!target) return
@@ -314,14 +322,26 @@ export function OnlineTab() {
                         خروج از پنل
                       </button>
                       {s.ip && (
-                        <button
-                          type="button"
-                          className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 transition-colors cursor-pointer"
-                          onClick={() => blockIp(s)}
-                          disabled={act.busy}
-                        >
-                          بلاک IP
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                              isDark ? 'bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300' : 'bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700'
+                            }`}
+                            onClick={() => allowIp(s)}
+                            disabled={act.busy}
+                          >
+                            افزودن به IP مجاز
+                          </button>
+                          <button
+                            type="button"
+                            className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 transition-colors cursor-pointer"
+                            onClick={() => blockIp(s)}
+                            disabled={act.busy}
+                          >
+                            بلاک IP
+                          </button>
+                        </>
                       )}
                       {(s.mac || s.device_id) && (
                         <button

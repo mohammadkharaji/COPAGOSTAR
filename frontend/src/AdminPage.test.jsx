@@ -55,6 +55,7 @@ describe('AdminPage tabs render', () => {
     expect(screen.getByText('دامین')).toBeInTheDocument()
     expect(screen.getByText('AA:BB:CC:DD:EE:FF')).toBeInTheDocument()
     expect(screen.getByText('copagostar.local')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'افزودن به IP مجاز' })).toBeInTheDocument()
   })
 
   it('renders the network security tab with allowed IP ranges and blocklist', async () => {
