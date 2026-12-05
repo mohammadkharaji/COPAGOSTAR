@@ -704,7 +704,7 @@ export function ExecShell({
                       }`}
                       aria-expanded={isOpen}
                     >
-                      <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="flex items-center gap-2 min-w-0 flex-1">
                         <span
                           className="w-7 h-7 rounded-xl flex items-center justify-center shrink-0 border"
                           style={{
@@ -715,10 +715,10 @@ export function ExecShell({
                         >
                           <PillarIcon size={14} />
                         </span>
-                        <span className="font-extrabold tracking-tight truncate text-[12px]">{pillar.label}</span>
-                        {pillar.badge && (
+                        <span className="font-extrabold text-xs whitespace-nowrap">{pillar.label}</span>
+                        {pillar.badge && pillar.id !== 'club_visitor' && (
                           <span
-                            className="text-[9.5px] px-2 py-0.5 rounded-full font-bold shrink-0 border"
+                            className="text-[11px] px-2 py-0.5 rounded-full font-bold shrink-0 border"
                             style={{
                               backgroundColor: `${pillar.accentColor}14`,
                               color: pillar.accentColor,
@@ -732,7 +732,7 @@ export function ExecShell({
                       <div className="flex items-center gap-1.5 shrink-0">
                         {!isOpen && hasActiveItem && (
                           <span
-                            className="w-2 h-2 rounded-full animate-pulse shadow-xs"
+                            className="w-2 h-2 rounded-full"
                             style={{ backgroundColor: pillar.accentColor }}
                             aria-label="آیتم فعال در این بخش است"
                           />

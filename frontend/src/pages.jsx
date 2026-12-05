@@ -118,14 +118,7 @@ function QuantityHeroCard({ p }) {
   if (!last) return null
 
   return (
-    <div className={`relative overflow-hidden rounded-3xl border p-6 sm:p-7 transition-all ${
-      isDark
-        ? 'bg-gradient-to-br from-[#101714] via-[#0B100E] to-[#0A0D0C] border-emerald-500/20 shadow-[0_12px_40px_rgba(0,0,0,0.5)]'
-        : 'bg-gradient-to-br from-white via-emerald-50/25 to-teal-50/20 border-slate-200/90 shadow-md'
-    }`}>
-      {/* Soft Ambient Radial Glow */}
-      <div className="absolute top-0 right-1/4 w-80 h-80 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute bottom-0 left-1/4 w-80 h-80 bg-teal-500/10 rounded-full blur-3xl pointer-events-none" />
+    <div className="sr-surface-card relative overflow-hidden rounded-3xl p-6 sm:p-7 transition-colors">
 
       <div className="relative z-10 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
         {/* Right side: Giant Hero Metric */}
@@ -278,7 +271,7 @@ function QuantityGrowth({ p }) {
                     <Cell
                       key={d.month}
                       fill={isPeak ? 'url(#peakQtyBar)' : 'url(#emeraldQtyBar)'}
-                      style={{ filter: isPeak ? 'drop-shadow(0 0 10px rgba(16,185,129,0.5))' : 'none' }}
+                      style={{ filter: 'none' }}
                     />
                   )
                 })}
@@ -367,7 +360,7 @@ export const QuantityPage = ({ p }) => {
                       'url(#emeraldQtyHBar)'
                     }
                     style={{
-                      filter: i === 0 ? 'drop-shadow(0 0 8px rgba(245,158,11,0.4))' : 'none',
+                      filter: 'none',
                     }}
                   />
                 ))}

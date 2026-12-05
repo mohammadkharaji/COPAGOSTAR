@@ -427,35 +427,35 @@ export function CartonHeroCard({ rows = [], period, o, growth, growthLabel }) {
       </div>
 
       <div className="relative z-10 grid grid-cols-3 gap-2 sm:gap-3 w-full">
-        <div className={`rounded-2xl p-2.5 sm:px-4 sm:py-3 min-w-0 transition-all border ${
+        <div className={`rounded-2xl p-3 sm:px-4 sm:py-3.5 min-w-0 transition-colors ${
           isDark
-            ? 'bg-white/[0.04] backdrop-blur-xl border-white/[0.06] hover:bg-white/[0.07]'
-            : 'bg-slate-50/90 border-slate-200/90 hover:bg-slate-100 shadow-xs'
+            ? 'bg-white/[0.045] hover:bg-white/[0.07]'
+            : 'bg-black/[0.035] hover:bg-black/[0.055]'
         }`}>
-          <span className={`text-[10px] sm:text-xs font-medium block truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>فروش ناخالص تعدادی</span>
-          <div className={`text-xs sm:text-sm font-bold tabular-nums font-sans mt-0.5 truncate ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
+          <span className="text-xs font-medium block truncate text-[var(--sr-text-secondary)]">فروش ناخالص تعدادی</span>
+          <div className={`text-xs sm:text-sm font-bold tabular-nums font-sans mt-1 truncate ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
             {grossCartons != null ? `${fa(Math.round(grossCartons))} قلم کالا` : '—'}
           </div>
         </div>
 
-        <div className={`rounded-2xl p-2.5 sm:px-4 sm:py-3 min-w-0 transition-all border ${
+        <div className={`rounded-2xl p-3 sm:px-4 sm:py-3.5 min-w-0 transition-colors ${
           isDark
-            ? 'bg-white/[0.04] backdrop-blur-xl border-white/[0.06] hover:bg-white/[0.07]'
-            : 'bg-slate-50/90 border-slate-200/90 hover:bg-slate-100 shadow-xs'
+            ? 'bg-white/[0.045] hover:bg-white/[0.07]'
+            : 'bg-black/[0.035] hover:bg-black/[0.055]'
         }`}>
-          <span className={`text-[10px] sm:text-xs font-medium block truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>مرجوعی تعدادی</span>
-          <div className={`text-xs sm:text-sm font-bold tabular-nums font-sans mt-0.5 truncate ${isDark ? 'text-rose-400' : 'text-rose-700'}`}>
+          <span className="text-xs font-medium block truncate text-[var(--sr-text-secondary)]">مرجوعی تعدادی</span>
+          <div className={`text-xs sm:text-sm font-bold tabular-nums font-sans mt-1 truncate ${isDark ? 'text-rose-400' : 'text-rose-700'}`}>
             {returnCartons != null ? `${fa(Math.round(returnCartons))} قلم کالا` : '—'}
           </div>
         </div>
 
-        <div className={`rounded-2xl p-2.5 sm:px-4 sm:py-3 min-w-0 transition-all border ${
+        <div className={`rounded-2xl p-3 sm:px-4 sm:py-3.5 min-w-0 transition-colors ${
           isDark
-            ? 'bg-white/[0.04] backdrop-blur-xl border-white/[0.06] hover:bg-white/[0.07]'
-            : 'bg-slate-50/90 border-slate-200/90 hover:bg-slate-100 shadow-xs'
+            ? 'bg-white/[0.045] hover:bg-white/[0.07]'
+            : 'bg-black/[0.035] hover:bg-black/[0.055]'
         }`}>
-          <span className={`text-[10px] sm:text-xs font-medium block truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>نرخ مرجوعی تعدادی</span>
-          <div className={`text-xs sm:text-sm font-bold tabular-nums font-sans mt-0.5 truncate ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
+          <span className="text-xs font-medium block truncate text-[var(--sr-text-secondary)]">نرخ مرجوعی تعدادی</span>
+          <div className={`text-xs sm:text-sm font-bold tabular-nums font-sans mt-1 truncate ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
             {returnRate != null ? pct(returnRate) : '—'}
           </div>
         </div>

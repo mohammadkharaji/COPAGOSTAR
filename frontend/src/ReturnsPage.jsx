@@ -611,8 +611,8 @@ function MonthlyReturnTrend({ rows = [] }) {
                       key={d.ym}
                       fill={isPeak ? 'url(#peakBarGrad)' : 'url(#roseBarGrad)'}
                       style={{
-                        filter: isPeak ? 'drop-shadow(0 0 10px rgba(244,63,94,0.5))' : 'none',
-                        transition: 'all 0.3s ease',
+                        filter: 'none',
+                        transition: 'opacity 0.2s ease',
                       }}
                     />
                   )
@@ -764,14 +764,7 @@ export function ReturnsPage({ p, arg, setArg, openCustomer, onReason }) {
       
       {/* 1. Master Executive Hero Card */}
       {sum.data?.total && (
-        <div className={`relative overflow-hidden rounded-3xl border p-6 sm:p-8 transition-all ${
-          isDark
-            ? 'bg-gradient-to-br from-[#121916] via-[#0B100E] to-[#0A0D0C] border-emerald-500/20 shadow-[0_12px_40px_rgba(0,0,0,0.55)]'
-            : 'bg-gradient-to-br from-white via-rose-50/20 to-emerald-50/30 border-slate-200/90 shadow-md'
-        }`}>
-          {/* Subtle Ambient Radial Glow */}
-          <div className="absolute top-0 right-1/4 w-96 h-96 bg-rose-500/10 rounded-full blur-3xl pointer-events-none" />
-          <div className="absolute bottom-0 left-1/4 w-96 h-96 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="sr-surface-card relative overflow-hidden rounded-3xl p-6 sm:p-8 transition-colors">
 
           <div className="relative z-10 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
             {/* Right: Giant Hero Metric */}
