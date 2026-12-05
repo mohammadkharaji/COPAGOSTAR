@@ -101,3 +101,31 @@ def test_vip_template_and_upload_roundtrip(vip_env):
     assert rbac.access_for("POST", "/api/admin/vip/upload") == ("admin", ())
     assert vip.load_vip_from_bytes(vip.build_vip_template_xlsx(include_current=True)) == 3
     assert vip.load_vip_from_bytes(vip.build_vip_template_xlsx(include_current=False)) == 2
+
+
+def test_vip_upload_allows_manager_and_assistant_only(vip_env):
+    import asyncio
+    from fastapi import HTTPException
+    from starlette.requests import Request
+
+    xlsx_bytes = vip.build_vip_template_xlsx(include_current=False)
+
+    async def _receive():
+        return {"type": "http.request", "body": xlsx_bytes, "more_body": False}
+
+    for role_name, expected_ok in (("مدیر VIP", True), ("دستیار VIP", True), ("سرپرست VIP", False)):
+        principal = rbac.Principal(
+            "u_test", role_name, False, ("vip_customers",), ("kg",), "all"
+        )
+        token = rbac.CURRENT.set(principal)
+        try:
+            req = Request({"type": "http", "headers": []}, receive=_receive)
+            if expected_ok:
+                res = asyncio.run(vip.upload_vip_excel_roster(req))
+                assert res == {"ok": True, "count": 2}
+            else:
+                with pytest.raises(HTTPException) as exc:
+                    asyncio.run(vip.upload_vip_excel_roster(req))
+                assert exc.value.status_code == 403
+        finally:
+            rbac.CURRENT.reset(token)

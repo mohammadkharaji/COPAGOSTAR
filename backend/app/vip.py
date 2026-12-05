@@ -769,12 +769,15 @@ def download_vip_template_roster():
     return download_vip_template()
 
 
+VIP_UPLOAD_ROLES = frozenset({"مدیر VIP", "دستیار VIP"})
+
+
 @router.post("/upload")
 async def upload_vip_excel_roster(request: Request):
-    """Excel upload for VIP manager role (مدیر VIP) or admin only."""
+    """Excel upload for VIP manager/assistant roles (مدیر VIP, دستیار VIP) or admin only."""
     p = rbac.require()
-    if not (p.is_admin or p.role == "مدیر VIP"):
-        raise HTTPException(403, "بارگذاری اکسل VIP فقط برای مدیر سیستم یا مدیر VIP مجاز است")
+    if not (p.is_admin or p.role in VIP_UPLOAD_ROLES):
+        raise HTTPException(403, "بارگذاری اکسل VIP فقط برای مدیر سیستم، مدیر VIP یا دستیار VIP مجاز است")
     return await upload_vip_excel(request)
 
 
