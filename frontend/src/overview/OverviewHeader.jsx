@@ -62,6 +62,7 @@ export function OverviewHeader({
   onReset,
   showFilters = true,
   hideMonth = false,
+  extraActions = null,
 }) {
   const { isDark } = useAppearance()
   const [dropdownOpen, setDropdownOpen] = useState(false)
@@ -421,6 +422,7 @@ export function OverviewHeader({
               <span className="hidden sm:inline">پاک کردن فیلترها</span>
             </button>
           )}
+          {extraActions}
         </div>
       )}
     </header>

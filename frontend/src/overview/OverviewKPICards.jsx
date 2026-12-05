@@ -3,6 +3,7 @@ import { Calendar, Boxes } from 'lucide-react'
 import { motion } from 'motion/react'
 import { useAppearance } from '../AppearanceContext'
 import { fa, fa2, billions1, monthLabel } from '../format'
+import { DraggableCard } from './useOverviewLayout'
 
 const pct = (v) => (v == null ? '—' : `${new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 1 }).format(v * 100)}٪`)
 
@@ -85,7 +86,7 @@ export function HeroSalesCard({ rows = [], period, o, growth, growthLabel }) {
   }, [rows])
 
   return (
-    <div className={`lg:col-span-8 flex flex-col justify-between relative overflow-hidden rounded-[24px] sm:rounded-[28px] p-5 sm:p-7 min-h-[280px] transition-colors border ${
+    <div className={`lg:col-span-8 h-full flex flex-col justify-between relative overflow-hidden rounded-[24px] sm:rounded-[28px] p-5 sm:p-7 min-h-[280px] transition-colors border ${
       isDark
         ? 'bg-[#0F1412] border-white/[0.06] shadow-[0_8px_32px_rgba(0,0,0,0.4)] text-slate-100'
         : 'bg-white border-slate-200/90 shadow-[0_4px_24px_rgba(15,23,42,0.05)] text-slate-900'
@@ -188,7 +189,7 @@ export function ForecastCard({ pace }) {
 
   if (!d) {
     return (
-      <div className={`lg:col-span-4 flex flex-col items-center justify-center rounded-[24px] sm:rounded-[28px] p-6 min-h-[280px] border ${
+      <div className={`lg:col-span-4 h-full flex flex-col items-center justify-center rounded-[24px] sm:rounded-[28px] p-6 min-h-[280px] border ${
         isDark ? 'bg-[#0F1412] border-white/[0.06] text-slate-400' : 'bg-white border-slate-200/90 text-slate-500'
       }`}>
         <p className="text-sm">{pace.loading ? 'در حال بارگذاری…' : 'داده‌ای برای برآورد وجود ندارد.'}</p>
@@ -203,7 +204,7 @@ export function ForecastCard({ pace }) {
   const daysRatio = Math.min(Math.max(daysPassed / totalDays, 0), 1)
 
   return (
-    <div className={`lg:col-span-4 flex flex-col justify-between rounded-[24px] sm:rounded-[28px] p-5 sm:p-6 min-h-[280px] transition-colors border ${
+    <div className={`lg:col-span-4 h-full flex flex-col justify-between rounded-[24px] sm:rounded-[28px] p-5 sm:p-6 min-h-[280px] transition-colors border ${
       isDark
         ? 'bg-[#0F1412] border-white/[0.06] shadow-[0_8px_32px_rgba(0,0,0,0.4)] text-slate-100'
         : 'bg-white border-slate-200/90 shadow-[0_4px_24px_rgba(15,23,42,0.05)] text-slate-900'
@@ -285,7 +286,16 @@ const TONE_CLASSES = {
   blue: { badge: 'bg-blue-500/10 text-blue-500 dark:text-blue-400', border: 'hover:border-blue-500/30' },
 }
 
-export function KpiGrid12({ items = [] }) {
+export function KpiGrid12({
+  items = [],
+  dragGroup = null,
+  dragState = null,
+  onDragStart,
+  onDragOver,
+  onDrop,
+  onDragEnd,
+  editMode = false,
+}) {
   const { isDark } = useAppearance()
 
   return (
@@ -296,9 +306,9 @@ export function KpiGrid12({ items = [] }) {
         const isClickable = Boolean(m.onClick)
         const Tag = isClickable ? 'button' : 'div'
 
-        return (
+        const cardNode = (
           <motion.div
-            key={m.label || idx}
+            key={dragGroup ? undefined : (m.label || idx)}
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.35, delay: idx * 0.02 }}
@@ -313,8 +323,8 @@ export function KpiGrid12({ items = [] }) {
                 isClickable ? 'cursor-pointer' : ''
               } ${
                 isDark
-                  ? `bg-[#0F1412] hover:bg-[#131A17] border-white/[0.06] ${toneStyle.border} shadow-[0_4px_20px_rgba(0,0,0,0.35)] text-slate-100`
-                  : `bg-white hover:bg-slate-50/80 border-slate-200/90 hover:border-emerald-400 shadow-[0_2px_12px_rgba(15,23,42,0.03)] text-slate-900`
+                  ? `bg-[#0F1412] hover:bg-[#131A17] border-white/[0.06] ${toneStyle.border} shadow-[0_8px_28px_rgba(0,0,0,0.4)] hover:shadow-[0_14px_34px_rgba(0,0,0,0.55)] text-slate-100`
+                  : `bg-white hover:bg-slate-50/80 border-slate-200/90 hover:border-emerald-400 shadow-[0_4px_16px_rgba(15,23,42,0.04)] hover:shadow-[0_12px_28px_rgba(15,23,42,0.09)] text-slate-900`
               }`}
             >
               <div className="flex items-start justify-between gap-2 mb-2 sm:mb-3">
@@ -346,6 +356,28 @@ export function KpiGrid12({ items = [] }) {
             </Tag>
           </motion.div>
         )
+
+        if (!dragGroup) return cardNode
+
+        const cardId = m.label || String(idx)
+        return (
+          <DraggableCard
+            key={cardId}
+            id={cardId}
+            group={dragGroup}
+            dragState={dragState}
+            onDragStart={onDragStart}
+            onDragOver={onDragOver}
+            onDrop={onDrop}
+            onDragEnd={onDragEnd}
+            editMode={editMode}
+            className="h-full rounded-2xl sm:rounded-3xl"
+            handlePosition="top-2.5 left-2.5"
+            label={m.label || 'شاخص'}
+          >
+            {cardNode}
+          </DraggableCard>
+        )
       })}
     </div>
   )
@@ -368,7 +400,7 @@ export function CartonHeroCard({ rows = [], period, o, growth, growthLabel }) {
     : null
 
   return (
-    <div className={`lg:col-span-8 flex flex-col justify-between relative overflow-hidden rounded-[24px] sm:rounded-[28px] p-5 sm:p-7 min-h-[260px] transition-colors border ${
+    <div className={`lg:col-span-8 h-full flex flex-col justify-between relative overflow-hidden rounded-[24px] sm:rounded-[28px] p-5 sm:p-7 min-h-[260px] transition-colors border ${
       isDark
         ? 'bg-[#0F1412] border-white/[0.06] shadow-[0_8px_32px_rgba(0,0,0,0.4)] text-slate-100'
         : 'bg-white border-slate-200/90 shadow-[0_4px_24px_rgba(15,23,42,0.05)] text-slate-900'
@@ -472,7 +504,7 @@ export function CartonForecastCard({ pace }) {
 
   if (!d) {
     return (
-      <div className={`lg:col-span-4 flex flex-col items-center justify-center rounded-[24px] sm:rounded-[28px] p-6 min-h-[260px] border ${
+      <div className={`lg:col-span-4 h-full flex flex-col items-center justify-center rounded-[24px] sm:rounded-[28px] p-6 min-h-[260px] border ${
         isDark ? 'bg-[#0F1412] border-white/[0.06] text-slate-400' : 'bg-white border-slate-200/90 text-slate-500'
       }`}>
         <p className="text-sm">{pace.loading ? 'در حال بارگذاری…' : 'داده‌ای برای برآورد تعدادی وجود ندارد.'}</p>
@@ -489,7 +521,7 @@ export function CartonForecastCard({ pace }) {
   const dailyRate = daysPassed > 0 ? actualCartons / daysPassed : null
 
   return (
-    <div className={`lg:col-span-4 flex flex-col justify-between rounded-[24px] sm:rounded-[28px] p-5 sm:p-6 min-h-[260px] transition-colors border ${
+    <div className={`lg:col-span-4 h-full flex flex-col justify-between rounded-[24px] sm:rounded-[28px] p-5 sm:p-6 min-h-[260px] transition-colors border ${
       isDark
         ? 'bg-[#0F1412] border-white/[0.06] shadow-[0_8px_32px_rgba(0,0,0,0.4)] text-slate-100'
         : 'bg-white border-slate-200/90 shadow-[0_4px_24px_rgba(15,23,42,0.05)] text-slate-900'
