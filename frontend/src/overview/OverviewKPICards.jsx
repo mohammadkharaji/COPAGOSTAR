@@ -3,7 +3,6 @@ import { Calendar, Boxes } from 'lucide-react'
 import { motion } from 'motion/react'
 import { useAppearance } from '../AppearanceContext'
 import { fa, fa2, billions1, monthLabel } from '../format'
-import { DraggableCard } from './useOverviewLayout'
 
 const pct = (v) => (v == null ? '—' : `${new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 1 }).format(v * 100)}٪`)
 
@@ -36,7 +35,7 @@ export function CalendarStatusBar({ cal }) {
   const share = cal ? Math.min(1, cal.days_passed / (cal.working_days || 1)) : 0
 
   return (
-    <div className={`w-full flex flex-wrap items-center justify-between gap-3 rounded-2xl p-3 sm:px-5 sm:py-3.5 mb-5 transition-colors border ${
+    <div className={`w-full flex flex-wrap items-center justify-between gap-3 rounded-2xl p-3 sm:px-5 sm:py-3.5 pl-10 transition-colors border ${
       isDark
         ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_8px_30px_rgba(0,0,0,0.35)]'
         : 'bg-white border-slate-200/80 text-slate-900 shadow-[0_4px_20px_rgba(15,23,42,0.04)]'
@@ -286,99 +285,70 @@ const TONE_CLASSES = {
   blue: { badge: 'bg-blue-500/10 text-blue-500 dark:text-blue-400', border: 'hover:border-blue-500/30' },
 }
 
-export function KpiGrid12({
-  items = [],
-  dragGroup = null,
-  dragState = null,
-  onDragStart,
-  onDragOver,
-  onDrop,
-  onDragEnd,
-  editMode = false,
-}) {
+export function KpiCard({ m, idx = 0 }) {
   const { isDark } = useAppearance()
+  const Icon = m.icon
+  const toneStyle = TONE_CLASSES[m.tone] || TONE_CLASSES.emerald
+  const isClickable = Boolean(m.onClick)
+  const Tag = isClickable ? 'button' : 'div'
 
   return (
+    <motion.div
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.35, delay: idx * 0.02 }}
+      whileHover={{ y: -3 }}
+      className="h-full"
+    >
+      <Tag
+        type={isClickable ? 'button' : undefined}
+        onClick={m.onClick}
+        title={m.tooltip || (typeof m.value === 'string' && m.value !== '—' ? `${m.label}: ${m.value}` : undefined)}
+        className={`group w-full h-full text-right rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex flex-col justify-between transition-all duration-200 border min-w-0 ${
+          isClickable ? 'cursor-pointer' : ''
+        } ${
+          isDark
+            ? `bg-[#0F1412] hover:bg-[#131A17] border-white/[0.06] ${toneStyle.border} shadow-[0_8px_28px_rgba(0,0,0,0.4)] hover:shadow-[0_14px_34px_rgba(0,0,0,0.55)] text-slate-100`
+            : `bg-white hover:bg-slate-50/80 border-slate-200/90 hover:border-emerald-400 shadow-[0_4px_16px_rgba(15,23,42,0.04)] hover:shadow-[0_12px_28px_rgba(15,23,42,0.09)] text-slate-900`
+        }`}
+      >
+        <div className="flex items-start justify-between gap-2 mb-2 sm:mb-3">
+          <span className={`text-xs sm:text-[13px] font-semibold leading-snug break-words ${
+            isDark ? 'text-slate-400 group-hover:text-slate-300' : 'text-slate-600 group-hover:text-slate-800'
+          }`}>
+            {m.label}
+          </span>
+          <div className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl sm:rounded-2xl flex items-center justify-center shrink-0 transition-transform group-hover:scale-110 ${toneStyle.badge}`}>
+            {Icon && <Icon size={16} />}
+          </div>
+        </div>
+
+        <div className="my-1 min-w-0">
+          <div className={`text-lg sm:text-xl xl:text-2xl font-black tracking-tight tabular-nums font-sans break-words ${
+            isDark ? 'text-slate-100' : 'text-slate-900'
+          }`}>
+            {m.value}
+          </div>
+        </div>
+
+        <div className="mt-1 min-w-0">
+          <span className={`text-[10.5px] sm:text-[11.5px] font-medium leading-relaxed block break-words ${
+            isDark ? 'text-slate-400' : 'text-slate-600'
+          }`}>
+            {m.unit}
+          </span>
+        </div>
+      </Tag>
+    </motion.div>
+  )
+}
+
+export function KpiGrid12({ items = [] }) {
+  return (
     <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 my-5 w-full">
-      {items.map((m, idx) => {
-        const Icon = m.icon
-        const toneStyle = TONE_CLASSES[m.tone] || TONE_CLASSES.emerald
-        const isClickable = Boolean(m.onClick)
-        const Tag = isClickable ? 'button' : 'div'
-
-        const cardNode = (
-          <motion.div
-            key={dragGroup ? undefined : (m.label || idx)}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.35, delay: idx * 0.02 }}
-            whileHover={{ y: -3 }}
-            className="h-full"
-          >
-            <Tag
-              type={isClickable ? 'button' : undefined}
-              onClick={m.onClick}
-              title={m.tooltip || (typeof m.value === 'string' && m.value !== '—' ? `${m.label}: ${m.value}` : undefined)}
-              className={`group w-full h-full text-right rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex flex-col justify-between transition-all duration-200 border min-w-0 ${
-                isClickable ? 'cursor-pointer' : ''
-              } ${
-                isDark
-                  ? `bg-[#0F1412] hover:bg-[#131A17] border-white/[0.06] ${toneStyle.border} shadow-[0_8px_28px_rgba(0,0,0,0.4)] hover:shadow-[0_14px_34px_rgba(0,0,0,0.55)] text-slate-100`
-                  : `bg-white hover:bg-slate-50/80 border-slate-200/90 hover:border-emerald-400 shadow-[0_4px_16px_rgba(15,23,42,0.04)] hover:shadow-[0_12px_28px_rgba(15,23,42,0.09)] text-slate-900`
-              }`}
-            >
-              <div className="flex items-start justify-between gap-2 mb-2 sm:mb-3">
-                <span className={`text-xs sm:text-[13px] font-semibold leading-snug break-words ${
-                  isDark ? 'text-slate-400 group-hover:text-slate-300' : 'text-slate-600 group-hover:text-slate-800'
-                }`}>
-                  {m.label}
-                </span>
-                <div className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl sm:rounded-2xl flex items-center justify-center shrink-0 transition-transform group-hover:scale-110 ${toneStyle.badge}`}>
-                  {Icon && <Icon size={16} />}
-                </div>
-              </div>
-
-              <div className="my-1 min-w-0">
-                <div className={`text-lg sm:text-xl xl:text-2xl font-black tracking-tight tabular-nums font-sans break-words ${
-                  isDark ? 'text-slate-100' : 'text-slate-900'
-                }`}>
-                  {m.value}
-                </div>
-              </div>
-
-              <div className="mt-1 min-w-0">
-                <span className={`text-[10.5px] sm:text-[11.5px] font-medium leading-relaxed block break-words ${
-                  isDark ? 'text-slate-400' : 'text-slate-600'
-                }`}>
-                  {m.unit}
-                </span>
-              </div>
-            </Tag>
-          </motion.div>
-        )
-
-        if (!dragGroup) return cardNode
-
-        const cardId = m.label || String(idx)
-        return (
-          <DraggableCard
-            key={cardId}
-            id={cardId}
-            group={dragGroup}
-            dragState={dragState}
-            onDragStart={onDragStart}
-            onDragOver={onDragOver}
-            onDrop={onDrop}
-            onDragEnd={onDragEnd}
-            editMode={editMode}
-            className="h-full rounded-2xl sm:rounded-3xl"
-            handlePosition="top-2.5 left-2.5"
-            label={m.label || 'شاخص'}
-          >
-            {cardNode}
-          </DraggableCard>
-        )
-      })}
+      {items.map((m, idx) => (
+        <KpiCard key={m.label || idx} m={m} idx={idx} />
+      ))}
     </div>
   )
 }

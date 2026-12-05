@@ -13,9 +13,9 @@ export default function HoldingAndAlertsSection({ branchTargets, onNavigate }) {
   if (branchRows.length === 0) return null
 
   return (
-    <div className="my-5">
-      <div className={`rounded-2xl border p-4 sm:p-5 ${card}`}>
-        <div className="flex items-center justify-between gap-2 mb-3">
+    <div className="h-full">
+      <div className={`rounded-2xl border p-4 sm:p-5 h-full ${card}`}>
+        <div className="flex items-center justify-between gap-2 mb-3 pl-9">
           <div className="flex items-center gap-2">
             <Target size={18} className="text-emerald-600 dark:text-emerald-400" />
             <h2 className="text-sm sm:text-base font-bold">انحراف شعب از برنامه تارگت (Pace)</h2>

@@ -73,7 +73,7 @@ describe('Overview floating drag-and-drop layout', () => {
     expect(reorderList(['a', 'b', 'c'], 'c', 'a')).toEqual(['c', 'a', 'b'])
   })
 
-  it('supports toggling floating layout mode, dragging KPI cards, persisting, and resetting', () => {
+  it('allows dragging a small KPI card above branch_pace, persists order, and resets with ریست چیدمان', () => {
     const { container } = render(
       <AppearanceProvider>
         <SalesOverview
@@ -87,42 +87,46 @@ describe('Overview floating drag-and-drop layout', () => {
       </AppearanceProvider>,
     )
 
+    const resetBtn = screen.getByRole('button', { name: /ریست چیدمان/ })
+    expect(resetBtn).toBeDisabled()
+
     const toggleBtn = screen.getByRole('button', { name: /چیدمان شناور/ })
     expect(toggleBtn).toHaveAttribute('aria-pressed', 'false')
 
     fireEvent.click(toggleBtn)
     expect(screen.getByRole('button', { name: /قفل چیدمان/ })).toHaveAttribute('aria-pressed', 'true')
 
-    const kpiBefore = Array.from(container.querySelectorAll('[data-drag-group="mainKpis"]')).map((el) =>
+    const cardsBefore = Array.from(container.querySelectorAll('[data-overview-card]')).map((el) =>
       el.getAttribute('data-overview-card'),
     )
-    expect(kpiBefore.length).toBe(12)
-    const firstId = kpiBefore[0]
-    const thirdId = kpiBefore[2]
+    const kpiCardId = cardsBefore.find((id) => id.startsWith('mainKpi:'))
+    expect(kpiCardId).toBeTruthy()
+    expect(cardsBefore.indexOf(kpiCardId)).toBeGreaterThan(cardsBefore.indexOf('calendar'))
 
-    const firstCard = container.querySelector(`[data-overview-card="${firstId}"][data-drag-group="mainKpis"]`)
-    const thirdCard = container.querySelector(`[data-overview-card="${thirdId}"][data-drag-group="mainKpis"]`)
-    expect(firstCard).toHaveAttribute('draggable', 'true')
+    const kpiCard = container.querySelector(`[data-overview-card="${kpiCardId}"]`)
+    const calendarCard = container.querySelector('[data-overview-card="calendar"]')
+    expect(kpiCard).toHaveAttribute('draggable', 'true')
 
     const dataTransfer = { effectAllowed: '', dropEffect: '', setData: vi.fn() }
-    fireEvent.dragStart(firstCard, { dataTransfer })
-    fireEvent.dragOver(thirdCard, { dataTransfer })
-    fireEvent.drop(thirdCard, { dataTransfer })
-    fireEvent.dragEnd(firstCard)
+    fireEvent.dragStart(kpiCard, { dataTransfer })
+    fireEvent.dragOver(calendarCard, { dataTransfer })
+    fireEvent.drop(calendarCard, { dataTransfer })
+    fireEvent.dragEnd(kpiCard)
 
-    const kpiAfter = Array.from(container.querySelectorAll('[data-drag-group="mainKpis"]')).map((el) =>
+    const cardsAfter = Array.from(container.querySelectorAll('[data-overview-card]')).map((el) =>
       el.getAttribute('data-overview-card'),
     )
-    expect(kpiAfter[2]).toBe(firstId)
-    expect(JSON.parse(window.localStorage.getItem(OVERVIEW_LAYOUT_STORAGE_KEY)).mainKpis[2]).toBe(firstId)
+    expect(cardsAfter[0]).toBe(kpiCardId)
+    expect(JSON.parse(window.localStorage.getItem(OVERVIEW_LAYOUT_STORAGE_KEY))[0]).toBe(kpiCardId)
+    expect(resetBtn).toBeEnabled()
 
-    const resetBtn = screen.getByRole('button', { name: /بازنشانی چیدمان/ })
     fireEvent.click(resetBtn)
 
-    const kpiReset = Array.from(container.querySelectorAll('[data-drag-group="mainKpis"]')).map((el) =>
+    const cardsReset = Array.from(container.querySelectorAll('[data-overview-card]')).map((el) =>
       el.getAttribute('data-overview-card'),
     )
-    expect(kpiReset).toEqual(kpiBefore)
+    expect(cardsReset).toEqual(cardsBefore)
     expect(window.localStorage.getItem(OVERVIEW_LAYOUT_STORAGE_KEY)).toBeNull()
+    expect(resetBtn).toBeDisabled()
   })
 })

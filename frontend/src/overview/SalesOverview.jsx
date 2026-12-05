@@ -39,6 +39,7 @@ export {
   ForecastCard,
   CartonHeroCard,
   CartonForecastCard,
+  KpiCard,
   KpiGrid12,
   RealKpiStrip,
 } from './OverviewKPICards'
@@ -58,7 +59,7 @@ import {
   ForecastCard,
   CartonHeroCard,
   CartonForecastCard,
-  KpiGrid12,
+  KpiCard,
 } from './OverviewKPICards'
 import { MonthlySalesChart, SalesShareCard, MonthCompareCard, DailyTrendCard } from './OverviewCharts'
 import HoldingAndAlertsSection from './HoldingAndAlertsSection'
@@ -256,11 +257,25 @@ export default function SalesOverview({
     return `دوره: ${month ? monthLabel(month) : 'همه ماه‌ها'} · مبالغ به ریال و شامل مالیات و عوارض`
   }, [month])
 
-  const cartonLabels = useMemo(() => cartonKpiItems.map((item) => item.label), [cartonKpiItems])
-  const mainLabels = useMemo(() => kpiItems.map((item) => item.label), [kpiItems])
+  const defaultOrder = useMemo(() => [
+    'calendar',
+    'hero_sales',
+    'forecast',
+    'branch_pace',
+    'carton_banner',
+    'carton_hero',
+    'carton_forecast',
+    ...cartonKpiItems.map((item) => `cartonKpi:${item.label}`),
+    ...kpiItems.map((item) => `mainKpi:${item.label}`),
+    'monthly_chart',
+    'sales_share',
+    'month_compare',
+    'daily_trend',
+    'monthly_table',
+  ], [cartonKpiItems, kpiItems])
 
   const {
-    layout,
+    order,
     editMode,
     setEditMode,
     dragState,
@@ -270,17 +285,7 @@ export default function SalesOverview({
     onDragEnd,
     resetLayout,
     isCustomized,
-  } = useOverviewLayout(cartonLabels, mainLabels)
-
-  const orderedCartonKpis = useMemo(() => {
-    const byLabel = new Map(cartonKpiItems.map((item) => [item.label, item]))
-    return layout.cartonKpis.map((lbl) => byLabel.get(lbl)).filter(Boolean)
-  }, [cartonKpiItems, layout.cartonKpis])
-
-  const orderedMainKpis = useMemo(() => {
-    const byLabel = new Map(kpiItems.map((item) => [item.label, item]))
-    return layout.mainKpis.map((lbl) => byLabel.get(lbl)).filter(Boolean)
-  }, [kpiItems, layout.mainKpis])
+  } = useOverviewLayout(defaultOrder)
 
   const dragHandlers = { dragState, onDragStart, onDragOver, onDrop, onDragEnd, editMode }
 
@@ -303,131 +308,69 @@ export default function SalesOverview({
         <span>{editMode ? 'قفل چیدمان' : 'چیدمان شناور'}</span>
       </button>
 
-      {isCustomized && (
-        <button
-          type="button"
-          onClick={resetLayout}
-          className={`flex items-center gap-1.5 text-xs font-bold px-2.5 py-2 rounded-xl transition-all cursor-pointer border ${
-            isDark
-              ? 'border-amber-500/30 text-amber-400 hover:bg-amber-500/10'
-              : 'border-amber-200 text-amber-700 hover:bg-amber-50'
-          }`}
-          title="بازگرداندن چیدمان پیش‌فرض کارت‌ها"
-        >
-          <RotateCcw size={13} />
-          <span className="hidden sm:inline">بازنشانی چیدمان</span>
-        </button>
-      )}
+      <button
+        type="button"
+        onClick={resetLayout}
+        disabled={!isCustomized}
+        className={`flex items-center gap-1.5 text-xs font-bold px-2.5 py-2 rounded-xl transition-all border ${
+          isCustomized
+            ? isDark
+              ? 'cursor-pointer border-amber-500/40 text-amber-300 bg-amber-500/10 hover:bg-amber-500/20'
+              : 'cursor-pointer border-amber-300 text-amber-800 bg-amber-50 hover:bg-amber-100'
+            : isDark
+            ? 'cursor-default border-white/[0.06] text-slate-500 bg-white/[0.02] opacity-60'
+            : 'cursor-default border-slate-200/70 text-slate-400 bg-slate-50 opacity-70'
+        }`}
+        title="بازگرداندن چیدمان کارت‌ها به حالت اول"
+      >
+        <RotateCcw size={13} />
+        <span>ریست چیدمان</span>
+      </button>
     </div>
   )
 
-  const heroRowCards = {
-    hero_sales: {
-      span: 'lg:col-span-8 h-full',
-      label: 'فروش خالص',
-      node: (
-        <HeroSalesCard
-          rows={rows}
-          period={month ? monthLabel(month) : 'همه ماه‌ها'}
-          o={o}
-          growth={netGrowth}
-          growthLabel={growthLabel}
-        />
-      ),
-    },
-    forecast: {
-      span: 'lg:col-span-4 h-full',
-      label: 'پیش‌بینی پایان ماه',
-      node: <ForecastCard pace={pace} />,
-    },
-  }
-
-  const cartonRowCards = {
-    carton_hero: {
-      span: 'lg:col-span-8 h-full',
-      label: 'فروش تعدادی',
-      node: (
-        <CartonHeroCard
-          rows={rows}
-          period={month ? monthLabel(month) : 'همه ماه‌ها'}
-          o={o}
-          growth={cartonGrowth}
-          growthLabel={growthLabel}
-        />
-      ),
-    },
-    carton_forecast: {
-      span: 'lg:col-span-4 h-full',
-      label: 'پیش‌بینی تعدادی',
-      node: <CartonForecastCard pace={pace} />,
-    },
-  }
-
-  const chartsRowCards = {
-    monthly_chart: {
-      span: 'lg:col-span-8 h-full',
-      label: 'روند فروش ماهانه',
-      node: <MonthlySalesChart rows={rows} />,
-    },
-    sales_share: {
-      span: 'lg:col-span-4 h-full',
-      label: 'سهم از فروش',
-      node: <SalesShareCard p={p} />,
-    },
-  }
-
-  const compareRowCards = {
-    month_compare: {
-      span: 'lg:col-span-7 h-full',
-      label: 'مقایسه با ماه قبل',
-      node: (
-        <MonthCompareCard
-          dims={dims}
-          month={month}
-          pace={pace}
-          months={rows.map((r) => r.year_month)}
-        />
-      ),
-    },
-    daily_trend: {
-      span: 'lg:col-span-5 h-full',
-      label: 'روند فروش روزانه',
-      node: <DailyTrendCard days={days} month={month} />,
-    },
-  }
-
-  const sections = {
-    calendar: cal ? (
-      <DraggableCard key="calendar" id="calendar" group="sections" label="نوار تقویم" {...dragHandlers}>
-        <CalendarStatusBar cal={cal} />
-      </DraggableCard>
-    ) : null,
-    hero_row: (
-      <DraggableCard key="hero_row" id="hero_row" group="sections" label="بخش فروش و پیش‌بینی" {...dragHandlers}>
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch mb-5">
-          {layout.heroRow.map((cardId) => {
-            const c = heroRowCards[cardId]
-            return c ? (
-              <DraggableCard key={cardId} id={cardId} group="heroRow" className={c.span} label={c.label} {...dragHandlers}>
-                {c.node}
-              </DraggableCard>
-            ) : null
-          })}
-        </div>
-      </DraggableCard>
-    ),
-    branch_pace: (b?.branch_targets?.rows ?? []).some((r) => !r.synthetic) ? (
-      <DraggableCard key="branch_pace" id="branch_pace" group="sections" label="انحراف شعب از تارگت" {...dragHandlers}>
-        <HoldingAndAlertsSection
-          branchTargets={b?.branch_targets}
-          onNavigate={onNavigate}
-        />
-      </DraggableCard>
-    ) : null,
-    carton_section: (
-      <DraggableCard key="carton_section" id="carton_section" group="sections" label="بخش آمار فروش تعدادی" {...dragHandlers}>
-        <section aria-label="آمار فروش تعدادی" className="my-5">
-          <div className="flex items-center justify-between gap-2 mb-3 px-1">
+  const cardRegistry = useMemo(() => {
+    const map = {
+      calendar: cal ? {
+        span: 'col-span-2 md:col-span-6 lg:col-span-12',
+        label: 'نوار تقویم',
+        node: <CalendarStatusBar cal={cal} />,
+      } : null,
+      hero_sales: {
+        span: 'col-span-2 md:col-span-6 lg:col-span-8 h-full',
+        label: 'فروش خالص',
+        node: (
+          <HeroSalesCard
+            rows={rows}
+            period={month ? monthLabel(month) : 'همه ماه‌ها'}
+            o={o}
+            growth={netGrowth}
+            growthLabel={growthLabel}
+          />
+        ),
+      },
+      forecast: {
+        span: 'col-span-2 md:col-span-6 lg:col-span-4 h-full',
+        label: 'پیش‌بینی پایان ماه',
+        node: <ForecastCard pace={pace} />,
+      },
+      branch_pace: (b?.branch_targets?.rows ?? []).some((r) => !r.synthetic) ? {
+        span: 'col-span-2 md:col-span-6 lg:col-span-12',
+        label: 'انحراف شعب از تارگت',
+        node: (
+          <HoldingAndAlertsSection
+            branchTargets={b?.branch_targets}
+            onNavigate={onNavigate}
+          />
+        ),
+      } : null,
+      carton_banner: {
+        span: 'col-span-2 md:col-span-6 lg:col-span-12',
+        label: 'عنوان آمار فروش تعدادی',
+        node: (
+          <div className={`flex items-center justify-between gap-2 px-3 py-2 pl-10 rounded-2xl border ${
+            isDark ? 'bg-[#0F1412]/70 border-white/[0.06]' : 'bg-white/80 border-slate-200/80'
+          }`}>
             <div className="flex items-center gap-2">
               <Boxes size={18} className={isDark ? 'text-violet-400' : 'text-violet-600'} />
               <h2 className={`text-base font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>آمار فروش تعدادی</h2>
@@ -451,96 +394,118 @@ export default function SalesOverview({
               </button>
             )}
           </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch mb-5">
-            {layout.cartonRow.map((cardId) => {
-              const c = cartonRowCards[cardId]
-              return c ? (
-                <DraggableCard key={cardId} id={cardId} group="cartonRow" className={c.span} label={c.label} {...dragHandlers}>
-                  {c.node}
-                </DraggableCard>
-              ) : null
-            })}
-          </div>
-
-          <KpiGrid12 items={orderedCartonKpis} dragGroup="cartonKpis" {...dragHandlers} />
-        </section>
-      </DraggableCard>
-    ),
-    kpi_grid: (
-      <DraggableCard key="kpi_grid" id="kpi_grid" group="sections" label="کارت‌های شاخص کلیدی" {...dragHandlers}>
-        <KpiGrid12 items={orderedMainKpis} dragGroup="mainKpis" {...dragHandlers} />
-      </DraggableCard>
-    ),
-    charts_row: (
-      <DraggableCard key="charts_row" id="charts_row" group="sections" label="نمودارهای روند و سهم فروش" {...dragHandlers}>
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch mb-5">
-          {layout.chartsRow.map((cardId) => {
-            const c = chartsRowCards[cardId]
-            return c ? (
-              <DraggableCard key={cardId} id={cardId} group="chartsRow" className={c.span} label={c.label} {...dragHandlers}>
-                {c.node}
-              </DraggableCard>
-            ) : null
-          })}
-        </div>
-      </DraggableCard>
-    ),
-    compare_row: (
-      <DraggableCard key="compare_row" id="compare_row" group="sections" label="مقایسه ماهانه و روند روزانه" {...dragHandlers}>
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch mb-5">
-          {layout.compareRow.map((cardId) => {
-            const c = compareRowCards[cardId]
-            return c ? (
-              <DraggableCard key={cardId} id={cardId} group="compareRow" className={c.span} label={c.label} {...dragHandlers}>
-                {c.node}
-              </DraggableCard>
-            ) : null
-          })}
-        </div>
-      </DraggableCard>
-    ),
-    monthly_table: (
-      <DraggableCard key="monthly_table" id="monthly_table" group="sections" label="خلاصه ماهانه" {...dragHandlers}>
-        <div className={`rounded-[24px] p-5 sm:p-6 overflow-hidden w-full transition-colors border ${
-          isDark
-            ? 'bg-[#0F1412] border-white/[0.06] shadow-[0_8px_30px_rgba(0,0,0,0.35)] text-slate-100'
-            : 'bg-white border-slate-200/90 shadow-[0_4px_24px_rgba(15,23,42,0.05)] text-slate-900'
-        }`}>
-          <div className={`flex items-center justify-between pb-3 mb-3 border-b ${
-            isDark ? 'border-white/[0.06]' : 'border-slate-100'
+        ),
+      },
+      carton_hero: {
+        span: 'col-span-2 md:col-span-6 lg:col-span-8 h-full',
+        label: 'فروش تعدادی',
+        node: (
+          <CartonHeroCard
+            rows={rows}
+            period={month ? monthLabel(month) : 'همه ماه‌ها'}
+            o={o}
+            growth={cartonGrowth}
+            growthLabel={growthLabel}
+          />
+        ),
+      },
+      carton_forecast: {
+        span: 'col-span-2 md:col-span-6 lg:col-span-4 h-full',
+        label: 'پیش‌بینی تعدادی',
+        node: <CartonForecastCard pace={pace} />,
+      },
+      monthly_chart: {
+        span: 'col-span-2 md:col-span-6 lg:col-span-8 h-full',
+        label: 'روند فروش ماهانه',
+        node: <MonthlySalesChart rows={rows} />,
+      },
+      sales_share: {
+        span: 'col-span-2 md:col-span-6 lg:col-span-4 h-full',
+        label: 'سهم از فروش',
+        node: <SalesShareCard p={p} />,
+      },
+      month_compare: {
+        span: 'col-span-2 md:col-span-6 lg:col-span-7 h-full',
+        label: 'مقایسه با ماه قبل',
+        node: (
+          <MonthCompareCard
+            dims={dims}
+            month={month}
+            pace={pace}
+            months={rows.map((r) => r.year_month)}
+          />
+        ),
+      },
+      daily_trend: {
+        span: 'col-span-2 md:col-span-6 lg:col-span-5 h-full',
+        label: 'روند فروش روزانه',
+        node: <DailyTrendCard days={days} month={month} />,
+      },
+      monthly_table: {
+        span: 'col-span-2 md:col-span-6 lg:col-span-12',
+        label: 'خلاصه ماهانه',
+        node: (
+          <div className={`rounded-[24px] p-5 sm:p-6 overflow-hidden w-full transition-colors border ${
+            isDark
+              ? 'bg-[#0F1412] border-white/[0.06] shadow-[0_8px_30px_rgba(0,0,0,0.35)] text-slate-100'
+              : 'bg-white border-slate-200/90 shadow-[0_4px_24px_rgba(15,23,42,0.05)] text-slate-900'
           }`}>
-            <div>
-              <h2 className={`text-base font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>خلاصهٔ ماهانه</h2>
-              <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>برای تمرکز روی یک ماه، ردیف آن را انتخاب کنید</p>
-            </div>
-            <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
-              isDark ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20' : 'text-emerald-800 bg-emerald-50 border-emerald-200'
+            <div className={`flex items-center justify-between pb-3 mb-3 pl-9 border-b ${
+              isDark ? 'border-white/[0.06]' : 'border-slate-100'
             }`}>
-              تحلیل عملکرد جامع
-            </span>
-          </div>
+              <div>
+                <h2 className={`text-base font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>خلاصهٔ ماهانه</h2>
+                <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>برای تمرکز روی یک ماه، ردیف آن را انتخاب کنید</p>
+              </div>
+              <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
+                isDark ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20' : 'text-emerald-800 bg-emerald-50 border-emerald-200'
+              }`}>
+                تحلیل عملکرد جامع
+              </span>
+            </div>
 
-          <div className="w-full overflow-x-auto -mx-2 px-2">
-            <Table
-              name="خلاصه-ماهانه"
-              rows={rows}
-              onRow={(r) => toggle(r.year_month)}
-              highlight={(r) => month === r.year_month}
-              columns={[
-                { label: 'ماه', render: (r) => monthName(r.year_month), value: (r) => r.year_month },
-                { label: 'فروش ناخالص', render: (r) => fa(r.sum_rial_vat), value: (r) => r.sum_rial_vat },
-                { label: 'ریال خالص', render: (r) => fa(r.net_rial), value: (r) => r.net_rial },
-                { label: 'قلم کالا خالص', render: (r) => fa(Math.round(r.sum_qty_net ?? r.sum_qty ?? 0)), value: (r) => r.sum_qty_net ?? r.sum_qty ?? 0 },
-                { label: 'فاکتور', render: (r) => fa(r.invoice_count), value: (r) => r.invoice_count },
-                { label: 'پروموشن', render: (r) => pct(r.promo_percent), value: (r) => r.promo_percent * 100, unit: '٪' },
-              ]}
-            />
+            <div className="w-full overflow-x-auto -mx-2 px-2">
+              <Table
+                name="خلاصه-ماهانه"
+                rows={rows}
+                onRow={(r) => toggle(r.year_month)}
+                highlight={(r) => month === r.year_month}
+                columns={[
+                  { label: 'ماه', render: (r) => monthName(r.year_month), value: (r) => r.year_month },
+                  { label: 'فروش ناخالص', render: (r) => fa(r.sum_rial_vat), value: (r) => r.sum_rial_vat },
+                  { label: 'ریال خالص', render: (r) => fa(r.net_rial), value: (r) => r.net_rial },
+                  { label: 'قلم کالا خالص', render: (r) => fa(Math.round(r.sum_qty_net ?? r.sum_qty ?? 0)), value: (r) => r.sum_qty_net ?? r.sum_qty ?? 0 },
+                  { label: 'فاکتور', render: (r) => fa(r.invoice_count), value: (r) => r.invoice_count },
+                  { label: 'پروموشن', render: (r) => pct(r.promo_percent), value: (r) => r.promo_percent * 100, unit: '٪' },
+                ]}
+              />
+            </div>
           </div>
-        </div>
-      </DraggableCard>
-    ),
-  }
+        ),
+      },
+    }
+
+    cartonKpiItems.forEach((m, idx) => {
+      map[`cartonKpi:${m.label}`] = {
+        span: 'col-span-1 md:col-span-2 lg:col-span-3 h-full rounded-2xl sm:rounded-3xl',
+        label: m.label,
+        node: <KpiCard m={m} idx={idx} />,
+      }
+    })
+
+    kpiItems.forEach((m, idx) => {
+      map[`mainKpi:${m.label}`] = {
+        span: 'col-span-1 md:col-span-2 lg:col-span-3 h-full rounded-2xl sm:rounded-3xl',
+        label: m.label,
+        node: <KpiCard m={m} idx={idx} />,
+      }
+    })
+
+    return map
+  }, [
+    cal, rows, month, o, netGrowth, growthLabel, pace, b, onNavigate, isDark,
+    cartonGrowth, p, dims, days, cartonKpiItems, kpiItems, toggle,
+  ])
 
   return (
     <div className="w-full max-w-[1600px] mx-auto px-1 sm:px-4 py-2 transition-colors">
@@ -549,7 +514,7 @@ export default function SalesOverview({
         subtitle={contextualSubtitle}
         branch={dims.branch}
         branches={filters.branch ?? []}
-        onBranchChange={(b) => onFilterChange?.('branch', b)}
+        onBranchChange={(br) => onFilterChange?.('branch', br)}
         month={month}
         setMonth={setMonth}
         months={filters.month ?? []}
@@ -560,7 +525,23 @@ export default function SalesOverview({
         extraActions={layoutActions}
       />
 
-      {layout.sections.map((sectionId) => sections[sectionId] ?? null)}
+      <div className="grid grid-cols-2 md:grid-cols-6 lg:grid-cols-12 gap-4 sm:gap-5 items-stretch">
+        {order.map((cardId) => {
+          const item = cardRegistry[cardId]
+          if (!item) return null
+          return (
+            <DraggableCard
+              key={cardId}
+              id={cardId}
+              className={item.span}
+              label={item.label}
+              {...dragHandlers}
+            >
+              {item.node}
+            </DraggableCard>
+          )
+        })}
+      </div>
     </div>
   )
 }
