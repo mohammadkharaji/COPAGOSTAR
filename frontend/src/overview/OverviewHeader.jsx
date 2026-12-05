@@ -92,45 +92,38 @@ export function OverviewHeader({
   const monthList = months.length > 0 ? months : (filters.month ?? [])
 
   return (
-    <header className={`flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-3 border-b mb-5 transition-colors ${
-      isDark ? 'border-white/[0.06]' : 'border-slate-200'
-    }`}>
+    <header className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-4 border-b border-[var(--sr-border-subtle)] mb-6 transition-colors">
       {/* Right side: Page title + contextual subtitle */}
-      <div className="space-y-1">
-        <div className="flex items-center gap-3">
-          <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 shadow-[0_0_10px_#10B981] animate-pulse" />
-          <h1 className={`text-2xl sm:text-3xl font-black tracking-tight font-sans transition-colors ${
-            isDark ? 'text-slate-100' : 'text-slate-900'
-          }`}>
+      <div className="space-y-1.5">
+        <div className="flex items-center gap-2.5">
+          <h1 className="text-2xl sm:text-3xl font-black font-sans text-[var(--sr-text-primary)]">
             {title}
           </h1>
-          <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border shadow-sm transition-colors ${
+          <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full border ${
             isDark
-              ? 'text-emerald-400 bg-emerald-950/60 border-emerald-500/30 shadow-[0_0_12px_rgba(16,185,129,0.2)]'
-              : 'text-emerald-800 bg-emerald-50 border-emerald-300 shadow-xs'
+              ? 'text-emerald-300 bg-emerald-500/12 border-emerald-500/25'
+              : 'text-emerald-800 bg-emerald-50 border-emerald-200'
           }`}>
             زنده · سال ۱۴۰۵
           </span>
         </div>
-        <p className={`text-xs sm:text-sm leading-relaxed max-w-2xl transition-colors ${
-          isDark ? 'text-slate-400' : 'text-slate-600'
-        }`}>
+        <p className="text-xs sm:text-sm leading-relaxed max-w-2xl text-[var(--sr-text-secondary)]">
           {subtitle}
         </p>
       </div>
 
       {/* Left side: Branch filter + Month switcher + Floating Advanced Filter Popover */}
       {showFilters && (
-        <div className="flex items-center flex-wrap gap-2.5 sm:gap-3">
+        <div className="flex items-center flex-wrap gap-2.5 pt-1 lg:pt-0">
           {/* Branch / Supervisor Filter Dropdown */}
           <div className="relative" ref={dropdownRef}>
             <button
               type="button"
               onClick={() => setDropdownOpen((v) => !v)}
-              className={`flex items-center gap-2 text-xs sm:text-sm font-semibold px-3 py-2 rounded-xl transition-colors shadow-xs border cursor-pointer select-none outline-none ${
+              className={`sr-pressable h-10 inline-flex items-center gap-2 text-xs sm:text-sm font-semibold px-3.5 rounded-xl transition-colors border cursor-pointer select-none outline-none ${
                 isDark
-                  ? 'bg-[#0F1412] hover:bg-[#151D1A] border-white/[0.08] hover:border-emerald-500/40 text-slate-200'
-                  : 'bg-white hover:bg-slate-50 border-slate-200/90 text-slate-800 shadow-sm'
+                  ? 'bg-[var(--sr-bg-surface)] hover:bg-[var(--sr-bg-surface-2)] border-[var(--sr-border-subtle)] text-slate-200'
+                  : 'bg-white hover:bg-slate-50 border-slate-200/90 text-slate-800 shadow-xs'
               }`}
               aria-expanded={dropdownOpen}
             >
@@ -193,10 +186,10 @@ export function OverviewHeader({
               <select
                 value={month || ''}
                 onChange={(e) => setMonth?.(e.target.value)}
-                className={`text-xs sm:text-sm font-semibold px-3 py-2 rounded-xl transition-colors shadow-xs cursor-pointer outline-none border ${
+                className={`h-10 text-xs sm:text-sm font-semibold px-3.5 rounded-xl transition-colors cursor-pointer outline-none border ${
                   isDark
-                    ? 'bg-[#0F1412] border-white/[0.08] hover:border-emerald-500/40 text-slate-200'
-                    : 'bg-white border-slate-200/90 hover:border-emerald-500 text-slate-800 shadow-sm'
+                    ? 'bg-[var(--sr-bg-surface)] border-[var(--sr-border-subtle)] text-slate-200'
+                    : 'bg-white border-slate-200/90 hover:border-emerald-500 text-slate-800 shadow-xs'
                 }`}
               >
                 <option value="" className={isDark ? 'bg-[#0F1412] text-slate-200' : 'bg-white text-slate-800'}>
@@ -216,12 +209,12 @@ export function OverviewHeader({
             <button
               type="button"
               onClick={() => setFilterOpen((v) => !v)}
-              className={`flex items-center gap-2 text-xs sm:text-sm font-bold px-3.5 py-2 rounded-xl transition-colors shadow-xs cursor-pointer select-none border outline-none ${
+              className={`sr-pressable h-10 inline-flex items-center gap-2 text-xs sm:text-sm font-bold px-3.5 rounded-xl transition-colors cursor-pointer select-none border outline-none ${
                 activeFilterCount > 0
-                  ? 'bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-[#090C0B] font-extrabold shadow-[0_0_20px_rgba(16,185,129,0.3)] hover:shadow-[0_0_28px_rgba(16,185,129,0.45)]'
+                  ? 'bg-emerald-600 hover:bg-emerald-500 text-white border-emerald-500'
                   : isDark
-                  ? 'bg-[#0F1412] hover:bg-[#151D1A] border-white/[0.08] hover:border-emerald-500/40 text-slate-200'
-                  : 'bg-white hover:bg-slate-50 border-slate-200/90 hover:border-emerald-500 text-slate-800 shadow-sm'
+                  ? 'bg-[var(--sr-bg-surface)] hover:bg-[var(--sr-bg-surface-2)] border-[var(--sr-border-subtle)] text-slate-200'
+                  : 'bg-white hover:bg-slate-50 border-slate-200/90 text-slate-800 shadow-xs'
               }`}
               aria-expanded={filterOpen}
             >
@@ -408,7 +401,7 @@ export function OverviewHeader({
             <button
               type="button"
               onClick={onReset}
-              className={`flex items-center gap-1.5 text-xs font-bold px-2.5 py-2 rounded-xl transition-colors cursor-pointer border ${
+              className={`sr-pressable h-10 inline-flex items-center gap-1.5 text-xs font-bold px-3 rounded-xl transition-colors cursor-pointer border ${
                 isDark
                   ? 'border-rose-500/30 text-rose-400 hover:bg-rose-500/10'
                   : 'border-rose-200 text-rose-600 hover:bg-rose-50'

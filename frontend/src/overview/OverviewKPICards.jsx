@@ -145,35 +145,35 @@ export function HeroSalesCard({ rows = [], period, o, growth, growthLabel }) {
       </div>
 
       <div className="relative z-10 grid grid-cols-3 gap-2 sm:gap-3 w-full">
-        <div className={`rounded-2xl p-2.5 sm:px-4 sm:py-3 min-w-0 transition-all border ${
+        <div className={`rounded-2xl p-3 sm:px-4 sm:py-3.5 min-w-0 transition-colors ${
           isDark
-            ? 'bg-white/[0.04] backdrop-blur-xl border-white/[0.06] hover:bg-white/[0.07]'
-            : 'bg-slate-50/90 border-slate-200/90 hover:bg-slate-100 shadow-xs'
+            ? 'bg-white/[0.045] hover:bg-white/[0.07]'
+            : 'bg-black/[0.035] hover:bg-black/[0.055]'
         }`}>
-          <span className={`text-[10px] sm:text-xs font-medium block truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>فروش ناخالص</span>
-          <div className={`text-xs sm:text-sm font-bold tabular-nums font-sans mt-0.5 truncate ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
+          <span className="text-xs font-medium block truncate text-[var(--sr-text-secondary)]">فروش ناخالص</span>
+          <div className={`text-xs sm:text-sm font-bold tabular-nums font-sans mt-1 truncate ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
             {o?.sum_rial_vat != null ? `${billions1(o.sum_rial_vat)} م. ریال` : '—'}
           </div>
         </div>
 
-        <div className={`rounded-2xl p-2.5 sm:px-4 sm:py-3 min-w-0 transition-all border ${
+        <div className={`rounded-2xl p-3 sm:px-4 sm:py-3.5 min-w-0 transition-colors ${
           isDark
-            ? 'bg-white/[0.04] backdrop-blur-xl border-white/[0.06] hover:bg-white/[0.07]'
-            : 'bg-slate-50/90 border-slate-200/90 hover:bg-slate-100 shadow-xs'
+            ? 'bg-white/[0.045] hover:bg-white/[0.07]'
+            : 'bg-black/[0.035] hover:bg-black/[0.055]'
         }`}>
-          <span className={`text-[10px] sm:text-xs font-medium block truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>مجموع پروموشن</span>
-          <div className={`text-xs sm:text-sm font-bold tabular-nums font-sans mt-0.5 truncate ${isDark ? 'text-amber-400' : 'text-amber-700'}`}>
+          <span className="text-xs font-medium block truncate text-[var(--sr-text-secondary)]">مجموع پروموشن</span>
+          <div className={`text-xs sm:text-sm font-bold tabular-nums font-sans mt-1 truncate ${isDark ? 'text-amber-400' : 'text-amber-700'}`}>
             {o?.promo_total_rial != null ? `${billions1(o.promo_total_rial)} م. ریال` : '—'}
           </div>
         </div>
 
-        <div className={`rounded-2xl p-2.5 sm:px-4 sm:py-3 min-w-0 transition-all border ${
+        <div className={`rounded-2xl p-3 sm:px-4 sm:py-3.5 min-w-0 transition-colors ${
           isDark
-            ? 'bg-white/[0.04] backdrop-blur-xl border-white/[0.06] hover:bg-white/[0.07]'
-            : 'bg-slate-50/90 border-slate-200/90 hover:bg-slate-100 shadow-xs'
+            ? 'bg-white/[0.045] hover:bg-white/[0.07]'
+            : 'bg-black/[0.035] hover:bg-black/[0.055]'
         }`}>
-          <span className={`text-[10px] sm:text-xs font-medium block truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>درصد پروموشن</span>
-          <div className={`text-xs sm:text-sm font-bold tabular-nums font-sans mt-0.5 truncate ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
+          <span className="text-xs font-medium block truncate text-[var(--sr-text-secondary)]">درصد پروموشن</span>
+          <div className={`text-xs sm:text-sm font-bold tabular-nums font-sans mt-1 truncate ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
             {o?.promo_percent != null ? pct(o.promo_percent) : '—'}
           </div>
         </div>
@@ -203,13 +203,9 @@ export function ForecastCard({ pace }) {
   const daysRatio = Math.min(Math.max(daysPassed / totalDays, 0), 1)
 
   return (
-    <div className={`lg:col-span-4 h-full flex flex-col justify-between rounded-[24px] sm:rounded-[28px] p-5 sm:p-6 min-h-[280px] transition-colors border ${
-      isDark
-        ? 'bg-[#0F1412] border-white/[0.06] shadow-[0_8px_32px_rgba(0,0,0,0.4)] text-slate-100'
-        : 'bg-white border-slate-200/90 shadow-[0_4px_24px_rgba(15,23,42,0.05)] text-slate-900'
-    }`}>
+    <div className="sr-surface-card lg:col-span-4 h-full flex flex-col justify-between rounded-[24px] sm:rounded-[28px] p-6 sm:p-7 min-h-[280px] transition-colors">
       <div>
-        <h2 className={`text-base font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>پیش‌بینی پایان {monthLabel(d.year_month)}</h2>
+        <h2 className="text-base font-bold text-[var(--sr-text-primary)]">پیش‌بینی پایان {monthLabel(d.year_month)}</h2>
       </div>
 
       <div className="flex items-center gap-4 sm:gap-5 my-4">
@@ -231,42 +227,42 @@ export function ForecastCard({ pace }) {
             />
           </svg>
           <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-            <span className={`text-xs sm:text-sm font-extrabold tabular-nums font-sans ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
+            <span className="text-xs sm:text-sm font-extrabold tabular-nums text-[var(--sr-text-primary)]">
               {fa(daysPassed)} از {fa(totalDays)}
             </span>
-            <span className={`text-[10px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>روز کاری</span>
+            <span className="text-xs text-[var(--sr-text-secondary)]">روز کاری</span>
           </div>
         </div>
 
         <div className="space-y-1.5 flex-1 min-w-0">
-          <p className={`text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>ریال خالص برآوردی پایان ماه</p>
+          <p className="text-xs font-medium text-[var(--sr-text-secondary)]">ریال خالص برآوردی پایان ماه</p>
           <div className="flex flex-wrap items-baseline gap-1.5 mt-0.5">
-            <span className={`text-base sm:text-lg font-extrabold tabular-nums font-sans ${
+            <span className={`sr-num-inline text-base sm:text-lg font-extrabold ${
               isDark ? 'text-emerald-400' : 'text-emerald-700'
             }`}>
               {projected != null ? billions1(projected) : '—'}
             </span>
-            <span className={`text-[11px] font-semibold ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+            <span className="text-xs font-semibold text-[var(--sr-text-secondary)]">
               میلیارد ریال
             </span>
           </div>
 
-          <div className={`pt-2 mt-2 space-y-1.5 border-t text-xs ${isDark ? 'border-white/[0.08]' : 'border-slate-100'}`}>
+          <div className="pt-2.5 mt-2.5 space-y-1.5 border-t border-[var(--sr-border-subtle)] text-xs">
             <div className="flex justify-between items-center gap-2">
-              <span className={isDark ? 'text-slate-400' : 'text-slate-600'}>ناخالص واقعی:</span>
-              <span className={`tabular-nums font-bold whitespace-nowrap text-xs font-sans ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
-                {billions1(d.sum_rial_vat)} <span className="text-[10px] font-normal text-slate-500">م.ر</span>
+              <span className="text-[var(--sr-text-secondary)]">ناخالص واقعی:</span>
+              <span className="tabular-nums font-bold whitespace-nowrap text-xs text-[var(--sr-text-primary)]">
+                {billions1(d.sum_rial_vat)} <span className="text-xs font-normal text-[var(--sr-text-secondary)]">م.ر</span>
               </span>
             </div>
             <div className="flex justify-between items-center gap-2">
-              <span className={isDark ? 'text-slate-400' : 'text-slate-600'}>روز باقی‌مانده:</span>
-              <strong className={`tabular-nums whitespace-nowrap font-sans ${isDark ? 'text-amber-400' : 'text-amber-700 font-bold'}`}>{fa(d.remaining_working_days)} روز</strong>
+              <span className="text-[var(--sr-text-secondary)]">روز باقی‌مانده:</span>
+              <strong className={`tabular-nums whitespace-nowrap ${isDark ? 'text-amber-400' : 'text-amber-700 font-bold'}`}>{fa(d.remaining_working_days)} روز</strong>
             </div>
           </div>
         </div>
       </div>
 
-      <p className={`text-[10px] leading-relaxed ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+      <p className={`text-xs leading-relaxed ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
         {d.method}. این عدد پیش‌بینی است، نه فروش ثبت‌شده.
       </p>
     </div>

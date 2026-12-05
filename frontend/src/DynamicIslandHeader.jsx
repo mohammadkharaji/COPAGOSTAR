@@ -185,20 +185,13 @@ export default function DynamicIslandHeader({
 
             <div className={`h-3.5 w-px ${isDark ? 'bg-white/10' : 'bg-slate-200'}`} />
 
-            {/* Live Data Status Indicator */}
+            {/* Live Data Status Indicator (single clean indicator, no neon glow) */}
             <div className="flex items-center gap-2">
-              <span className="relative flex h-2 w-2">
-                <span
-                  className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
-                    running ? 'bg-amber-400' : isHealthy ? 'bg-emerald-400' : 'bg-rose-400'
-                  }`}
-                />
-                <span
-                  className={`relative inline-flex rounded-full h-2 w-2 ${
-                    running ? 'bg-amber-500' : isHealthy ? 'bg-emerald-500' : 'bg-rose-500'
-                  }`}
-                />
-              </span>
+              <span
+                className={`inline-flex rounded-full h-2 w-2 shrink-0 ${
+                  running ? 'bg-amber-500' : isHealthy ? 'bg-emerald-500' : 'bg-rose-500'
+                }`}
+              />
               <span className="text-[11.5px] font-semibold whitespace-nowrap">
                 {running
                   ? (syncMessage || 'در حال دریافت از سرور BI…')

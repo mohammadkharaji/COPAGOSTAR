@@ -292,17 +292,17 @@ export default function SalesOverview({
   const dragHandlers = { dragState, onDragStart, onDragOver, onDrop, onDragEnd, onResize: onResizeCard, editMode }
 
   const layoutActions = (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-2.5">
       <button
         type="button"
         onClick={() => setEditMode((v) => !v)}
         aria-pressed={editMode}
-        className={`flex items-center gap-1.5 text-xs sm:text-sm font-bold px-3 py-2 rounded-xl transition-all cursor-pointer border ${
+        className={`sr-pressable h-10 inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold px-3.5 rounded-xl transition-colors cursor-pointer border ${
           editMode
-            ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-400 shadow-[0_0_16px_rgba(16,185,129,0.25)]'
+            ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-400'
             : isDark
-            ? 'bg-[#0F1412] hover:bg-[#151D1A] border-white/[0.08] hover:border-emerald-500/40 text-slate-200'
-            : 'bg-white hover:bg-slate-50 border-slate-200/90 text-slate-800 shadow-sm'
+            ? 'bg-[var(--sr-bg-surface)] hover:bg-[var(--sr-bg-surface-2)] border-[var(--sr-border-subtle)] text-slate-200'
+            : 'bg-white hover:bg-slate-50 border-slate-200/90 text-slate-800 shadow-xs'
         }`}
         title={editMode ? 'قفل کردن چیدمان کارت‌ها' : 'فعال‌سازی جابه‌جایی آزاد کارت‌ها'}
       >
@@ -314,7 +314,7 @@ export default function SalesOverview({
         type="button"
         onClick={resetLayout}
         disabled={!isCustomized}
-        className={`flex items-center gap-1.5 text-xs font-bold px-2.5 py-2 rounded-xl transition-all border ${
+        className={`sr-pressable h-10 inline-flex items-center gap-1.5 text-xs font-bold px-3 rounded-xl transition-colors border ${
           isCustomized
             ? isDark
               ? 'cursor-pointer border-amber-500/40 text-amber-300 bg-amber-500/10 hover:bg-amber-500/20'

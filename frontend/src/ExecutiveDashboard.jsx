@@ -336,34 +336,34 @@ export function ExecShell({
   const DOCK_TABS = useMemo(() => getDockTabs(allowedPages ?? [], isAdmin, scopeMode), [allowedPages, isAdmin, scopeMode])
   const isMoreActive = mobileMenuOpen || !DOCK_TABS.some((t) => t.id === page)
 
-  // Color & active token themes per pillar
+  // Color & active token themes per pillar (soft tint + clean side indicator, no neon glow)
   const PILLAR_THEMES = {
     sales: {
-      activeClassDark: 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300 font-bold shadow-[0_0_15px_rgba(16,185,129,0.12)]',
-      activeClassLight: 'bg-emerald-50/90 border-emerald-300/80 text-emerald-950 font-bold shadow-xs',
-      indicator: 'bg-emerald-400 shadow-[0_0_8px_#10B981]',
-      iconActiveDark: 'bg-emerald-500/25 text-emerald-300 shadow-[0_0_8px_rgba(16,185,129,0.3)]',
+      activeClassDark: 'bg-emerald-500/12 border-emerald-500/20 text-emerald-300 font-bold',
+      activeClassLight: 'bg-emerald-50/90 border-emerald-200/80 text-emerald-950 font-bold',
+      indicator: 'bg-emerald-500',
+      iconActiveDark: 'bg-emerald-500/20 text-emerald-300',
       iconActiveLight: 'bg-emerald-100 text-emerald-800',
     },
     club_b2b: {
-      activeClassDark: 'bg-amber-500/15 border-amber-500/30 text-amber-300 font-bold shadow-[0_0_15px_rgba(245,158,11,0.12)]',
-      activeClassLight: 'bg-amber-50/90 border-amber-300/80 text-amber-950 font-bold shadow-xs',
-      indicator: 'bg-amber-400 shadow-[0_0_8px_#F59E0B]',
-      iconActiveDark: 'bg-amber-500/25 text-amber-300 shadow-[0_0_8px_rgba(245,158,11,0.3)]',
+      activeClassDark: 'bg-amber-500/12 border-amber-500/20 text-amber-300 font-bold',
+      activeClassLight: 'bg-amber-50/90 border-amber-200/80 text-amber-950 font-bold',
+      indicator: 'bg-amber-500',
+      iconActiveDark: 'bg-amber-500/20 text-amber-300',
       iconActiveLight: 'bg-amber-100 text-amber-800',
     },
     club_visitor: {
-      activeClassDark: 'bg-teal-500/15 border-teal-500/30 text-teal-300 font-bold shadow-[0_0_15px_rgba(20,184,166,0.12)]',
-      activeClassLight: 'bg-teal-50/90 border-teal-300/80 text-teal-950 font-bold shadow-xs',
-      indicator: 'bg-teal-400 shadow-[0_0_8px_#14B8A6]',
-      iconActiveDark: 'bg-teal-500/25 text-teal-300 shadow-[0_0_8px_rgba(20,184,166,0.3)]',
+      activeClassDark: 'bg-teal-500/12 border-teal-500/20 text-teal-300 font-bold',
+      activeClassLight: 'bg-teal-50/90 border-teal-200/80 text-teal-950 font-bold',
+      indicator: 'bg-teal-500',
+      iconActiveDark: 'bg-teal-500/20 text-teal-300',
       iconActiveLight: 'bg-teal-100 text-teal-800',
     },
     utility: {
-      activeClassDark: 'bg-cyan-500/15 border-cyan-500/30 text-cyan-300 font-bold shadow-[0_0_15px_rgba(6,182,212,0.12)]',
-      activeClassLight: 'bg-cyan-50/90 border-cyan-300/80 text-cyan-950 font-bold shadow-xs',
-      indicator: 'bg-cyan-400 shadow-[0_0_8px_#06B6D4]',
-      iconActiveDark: 'bg-cyan-500/25 text-cyan-300 shadow-[0_0_8px_rgba(6,182,212,0.3)]',
+      activeClassDark: 'bg-cyan-500/12 border-cyan-500/20 text-cyan-300 font-bold',
+      activeClassLight: 'bg-cyan-50/90 border-cyan-200/80 text-cyan-950 font-bold',
+      indicator: 'bg-cyan-500',
+      iconActiveDark: 'bg-cyan-500/20 text-cyan-300',
       iconActiveLight: 'bg-cyan-100 text-cyan-800',
     },
   }
@@ -529,24 +529,20 @@ export function ExecShell({
           <div className="relative shrink-0">
             <span className={`w-10 h-10 rounded-2xl flex items-center justify-center overflow-hidden border transition-colors ${
               isDark
-                ? 'bg-[#0F1512] border-emerald-500/30 shadow-[0_4px_16px_rgba(16,185,129,0.16)]'
+                ? 'bg-[#0F1512] border-white/10'
                 : 'bg-white border-slate-200/90 shadow-xs'
             }`}>
               <img src="/logo.jpg" alt="لوگوی کوپا گستر" className="w-full h-full object-cover" />
             </span>
-            <span className={`absolute -bottom-0.5 -left-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 shadow-xs ${
-              isDark ? 'border-[#080C0A]' : 'border-white'
-            }`} />
           </div>
           {!collapsed && (
             <div className="exec-brand-copy flex-1 min-w-0">
               <div className="flex items-center gap-1.5">
-                <b className={`text-sm font-black tracking-tight block ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                <b className={`text-sm font-black block ${isDark ? 'text-white' : 'text-slate-900'}`}>
                   نبض فروش
                 </b>
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#10B981] animate-pulse" />
               </div>
-              <small className={`text-[10.5px] truncate block font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+              <small className={`text-xs truncate block font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                 {cores[core] || 'کوپا گستر · سال ۱۴۰۵'}
               </small>
             </div>
@@ -947,16 +943,13 @@ export function ExecShell({
             >
               <div className="relative shrink-0">
                 <span
-                  className="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-500 text-white flex items-center justify-center shadow-sm cursor-pointer ring-2 ring-emerald-500/20"
+                  className="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-500 text-white flex items-center justify-center shadow-sm cursor-pointer"
                   aria-hidden="true"
                   onClick={() => setPwOpen(true)}
                   title="تغییر رمز"
                 >
                   <UserRound size={16} />
                 </span>
-                <span className={`absolute -bottom-0.5 -left-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 border-2 ${
-                  isDark ? 'border-[#0D1311]' : 'border-white'
-                }`} />
               </div>
               <div className="exec-profile-copy min-w-0 flex-1 px-1">
                 <button
