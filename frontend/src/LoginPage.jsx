@@ -515,7 +515,8 @@ export default function LoginPage({ onSuccess }) {
                 <button
                   type="submit"
                   disabled={busy || !username.trim() || !password}
-                  className="group relative w-full mt-2 py-3.5 px-5 rounded-2xl overflow-hidden bg-gradient-to-l from-emerald-600 via-emerald-500 to-teal-500 hover:from-emerald-500 hover:via-emerald-500 hover:to-teal-400 active:scale-[0.985] text-white text-sm font-extrabold flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/25 hover:shadow-emerald-500/40 transition-colors duration-200 disabled:opacity-45 disabled:pointer-events-none disabled:shadow-none cursor-pointer"
+                  style={{ color: '#FFFFFF' }}
+                  className="sr-pressable group relative w-full mt-2 min-h-[48px] py-3.5 px-5 rounded-2xl overflow-hidden bg-emerald-700 hover:bg-emerald-600 !text-white text-sm font-bold flex items-center justify-center gap-2 shadow-md shadow-emerald-950/25 transition-colors duration-200 disabled:opacity-75 disabled:pointer-events-none cursor-pointer"
                 >
                   <span className="absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-1000 bg-gradient-to-r from-transparent via-white/20 to-transparent pointer-events-none" />
                   {busy ? (
@@ -566,12 +567,12 @@ export default function LoginPage({ onSuccess }) {
               }}
             />
 
-            {/* Showcase Top Header + Pulse */}
-            <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-white/10 min-w-0">
-              <div className="min-w-0">
+            {/* Showcase Top Header + Pulse (stacked cleanly so heading never collides with OLAP box) */}
+            <div className="relative z-10 flex flex-col gap-4 pb-5 border-b border-white/10 min-w-0">
+              <div className="min-w-0 w-full">
                 <div className="inline-flex items-center gap-2 text-xs font-bold text-emerald-300/90 mb-1.5">
                   <Sparkles size={13} className="text-amber-400 shrink-0" />
-                  <span className="truncate">مرکز فرماندهی فروش کوپا گستر</span>
+                  <span>مرکز فرماندهی فروش کوپا گستر</span>
                 </div>
                 <h2 className="text-xl sm:text-2xl font-black leading-snug">
                   تصمیم‌گیری دقیق،{' '}
@@ -581,8 +582,8 @@ export default function LoginPage({ onSuccess }) {
                 </h2>
               </div>
 
-              <div className="w-full sm:w-48 max-w-full shrink-0 overflow-hidden rounded-2xl bg-white/[0.05] border border-white/10 px-3 py-1.5">
-                <div className="flex items-center justify-between gap-2 text-xs text-slate-300 mb-0.5 min-w-0">
+              <div className="w-full sm:max-w-[280px] overflow-hidden rounded-2xl bg-white/[0.05] border border-white/10 px-3.5 py-2">
+                <div className="flex items-center justify-between gap-2 text-xs text-slate-200 mb-1 min-w-0">
                   <span className="truncate">پایش زنده شبکه پخش</span>
                   <span className="text-emerald-400 font-bold shrink-0">OLAP</span>
                 </div>
