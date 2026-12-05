@@ -138,32 +138,48 @@ export function AuditTab() {
               </tr>
             </thead>
             <tbody>
-              {d.rows.map((r) => (
+              {d.rows.map((r) => {
+                const isBlocked = r.action === 'login.blocked'
+                return (
                 <tr key={r.id} className={`border-b transition-colors ${
-                  isDark ? 'border-white/[0.04] hover:bg-white/[0.03]' : 'border-black/[0.03] hover:bg-black/[0.015]'
+                  isBlocked
+                    ? isDark
+                      ? 'bg-rose-500/[0.09] border-rose-500/20 hover:bg-rose-500/[0.14]'
+                      : 'bg-rose-50/90 border-rose-200/70 hover:bg-rose-100/70'
+                    : isDark
+                    ? 'border-white/[0.04] hover:bg-white/[0.03]'
+                    : 'border-black/[0.03] hover:bg-black/[0.015]'
                 }`}>
-                  <td className={`py-3 px-3 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`} title={r.ts}>{when(r.ts)}</td>
-                  <td className={`py-3 px-3 font-bold ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`} dir="ltr">{r.actor}</td>
+                  <td className={`py-3 px-3 ${isBlocked ? (isDark ? 'text-rose-300' : 'text-rose-700') : (isDark ? 'text-slate-400' : 'text-[#86868B]')}`} title={r.ts}>{when(r.ts)}</td>
+                  <td className={`py-3 px-3 font-bold ${isBlocked ? (isDark ? 'text-rose-300' : 'text-rose-800') : (isDark ? 'text-slate-100' : 'text-[#1D1D1F]')}`} dir="ltr">{r.actor}</td>
                   <td className="py-3 px-3">
                     <span className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${
-                      isDark ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/25' : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                      isBlocked
+                        ? isDark ? 'bg-rose-500/20 text-rose-300 border border-rose-500/35' : 'bg-rose-100 text-rose-800 border border-rose-300'
+                        : isDark ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/25' : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
                     }`} dir="ltr">
                       {r.action}
                     </span>
+                    {isBlocked && r.detail?.reason && (
+                      <span className={`block text-[10px] mt-1 font-semibold ${isDark ? 'text-rose-300' : 'text-rose-700'}`}>
+                        {r.detail.reason}
+                      </span>
+                    )}
                   </td>
-                  <td className={`py-3 px-3 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`} dir="ltr">{[r.target_type, r.target].filter(Boolean).join(': ') || '—'}</td>
-                  <td className={`py-3 px-3 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`} dir="ltr">{r.ip || '—'}</td>
-                  <td className={`py-3 px-3 ${isDark ? 'text-slate-200' : 'text-[#1D1D1F]'}`}>{r.detail?.device || '—'}</td>
+                  <td className={`py-3 px-3 ${isBlocked ? (isDark ? 'text-rose-300' : 'text-rose-700') : (isDark ? 'text-slate-400' : 'text-[#86868B]')}`} dir="ltr">{[r.target_type, r.target].filter(Boolean).join(': ') || '—'}</td>
+                  <td className={`py-3 px-3 font-mono ${isBlocked ? (isDark ? 'text-rose-300 font-bold' : 'text-rose-800 font-bold') : (isDark ? 'text-slate-400' : 'text-[#86868B]')}`} dir="ltr">{r.ip || '—'}</td>
+                  <td className={`py-3 px-3 ${isBlocked ? (isDark ? 'text-rose-200' : 'text-rose-800') : (isDark ? 'text-slate-200' : 'text-[#1D1D1F]')}`}>{r.detail?.device || '—'}</td>
                   <td className="py-3 px-3">
                     {r.detail && Object.keys(r.detail).length ? (
-                      <details className={`cursor-pointer ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>
+                      <details className={`cursor-pointer ${isBlocked ? (isDark ? 'text-rose-300' : 'text-rose-700') : (isDark ? 'text-emerald-400' : 'text-emerald-700')}`}>
                         <summary className="text-[11px] font-semibold hover:underline">نمایش JSON</summary>
                         <pre dir="ltr" className="mt-2 p-3 rounded-xl bg-[#0B100E] border border-emerald-500/20 text-slate-200 text-[10px] overflow-auto max-w-xs">{JSON.stringify(r.detail, null, 2)}</pre>
                       </details>
                     ) : '—'}
                   </td>
                 </tr>
-              ))}
+                )
+              })}
             </tbody>
           </table>
         </div>

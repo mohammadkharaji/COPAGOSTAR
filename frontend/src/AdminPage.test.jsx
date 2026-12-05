@@ -9,9 +9,11 @@ const payloads = {
   '/api/admin/options': { pages: [], cores: ['kg'], scope_modes: ['all'], branches: [], supervisors: [] },
   '/api/admin/roles': [],
   '/api/admin/users': [],
-  '/api/admin/audit': { count: 1, limit: 50, offset: 0, rows: [
+  '/api/admin/audit': { count: 2, limit: 50, offset: 0, rows: [
     { id: 1, ts: '2026-11-21T10:00:00', actor: 'admin', action: 'login', target_type: '', target: '',
       detail: { device: 'آیفون' }, ip: '127.0.0.1' },
+    { id: 2, ts: '2026-11-21T10:05:00', actor: 'outsider', action: 'login.blocked', target_type: '', target: '',
+      detail: { reason: 'شما در محدوده مجاز استفاده از داشبورد نیستید' }, ip: '5.5.5.5' },
   ] },
   '/api/admin/sessions': { online: 1, count: 1, rows: [
     { sid: 's1', username: 'admin', device: 'ویندوز', mac: 'AA:BB:CC:DD:EE:FF', domain: 'copagostar.local', ip: '192.168.1.10', device_id: 'dev-1', created_at: '2026-11-21T10:00:00', last_seen_at: '2026-11-21T10:05:00', active: true },
@@ -44,6 +46,9 @@ describe('AdminPage tabs render', () => {
     screen.getByRole('button', { name: /گزارش رویدادها/ }).click()
     await waitFor(() => expect(screen.getByText('گزارش رویدادها (Audit Logs)')).toBeInTheDocument())
     expect(screen.getByText('دستگاه')).toBeInTheDocument()
+    const blockedRow = screen.getByText('login.blocked').closest('tr')
+    expect(blockedRow.className).toContain('rose')
+    expect(screen.getByText('شما در محدوده مجاز استفاده از داشبورد نیستید')).toBeInTheDocument()
   })
 
   it('renders the online users tab with MAC and domain columns', async () => {
