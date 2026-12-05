@@ -51,7 +51,7 @@
 .kok .shadow-sm{box-shadow:0 1px 2px rgba(0,0,0,.06)}.kok .shadow-lg{box-shadow:0 10px 24px -10px rgba(15,23,42,.25)}
 .kok .uppercase{text-transform:uppercase}.kok .tracking-wide{letter-spacing:.04em}.kok .whitespace-nowrap{white-space:nowrap}
 .kok .cursor-pointer{cursor:pointer}.kok .select-none{user-select:none}
-.kok .transition{transition:all .2s ease}.kok .backdrop-blur-xl{backdrop-filter:blur(24px)}
+.kok .transition{transition:transform .2s var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)),opacity .2s var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)),background-color .2s ease,border-color .2s ease,color .2s ease}.kok .backdrop-blur-xl{backdrop-filter:blur(24px)}
 .kok .opacity-0{opacity:0}.kok .opacity-50{opacity:.5}
 .kok button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .kok h2,.kok h3,.kok p{margin:0}

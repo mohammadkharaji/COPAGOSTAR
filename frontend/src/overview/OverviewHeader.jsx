@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useRef } from 'react'
+﻿import { useState, useMemo, useEffect, useRef } from 'react'
 import {
   Building,
   ChevronDown,
@@ -127,7 +127,7 @@ export function OverviewHeader({
             <button
               type="button"
               onClick={() => setDropdownOpen((v) => !v)}
-              className={`flex items-center gap-2 text-xs sm:text-sm font-semibold px-3 py-2 rounded-xl transition-all shadow-xs border cursor-pointer select-none outline-none ${
+              className={`flex items-center gap-2 text-xs sm:text-sm font-semibold px-3 py-2 rounded-xl transition-colors shadow-xs border cursor-pointer select-none outline-none ${
                 isDark
                   ? 'bg-[#0F1412] hover:bg-[#151D1A] border-white/[0.08] hover:border-emerald-500/40 text-slate-200'
                   : 'bg-white hover:bg-slate-50 border-slate-200/90 text-slate-800 shadow-sm'
@@ -146,11 +146,8 @@ export function OverviewHeader({
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: 4, scale: 0.98 }}
                   transition={{ duration: 0.15 }}
-                  className={`absolute left-0 top-full mt-1.5 z-50 w-56 max-h-60 overflow-y-auto exec-hover-scrollbar rounded-2xl p-1.5 shadow-2xl backdrop-blur-xl space-y-0.5 text-right border ${
-                    isDark
-                      ? 'bg-[#0F1412] border-white/10 text-slate-200 shadow-[0_16px_40px_rgba(0,0,0,0.7)]'
-                      : 'bg-white border-slate-200 text-slate-800 shadow-xl'
-                  }`}
+                  style={{ transformOrigin: 'top left' }}
+                  className="sr-liquid-glass-heavy absolute left-0 top-full mt-1.5 z-50 w-56 max-h-60 overflow-y-auto exec-hover-scrollbar rounded-2xl p-1.5 space-y-0.5 text-right"
                 >
                   <button
                     type="button"
@@ -196,7 +193,7 @@ export function OverviewHeader({
               <select
                 value={month || ''}
                 onChange={(e) => setMonth?.(e.target.value)}
-                className={`text-xs sm:text-sm font-semibold px-3 py-2 rounded-xl transition-all shadow-xs cursor-pointer outline-none border ${
+                className={`text-xs sm:text-sm font-semibold px-3 py-2 rounded-xl transition-colors shadow-xs cursor-pointer outline-none border ${
                   isDark
                     ? 'bg-[#0F1412] border-white/[0.08] hover:border-emerald-500/40 text-slate-200'
                     : 'bg-white border-slate-200/90 hover:border-emerald-500 text-slate-800 shadow-sm'
@@ -219,7 +216,7 @@ export function OverviewHeader({
             <button
               type="button"
               onClick={() => setFilterOpen((v) => !v)}
-              className={`flex items-center gap-2 text-xs sm:text-sm font-bold px-3.5 py-2 rounded-xl transition-all shadow-xs cursor-pointer select-none border outline-none ${
+              className={`flex items-center gap-2 text-xs sm:text-sm font-bold px-3.5 py-2 rounded-xl transition-colors shadow-xs cursor-pointer select-none border outline-none ${
                 activeFilterCount > 0
                   ? 'bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-[#090C0B] font-extrabold shadow-[0_0_20px_rgba(16,185,129,0.3)] hover:shadow-[0_0_28px_rgba(16,185,129,0.45)]'
                   : isDark
@@ -234,7 +231,7 @@ export function OverviewHeader({
               />
               <span>فیلتر پیشرفته</span>
               {activeFilterCount > 0 && (
-                <span className="w-5 h-5 rounded-full bg-[#090C0B] text-emerald-400 text-[10px] font-black flex items-center justify-center shrink-0">
+                <span className="w-5 h-5 rounded-full bg-[#090C0B] text-emerald-400 text-xs font-black flex items-center justify-center shrink-0">
                   {fa(activeFilterCount)}
                 </span>
               )}
@@ -281,7 +278,7 @@ export function OverviewHeader({
                               فیلترهای تحلیلی پیشرفته
                             </h3>
                             {activeFilterCount > 0 && (
-                              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                              <span className={`text-xs font-bold px-2 py-0.5 rounded-full border ${
                                 isDark
                                   ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
                                   : 'bg-emerald-50 text-emerald-800 border-emerald-200'
@@ -337,7 +334,7 @@ export function OverviewHeader({
                               <select
                                 value={value}
                                 onChange={(e) => onFilterChange?.(key, e.target.value)}
-                                className={`w-full text-xs font-semibold px-2.5 py-2 rounded-xl transition-all cursor-pointer outline-none appearance-none border ${
+                                className={`w-full text-xs font-semibold px-2.5 py-2 rounded-xl transition-colors cursor-pointer outline-none appearance-none border ${
                                   hasValue
                                     ? (isDark
                                         ? 'bg-emerald-500/10 border-emerald-500/40 text-emerald-300 font-bold'
@@ -395,7 +392,7 @@ export function OverviewHeader({
                       <button
                         type="button"
                         onClick={() => setFilterOpen(false)}
-                        className="flex items-center gap-1.5 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-[#090C0B] font-extrabold text-xs px-4 py-2 rounded-xl transition-all shadow-sm active:scale-95 cursor-pointer"
+                        className="flex items-center gap-1.5 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-[#090C0B] font-extrabold text-xs px-4 py-2 rounded-xl transition-colors shadow-sm active:scale-95 cursor-pointer"
                       >
                         <Check size={14} />
                         <span>مشاهده نتایج</span>
@@ -411,7 +408,7 @@ export function OverviewHeader({
             <button
               type="button"
               onClick={onReset}
-              className={`flex items-center gap-1.5 text-xs font-bold px-2.5 py-2 rounded-xl transition-all cursor-pointer border ${
+              className={`flex items-center gap-1.5 text-xs font-bold px-2.5 py-2 rounded-xl transition-colors cursor-pointer border ${
                 isDark
                   ? 'border-rose-500/30 text-rose-400 hover:bg-rose-500/10'
                   : 'border-rose-200 text-rose-600 hover:bg-rose-50'

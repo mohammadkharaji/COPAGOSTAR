@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react'
+﻿import React, { useMemo, useState } from 'react'
 import {
   Activity,
   ArrowDownRight,
@@ -80,14 +80,8 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
   const metrics = data?.metrics || {}
   const activeMetricObj = METRIC_OPTIONS.find((m) => m.id === selectedMetric) || METRIC_OPTIONS[0]
 
-  // Appearance tokens
-  const glassCard = isSolid
-    ? isDark
-      ? 'bg-[#0B100E] border border-emerald-500/20 text-[#F5F5F7] shadow-sm'
-      : 'bg-white border border-slate-200 text-[#1D1D1F] shadow-sm'
-    : isDark
-    ? 'bg-[#0B100E]/80 backdrop-blur-2xl border border-emerald-500/15 text-[#F5F5F7] shadow-[0_8px_32px_rgba(0,0,0,0.45)]'
-    : 'bg-white/90 backdrop-blur-xl border border-slate-200/80 text-[#1D1D1F] shadow-[0_8px_30px_rgb(0,0,0,0.04)]'
+  // Content-layer surface tokens (Apple HIG: no Liquid Glass on content cards)
+  const glassCard = 'sr-surface-card'
 
   const glassPill = isDark
     ? 'bg-white/[0.04] text-slate-300 border border-white/10 hover:bg-white/[0.08]'
@@ -170,7 +164,7 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
       {/* ─────────────────────────────────────────────────────────────
           1. Tier 1: Apple Executive Header Bento
       ───────────────────────────────────────────────────────────── */}
-      <div className={`rounded-2xl sm:rounded-3xl p-4 sm:p-6 transition-all ${glassCard}`}>
+      <div className={`rounded-2xl sm:rounded-3xl p-4 sm:p-6 transition-colors ${glassCard}`}>
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           {/* Right: Badge, Title & Subtitle */}
           <div className="flex items-start sm:items-center gap-3.5">
@@ -200,7 +194,7 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
               <button
                 type="button"
                 onClick={() => setCore('kg')}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
                   core === 'kg' ? glassPillActive : isDark ? 'text-slate-400 hover:text-slate-200' : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
@@ -209,7 +203,7 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
               <button
                 type="button"
                 onClick={() => setCore('ch')}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
                   core === 'ch' ? glassPillActive : isDark ? 'text-slate-400 hover:text-slate-200' : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
@@ -248,7 +242,7 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
                     key={m.value}
                     type="button"
                     onClick={() => setTargetMonth(m.value)}
-                    className={`px-3 py-1 rounded-lg text-xs font-bold tabular-nums transition-all cursor-pointer ${
+                    className={`px-3 py-1 rounded-lg text-xs font-bold tabular-nums transition-colors cursor-pointer ${
                       (targetMonth || data?.target_month) === m.value
                         ? glassPillActive
                         : isDark ? 'text-slate-400 hover:text-slate-200' : 'text-slate-600 hover:text-slate-900'
@@ -278,7 +272,7 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
                     key={opt.id}
                     type="button"
                     onClick={() => setLookback(opt.id)}
-                    className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                    className={`px-3 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
                       lookback === opt.id
                         ? 'bg-indigo-600 text-white shadow-sm shadow-indigo-500/25'
                         : isDark ? 'text-slate-400 hover:text-slate-200' : 'text-slate-600 hover:text-slate-900'
@@ -370,7 +364,7 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
         {/* 5 Balanced Bento KPI Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
           {/* Card 0: Master Database Customers */}
-          <motion.div whileHover={{ y: -2 }} className={`rounded-2xl p-4 sm:p-5 flex flex-col justify-between transition-all ${glassCard}`}>
+          <motion.div  className={`rounded-2xl p-4 sm:p-5 flex flex-col justify-between transition-colors ${glassCard}`}>
             <div>
               <div className="flex items-center justify-between mb-3">
                 <span className={`text-xs font-bold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>پایگاه داده مشتریان</span>
@@ -409,7 +403,7 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
             </div>
           </motion.div>
           {/* Card 1: Active Customers */}
-          <motion.div whileHover={{ y: -2 }} className={`rounded-2xl p-4 sm:p-5 flex flex-col justify-between transition-all ${glassCard}`}>
+          <motion.div  className={`rounded-2xl p-4 sm:p-5 flex flex-col justify-between transition-colors ${glassCard}`}>
             <div>
               <div className="flex items-center justify-between mb-3">
                 <span className={`text-xs font-bold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>پایگاه خریدار ماه جاری</span>
@@ -435,7 +429,7 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
           </motion.div>
 
           {/* Card 2: New Customers */}
-          <motion.div whileHover={{ y: -2 }} className={`rounded-2xl p-4 sm:p-5 flex flex-col justify-between transition-all ${glassCard}`}>
+          <motion.div  className={`rounded-2xl p-4 sm:p-5 flex flex-col justify-between transition-colors ${glassCard}`}>
             <div>
               <div className="flex items-center justify-between mb-3">
                 <span className={`text-xs font-bold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>مشتریان جدید (جذب تازه)</span>
@@ -461,7 +455,7 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
           </motion.div>
 
           {/* Card 3: Returning Customers & Retention Rate */}
-          <motion.div whileHover={{ y: -2 }} className={`rounded-2xl p-4 sm:p-5 flex flex-col justify-between transition-all ${glassCard}`}>
+          <motion.div  className={`rounded-2xl p-4 sm:p-5 flex flex-col justify-between transition-colors ${glassCard}`}>
             <div>
               <div className="flex items-center justify-between mb-3">
                 <span className={`text-xs font-bold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>مشتریان وفادار (بازگشتی)</span>
@@ -487,7 +481,7 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
           </motion.div>
 
           {/* Card 4: Churned Customers & Churn Rate Alert */}
-          <motion.div whileHover={{ y: -2 }} className={`rounded-2xl p-4 sm:p-5 flex flex-col justify-between transition-all ${glassCard}`}>
+          <motion.div  className={`rounded-2xl p-4 sm:p-5 flex flex-col justify-between transition-colors ${glassCard}`}>
             <div>
               <div className="flex items-center justify-between mb-3">
                 <span className={`text-xs font-bold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>مشتریان ریزش‌کرده (هشدار)</span>
@@ -514,7 +508,7 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
         </div>
 
         {/* Visual Cohort Retention vs Churn Funnel Ribbon */}
-        <div className={`rounded-2xl p-4 sm:p-5 space-y-3 transition-all ${glassCard}`}>
+        <div className={`rounded-2xl p-4 sm:p-5 space-y-3 transition-colors ${glassCard}`}>
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-emerald-400" />
@@ -540,12 +534,12 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
             isDark ? 'bg-black/40 border-white/5' : 'bg-slate-200 border-slate-300'
           }`}>
             <div
-              className="h-full rounded-r-full bg-gradient-to-r from-teal-500 to-emerald-400 transition-all duration-700 shadow-xs"
+              className="h-full rounded-r-full bg-gradient-to-r from-teal-500 to-emerald-400 transition-colors duration-700 shadow-xs"
               style={{ width: `${Math.min(100, Math.max(0, metrics.returning_rate || 0))}%` }}
               title={`وفاداران: ${fa2(metrics.returning_rate)}٪`}
             />
             <div
-              className="h-full rounded-l-full bg-gradient-to-r from-rose-500 to-pink-600 transition-all duration-700 shadow-xs"
+              className="h-full rounded-l-full bg-gradient-to-r from-rose-500 to-pink-600 transition-colors duration-700 shadow-xs"
               style={{ width: `${Math.min(100, Math.max(0, metrics.churn_rate || 0))}%` }}
               title={`ریزشی‌ها: ${fa2(metrics.churn_rate)}٪`}
             />
@@ -575,7 +569,7 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {/* Metric 1: CLV Rial */}
-          <motion.div whileHover={{ y: -2 }} className={`rounded-2xl p-4 sm:p-5 flex flex-col justify-between transition-all ${glassCard}`}>
+          <motion.div  className={`rounded-2xl p-4 sm:p-5 flex flex-col justify-between transition-colors ${glassCard}`}>
             <div>
               <div className="flex items-center justify-between mb-3">
                 <span className={`text-xs font-bold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>ارزش ریالی مشتری (CLV ریال)</span>
@@ -602,7 +596,7 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
           </motion.div>
 
           {/* Metric 2: CLV Qty */}
-          <motion.div whileHover={{ y: -2 }} className={`rounded-2xl p-4 sm:p-5 flex flex-col justify-between transition-all ${glassCard}`}>
+          <motion.div  className={`rounded-2xl p-4 sm:p-5 flex flex-col justify-between transition-colors ${glassCard}`}>
             <div>
               <div className="flex items-center justify-between mb-3">
                 <span className={`text-xs font-bold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>حجم خرید مشتری (CLV تعدادی)</span>
@@ -627,7 +621,7 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
           </motion.div>
 
           {/* Metric 3: Avg Order Size */}
-          <motion.div whileHover={{ y: -2 }} className={`rounded-2xl p-4 sm:p-5 flex flex-col justify-between transition-all ${glassCard}`}>
+          <motion.div  className={`rounded-2xl p-4 sm:p-5 flex flex-col justify-between transition-colors ${glassCard}`}>
             <div>
               <div className="flex items-center justify-between mb-3">
                 <span className={`text-xs font-bold ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>میانگین تعداد اقلام در فاکتور</span>
@@ -652,7 +646,7 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
           </motion.div>
 
           {/* Metric 4: Basket SKU & Category Depth */}
-          <motion.div whileHover={{ y: -2 }} className={`rounded-2xl p-4 sm:p-5 flex flex-col justify-between transition-all ${glassCard}`}>
+          <motion.div  className={`rounded-2xl p-4 sm:p-5 flex flex-col justify-between transition-colors ${glassCard}`}>
             <div>
               <div className="flex items-center justify-between mb-3">
                 <span className={`text-xs font-bold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>عمق و تنوع سبد خرید</span>
@@ -681,7 +675,7 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
       {/* ─────────────────────────────────────────────────────────────
           5. بخش سوم: ابزار تعاملی انتخاب شاخص تحلیلی (Segmented Metric Switcher)
       ───────────────────────────────────────────────────────────── */}
-      <div className={`rounded-2xl sm:rounded-3xl p-3 sm:p-4 transition-all ${glassCard}`}>
+      <div className={`rounded-2xl sm:rounded-3xl p-3 sm:p-4 transition-colors ${glassCard}`}>
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
@@ -705,7 +699,7 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
                   key={opt.id}
                   type="button"
                   onClick={() => setSelectedMetric(opt.id)}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
                     isActive
                       ? glassPillActive
                       : isDark ? 'text-slate-400 hover:text-slate-200' : 'text-slate-600 hover:text-slate-900'
@@ -713,7 +707,7 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
                 >
                   <Icon className="w-3.5 h-3.5 shrink-0" />
                   <span>{opt.label}</span>
-                  <span className="text-[10px] opacity-75 font-normal">({opt.unit})</span>
+                  <span className="text-xs opacity-75 font-normal">({opt.unit})</span>
                 </button>
               )
             })}
@@ -726,7 +720,7 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
       ───────────────────────────────────────────────────────────── */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         {/* Card Right: Product & Brand Analysis */}
-        <div className={`rounded-2xl sm:rounded-3xl p-5 flex flex-col justify-between transition-all ${glassCard}`}>
+        <div className={`rounded-2xl sm:rounded-3xl p-5 flex flex-col justify-between transition-colors ${glassCard}`}>
           <div>
             <div className="flex items-center justify-between mb-3 pb-3 border-b border-black/[0.04] dark:border-white/[0.06] flex-wrap gap-2">
               <div className="flex items-center gap-2.5">
@@ -750,7 +744,7 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
                 <button
                   type="button"
                   onClick={() => setProdMode('brand')}
-                  className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  className={`px-3 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
                     prodMode === 'brand' ? glassPillActive : isDark ? 'text-slate-400 hover:text-slate-200' : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
@@ -759,7 +753,7 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
                 <button
                   type="button"
                   onClick={() => setProdMode('category')}
-                  className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  className={`px-3 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
                     prodMode === 'category' ? glassPillActive : isDark ? 'text-slate-400 hover:text-slate-200' : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
@@ -875,7 +869,7 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
         </div>
 
         {/* Card Left: Geographic Ranked Bars (Branches & Regions) */}
-        <div className={`rounded-2xl sm:rounded-3xl p-5 flex flex-col justify-between transition-all ${glassCard}`}>
+        <div className={`rounded-2xl sm:rounded-3xl p-5 flex flex-col justify-between transition-colors ${glassCard}`}>
           <div>
             <div className="flex items-center justify-between mb-3 pb-3 border-b border-black/[0.04] dark:border-white/[0.06] flex-wrap gap-2">
               <div className="flex items-center gap-2.5">
@@ -899,7 +893,7 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
                 <button
                   type="button"
                   onClick={() => setGeoMode('branch')}
-                  className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  className={`px-3 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
                     geoMode === 'branch' ? glassPillActive : isDark ? 'text-slate-400 hover:text-slate-200' : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
@@ -908,7 +902,7 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
                 <button
                   type="button"
                   onClick={() => setGeoMode('region')}
-                  className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  className={`px-3 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
                     geoMode === 'region' ? glassPillActive : isDark ? 'text-slate-400 hover:text-slate-200' : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
@@ -930,13 +924,13 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
                 return (
                   <div
                     key={item.name}
-                    className={`p-2 rounded-xl transition-all border ${
+                    className={`p-2 rounded-xl transition-colors border ${
                       isDark ? 'bg-white/[0.02] border-white/5 hover:bg-white/[0.04]' : 'bg-slate-50/80 border-slate-200 hover:bg-slate-100'
                     }`}
                   >
                     <div className="flex items-center justify-between text-xs mb-1.5">
                       <div className="flex items-center gap-2">
-                        <span className={`w-5 h-5 rounded-md text-[10px] font-black flex items-center justify-center shrink-0 tabular-nums ${
+                        <span className={`w-5 h-5 rounded-md text-xs font-black flex items-center justify-center shrink-0 tabular-nums ${
                           index === 0
                             ? 'bg-amber-400/20 text-amber-300 border border-amber-400/40'
                             : index === 1
@@ -948,7 +942,7 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
                           {faDigits(index + 1)}
                         </span>
                         <span className="font-bold text-xs">{item.name}</span>
-                        <span className="text-[10px] text-slate-400 hidden sm:inline tabular-nums">
+                        <span className="text-xs text-slate-400 hidden sm:inline tabular-nums">
                           ({fa(item.active_custs || 0)} خریدار)
                         </span>
                       </div>
@@ -964,7 +958,7 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
                       isDark ? 'bg-white/[0.07]' : 'bg-slate-200'
                     }`}>
                       <div
-                        className="h-full rounded-full transition-all duration-500"
+                        className="h-full rounded-full transition-colors duration-500"
                         style={{
                           width: `${percentWidth}%`,
                           backgroundColor: barColor,

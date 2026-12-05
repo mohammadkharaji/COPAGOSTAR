@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+﻿import { useEffect, useMemo, useState } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
 import {
   Activity,
@@ -266,7 +266,7 @@ export default function LoginPage({ onSuccess }) {
                 نبض فروش
               </span>
               <span
-                className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${
+                className={`text-xs font-bold px-2.5 py-0.5 rounded-full border ${
                   isDark
                     ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
                     : 'bg-emerald-500/10 text-emerald-700 border-emerald-500/25'
@@ -320,11 +320,7 @@ export default function LoginPage({ onSuccess }) {
           initial={{ opacity: 0, y: 18, scale: 0.985 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-          className={`w-full relative grid grid-cols-1 lg:grid-cols-12 rounded-[28px] sm:rounded-[36px] overflow-hidden transition-all duration-300 ${
-            isDark
-              ? 'bg-[#161B26]/[0.68] backdrop-blur-[20px] border border-white/[0.09] shadow-[0_12px_40px_rgba(0,0,0,0.45)]'
-              : 'bg-white/75 backdrop-blur-[20px] border border-white/85 shadow-[0_8px_32px_rgba(15,23,42,0.05)]'
-          }`}
+          className="sr-surface-card w-full relative grid grid-cols-1 lg:grid-cols-12 rounded-[28px] sm:rounded-[36px] overflow-hidden transition-colors duration-200"
         >
           {/* Top Emerald-Gold Hairline Glow */}
           <div className="absolute top-0 inset-x-0 h-[2px] bg-gradient-to-l from-emerald-500/0 via-emerald-400/70 to-amber-400/60 pointer-events-none z-30" />
@@ -388,7 +384,7 @@ export default function LoginPage({ onSuccess }) {
                       spellCheck={false}
                       dir="ltr"
                       placeholder="username"
-                      className={`sr-login-input w-full rounded-2xl pr-11 pl-4 py-3.5 text-sm transition-all outline-none font-medium text-left ${
+                      className={`sr-login-input w-full rounded-2xl pr-11 pl-4 py-3.5 text-sm transition-colors outline-none font-medium text-left ${
                         isDark
                           ? 'bg-white/[0.04] border border-white/[0.09] text-slate-100 placeholder:text-slate-600 focus:bg-white/[0.07] focus:border-emerald-500/70 focus:ring-4 focus:ring-emerald-500/15'
                           : 'bg-slate-50 border border-slate-200 text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/15'
@@ -410,7 +406,7 @@ export default function LoginPage({ onSuccess }) {
                     </label>
                     <div className="flex items-center gap-2">
                       {capsLockOn && (
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-500 border border-amber-500/30">
+                        <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-500 border border-amber-500/30">
                           Caps Lock روشن است
                         </span>
                       )}
@@ -448,7 +444,7 @@ export default function LoginPage({ onSuccess }) {
                       autoComplete="current-password"
                       dir="ltr"
                       placeholder="••••••••"
-                      className={`sr-login-input w-full rounded-2xl pr-11 pl-11 py-3.5 text-sm transition-all outline-none font-medium text-left ${
+                      className={`sr-login-input w-full rounded-2xl pr-11 pl-11 py-3.5 text-sm transition-colors outline-none font-medium text-left ${
                         isDark
                           ? 'bg-white/[0.04] border border-white/[0.09] text-slate-100 placeholder:text-slate-600 focus:bg-white/[0.07] focus:border-emerald-500/70 focus:ring-4 focus:ring-emerald-500/15'
                           : 'bg-slate-50 border border-slate-200 text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/15'
@@ -459,10 +455,10 @@ export default function LoginPage({ onSuccess }) {
                     <button
                       type="button"
                       onClick={() => setShow((v) => !v)}
-                      className={`absolute left-3.5 p-1 rounded-lg transition-colors cursor-pointer ${
+                      className={`sr-pressable absolute left-1.5 w-10 h-10 flex items-center justify-center rounded-xl transition-colors cursor-pointer ${
                         isDark
                           ? 'text-slate-400 hover:text-white'
-                          : 'text-slate-400 hover:text-slate-700'
+                          : 'text-slate-500 hover:text-slate-800'
                       }`}
                       aria-label={show ? 'پنهان کردن رمز عبور' : 'نمایش رمز عبور'}
                     >
@@ -476,10 +472,10 @@ export default function LoginPage({ onSuccess }) {
                   <button
                     type="button"
                     onClick={() => setRememberUser((v) => !v)}
-                    className="inline-flex items-center gap-2 text-xs font-medium cursor-pointer group"
+                    className="inline-flex items-center gap-2 min-h-[44px] text-xs font-medium cursor-pointer group"
                   >
                     <span
-                      className={`w-4 h-4 rounded-md flex items-center justify-center border transition-all ${
+                      className={`w-4 h-4 rounded-md flex items-center justify-center border transition-colors ${
                         rememberUser
                           ? 'bg-emerald-500 border-emerald-500 text-white shadow-sm shadow-emerald-500/30'
                           : isDark
@@ -519,7 +515,7 @@ export default function LoginPage({ onSuccess }) {
                 <button
                   type="submit"
                   disabled={busy || !username.trim() || !password}
-                  className="group relative w-full mt-2 py-3.5 px-5 rounded-2xl overflow-hidden bg-gradient-to-l from-emerald-600 via-emerald-500 to-teal-500 hover:from-emerald-500 hover:via-emerald-500 hover:to-teal-400 active:scale-[0.985] text-white text-sm font-extrabold flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/25 hover:shadow-emerald-500/40 transition-all duration-200 disabled:opacity-45 disabled:pointer-events-none disabled:shadow-none cursor-pointer"
+                  className="group relative w-full mt-2 py-3.5 px-5 rounded-2xl overflow-hidden bg-gradient-to-l from-emerald-600 via-emerald-500 to-teal-500 hover:from-emerald-500 hover:via-emerald-500 hover:to-teal-400 active:scale-[0.985] text-white text-sm font-extrabold flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/25 hover:shadow-emerald-500/40 transition-colors duration-200 disabled:opacity-45 disabled:pointer-events-none disabled:shadow-none cursor-pointer"
                 >
                   <span className="absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-1000 bg-gradient-to-r from-transparent via-white/20 to-transparent pointer-events-none" />
                   {busy ? (
@@ -571,13 +567,13 @@ export default function LoginPage({ onSuccess }) {
             />
 
             {/* Showcase Top Header + Pulse */}
-            <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-white/10">
-              <div>
-                <div className="inline-flex items-center gap-2 text-[11px] font-bold text-emerald-300/90 mb-1.5">
-                  <Sparkles size={13} className="text-amber-400" />
-                  <span>مرکز فرماندهی فروش کوپا گستر</span>
+            <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-white/10 min-w-0">
+              <div className="min-w-0">
+                <div className="inline-flex items-center gap-2 text-xs font-bold text-emerald-300/90 mb-1.5">
+                  <Sparkles size={13} className="text-amber-400 shrink-0" />
+                  <span className="truncate">مرکز فرماندهی فروش کوپا گستر</span>
                 </div>
-                <h2 className="text-xl sm:text-2xl font-black tracking-tight leading-snug">
+                <h2 className="text-xl sm:text-2xl font-black leading-snug">
                   تصمیم‌گیری دقیق،{' '}
                   <span className="bg-gradient-to-l from-emerald-300 via-teal-200 to-amber-300 bg-clip-text text-transparent">
                     در نبض لحظه
@@ -585,10 +581,10 @@ export default function LoginPage({ onSuccess }) {
                 </h2>
               </div>
 
-              <div className="w-full sm:w-48 shrink-0 rounded-2xl bg-white/[0.04] border border-white/10 px-3 py-1.5 backdrop-blur-md">
-                <div className="flex items-center justify-between text-[10px] text-slate-300 mb-0.5">
-                  <span>پایش زنده شبکه پخش</span>
-                  <span className="text-emerald-400 font-bold">OLAP</span>
+              <div className="w-full sm:w-48 max-w-full shrink-0 overflow-hidden rounded-2xl bg-white/[0.05] border border-white/10 px-3 py-1.5">
+                <div className="flex items-center justify-between gap-2 text-xs text-slate-300 mb-0.5 min-w-0">
+                  <span className="truncate">پایش زنده شبکه پخش</span>
+                  <span className="text-emerald-400 font-bold shrink-0">OLAP</span>
                 </div>
                 <PulseWaveform />
               </div>
@@ -608,7 +604,7 @@ export default function LoginPage({ onSuccess }) {
                         setActiveModuleIndex(idx)
                         setAutoCyclePaused(true)
                       }}
-                      className={`text-right p-3 rounded-2xl border transition-all cursor-pointer relative overflow-hidden ${
+                      className={`text-right p-3 rounded-2xl border transition-colors cursor-pointer relative overflow-hidden ${
                         selected
                           ? 'bg-white/[0.09] border-white/25 shadow-lg'
                           : 'bg-white/[0.03] border-white/[0.07] hover:bg-white/[0.06] opacity-75 hover:opacity-100'
@@ -631,7 +627,7 @@ export default function LoginPage({ onSuccess }) {
                         >
                           <Icon size={15} />
                         </div>
-                        <span className="text-[10px] font-bold text-slate-300 truncate hidden sm:inline">
+                        <span className="text-xs font-bold text-slate-300 truncate hidden sm:inline">
                           {mod.badge}
                         </span>
                       </div>
@@ -647,13 +643,13 @@ export default function LoginPage({ onSuccess }) {
               <AnimatePresence mode="wait">
                 <motion.div
                   key={activeModule.id}
-                  initial={{ opacity: 0, y: 8 }}
+                  initial={{ opacity: 0, y: 6 }}
                   animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -8 }}
-                  transition={{ duration: 0.25 }}
-                  className="rounded-3xl p-5 sm:p-6 border backdrop-blur-xl relative overflow-hidden"
+                  exit={{ opacity: 0, y: -6 }}
+                  transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
+                  className="rounded-3xl p-5 sm:p-6 border relative overflow-hidden"
                   style={{
-                    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+                    backgroundColor: 'rgba(255, 255, 255, 0.05)',
                     borderColor: activeModule.accentBorder,
                   }}
                 >
@@ -704,7 +700,7 @@ export default function LoginPage({ onSuccess }) {
                       <div className="sm:w-40 shrink-0 rounded-2xl bg-black/30 border border-white/10 p-3 space-y-2">
                         {activeModule.tiers.map((t) => (
                           <div key={t.label} className="space-y-1">
-                            <div className="flex justify-between text-[10px] font-bold">
+                            <div className="flex justify-between text-xs font-bold">
                               <span style={{ color: t.color }}>{t.label}</span>
                               <span className="text-slate-400">سطح وفاداری</span>
                             </div>

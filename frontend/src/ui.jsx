@@ -1,5 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
-import { motion } from 'motion/react'
+﻿import { useEffect, useMemo, useState } from 'react'
 import { fa } from './format'
 import { useAppearance } from './AppearanceContext'
 
@@ -28,7 +27,7 @@ export const GLASS_TOOLTIP_STYLE = {
 }
 
 export function AppleKpiCard({ label, value, unit, icon: Icon, tone = 'teal' }) {
-  const { isDark, isSolid } = useAppearance()
+  const { isDark } = useAppearance()
   const tones = {
     blue: isDark ? 'bg-sky-500/15 text-sky-400 border border-sky-500/25' : 'bg-sky-50 text-sky-700',
     teal: isDark ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/25' : 'bg-emerald-50 text-emerald-700',
@@ -39,50 +38,37 @@ export function AppleKpiCard({ label, value, unit, icon: Icon, tone = 'teal' }) 
     red: isDark ? 'bg-rose-500/15 text-rose-400 border border-rose-500/25' : 'bg-rose-50 text-rose-700',
   }
   return (
-    <motion.div
-      whileHover={{ y: -2 }}
-      className={`apple-kpi-card rounded-2xl border transition-all p-3 sm:p-4 flex flex-col justify-between text-right ${
-        isDark
-          ? 'bg-[#161B26]/[0.68] backdrop-blur-[20px] border-white/[0.09] text-[#F5F5F7] shadow-[0_12px_40px_rgba(0,0,0,0.45)] hover:border-white/[0.16]'
-          : isSolid
-          ? 'bg-white border-slate-200 text-[#1D1D1F] shadow-xs hover:shadow-md'
-          : 'bg-white/75 backdrop-blur-[20px] border-white/85 text-[#1D1D1F] shadow-[0_8px_32px_rgba(15,23,42,0.05)] hover:shadow-[0_12px_36px_rgba(15,23,42,0.08)]'
-      }`}
+    <div
+      className="apple-kpi-card sr-surface-card sr-hover-lift rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between text-right min-w-0 transition-[transform,box-shadow,border-color] duration-200 ease-[var(--ease-out)]"
     >
-      <div className="flex items-center justify-between mb-2">
-        <span className={`text-[11px] sm:text-xs font-medium truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{label}</span>
-        <div className={`w-7 h-7 sm:w-8 sm:h-8 rounded-xl flex items-center justify-center shrink-0 ${tones[tone] || tones.teal}`}>
-          {Icon ? <Icon size={14} className="sm:w-4 sm:h-4" /> : null}
+      <div className="flex items-center justify-between gap-2 mb-2 min-w-0">
+        <span className="text-xs font-medium truncate min-w-0 text-[var(--sr-text-secondary)]">{label}</span>
+        <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${tones[tone] || tones.teal}`}>
+          {Icon ? <Icon size={15} /> : null}
         </div>
       </div>
-      <div>
+      <div className="min-w-0">
         <div
           title={typeof value === 'string' || typeof value === 'number' ? String(value) : undefined}
-          className={`${
+          className={`sr-num-display max-w-full truncate ${
             String(value ?? '').length > 13
-              ? 'text-sm sm:text-[15px] xl:text-[16px]'
+              ? 'text-sm sm:text-[15px] xl:text-base'
               : 'text-base sm:text-xl'
-          } font-sans font-bold tracking-tight tabular-nums whitespace-nowrap leading-snug ${isDark ? 'text-slate-100' : 'text-slate-900'}`}
+          } font-bold leading-snug text-[var(--sr-text-primary)]`}
         >
           {value}
         </div>
-        <div className={`text-[10px] sm:text-[11px] mt-0.5 truncate ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>{unit}</div>
+        <div className="text-xs mt-0.5 truncate text-[var(--sr-text-secondary)]">{unit}</div>
       </div>
-    </motion.div>
+    </div>
   )
 }
 
 export function AppleCard({ title, subtitle, badge, action, children, className = '', goldAccent = false }) {
-  const { isDark, isSolid } = useAppearance()
+  const { isDark } = useAppearance()
   return (
     <div
-      className={`apple-card relative rounded-2xl sm:rounded-3xl border transition-all p-4 sm:p-6 overflow-hidden w-full max-w-full ${
-        isDark
-          ? 'bg-[#161B26]/[0.68] backdrop-blur-[20px] border-white/[0.09] text-[#F5F5F7] shadow-[0_12px_40px_rgba(0,0,0,0.45)]'
-          : isSolid
-          ? 'bg-white border-slate-200 text-[#1D1D1F] shadow-xs'
-          : 'bg-white/75 backdrop-blur-[20px] border-white/85 text-[#1D1D1F] shadow-[0_8px_32px_rgba(15,23,42,0.05)]'
-      } ${className}`}
+      className={`apple-card sr-surface-card relative rounded-2xl sm:rounded-3xl p-4 sm:p-6 overflow-hidden w-full max-w-full min-w-0 transition-[border-color,box-shadow] duration-200 ${className}`}
     >
       {goldAccent && (
         <div className="absolute top-0 inset-x-6 h-[1.5px] pointer-events-none bg-gradient-to-l from-amber-500/0 via-amber-400/75 to-emerald-400/60" />
@@ -170,9 +156,48 @@ export function Panel({ title, note, full, children }) {
   )
 }
 
-export function Status({ state, children }) {
-  if (state.error) return <div className="banner err" role="alert">دریافت داده ناموفق بود.</div>
-  if (state.loading && !state.data) return <div className="banner">در حال بارگذاری…</div>
+export function StatusSkeleton({ rows = 3 }) {
+  return (
+    <div className="space-y-4 w-full" role="status" aria-label="در حال بارگذاری…">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className="sr-surface-card rounded-2xl p-4 h-[104px] flex flex-col justify-between animate-pulse">
+            <div className="flex items-center justify-between">
+              <div className="h-3 w-20 rounded-md bg-black/[0.06] dark:bg-white/[0.08]" />
+              <div className="w-8 h-8 rounded-xl bg-black/[0.06] dark:bg-white/[0.08]" />
+            </div>
+            <div className="h-5 w-28 rounded-md bg-black/[0.08] dark:bg-white/[0.1]" />
+          </div>
+        ))}
+      </div>
+      <div className="sr-surface-card rounded-3xl p-5 space-y-3 animate-pulse">
+        <div className="h-4 w-40 rounded-md bg-black/[0.08] dark:bg-white/[0.1]" />
+        {Array.from({ length: rows }).map((_, idx) => (
+          <div key={idx} className="h-10 w-full rounded-xl bg-black/[0.05] dark:bg-white/[0.06]" />
+        ))}
+      </div>
+    </div>
+  )
+}
+
+export function Status({ state, onRetry, children }) {
+  if (state.error) {
+    return (
+      <div className="sr-surface-card rounded-2xl p-5 border border-rose-500/25 flex items-center justify-between gap-3 flex-wrap" role="alert">
+        <span className="text-sm font-semibold text-rose-600 dark:text-rose-400">دریافت داده ناموفق بود. لطفاً دوباره تلاش کنید.</span>
+        {onRetry && (
+          <button
+            type="button"
+            onClick={onRetry}
+            className="sr-pressable min-h-[40px] px-4 py-1.5 rounded-xl text-xs font-bold bg-rose-500/12 text-rose-600 dark:text-rose-300 border border-rose-500/25"
+          >
+            تلاش مجدد
+          </button>
+        )}
+      </div>
+    )
+  }
+  if (state.loading && !state.data) return <StatusSkeleton />
   if (!state.data) return null
   return children(state.data)
 }
@@ -229,7 +254,7 @@ export function Table({ columns, rows, onRow, highlight, rowClassName, name = '�
   const nextSort = (i) => setSort((s) => (!s || s.i !== i ? { i, dir: 'desc' } : s.dir === 'desc' ? { i, dir: 'asc' } : null))
   if (!rows.length) return <div className="empty">داده‌ای برای این فیلترها وجود ندارد.</div>
   return (
-    <div className="smart-table-surface p-3 sm:p-4 my-2 transition-all">
+    <div className="smart-table-surface p-3 sm:p-4 my-2 transition-colors">
       <div className="tbl-tools flex items-center justify-between gap-3 mb-3 flex-wrap">
         {rows.length > 6 && (
           <input
@@ -241,12 +266,12 @@ export function Table({ columns, rows, onRow, highlight, rowClassName, name = '�
             className="rounded-xl px-3 py-1.5 text-xs bg-black/[0.04] dark:bg-white/[0.06] border border-slate-200/80 dark:border-white/10 text-[#1D1D1F] dark:text-[#F5F5F7] focus:outline-none focus:ring-2 focus:ring-emerald-500/25"
           />
         )}
-        <span className="tbl-count text-xs text-[#86868B] dark:text-[#98989D] tabular-nums font-semibold mr-auto">
+        <span className="tbl-count text-xs text-[var(--sr-text-secondary)] tabular-nums font-semibold ms-auto">
           {q ? `${fa(shown.length)} از ${fa(rows.length)} ردیف` : `${fa(rows.length)} ردیف`}
         </span>
         <button
           type="button"
-          className="min-h-[38px] rounded-xl px-3.5 py-1.5 text-xs font-bold bg-emerald-600/10 hover:bg-emerald-600/20 text-emerald-700 dark:bg-emerald-500/15 dark:hover:bg-emerald-500/25 dark:text-emerald-300 border border-emerald-600/25 dark:border-emerald-500/30 transition-colors cursor-pointer"
+          className="sr-pressable min-h-[40px] rounded-xl px-3.5 py-1.5 text-xs font-bold bg-emerald-600/10 hover:bg-emerald-600/20 text-emerald-700 dark:bg-emerald-500/15 dark:hover:bg-emerald-500/25 dark:text-emerald-300 border border-emerald-600/25 dark:border-emerald-500/30 transition-colors cursor-pointer"
           onClick={() => downloadCsv(name, columns, shown)}
         >
           خروجی CSV (اکسل)
@@ -259,14 +284,14 @@ export function Table({ columns, rows, onRow, highlight, rowClassName, name = '�
           <div
             key={i}
             onClick={onRow ? () => onRow(r) : undefined}
-            className={`rounded-2xl border p-3.5 space-y-2 transition-colors border-slate-200/80 dark:border-white/10 bg-white/80 dark:bg-white/[0.03] ${
+            className={`sr-surface-card rounded-2xl p-3.5 space-y-2 transition-colors ${
               rowClassName ? rowClassName(r, i) : ''
-            } ${highlight?.(r) ? 'ring-1 ring-emerald-500/40' : ''} ${onRow ? 'cursor-pointer active:scale-[0.99]' : ''}`}
+            } ${highlight?.(r) ? 'ring-1 ring-emerald-500/40' : ''} ${onRow ? 'sr-pressable cursor-pointer' : ''}`}
           >
-            <div className="flex items-start justify-between gap-2 pb-2 border-b border-slate-200/70 dark:border-white/10">
-              <div className="text-xs font-extrabold text-slate-900 dark:text-slate-100">{columns[0]?.render(r)}</div>
+            <div className="flex items-start justify-between gap-2 pb-2 border-b border-[var(--sr-border-subtle)] min-w-0">
+              <div className="text-xs font-extrabold text-[var(--sr-text-primary)] min-w-0 break-words">{columns[0]?.render(r)}</div>
               {columns[1] && (
-                <div className="text-xs font-bold text-emerald-700 dark:text-emerald-400 text-left tabular-nums">
+                <div className="sr-num-inline text-xs font-bold text-emerald-700 dark:text-emerald-400 text-left shrink-0">
                   {columns[1].render(r)}
                 </div>
               )}
@@ -274,8 +299,8 @@ export function Table({ columns, rows, onRow, highlight, rowClassName, name = '�
             <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
               {columns.slice(2).map((c) => (
                 <div key={c.label} className="min-w-0">
-                  <span className="block text-[11px] text-slate-500 dark:text-slate-400 truncate">{c.label}</span>
-                  <span className="font-semibold text-slate-800 dark:text-slate-200 tabular-nums break-words">{c.render(r)}</span>
+                  <span className="block text-[11px] text-[var(--sr-text-secondary)] truncate">{c.label}</span>
+                  <span className="font-semibold text-[var(--sr-text-primary)] tabular-nums break-words block">{c.render(r)}</span>
                 </div>
               ))}
             </div>
@@ -323,18 +348,18 @@ export function Table({ columns, rows, onRow, highlight, rowClassName, name = '�
       {pageSize && shown.length > pageSize && (
         <div className="toolbar flex items-center justify-between gap-3 mt-3 pt-3 border-t border-black/[0.04] dark:border-white/5">
           <button
-            className="min-h-[38px] text-xs font-semibold px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-white/[0.06] dark:hover:bg-white/[0.12] dark:text-slate-200 border border-slate-200 dark:border-white/10 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+            className="sr-pressable min-h-[40px] text-xs font-semibold px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-white/[0.06] dark:hover:bg-white/[0.12] dark:text-slate-200 border border-slate-200 dark:border-white/10 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
             type="button"
             disabled={cur === 0}
             onClick={() => setPage(cur - 1)}
           >
             صفحهٔ قبل
           </button>
-          <span className="tbl-count text-xs text-slate-600 dark:text-[#98989D] tabular-nums" role="status" aria-live="polite">
+          <span className="tbl-count text-xs text-[var(--sr-text-secondary)] tabular-nums" role="status" aria-live="polite">
             صفحهٔ {fa(cur + 1)} از {fa(pages)} · ردیف {fa(cur * pageSize + 1)} تا {fa(Math.min((cur + 1) * pageSize, shown.length))} از {fa(shown.length)}
           </span>
           <button
-            className="min-h-[38px] text-xs font-semibold px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-white/[0.06] dark:hover:bg-white/[0.12] dark:text-slate-200 border border-slate-200 dark:border-white/10 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+            className="sr-pressable min-h-[40px] text-xs font-semibold px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-white/[0.06] dark:hover:bg-white/[0.12] dark:text-slate-200 border border-slate-200 dark:border-white/10 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
             type="button"
             disabled={cur + 1 >= pages}
             onClick={() => setPage(cur + 1)}

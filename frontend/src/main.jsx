@@ -3,8 +3,10 @@ import { createRoot } from 'react-dom/client'
 import '@fontsource/vazirmatn/400.css'
 import '@fontsource/vazirmatn/500.css'
 import '@fontsource/vazirmatn/700.css'
+import './styles/tokens.css'
 import './styles.css'
 import './kokonut.css'
+import { MotionConfig } from 'motion/react'
 import App from './App.jsx'
 import LoginPage from './LoginPage.jsx'
 import { AppearanceProvider } from './AppearanceContext'
@@ -48,7 +50,9 @@ if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
 }
 
 createRoot(document.getElementById('root')).render(
-  <AppearanceProvider>
-    <Gate />
-  </AppearanceProvider>
+  <MotionConfig reducedMotion="user">
+    <AppearanceProvider>
+      <Gate />
+    </AppearanceProvider>
+  </MotionConfig>
 )

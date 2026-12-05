@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 
 const STORAGE_KEY = 'copa_appearance_mode'
-const VALID_MODES = ['light', 'dark']
+const VALID_MODES = ['light', 'dark', 'system']
 
 const AppearanceContext = createContext({
   mode: 'dark',
@@ -66,13 +66,26 @@ export function AppearanceProvider({ children }) {
 
   useEffect(() => {
     const root = document.documentElement
+    const resolved = effectiveDark ? 'dark' : 'light'
     root.setAttribute('data-appearance', mode)
-    root.setAttribute('data-resolved-theme', effectiveDark ? 'dark' : 'light')
+    root.setAttribute('data-resolved-theme', resolved)
 
     if (effectiveDark) {
       root.classList.add('dark')
     } else {
       root.classList.remove('dark')
+    }
+
+    // Sync browser chrome / PWA status bar color with resolved theme
+    if (typeof document !== 'undefined') {
+      const color = effectiveDark ? '#090B0E' : '#F5F5F7'
+      let meta = document.querySelector('meta[name="theme-color"]:not([media])')
+      if (!meta) {
+        meta = document.createElement('meta')
+        meta.setAttribute('name', 'theme-color')
+        document.head.appendChild(meta)
+      }
+      meta.setAttribute('content', color)
     }
   }, [mode, effectiveDark])
 

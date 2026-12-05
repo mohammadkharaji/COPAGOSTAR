@@ -1,4 +1,4 @@
-import { useState } from 'react'
+﻿import { useState } from 'react'
 import { motion } from 'motion/react'
 import {
   Activity,
@@ -21,7 +21,7 @@ import {
   Users,
 } from 'lucide-react'
 import { useAppearance } from './AppearanceContext'
-import { get } from './api'
+import { get, postJson } from './api'
 import { billions1, fa } from './format'
 import { AppleKpiCard, rial } from './ui'
 
@@ -98,6 +98,43 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
   const [diagError, setDiagError] = useState('')
   const [copied, setCopied] = useState(false)
   const [showRawLogs, setShowRawLogs] = useState(false)
+  const [liveQuality, setLiveQuality] = useState(null)
+  const [restarting, setRestarting] = useState(false)
+  const [restartNotice, setRestartNotice] = useState('')
+  const [restartError, setRestartError] = useState('')
+
+  const effectiveQuality = liveQuality || quality
+  const serviceAlert = effectiveQuality?.service_alert || diag?.restart_alert || null
+
+  const refreshHealthAndDiag = async (alsoDiag = false) => {
+    try {
+      const q = await get('/data-health')
+      setLiveQuality(q)
+    } catch {
+      // ignore transient errors while sr-api finishes restarting
+    }
+    if (alsoDiag) {
+      await loadDiagnostics()
+    }
+  }
+
+  const handleRestartServices = async (target = 'all') => {
+    setRestarting(true)
+    setRestartNotice('')
+    setRestartError('')
+    try {
+      const res = await postJson('/admin/diagnostics/restart-services', { target })
+      setRestartNotice(res?.message || 'سرویس‌ها با موفقیت ریستارت شدند.')
+      const delayMs = target === 'all' ? 2800 : 1200
+      setTimeout(() => {
+        refreshHealthAndDiag(Boolean(diag))
+      }, delayMs)
+    } catch (e) {
+      setRestartError(e?.message || 'خطا در ریستارت سرویس‌ها')
+    } finally {
+      setRestarting(false)
+    }
+  }
 
   const loadDiagnostics = async () => {
     setDiagLoading(true)
@@ -136,7 +173,7 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
   const isRunning = biData?.state === 'running' || biData?.state === 'staging'
   const lastSyncTime = biData?.last_successful_sync ? new Date(biData.last_successful_sync).toLocaleString('fa-IR') : '—'
   const logs = biData?.recent_logs || []
-  const manualUploads = quality?.manual_uploads || []
+  const manualUploads = effectiveQuality?.manual_uploads || []
 
   const latestByCategory = UPLOAD_CATEGORIES
     .filter((c) => c.id !== 'all')
@@ -155,13 +192,7 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
   return (
     <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 space-y-5" dir="rtl">
       {/* Executive Observatory Header Bento */}
-      <div
-        className={`relative overflow-hidden rounded-2xl sm:rounded-3xl backdrop-blur-2xl border p-4 sm:p-6 flex items-center justify-between flex-wrap gap-4 ${
-          isDark
-            ? 'bg-[#0A0F0D]/88 border-white/[0.08] text-slate-100 shadow-[0_16px_48px_rgba(0,0,0,0.55)]'
-            : 'bg-white/92 border-slate-200/80 text-slate-900 shadow-[0_8px_30px_rgb(0,0,0,0.04)]'
-        }`}
-      >
+      <div className="sr-surface-card relative overflow-hidden rounded-2xl sm:rounded-3xl p-4 sm:p-6 flex items-center justify-between flex-wrap gap-4">
         <div className="absolute top-0 inset-x-6 h-[2px] bg-gradient-to-l from-emerald-500/0 via-emerald-400/85 to-teal-400/60 pointer-events-none" />
 
         <div className="flex items-center gap-3.5">
@@ -214,7 +245,7 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 ${
                   active
                     ? 'bg-gradient-to-l from-emerald-600 to-teal-500 text-white shadow-sm shadow-emerald-500/25'
                     : isDark
@@ -230,36 +261,89 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
         </div>
       </div>
 
+      {/* Service Restart Alert Banner (Admin Only) */}
+      {isAdmin && (serviceAlert?.needs_restart || restartNotice || restartError) && (
+        <div
+          className={`rounded-2xl border p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 ${
+            restartError
+              ? isDark
+                ? 'bg-rose-500/10 border-rose-500/25 text-rose-200'
+                : 'bg-rose-50 border-rose-200 text-rose-800'
+              : serviceAlert?.needs_restart
+              ? isDark
+                ? 'bg-amber-500/12 border-amber-500/30 text-amber-200'
+                : 'bg-amber-50 border-amber-200 text-amber-900'
+              : isDark
+              ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-200'
+              : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+          }`}
+        >
+          <div className="flex items-start gap-2.5 text-xs leading-relaxed">
+            {serviceAlert?.needs_restart || restartError ? (
+              <AlertTriangle size={17} className="shrink-0 mt-0.5" />
+            ) : (
+              <CheckCircle2 size={17} className="shrink-0 mt-0.5" />
+            )}
+            <div className="space-y-0.5">
+              <div className="font-bold">
+                {restartError || (serviceAlert?.needs_restart ? serviceAlert.message : restartNotice)}
+              </div>
+              {serviceAlert?.detail && (
+                <div className="font-mono text-[11px] opacity-80" dir="ltr">
+                  {serviceAlert.detail}
+                </div>
+              )}
+              {serviceAlert?.needs_restart && restartNotice && (
+                <div className="text-[11px] font-bold text-emerald-400">{restartNotice}</div>
+              )}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => handleRestartServices('all')}
+            disabled={restarting}
+            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-extrabold transition-colors cursor-pointer shrink-0 ${
+              restarting
+                ? 'bg-amber-500/20 text-amber-300 cursor-not-allowed opacity-80'
+                : 'bg-gradient-to-l from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-white shadow-sm active:scale-95'
+            }`}
+          >
+            <RefreshCw size={14} className={restarting ? 'animate-spin' : ''} />
+            <span>{restarting ? 'در حال ریستارت...' : 'ریستارت سرویس‌ها'}</span>
+          </button>
+        </div>
+      )}
+
       {/* KPI Cards Row (Always visible on All or BI tab) */}
       {showSection('bi') && (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 w-full">
           <AppleKpiCard
             label="کل ردیف‌های تحلیلی"
-            value={quality ? fa(quality.rows) : '—'}
+            value={effectiveQuality ? fa(effectiveQuality.rows) : '—'}
             unit="سطر تراکنش معتبر"
             icon={Layers}
             tone="teal"
           />
           <AppleKpiCard
             label="بدون کد مشتری"
-            value={quality ? fa(quality.null_customer_code) : '—'}
+            value={effectiveQuality ? fa(effectiveQuality.null_customer_code) : '—'}
             unit="تراکنش‌های بدون شناسه"
             icon={Users}
-            tone={quality?.null_customer_code > 0 ? 'amber' : 'green'}
+            tone={effectiveQuality?.null_customer_code > 0 ? 'amber' : 'green'}
           />
           <AppleKpiCard
             label="بدون تاریخ فاکتور"
-            value={quality ? fa(quality.null_invoice_date) : '—'}
+            value={effectiveQuality ? fa(effectiveQuality.null_invoice_date) : '—'}
             unit="تراکنش‌های بدون زمان"
             icon={Calendar}
-            tone={quality?.null_invoice_date > 0 ? 'amber' : 'green'}
+            tone={effectiveQuality?.null_invoice_date > 0 ? 'amber' : 'green'}
           />
           <AppleKpiCard
             label="منفی غیرمرجوعی"
-            value={quality ? fa(quality.negative_rows_non_return) : '—'}
+            value={effectiveQuality ? fa(effectiveQuality.negative_rows_non_return) : '—'}
             unit="موارد نامتعارف دیتابیس"
             icon={Activity}
-            tone={quality?.negative_rows_non_return > 0 ? 'red' : 'green'}
+            tone={effectiveQuality?.negative_rows_non_return > 0 ? 'red' : 'green'}
           />
         </div>
       )}
@@ -269,11 +353,8 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
         <motion.div
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          className={`relative overflow-hidden rounded-2xl sm:rounded-3xl backdrop-blur-xl border p-4 sm:p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 ${
-            isDark
-              ? 'bg-[#0A0F0D]/85 border-white/[0.08] shadow-[0_8px_30px_rgba(0,0,0,0.4)]'
-              : 'bg-white/92 border-slate-200/80 shadow-xs'
-          }`}
+          transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
+          className="sr-surface-card relative overflow-hidden rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4"
         >
           <div className="flex items-start sm:items-center gap-3.5 w-full md:w-auto">
             <div
@@ -307,7 +388,7 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
               {isRunning && (
                 <div className="w-full bg-black/20 rounded-full h-1.5 overflow-hidden mt-2.5">
                   <div
-                    className="bg-gradient-to-l from-amber-400 to-emerald-500 h-full rounded-full transition-all duration-300"
+                    className="bg-gradient-to-l from-amber-400 to-emerald-500 h-full rounded-full transition-colors duration-300"
                     style={{ width: `${biData?.progress || 25}%` }}
                   />
                 </div>
@@ -338,7 +419,7 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
                 type="button"
                 onClick={onTriggerBiSync}
                 disabled={isRunning}
-                className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer ${
+                className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-extrabold transition-colors cursor-pointer ${
                   isRunning
                     ? 'bg-amber-500/20 text-amber-400 cursor-not-allowed opacity-80'
                     : 'bg-gradient-to-l from-emerald-600 via-emerald-500 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white shadow-md shadow-emerald-500/20 active:scale-95'
@@ -359,10 +440,10 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
       {/* Historical reconciliation, not a verification of the current database. */}
       {showSection('bi') && isAdmin && health?.consolidation && (
         <div
-          className={`relative overflow-hidden rounded-2xl sm:rounded-3xl backdrop-blur-xl border p-4 sm:p-5 space-y-4 ${
+          className={`sr-surface-card relative overflow-hidden rounded-2xl sm:rounded-3xl p-4 sm:p-5 space-y-4 ${
             isDark
-              ? 'bg-[#0A0F0D]/85 border-emerald-500/20 shadow-[0_8px_30px_rgba(0,0,0,0.4)]'
-              : 'bg-gradient-to-br from-emerald-500/[0.04] via-white to-teal-500/[0.03] border-emerald-500/20 shadow-xs'
+              ? 'border-emerald-500/20'
+              : 'bg-gradient-to-br from-emerald-500/[0.04] via-white to-teal-500/[0.03] border-emerald-500/20'
           }`}
         >
           <div className="flex items-center justify-between flex-wrap gap-3">
@@ -397,22 +478,22 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
             <div className={`p-3.5 rounded-2xl border ${isDark ? 'bg-white/[0.03] border-white/[0.07]' : 'bg-white border-slate-200/80 shadow-xs'}`}>
               <div className={`text-[11px] font-bold mb-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>(+) فروش با مالیات (SRSales)</div>
               <div className={`text-sm font-black tabular-nums ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>{fa(health.consolidation.sales_vat_rial)} ریال</div>
-              <div className="text-[10.5px] text-emerald-500 mt-1 font-semibold">{billions1(health.consolidation.sales_vat_rial)}</div>
+              <div className="text-xs text-emerald-500 mt-1 font-semibold">{billions1(health.consolidation.sales_vat_rial)}</div>
             </div>
             <div className={`p-3.5 rounded-2xl border ${isDark ? 'bg-white/[0.03] border-white/[0.07]' : 'bg-white border-slate-200/80 shadow-xs'}`}>
               <div className={`text-[11px] font-bold mb-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>(+) پروموشن فعال (SRPromotions)</div>
               <div className={`text-sm font-black tabular-nums ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>{fa(health.consolidation.promo_rial)} ریال</div>
-              <div className="text-[10.5px] text-amber-500 mt-1 font-semibold">{billions1(health.consolidation.promo_rial)}</div>
+              <div className="text-xs text-amber-500 mt-1 font-semibold">{billions1(health.consolidation.promo_rial)}</div>
             </div>
             <div className={`p-3.5 rounded-2xl border ${isDark ? 'bg-white/[0.03] border-white/[0.07]' : 'bg-white border-slate-200/80 shadow-xs'}`}>
               <div className={`text-[11px] font-bold mb-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>(-) مرجوعی با مالیات (SRDatedReturn)</div>
               <div className="text-sm font-black text-rose-500 tabular-nums">{fa(health.consolidation.returns_vat_rial)} ریال</div>
-              <div className="text-[10.5px] text-rose-400 mt-1 font-semibold">{billions1(health.consolidation.returns_vat_rial)}</div>
+              <div className="text-xs text-rose-400 mt-1 font-semibold">{billions1(health.consolidation.returns_vat_rial)}</div>
             </div>
             <div className={`p-3.5 rounded-2xl border ${isDark ? 'bg-emerald-950/35 border-emerald-500/30' : 'bg-emerald-50 border-emerald-200 shadow-xs'}`}>
               <div className={`text-[11px] font-bold mb-1 ${isDark ? 'text-emerald-400' : 'text-emerald-800'}`}>(=) مجموع خالص تجمیعی DuckDB</div>
               <div className={`text-sm font-black tabular-nums ${isDark ? 'text-emerald-300' : 'text-emerald-700'}`}>{fa(health.consolidation.verified_net_rial)} ریال</div>
-              <div className={`text-[10.5px] mt-1 font-bold ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>{fa(health.consolidation.verified_invoices)} فاکتور در گزارش تاریخی</div>
+              <div className={`text-xs mt-1 font-bold ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>{fa(health.consolidation.verified_invoices)} فاکتور در گزارش تاریخی</div>
             </div>
           </div>
         </div>
@@ -435,7 +516,7 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
                 {latestByCategory.map(({ id, label, item }) => (
                   <div
                     key={id}
-                    className={`p-3 rounded-2xl border transition-all ${
+                    className={`p-3 rounded-2xl border transition-colors ${
                       isDark ? 'bg-white/[0.025] border-white/[0.07] hover:border-emerald-500/25' : 'bg-slate-50/80 border-slate-200/80 hover:border-emerald-300'
                     }`}
                   >
@@ -445,7 +526,7 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
                         {label}
                       </span>
                       <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                        className={`px-2 py-0.5 rounded-full text-xs font-bold ${
                           item.status === 'pending'
                             ? isDark
                               ? 'bg-amber-500/15 text-amber-400'
@@ -461,7 +542,7 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
                     <div className={`text-xs font-extrabold tabular-nums ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
                       {faDateTime(item.loaded_at || item.file_mtime)}
                     </div>
-                    <div className={`text-[10px] mt-1 truncate font-mono ${isDark ? 'text-slate-400' : 'text-slate-500'}`} title={item.file_name}>
+                    <div className={`text-xs mt-1 truncate font-mono ${isDark ? 'text-slate-400' : 'text-slate-500'}`} title={item.file_name}>
                       {item.file_name}
                     </div>
                   </div>
@@ -603,7 +684,7 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
                 type="button"
                 onClick={loadDiagnostics}
                 disabled={diagLoading}
-                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
                   isDark
                     ? 'bg-white/[0.06] hover:bg-white/[0.1] text-slate-100 border border-white/10'
                     : 'bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200'
@@ -615,7 +696,7 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
               <button
                 type="button"
                 onClick={() => downloadDiagnostics('txt')}
-                className="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold bg-gradient-to-l from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white transition-all cursor-pointer shadow-xs"
+                className="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold bg-gradient-to-l from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white transition-colors cursor-pointer shadow-xs"
               >
                 <Download size={14} />
                 <span>دانلود گزارش کامل (.txt)</span>
@@ -623,7 +704,7 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
               <button
                 type="button"
                 onClick={() => downloadDiagnostics('json')}
-                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer border ${
+                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer border ${
                   isDark
                     ? 'bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border-sky-500/25'
                     : 'bg-sky-50 hover:bg-sky-100 text-sky-700 border-sky-200'
@@ -634,8 +715,23 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
               </button>
               <button
                 type="button"
+                onClick={() => handleRestartServices('all')}
+                disabled={restarting}
+                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer border ${
+                  restarting
+                    ? 'bg-amber-500/20 text-amber-300 border-amber-500/30 cursor-not-allowed'
+                    : isDark
+                    ? 'bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border-amber-500/25'
+                    : 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-200'
+                }`}
+              >
+                <RefreshCw size={14} className={restarting ? 'animate-spin' : ''} />
+                <span>{restarting ? 'در حال ریستارت...' : 'ریستارت سرویس‌ها (sr-sync / sr-api)'}</span>
+              </button>
+              <button
+                type="button"
                 onClick={copyDiagnostics}
-                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer border ${
+                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer border ${
                   isDark
                     ? 'bg-white/[0.04] hover:bg-white/[0.08] text-slate-300 border-white/10'
                     : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200'

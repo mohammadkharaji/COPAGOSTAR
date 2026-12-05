@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useMemo } from 'react'
+﻿import React, { useState, useRef, useEffect, useMemo } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
 import {
   RefreshCw,
@@ -128,21 +128,19 @@ export default function DynamicIslandHeader({
       className="sticky top-2.5 z-40 w-full flex justify-center px-3 sm:px-6 pointer-events-none mb-3"
     >
       <motion.div
-        layout
-        transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+        layout="position"
+        transition={{ type: 'spring', bounce: 0, duration: 0.35 }}
         onClick={() => !expanded && setExpanded(true)}
-        className={`pointer-events-auto relative overflow-hidden select-none transition-colors duration-300 ${
+        className={`pointer-events-auto relative overflow-hidden select-none transition-colors duration-200 sr-liquid-glass-heavy ${
           expanded
             ? 'w-full max-w-5xl rounded-3xl p-5 shadow-[0_24px_70px_rgba(0,0,0,0.45)]'
-            : 'rounded-full px-3.5 py-1.5 cursor-pointer hover:shadow-[0_12px_32px_rgba(16,185,129,0.14)] active:scale-[0.99] shadow-[0_10px_28px_rgba(0,0,0,0.18)]'
+            : 'min-h-[44px] rounded-full px-3.5 py-1.5 cursor-pointer flex items-center active:scale-[0.99]'
         } ${
-          isDark
-            ? isSolid
-              ? 'bg-[#0B100E] border border-white/[0.1] text-slate-100'
-              : 'bg-[#0A0F0D]/90 backdrop-blur-2xl border border-white/[0.09] text-slate-100'
-            : isSolid
-            ? 'bg-white border border-slate-200 text-slate-900'
-            : 'bg-white/90 backdrop-blur-2xl border border-slate-200/90 text-slate-900'
+          isSolid
+            ? isDark
+              ? '!bg-[#14171D] !backdrop-blur-none border border-white/[0.12] text-[#F5F5F7]'
+              : '!bg-white !backdrop-blur-none border border-slate-200 text-[#1D1D1F]'
+            : ''
         }`}
       >
         {/* Top Emerald-Gold Hairline Glow */}
@@ -166,7 +164,7 @@ export default function DynamicIslandHeader({
                       key={k}
                       type="button"
                       onClick={(e) => handleCoreSwitch(e, k)}
-                      className={`min-h-[44px] sm:min-h-0 px-3 py-1 rounded-full text-[11px] font-bold transition-all cursor-pointer flex items-center ${
+                      className={`sr-pressable min-h-[34px] px-3 py-1 rounded-full text-xs font-bold cursor-pointer flex items-center ${
                         active
                           ? 'bg-gradient-to-l from-emerald-600 to-teal-500 text-white shadow-sm shadow-emerald-500/25'
                           : isDark
@@ -230,7 +228,7 @@ export default function DynamicIslandHeader({
                   title="به‌روزرسانی داده‌ها از سرور BI"
                   onClick={onRefresh}
                   disabled={running}
-                  className={`min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:p-1.5 flex items-center justify-center rounded-full transition-all cursor-pointer ${
+                  className={`sr-pressable min-w-[36px] min-h-[36px] flex items-center justify-center rounded-full cursor-pointer ${
                     running ? 'cursor-wait opacity-60' : ''
                   } ${
                     isDark
@@ -238,14 +236,14 @@ export default function DynamicIslandHeader({
                       : 'hover:bg-slate-100 text-slate-500 hover:text-slate-900'
                   }`}
                 >
-                  <RefreshCw size={13} className={running ? 'animate-spin text-amber-400' : ''} />
+                  <RefreshCw size={14} className={running ? 'animate-spin text-amber-400' : ''} />
                 </button>
               )}
               <button
                 type="button"
                 onClick={() => setExpanded(true)}
                 aria-label="باز کردن دیده‌بان"
-                className={`min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:p-1 flex items-center justify-center rounded-full cursor-pointer transition-colors ${
+                className={`sr-pressable min-w-[36px] min-h-[36px] flex items-center justify-center rounded-full cursor-pointer ${
                   isDark ? 'hover:bg-white/10 text-slate-400' : 'hover:bg-slate-100 text-slate-500'
                 }`}
               >
@@ -304,7 +302,7 @@ export default function DynamicIslandHeader({
                         key={k}
                         type="button"
                         onClick={(e) => handleCoreSwitch(e, k)}
-                        className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                        className={`sr-pressable px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
                           active
                             ? 'bg-gradient-to-l from-emerald-600 to-teal-500 text-white shadow-xs'
                             : isDark
@@ -320,7 +318,7 @@ export default function DynamicIslandHeader({
                 <button
                   type="button"
                   onClick={() => setExpanded(false)}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                  className={`sr-pressable inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold border cursor-pointer ${
                     isDark
                       ? 'bg-white/[0.04] border-white/[0.08] text-slate-300 hover:bg-white/[0.08]'
                       : 'bg-slate-100 border-slate-200 text-slate-600 hover:bg-slate-200/70'
@@ -336,7 +334,7 @@ export default function DynamicIslandHeader({
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               {/* Card 1: Top 3 Visitors */}
               <div
-                className={`p-4 rounded-2xl border transition-all ${
+                className={`p-4 rounded-2xl border transition-colors ${
                   isDark
                     ? 'bg-white/[0.025] border-white/[0.07] hover:border-amber-500/25'
                     : 'bg-slate-50/80 border-slate-200/80 hover:border-amber-300'
@@ -382,7 +380,7 @@ export default function DynamicIslandHeader({
                           }`}
                         >
                           <div
-                            className="absolute inset-y-0 right-0 bg-emerald-500/[0.08] pointer-events-none"
+                            className="absolute inset-y-0 start-0 bg-emerald-500/[0.08] pointer-events-none"
                             style={{ width: `${barPct}%` }}
                           />
                           <div className="relative flex items-center gap-2 min-w-0">
@@ -417,7 +415,7 @@ export default function DynamicIslandHeader({
 
               {/* Card 2: Club B2B or Live Core Customer Summary */}
               <div
-                className={`p-4 rounded-2xl border transition-all ${
+                className={`p-4 rounded-2xl border transition-colors ${
                   isDark
                     ? 'bg-white/[0.025] border-white/[0.07] hover:border-sky-500/25'
                     : 'bg-slate-50/80 border-slate-200/80 hover:border-sky-300'
@@ -499,7 +497,7 @@ export default function DynamicIslandHeader({
 
               {/* Card 3: Live 3-Procedure BI Health & Sync */}
               <div
-                className={`p-4 rounded-2xl border transition-all ${
+                className={`p-4 rounded-2xl border transition-colors ${
                   isDark
                     ? 'bg-white/[0.025] border-white/[0.07] hover:border-emerald-500/25'
                     : 'bg-slate-50/80 border-slate-200/80 hover:border-emerald-300'
@@ -549,18 +547,18 @@ export default function DynamicIslandHeader({
                   {running && syncProgress > 0 && (
                     <div className="w-full h-1.5 rounded-full bg-white/10 overflow-hidden mt-1">
                       <div
-                        className="h-full bg-gradient-to-l from-emerald-500 to-amber-400 transition-all duration-300"
+                        className="h-full bg-gradient-to-l from-emerald-500 to-amber-400 transition-colors duration-300"
                         style={{ width: `${Math.min(100, Math.max(5, syncProgress))}%` }}
                       />
                     </div>
                   )}
 
                   {canSync && (
-                    <button
+                      <button
                       type="button"
                       onClick={onRefresh}
                       disabled={running}
-                      className={`w-full mt-2 py-2 px-3 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                      className={`sr-pressable w-full mt-2 py-2 px-3 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer ${
                         running
                           ? 'opacity-60 cursor-wait bg-white/10 text-slate-300'
                           : 'bg-gradient-to-l from-emerald-600 via-emerald-500 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white shadow-md shadow-emerald-500/20'

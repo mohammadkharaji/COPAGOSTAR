@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+﻿import { useEffect, useMemo, useState } from 'react'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Award, CircleDollarSign, Users, Sparkles, Store, TrendingUp, Calendar, Plus, Trash2, Crown, Medal, LayoutDashboard, Layers, X } from 'lucide-react'
 import { postJson, useApi } from './api'
@@ -32,7 +32,7 @@ function Progress({ value, label, subtitle }) {
       </div>
       <div className={`h-2.5 rounded-full overflow-hidden p-0.5 border ${isDark ? 'bg-black/30 border-white/5' : 'bg-slate-100 border-slate-200'}`}>
         <div
-          className="h-full rounded-full bg-gradient-to-r from-emerald-600 via-teal-500 to-emerald-400 transition-all duration-700 shadow-xs"
+          className="h-full rounded-full bg-gradient-to-r from-emerald-600 via-teal-500 to-emerald-400 transition-colors duration-700 shadow-xs"
           style={{ width: `${pctv}%` }}
         />
       </div>
@@ -133,17 +133,17 @@ function PlanForm({ kind, core, onCreated }) {
           <input className={`w-full border rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/25 ${
             isDark ? 'bg-white/5 border-white/10 text-slate-100' : 'bg-white border-black/[0.08] text-[#1D1D1F]'
           }`} placeholder="مثلاً: طرح پاییزه ۱۴۰۵" value={name} onChange={(e) => setName(e.target.value)} required minLength={2} />
-          <span className={`block text-[10px] mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>عنوان نمایشی طرح در کارنامه</span>
+          <span className={`block text-xs mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>عنوان نمایشی طرح در کارنامه</span>
         </div>
         <div>
           <label className={`block text-xs font-medium mb-1 ${isDark ? 'text-slate-300' : 'text-[#86868B]'}`}>شروع (۱۴۰۵۰۷۰۱)</label>
           <JalaliDatePicker value={start} onChange={setStart} placeholder="14050701" required defaultMonth={7} />
-          <span className={`block text-[10px] mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>کلیک کنید و تاریخ شروع را انتخاب کنید</span>
+          <span className={`block text-xs mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>کلیک کنید و تاریخ شروع را انتخاب کنید</span>
         </div>
         <div>
           <label className={`block text-xs font-medium mb-1 ${isDark ? 'text-slate-300' : 'text-[#86868B]'}`}>پایان (۱۴۰۵۰۷۳۰)</label>
           <JalaliDatePicker value={end} onChange={setEnd} placeholder="14050930" required defaultMonth={9} />
-          <span className={`block text-[10px] mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>کلیک کنید و تاریخ پایان را انتخاب کنید</span>
+          <span className={`block text-xs mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>کلیک کنید و تاریخ پایان را انتخاب کنید</span>
         </div>
         {kind === 'visitor' && (
           <div>
@@ -153,7 +153,7 @@ function PlanForm({ kind, core, onCreated }) {
             }`} value={planType} onChange={(e) => setPlanType(e.target.value)}>
               <option value="linear">خطی</option><option value="ladder">نردبان تحقق</option>
             </select>
-            <span className={`block text-[10px] mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>خطی (ساده) یا نردبان چندشاخصی</span>
+            <span className={`block text-xs mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>خطی (ساده) یا نردبان چندشاخصی</span>
           </div>
         )}
         {!isLadder && <div>
@@ -161,21 +161,21 @@ function PlanForm({ kind, core, onCreated }) {
           <input className={`w-full border rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/25 ${
             isDark ? 'bg-white/5 border-white/10 text-slate-100' : 'bg-white border-black/[0.08] text-[#1D1D1F]'
           }`} dir="ltr" placeholder="10000000" value={rate} onChange={(e) => setRate(e.target.value)} required inputMode="numeric" />
-          <span className={`block text-[10px] mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>مبلغ فروش خالص برای ۱ امتیاز</span>
+          <span className={`block text-xs mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>مبلغ فروش خالص برای ۱ امتیاز</span>
         </div>}
         {!isLadder && <div>
           <label className={`block text-xs font-medium mb-1 ${isDark ? 'text-slate-300' : 'text-[#86868B]'}`}>هدف امتیاز (اختیاری)</label>
           <input className={`w-full border rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/25 ${
             isDark ? 'bg-white/5 border-white/10 text-slate-100' : 'bg-white border-black/[0.08] text-[#1D1D1F]'
           }`} dir="ltr" placeholder="1000" value={target} onChange={(e) => setTarget(e.target.value)} inputMode="numeric" />
-          <span className={`block text-[10px] mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>سقف ۱۰۰٪ نوار پیشرفت عضو</span>
+          <span className={`block text-xs mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>سقف ۱۰۰٪ نوار پیشرفت عضو</span>
         </div>}
         {!isLadder && <div>
           <label className={`block text-xs font-medium mb-1 ${isDark ? 'text-slate-300' : 'text-[#86868B]'}`}>پله‌ها (مثال: 10,20,30,40)</label>
           <input className={`w-full border rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/25 ${
             isDark ? 'bg-white/5 border-white/10 text-slate-100' : 'bg-white border-black/[0.08] text-[#1D1D1F]'
           }`} dir="ltr" placeholder="250, 500, 750, 1000" value={tierPoints} onChange={(e) => setTierPoints(e.target.value)} />
-          <span className={`block text-[10px] mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>۴ آستانه برای سطوح پله ۱ تا ۴</span>
+          <span className={`block text-xs mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>۴ آستانه برای سطوح پله ۱ تا ۴</span>
         </div>}
       </div>
 
@@ -200,13 +200,13 @@ function PlanForm({ kind, core, onCreated }) {
             isDark ? 'bg-white/5 border-white/10' : 'bg-[#F5F5F7] border-black/[0.03]'
           }`} key={i}>
             <div>
-              <label className={`block text-[10px] mb-1 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>عنوان قانون</label>
+              <label className={`block text-xs mb-1 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>عنوان قانون</label>
               <input className={`w-full border rounded-lg px-2.5 py-1.5 text-xs ${
                 isDark ? 'bg-[#0F1412] border-white/10 text-slate-100' : 'bg-white border-black/[0.08] text-[#1D1D1F]'
               }`} placeholder="مثلاً: فروش برند کوپا" value={r.label} onChange={(e) => setRule(i, 'label', e.target.value)} />
             </div>
             <div>
-              <label className={`block text-[10px] mb-1 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>شاخص محاسبه</label>
+              <label className={`block text-xs mb-1 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>شاخص محاسبه</label>
               <select className={`w-full border rounded-lg px-2.5 py-1.5 text-xs ${
                 isDark ? 'bg-[#0F1412] border-white/10 text-slate-100' : 'bg-white border-black/[0.08] text-[#1D1D1F]'
               }`} value={r.metric} onChange={(e) => setRule(i, 'metric', e.target.value)}>
@@ -215,19 +215,19 @@ function PlanForm({ kind, core, onCreated }) {
               </select>
             </div>
             <div>
-              <label className={`block text-[10px] mb-1 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>نسبت (هر X واحد)</label>
+              <label className={`block text-xs mb-1 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>نسبت (هر X واحد)</label>
               <input className={`w-full border rounded-lg px-2.5 py-1.5 text-xs ${
                 isDark ? 'bg-[#0F1412] border-white/10 text-slate-100' : 'bg-white border-black/[0.08] text-[#1D1D1F]'
               }`} dir="ltr" placeholder="10000000" inputMode="numeric" value={r.ratio} onChange={(e) => setRule(i, 'ratio', e.target.value)} />
             </div>
             <div>
-              <label className={`block text-[10px] mb-1 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>ضریب (امتیاز هر پله)</label>
+              <label className={`block text-xs mb-1 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>ضریب (امتیاز هر پله)</label>
               <input className={`w-full border rounded-lg px-2.5 py-1.5 text-xs ${
                 isDark ? 'bg-[#0F1412] border-white/10 text-slate-100' : 'bg-white border-black/[0.08] text-[#1D1D1F]'
               }`} dir="ltr" placeholder="1" inputMode="numeric" value={r.factor} onChange={(e) => setRule(i, 'factor', e.target.value)} />
             </div>
             <div>
-              <label className={`block text-[10px] mb-1 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>برند (اختیاری)</label>
+              <label className={`block text-xs mb-1 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>برند (اختیاری)</label>
               <input className={`w-full border rounded-lg px-2.5 py-1.5 text-xs ${
                 isDark ? 'bg-[#0F1412] border-white/10 text-slate-100' : 'bg-white border-black/[0.08] text-[#1D1D1F]'
               }`} placeholder="مثلاً: کوپا" value={r.brand} onChange={(e) => setRule(i, 'brand', e.target.value)} />
@@ -242,7 +242,7 @@ function PlanForm({ kind, core, onCreated }) {
       </div>}
 
       <div className="flex items-center gap-3 pt-2">
-        <button type="submit" className="px-5 py-2.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-sm shadow-emerald-500/25 transition-all cursor-pointer">
+        <button type="submit" className="px-5 py-2.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-sm shadow-emerald-500/25 transition-colors cursor-pointer">
           ثبت طرح
         </button>
         {msg && <p className="text-xs font-semibold text-emerald-400" role="status">{msg}</p>}
@@ -352,7 +352,7 @@ function PointsView({ kind, core, chosenPlanId, onPlanChange }) {
     >
       {/* Seller Quick Profile Drawer (B2B Club) */}
       {selectedSeller && (
-        <div className={`p-4 sm:p-5 rounded-2xl border mb-5 transition-all shadow-sm ${
+        <div className={`p-4 sm:p-5 rounded-2xl border mb-5 transition-colors shadow-sm ${
           isDark ? 'bg-emerald-950/20 border-emerald-500/30 text-slate-100' : 'bg-emerald-50/80 border-emerald-200 text-slate-900'
         }`}>
           <div className="flex items-center justify-between flex-wrap gap-3 mb-3">
@@ -392,7 +392,7 @@ function PointsView({ kind, core, chosenPlanId, onPlanChange }) {
             <div className="p-3 rounded-xl bg-black/5 dark:bg-white/5 border border-black/5 dark:border-white/5">
               <span className={`block mb-1 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>فروش خالص ریالی:</span>
               <span className="font-extrabold text-sm tabular-nums">{billions1(selectedSeller.sales_rial)} میلیارد ریال</span>
-              <span className={`text-[10px] block mt-0.5 tabular-nums ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>{fa(selectedSeller.sales_rial)} ریال</span>
+              <span className={`text-xs block mt-0.5 tabular-nums ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>{fa(selectedSeller.sales_rial)} ریال</span>
             </div>
             <div className="p-3 rounded-xl bg-black/5 dark:bg-white/5 border border-black/5 dark:border-white/5">
               <span className="text-slate-400 block mb-1">امتیاز کسب‌شده:</span>
@@ -516,13 +516,7 @@ export function ClubPage({ kind, core, arg }) {
   return (
     <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 space-y-6" dir="rtl">
       {/* Executive Club Header Bento */}
-      <div
-        className={`relative overflow-hidden rounded-2xl sm:rounded-3xl p-4 sm:p-6 flex items-center justify-between border flex-wrap gap-4 ${
-          isDark
-            ? 'bg-[#0A0F0D]/88 backdrop-blur-2xl border-white/[0.08] text-[#F5F5F7] shadow-[0_16px_48px_rgba(0,0,0,0.55)]'
-            : 'bg-white/92 backdrop-blur-xl border-slate-200/80 shadow-[0_8px_30px_rgb(0,0,0,0.04)]'
-        }`}
-      >
+      <div className="sr-surface-card relative overflow-hidden rounded-2xl sm:rounded-3xl p-4 sm:p-6 flex items-center justify-between flex-wrap gap-4">
         <div
           className={`absolute top-0 inset-x-6 h-[2px] pointer-events-none ${
             isB2b
@@ -547,7 +541,7 @@ export function ClubPage({ kind, core, arg }) {
                 {CLUBS[kind]?.title || 'باشگاه'}
               </h1>
               <span
-                className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${
+                className={`text-xs font-bold px-2.5 py-0.5 rounded-full border ${
                   isB2b
                     ? isDark
                       ? 'bg-amber-500/15 border-amber-500/30 text-amber-300'
@@ -561,7 +555,7 @@ export function ClubPage({ kind, core, arg }) {
               </span>
               {activePlan?.name && (
                 <span
-                  className={`text-[10.5px] font-semibold px-2.5 py-0.5 rounded-full border ${
+                  className={`text-xs font-semibold px-2.5 py-0.5 rounded-full border ${
                     isDark
                       ? 'bg-white/[0.05] border-white/10 text-slate-300'
                       : 'bg-slate-100 border-slate-200 text-slate-600'
@@ -593,7 +587,7 @@ export function ClubPage({ kind, core, arg }) {
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`relative min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                className={`relative min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 ${
                   active
                     ? isB2b
                       ? 'bg-gradient-to-l from-amber-500 to-orange-500 text-white shadow-sm shadow-amber-500/25'
@@ -664,7 +658,7 @@ export function ClubPage({ kind, core, arg }) {
                       return (
                         <div
                           key={m.code || idx}
-                          className={`flex items-center justify-between gap-3 p-3 rounded-2xl border transition-all ${
+                          className={`flex items-center justify-between gap-3 p-3 rounded-2xl border transition-colors ${
                             isDark
                               ? 'bg-white/[0.03] border-white/[0.07] hover:border-emerald-500/30'
                               : 'bg-slate-50/80 border-slate-200/70 hover:border-emerald-300'
@@ -684,7 +678,7 @@ export function ClubPage({ kind, core, arg }) {
                             </span>
                             <div className="min-w-0">
                               <div className="text-xs font-extrabold truncate">{m.name || m.code}</div>
-                              <div className={`text-[10.5px] ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+                              <div className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
                                 فروش خالص: {billions1(rial)} میلیارد ریال
                               </div>
                             </div>
@@ -693,7 +687,7 @@ export function ClubPage({ kind, core, arg }) {
                             <div className={`text-sm font-black tabular-nums ${isB2b ? 'text-amber-400' : 'text-emerald-400'}`}>
                               {fa(pts)}
                             </div>
-                            <div className={`text-[10px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>امتیاز</div>
+                            <div className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>امتیاز</div>
                           </div>
                         </div>
                       )
@@ -703,17 +697,17 @@ export function ClubPage({ kind, core, arg }) {
                     <div className="grid grid-cols-3 gap-2 pt-2">
                       <div className="p-2 rounded-xl bg-amber-500/12 border border-amber-500/20 text-center">
                         <div className="text-xs font-black text-amber-400 tabular-nums">{fa(tierCounts.gold)}</div>
-                        <div className="text-[10px] text-amber-300/80 font-semibold">سطح طلایی</div>
+                        <div className="text-xs text-amber-300/80 font-semibold">سطح طلایی</div>
                       </div>
                       <div className={`p-2 rounded-xl border text-center ${
                         isDark ? 'bg-slate-500/15 border-slate-500/25' : 'bg-slate-100 border-slate-200'
                       }`}>
                         <div className="text-xs font-black tabular-nums">{fa(tierCounts.silver)}</div>
-                        <div className={`text-[10px] font-semibold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>سطح نقره‌ای</div>
+                        <div className={`text-xs font-semibold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>سطح نقره‌ای</div>
                       </div>
                       <div className="p-2 rounded-xl bg-orange-500/12 border border-orange-500/20 text-center">
                         <div className="text-xs font-black text-orange-400 tabular-nums">{fa(tierCounts.bronze)}</div>
-                        <div className="text-[10px] text-orange-300/80 font-semibold">سطح برنزی</div>
+                        <div className="text-xs text-orange-300/80 font-semibold">سطح برنزی</div>
                       </div>
                     </div>
                   </div>
@@ -773,11 +767,7 @@ export function MyClub({ arg }) {
   return (
     <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 space-y-6" dir="rtl">
       {/* Header Bento */}
-      <div className={`relative overflow-hidden rounded-2xl sm:rounded-3xl p-4 sm:p-6 flex items-center justify-between border flex-wrap gap-4 ${
-        isDark
-          ? 'bg-[#0A0F0D]/88 backdrop-blur-2xl border-white/[0.08] text-[#F5F5F7] shadow-[0_16px_48px_rgba(0,0,0,0.55)]'
-          : 'bg-white/92 backdrop-blur-xl border-slate-200/80 shadow-[0_8px_30px_rgb(0,0,0,0.04)]'
-      }`}>
+      <div className="sr-surface-card relative overflow-hidden rounded-2xl sm:rounded-3xl p-4 sm:p-6 flex items-center justify-between flex-wrap gap-4">
         <div className="absolute top-0 inset-x-6 h-[2px] bg-gradient-to-l from-amber-500/0 via-amber-400/85 to-emerald-400/65 pointer-events-none" />
         <div className="flex items-center gap-4">
           <span className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-amber-500 via-amber-400 to-orange-500 text-white flex items-center justify-center shadow-md shadow-amber-500/25">
@@ -837,7 +827,7 @@ export function MyClub({ arg }) {
                   <button
                     key={p.plan.id}
                     type="button"
-                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
                       n === i
                         ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-sm'
                         : isDark
@@ -884,7 +874,7 @@ export function MyClub({ arg }) {
                       }`}>
                         <span className={isDark ? 'text-slate-400' : 'text-[#86868B]'}>{b.label}:</span>
                         <b className="font-bold text-emerald-400">{fa(b.points)}</b>
-                        <span className={`text-[10px] ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>امتیاز</span>
+                        <span className={`text-xs ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>امتیاز</span>
                       </span>
                     ))}
                   </div>
@@ -960,11 +950,7 @@ export function MyVisitorClub({ arg }) {
   return (
     <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 space-y-6" dir="rtl">
       {/* Visitor Header Bento */}
-      <div className={`relative overflow-hidden rounded-2xl sm:rounded-3xl p-4 sm:p-6 flex items-center justify-between border flex-wrap gap-4 ${
-        isDark
-          ? 'bg-[#0A0F0D]/88 backdrop-blur-2xl border-white/[0.08] text-[#F5F5F7] shadow-[0_16px_48px_rgba(0,0,0,0.55)]'
-          : 'bg-white/92 backdrop-blur-xl border-slate-200/80 shadow-[0_8px_30px_rgb(0,0,0,0.04)]'
-      }`}>
+      <div className="sr-surface-card relative overflow-hidden rounded-2xl sm:rounded-3xl p-4 sm:p-6 flex items-center justify-between flex-wrap gap-4">
         <div className="absolute top-0 inset-x-6 h-[2px] bg-gradient-to-l from-teal-500/0 via-emerald-400/80 to-sky-400/60 pointer-events-none" />
         <div className="flex items-center gap-4">
           <span className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-emerald-500 to-teal-400 text-white flex items-center justify-center shadow-md shadow-emerald-500/25">
@@ -1090,7 +1076,7 @@ export function MyVisitorClub({ arg }) {
                   }`}>
                     <span className={isDark ? 'text-slate-400' : 'text-[#86868B]'}>{b.label}:</span>
                     <b className="font-bold text-emerald-400">{fa(b.points)}</b>
-                    <span className={`text-[10px] ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>امتیاز</span>
+                    <span className={`text-xs ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>امتیاز</span>
                   </span>
                 ))}
               </div>

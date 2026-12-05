@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+﻿import { useEffect, useMemo, useState } from 'react'
 import {
   Activity,
   ArrowDownLeft,
@@ -49,7 +49,7 @@ import { PasswordDialog } from './exec/ExecWidgets'
 import { postJson, useApi } from './api'
 import { billions1, dayLabel, fa, fa2, faDigits, monthLabel, monthName } from './format'
 import { Table } from './ui'
-import { motion, AnimatePresence } from 'motion/react'
+import { motion, AnimatePresence, animate, useDragControls, useMotionValue, useTransform } from 'motion/react'
 import SalesOverview, { OverviewHeader } from './overview/SalesOverview'
 import { useAppearance } from './AppearanceContext'
 import AmbientCanvas from './AmbientCanvas'
@@ -238,6 +238,20 @@ export function ExecShell({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
   const [advanced, setAdvanced] = useState(false)
+  const sheetY = useMotionValue(0)
+  const overlayOpacity = useTransform(sheetY, [0, 320], [1, 0])
+  const sheetDragControls = useDragControls()
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return
+    sheetY.set(0)
+    const onKey = (e) => {
+      if (e.key === 'Escape') setMobileMenuOpen(false)
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [mobileMenuOpen, sheetY])
+
   const running = syncState === 'running'
   const hasFilters = Boolean(month) || Object.keys(dims).length > 0
 
@@ -373,7 +387,7 @@ export function ExecShell({
         <button
           type="button"
           key={`${item.id}-${item.arg || ''}`}
-          className={`relative w-10 h-10 mx-auto rounded-xl flex items-center justify-center transition-all select-none border outline-none focus:outline-none ${
+          className={`sr-pressable relative w-11 h-11 mx-auto rounded-xl flex items-center justify-center select-none border outline-none ${
             active
               ? (isDark ? theme.activeClassDark : theme.activeClassLight)
               : (isDark
@@ -386,7 +400,7 @@ export function ExecShell({
           aria-current={active ? 'page' : undefined}
         >
           {active && (
-            <span className={`absolute right-0 top-2 bottom-2 w-1 rounded-l-full ${theme.indicator}`} />
+            <span className={`absolute start-0 top-2 bottom-2 w-1 rounded-e-full ${theme.indicator}`} />
           )}
           <Icon size={17} />
         </button>
@@ -397,7 +411,7 @@ export function ExecShell({
       <button
         type="button"
         key={`${item.id}-${item.arg || ''}`}
-        className={`group relative flex items-center gap-2.5 w-full px-2.5 py-1.5 rounded-xl text-xs transition-all text-right select-none border outline-none focus:outline-none ${
+        className={`sr-pressable group relative flex items-center gap-2.5 w-full min-h-[38px] px-2.5 py-1.5 rounded-xl text-xs text-right select-none border outline-none ${
           active
             ? (isDark ? theme.activeClassDark : theme.activeClassLight)
             : (isDark
@@ -409,7 +423,7 @@ export function ExecShell({
         aria-current={active ? 'page' : undefined}
       >
         {active && (
-          <span className={`absolute right-0 top-1.5 bottom-1.5 w-1 rounded-l-full ${theme.indicator}`} />
+          <span className={`absolute start-0 top-1.5 bottom-1.5 w-1 rounded-e-full ${theme.indicator}`} />
         )}
         <div
           className={`w-7 h-7 rounded-lg flex items-center justify-center transition-colors shrink-0 ${
@@ -432,10 +446,10 @@ export function ExecShell({
 
   return (
     <div
-      className={`exec-root ${collapsed ? 'exec-collapsed' : ''} transition-colors duration-500 min-h-screen`}
+      className={`exec-root ${collapsed ? 'exec-collapsed' : ''} transition-colors duration-300 min-h-dvh`}
       style={{
-        backgroundColor: isDark ? '#0B0C10' : '#F5F5F7',
-        color: isDark ? '#F5F5F7' : '#1D1D1F',
+        backgroundColor: 'var(--sr-bg-canvas)',
+        color: 'var(--sr-text-primary)',
       }}
       dir="rtl"
     >
@@ -445,12 +459,12 @@ export function ExecShell({
       {/* ── 1. Minimalist iOS Frosted Top Bar (Mobile / Tablet < 1024px) ── */}
       <header
         data-mobile-topbar
-        className={`flex lg:!hidden sticky top-0 z-40 h-14 px-4 items-center justify-between w-full shrink-0 select-none shadow-xs transition-colors duration-300 ${
-          isDark
-            ? 'bg-[#1C1C1E]/85 backdrop-blur-2xl border-b border-white/10 text-[#F5F5F7]'
-            : isSolid
-            ? 'bg-white border-b border-slate-200 text-[#1D1D1F]'
-            : 'bg-white/85 backdrop-blur-2xl border-b border-slate-200/90 text-[#1D1D1F]'
+        className={`sr-safe-top flex lg:!hidden sticky top-0 z-40 min-h-14 px-4 items-center justify-between w-full shrink-0 select-none transition-colors duration-200 ${
+          isSolid
+            ? isDark
+              ? 'bg-[#14171D] border-b border-white/10 text-[#F5F5F7]'
+              : 'bg-white border-b border-slate-200 text-[#1D1D1F]'
+            : 'sr-liquid-glass !border-x-0 !border-t-0 rounded-none'
         }`}
       >
         {/* Right side (RTL): squircle logo + title + active page badge */}
@@ -472,7 +486,7 @@ export function ExecShell({
         <button
           type="button"
           onClick={() => setMobileMenuOpen(true)}
-          className={`border rounded-full p-2 transition-all shrink-0 flex items-center justify-center shadow-xs ${
+          className={`border rounded-full p-2 transition-colors shrink-0 flex items-center justify-center shadow-xs ${
             isDark
               ? 'bg-white/10 hover:bg-white/15 text-[#F5F5F7] border-white/10'
               : 'bg-black/[0.04] hover:bg-black/[0.08] text-[#1D1D1F] border-black/[0.06]'
@@ -484,21 +498,21 @@ export function ExecShell({
         </button>
       </header>
 
-      {/* ── 2. Modular 3-Pillar Floating Sidebar (Desktop RTL: lg:my-3 lg:mr-3 lg:rounded-3xl) ── */}
+      {/* ── 2. Modular 3-Pillar Floating Sidebar (Desktop RTL: lg:my-3 lg:me-3 lg:rounded-3xl) ── */}
       <div
         data-sidebar-placeholder
-        className={`hidden lg:block shrink-0 transition-all duration-300 ${
-          collapsed ? 'w-20 mr-3' : 'w-72 mr-3'
+        className={`hidden lg:block shrink-0 transition-[width] duration-300 ease-[var(--ease-out)] ${
+          collapsed ? 'w-20 me-3' : 'w-72 me-3'
         }`}
       >
         <aside
           data-desktop-sidebar
-          className={`exec-sidebar hidden lg:flex flex-col fixed top-3 right-3 h-[calc(100vh-24px)] rounded-3xl select-none transition-all duration-300 z-30 ${
-            isDark
-              ? 'bg-[#161B26]/[0.68] backdrop-blur-[20px] border border-white/[0.09] text-slate-100 shadow-[0_12px_40px_rgba(0,0,0,0.45)]'
-              : isSolid
-              ? 'bg-white border border-slate-200 text-slate-900 shadow-[0_8px_30px_rgba(0,0,0,0.06)]'
-              : 'bg-white/75 backdrop-blur-[20px] border border-white/85 text-slate-900 shadow-[0_8px_32px_rgba(15,23,42,0.05)]'
+          className={`exec-sidebar hidden lg:flex flex-col fixed top-3 start-3 h-[calc(100dvh-24px)] rounded-3xl select-none transition-[width,background-color,border-color] duration-300 ease-[var(--ease-out)] z-30 ${
+            isSolid
+              ? isDark
+                ? 'bg-[#14171D] border border-white/10 text-slate-100 shadow-[0_12px_40px_rgba(0,0,0,0.45)]'
+                : 'bg-white border border-slate-200 text-slate-900 shadow-[0_8px_30px_rgba(0,0,0,0.06)]'
+              : 'sr-liquid-glass'
           } ${
             collapsed
               ? 'w-20 min-w-20 max-w-20 overflow-hidden overflow-y-hidden [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]'
@@ -513,7 +527,7 @@ export function ExecShell({
           isDark ? 'border-white/[0.07]' : 'border-slate-200/80'
         }`}>
           <div className="relative shrink-0">
-            <span className={`w-10 h-10 rounded-2xl flex items-center justify-center overflow-hidden border transition-all ${
+            <span className={`w-10 h-10 rounded-2xl flex items-center justify-center overflow-hidden border transition-colors ${
               isDark
                 ? 'bg-[#0F1512] border-emerald-500/30 shadow-[0_4px_16px_rgba(16,185,129,0.16)]'
                 : 'bg-white border-slate-200/90 shadow-xs'
@@ -539,7 +553,7 @@ export function ExecShell({
           )}
           <button
             type="button"
-            className={`exec-collapse w-8 h-8 rounded-xl border flex items-center justify-center transition-all outline-none focus:outline-none shrink-0 ${
+            className={`sr-pressable exec-collapse w-8 h-8 rounded-xl border flex items-center justify-center outline-none shrink-0 ${
               isDark
                 ? 'border-white/[0.07] bg-white/[0.03] text-slate-400 hover:text-white hover:bg-white/[0.08] hover:border-white/[0.14]'
                 : 'border-slate-200/80 bg-slate-50 text-slate-500 hover:text-slate-900 hover:bg-slate-100'
@@ -557,7 +571,7 @@ export function ExecShell({
             <div className="relative flex items-center">
               <Search
                 size={14}
-                className={`absolute right-3 pointer-events-none transition-colors ${
+                className={`absolute start-3 pointer-events-none transition-colors ${
                   menuQuery
                     ? 'text-emerald-400'
                     : isDark
@@ -570,7 +584,7 @@ export function ExecShell({
                 value={menuQuery}
                 onChange={(e) => setMenuQuery(e.target.value)}
                 placeholder="جستجوی سریع صفحه..."
-                className={`w-full rounded-xl pr-8 pl-7 py-1.5 text-[11.5px] font-medium outline-none transition-all border ${
+                className={`w-full rounded-xl ps-8 pe-7 py-1.5 text-xs font-medium outline-none transition-colors border ${
                   isDark
                     ? 'bg-white/[0.035] border-white/[0.07] text-slate-100 placeholder:text-slate-500 focus:bg-white/[0.06] focus:border-emerald-500/50'
                     : 'bg-slate-100/70 border-slate-200/80 text-slate-800 placeholder:text-slate-400 focus:bg-white focus:border-emerald-500/60'
@@ -580,7 +594,7 @@ export function ExecShell({
                 <button
                   type="button"
                   onClick={() => setMenuQuery('')}
-                  className={`absolute left-2 p-0.5 rounded-md transition-colors ${
+                  className={`absolute end-2 p-0.5 rounded-md transition-colors ${
                     isDark ? 'text-slate-400 hover:text-white' : 'text-slate-400 hover:text-slate-700'
                   }`}
                   aria-label="پاک کردن جستجو"
@@ -675,7 +689,7 @@ export function ExecShell({
                 return (
                   <div
                     key={pillar.id}
-                    className={`rounded-2xl border transition-all duration-200 ${
+                    className={`rounded-2xl border transition-colors duration-200 ${
                       isOpen || hasActiveItem
                         ? isDark
                           ? 'bg-white/[0.025] border-white/[0.07]'
@@ -687,7 +701,7 @@ export function ExecShell({
                     <button
                       type="button"
                       onClick={() => setOpenPillars((s) => ({ ...s, [pillar.id]: !isOpen }))}
-                      className={`w-full flex items-center justify-between px-2.5 py-2.5 rounded-2xl text-xs font-bold transition-all select-none outline-none focus:outline-none ${
+                      className={`w-full flex items-center justify-between px-2.5 py-2.5 rounded-2xl text-xs font-bold transition-colors select-none outline-none focus:outline-none ${
                         isDark
                           ? 'text-slate-100 hover:bg-white/[0.04]'
                           : 'text-slate-800 hover:bg-slate-100/70'
@@ -755,12 +769,12 @@ export function ExecShell({
                                   const hasActive = sg.items.some((item) => isItemActive(item, page, arg))
 
                                   return (
-                                    <div key={sg.id} className="rounded-xl transition-all">
+                                    <div key={sg.id} className="rounded-xl transition-colors">
                                       {/* Subgroup Accordion Header */}
                                       <button
                                         type="button"
                                         onClick={() => setOpenSubgroups((prev) => ({ ...prev, [sg.id]: !isSubOpen }))}
-                                        className={`w-full flex items-center justify-between px-2 py-1.5 rounded-xl text-xs font-bold transition-all select-none outline-none focus:outline-none ${
+                                        className={`w-full flex items-center justify-between px-2 py-1.5 rounded-xl text-xs font-bold transition-colors select-none outline-none focus:outline-none ${
                                           isSubOpen || hasActive
                                             ? isDark
                                               ? 'text-slate-200 bg-white/[0.03]'
@@ -801,7 +815,7 @@ export function ExecShell({
                                       {/* Subgroup Accordion Content with glowing vertical rail */}
                                       {isSubOpen && (
                                         <div
-                                          className="mr-3 pr-2 border-r-2 space-y-0.5 mt-1"
+                                          className="ms-3 ps-2 border-s-2 space-y-0.5 mt-1"
                                           style={{ borderColor: `${pillar.accentColor}35` }}
                                         >
                                           {sg.items.map((item) => renderMenuItem(item, pillar, false))}
@@ -827,7 +841,7 @@ export function ExecShell({
               {/* Utility / System Pillar */}
               {filteredUtility.items.length > 0 && (
                 <div
-                  className={`mt-2 rounded-2xl border transition-all duration-200 ${
+                  className={`mt-2 rounded-2xl border transition-colors duration-200 ${
                     openPillars.utility || filteredUtility.items.some((item) => isItemActive(item, page, arg))
                       ? isDark
                         ? 'bg-white/[0.025] border-white/[0.07]'
@@ -838,7 +852,7 @@ export function ExecShell({
                   <button
                     type="button"
                     onClick={() => setOpenPillars((s) => ({ ...s, utility: !openPillars.utility }))}
-                    className={`w-full flex items-center justify-between px-2.5 py-2.5 rounded-2xl text-xs font-bold transition-all select-none outline-none focus:outline-none ${
+                    className={`w-full flex items-center justify-between px-2.5 py-2.5 rounded-2xl text-xs font-bold transition-colors select-none outline-none focus:outline-none ${
                       isDark
                         ? 'text-slate-100 hover:bg-white/[0.04]'
                         : 'text-slate-800 hover:bg-slate-100/70'
@@ -925,7 +939,7 @@ export function ExecShell({
             </div>
           ) : (
             <div
-              className={`exec-profile relative flex items-center gap-2 p-2.5 mb-1.5 rounded-2xl transition-all border ${
+              className={`exec-profile relative flex items-center gap-2 p-2.5 mb-1.5 rounded-2xl transition-colors border ${
                 isDark
                   ? 'bg-gradient-to-l from-white/[0.04] to-white/[0.02] border-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]'
                   : 'bg-slate-50/90 border-slate-200/90 shadow-xs'
@@ -981,7 +995,7 @@ export function ExecShell({
       </aside>
     </div>
 
-      <main className="exec-main min-w-0 flex-1 overflow-x-hidden transition-all duration-300">
+      <main className="exec-main min-w-0 flex-1 overflow-x-hidden transition-colors duration-300">
         {/* ── Top Smart Dynamic Island Bar ── */}
         <DynamicIslandHeader
           core={core}
@@ -1033,12 +1047,12 @@ export function ExecShell({
       {/* ── 2. Floating iOS Glass Bottom Dock (Mobile / Tablet < 1024px) ── */}
       <nav
         data-mobile-dock
-        className={`flex lg:!hidden fixed bottom-3 inset-x-3 z-40 h-16 shadow-lg rounded-[26px] px-2 items-center justify-around select-none transition-colors duration-300 ${
-          isDark
-            ? 'bg-[#1C1C1E]/85 backdrop-blur-2xl border border-white/10 text-[#F5F5F7]'
-            : isSolid
-            ? 'bg-white border border-slate-200 text-[#1D1D1F]'
-            : 'bg-white/90 backdrop-blur-2xl border border-slate-200/90 text-[#1D1D1F]'
+        className={`flex lg:!hidden fixed bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] inset-x-3 z-40 h-16 rounded-[26px] px-2 items-center justify-around select-none transition-colors duration-200 ${
+          isSolid
+            ? isDark
+              ? 'bg-[#14171D] border border-white/10 text-[#F5F5F7] shadow-lg'
+              : 'bg-white border border-slate-200 text-[#1D1D1F] shadow-lg'
+            : 'sr-liquid-glass-heavy'
         }`}
         aria-label="ناوبری اصلی موبایل"
       >
@@ -1053,17 +1067,15 @@ export function ExecShell({
                 setMobileMenuOpen(false)
                 onNavigate(tab.id)
               }}
-              style={active ? { backgroundColor: '#047857', color: '#FFFFFF' } : {}}
-              className={`flex items-center min-h-[44px] gap-1.5 transition-all duration-200 outline-none ${
+              className={`sr-pressable flex items-center min-w-[44px] min-h-[44px] gap-1.5 outline-none ${
                 active
-                  ? 'active !bg-[#047857] !text-white rounded-2xl px-3 py-1.5 shadow-[0_4px_14px_rgba(4,120,87,0.35)]'
-                  : 'flex-col justify-center text-slate-600 dark:text-slate-300 hover:text-slate-900 py-1 px-2'
+                  ? 'active bg-emerald-700 text-white rounded-2xl px-3 py-1.5 shadow-[0_4px_14px_rgba(4,120,87,0.35)]'
+                  : 'flex-col justify-center text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white py-1 px-2'
               }`}
             >
-              <Icon size={active ? 16 : 18} style={active ? { color: '#FFFFFF' } : {}} className={active ? '!text-white' : undefined} />
+              <Icon size={active ? 16 : 18} />
               <span
-                style={active ? { color: '#FFFFFF' } : {}}
-                className={active ? 'text-[10px] font-bold whitespace-nowrap !text-white' : 'text-[10px] font-medium whitespace-nowrap mt-0.5'}
+                className={active ? 'text-xs font-bold whitespace-nowrap' : 'text-[11px] font-medium whitespace-nowrap mt-0.5'}
               >
                 {tab.label}
               </span>
@@ -1075,19 +1087,17 @@ export function ExecShell({
         <button
           type="button"
           onClick={() => setMobileMenuOpen((v) => !v)}
-          style={isMoreActive ? { backgroundColor: '#047857', color: '#FFFFFF' } : {}}
-          className={`flex items-center min-h-[44px] gap-1.5 transition-all duration-200 outline-none ${
+          className={`sr-pressable flex items-center min-w-[44px] min-h-[44px] gap-1.5 outline-none ${
             isMoreActive
-              ? 'active !bg-[#047857] !text-white rounded-2xl px-3 py-1.5 shadow-[0_4px_14px_rgba(4,120,87,0.35)]'
-              : 'flex-col justify-center text-slate-600 dark:text-slate-300 hover:text-slate-900 py-1 px-2'
+              ? 'active bg-emerald-700 text-white rounded-2xl px-3 py-1.5 shadow-[0_4px_14px_rgba(4,120,87,0.35)]'
+              : 'flex-col justify-center text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white py-1 px-2'
           }`}
           aria-expanded={mobileMenuOpen}
           aria-label="سایر منوها"
         >
-          <LayoutGrid size={isMoreActive ? 16 : 18} style={isMoreActive ? { color: '#FFFFFF' } : {}} className={isMoreActive ? '!text-white' : undefined} />
+          <LayoutGrid size={isMoreActive ? 16 : 18} />
           <span
-            style={isMoreActive ? { color: '#FFFFFF' } : {}}
-            className={isMoreActive ? 'text-[10px] font-bold whitespace-nowrap !text-white' : 'text-[10px] font-medium whitespace-nowrap mt-0.5'}
+            className={isMoreActive ? 'text-xs font-bold whitespace-nowrap' : 'text-[11px] font-medium whitespace-nowrap mt-0.5'}
           >
             منوها
           </span>
@@ -1098,40 +1108,73 @@ export function ExecShell({
       <AnimatePresence>
         {mobileMenuOpen && (
           <>
-            {/* Backdrop */}
+            {/* Backdrop (opacity linked 1:1 to sheet drag) */}
             <motion.div
               key="mobileMenuBackdrop"
               data-mobile-backdrop
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: 0.2 }}
+              transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
+              style={{ opacity: overlayOpacity }}
               onClick={() => setMobileMenuOpen(false)}
-              className="fixed inset-0 bg-black/40 backdrop-blur-xs z-50 lg:!hidden"
+              className="fixed inset-0 bg-black/45 backdrop-blur-xs z-50 lg:!hidden"
               aria-hidden="true"
             />
 
-            {/* Bottom Sheet */}
+            {/* Bottom Sheet with 1:1 Handle Drag & Velocity Handoff */}
             <motion.div
               key="mobileMenuSheet"
               data-mobile-sheet
+              drag="y"
+              dragControls={sheetDragControls}
+              dragListener={false}
+              dragConstraints={{ top: 0 }}
+              dragElastic={{ top: 0.08, bottom: 0.25 }}
+              dragMomentum={false}
+              onDragEnd={(_, info) => {
+                if (info.offset.y > 110 || info.velocity.y > 450) {
+                  setMobileMenuOpen(false)
+                } else {
+                  animate(sheetY, 0, {
+                    type: 'spring',
+                    bounce: 0.15,
+                    duration: 0.35,
+                    velocity: info.velocity.y,
+                  })
+                }
+              }}
               initial={{ y: '100%' }}
               animate={{ y: 0 }}
               exit={{ y: '100%' }}
-              transition={{ type: 'spring', damping: 28, stiffness: 300 }}
-              className={`fixed bottom-0 inset-x-0 z-50 rounded-t-[32px] max-h-[85vh] overflow-y-auto p-5 pb-8 lg:!hidden flex flex-col gap-4 text-right shadow-[0_-10px_40px_rgb(0,0,0,0.25)] transition-colors duration-300 ${
-                isDark
-                  ? 'bg-[#1C1C1E]/95 backdrop-blur-3xl border-t border-white/10 text-[#F5F5F7]'
-                  : isSolid
-                  ? 'bg-white border-t border-slate-200 text-[#1D1D1F]'
-                  : 'bg-[#F5F5F7]/95 backdrop-blur-3xl border-t border-slate-200/90 text-[#1D1D1F]'
-              }`}
+              transition={{ type: 'spring', bounce: 0, duration: 0.38 }}
+              style={{
+                y: sheetY,
+                paddingBottom: 'calc(1.5rem + env(safe-area-inset-bottom, 0px))',
+              }}
+              className={`fixed bottom-0 inset-x-0 z-50 rounded-t-[32px] max-h-[85dvh] flex flex-col text-right shadow-[0_-10px_40px_rgb(0,0,0,0.28)] ${
+                isSolid
+                  ? isDark
+                    ? 'bg-[#14171D] border-t border-white/10 text-[#F5F5F7]'
+                    : 'bg-white border-t border-slate-200 text-[#1D1D1F]'
+                  : 'sr-liquid-glass-heavy !border-x-0 !border-b-0'
+              } lg:!hidden`}
               role="dialog"
               aria-modal="true"
               aria-label="منوی بخش‌ها"
             >
-              {/* Drag Handle Pill */}
-              <div className="w-10 h-1.5 bg-black/20 dark:bg-white/20 rounded-full mx-auto mb-1 shrink-0" />
+              {/* Drag Handle Zone (touch-action: none ONLY on handle so list scrolls freely) */}
+              <div
+                onPointerDown={(e) => sheetDragControls.start(e)}
+                style={{ touchAction: 'none' }}
+                className="pt-3 pb-2 px-5 cursor-grab active:cursor-grabbing shrink-0 select-none"
+                aria-hidden="true"
+              >
+                <div className="w-10 h-1.5 bg-black/20 dark:bg-white/25 rounded-full mx-auto" />
+              </div>
+
+              {/* Scrollable Sheet Content */}
+              <div className="sr-sheet-scroll px-5 pb-2 flex flex-col gap-4 flex-1 min-h-0">
 
               {/* Sheet Header */}
               <div className={`flex items-center justify-between pb-2 border-b shrink-0 ${
@@ -1208,7 +1251,7 @@ export function ExecShell({
                                 }
                                 setMobileMenuOpen(false)
                               }}
-                              className={`flex items-center gap-2 p-2 rounded-xl text-xs transition-all text-right select-none border outline-none focus:outline-none ${
+                              className={`flex items-center gap-2 p-2 rounded-xl text-xs transition-colors text-right select-none border outline-none focus:outline-none ${
                                 active
                                   ? (isDark ? theme.activeClassDark : theme.activeClassLight)
                                   : (isDark
@@ -1260,7 +1303,7 @@ export function ExecShell({
                               onNavigate(item.id)
                               setMobileMenuOpen(false)
                             }}
-                            className={`flex items-center gap-2 p-2 rounded-xl text-xs transition-all text-right select-none border outline-none focus:outline-none ${
+                            className={`flex items-center gap-2 p-2 rounded-xl text-xs transition-colors text-right select-none border outline-none focus:outline-none ${
                               active
                                 ? (isDark ? theme.activeClassDark : theme.activeClassLight)
                                 : (isDark
@@ -1325,7 +1368,7 @@ export function ExecShell({
                         setMobileMenuOpen(false)
                         onLogout()
                       }}
-                      className="flex items-center gap-1.5 text-xs font-semibold text-rose-600 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/40 px-3 py-1.5 rounded-xl transition-colors shrink-0"
+                      className="sr-pressable flex items-center gap-1.5 text-xs font-semibold text-rose-600 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/40 px-3 py-2 min-h-[40px] rounded-xl shrink-0"
                       aria-label="خروج از حساب"
                     >
                       <LogOut size={14} />
@@ -1333,6 +1376,7 @@ export function ExecShell({
                     </button>
                   )}
                 </div>
+              </div>
               </div>
             </motion.div>
           </>

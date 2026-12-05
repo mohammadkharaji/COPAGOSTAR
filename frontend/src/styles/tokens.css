@@ -1,0 +1,284 @@
+/* ==========================================================================
+   SR Design System Tokens — Apple HIG + Liquid Glass + Mobile-Native Baseline
+   ========================================================================== */
+
+:root {
+  color-scheme: light dark;
+
+  /* 1. Content Layer (Opaque / Standard Surfaces — NO Liquid Glass) */
+  --sr-bg-canvas: #F5F5F7;
+  --sr-bg-surface: #FFFFFF;
+  --sr-bg-surface-2: #F2F2F7;
+  --sr-bg-surface-hover: #EAEAEE;
+  --sr-border-subtle: rgba(15, 23, 42, 0.07);
+  --sr-border-strong: rgba(15, 23, 42, 0.14);
+  --sr-shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px rgba(15, 23, 42, 0.04);
+  --sr-shadow-card-hover: 0 2px 6px rgba(15, 23, 42, 0.05), 0 14px 32px rgba(15, 23, 42, 0.07);
+
+  /* 2. Typography Colors (High-Contrast WCAG AA+) */
+  --sr-text-primary: #1D1D1F;
+  --sr-text-secondary: #52525B;
+  --sr-text-tertiary: #6E6E73;
+  --sr-focus-ring: #0071E3;
+
+  /* 3. Functional Layer (Liquid Glass — ONLY for floating chrome & overlays) */
+  --sr-glass-bg: rgba(255, 255, 255, 0.78);
+  --sr-glass-bg-heavy: rgba(255, 255, 255, 0.94);
+  --sr-glass-border: rgba(255, 255, 255, 0.78);
+  --sr-glass-edge: rgba(15, 23, 42, 0.08);
+  --sr-glass-blur: 24px;
+  --sr-glass-saturate: 1.4;
+  --sr-glass-shadow: 0 12px 36px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+
+  /* 4. Semantic Data & Brand Accents */
+  --sr-accent: #0071E3;
+  --sr-emerald: #10B981;
+  --sr-violet: #8B5CF6;
+  --sr-sky: #0EA5E9;
+  --sr-amber: #F59E0B;
+  --sr-rose: #F43F5E;
+
+  /* 5. Motion & Easing Tokens */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --dur-press: 120ms;
+  --dur-ui: 180ms;
+  --dur-popover: 200ms;
+  --dur-sheet: 380ms;
+
+  /* 6. Spacing & Radius (4pt / 8pt Grid) */
+  --sr-radius-sm: 10px;
+  --sr-radius-md: 14px;
+  --sr-radius-lg: 20px;
+  --sr-radius-xl: 26px;
+
+  /* Legacy Variable Bridge (keeps existing styles.css classes consistent) */
+  --canvas-bg: var(--sr-bg-canvas);
+  --glass-bg: var(--sr-bg-surface);
+  --glass-bg-elevated: var(--sr-glass-bg-heavy);
+  --glass-border: var(--sr-border-subtle);
+  --glass-border-subtle: var(--sr-border-subtle);
+  --glass-shadow: var(--sr-shadow-card);
+  --glass-blur: 0px;
+  --table-bg: var(--sr-bg-surface);
+  --table-head-bg: var(--sr-bg-surface-2);
+  --table-divider: var(--sr-border-subtle);
+  --ink: var(--sr-text-primary);
+  --muted: var(--sr-text-secondary);
+  --paper: var(--sr-bg-canvas);
+  --card: var(--sr-bg-surface);
+  --line: var(--sr-border-subtle);
+}
+
+[data-resolved-theme="dark"],
+.dark {
+  /* 1. Content Layer — Elevated Dark Surfaces */
+  --sr-bg-canvas: #090B0E;
+  --sr-bg-surface: #14171D;
+  --sr-bg-surface-2: #1C2028;
+  --sr-bg-surface-hover: #242933;
+  --sr-border-subtle: rgba(255, 255, 255, 0.08);
+  --sr-border-strong: rgba(255, 255, 255, 0.15);
+  --sr-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35), 0 10px 28px rgba(0, 0, 0, 0.32);
+  --sr-shadow-card-hover: 0 4px 10px rgba(0, 0, 0, 0.4), 0 16px 36px rgba(0, 0, 0, 0.42);
+
+  /* 2. Typography Colors */
+  --sr-text-primary: #F5F5F7;
+  --sr-text-secondary: #9CA3AF;
+  --sr-text-tertiary: #71717A;
+  --sr-focus-ring: #34D399;
+
+  /* 3. Functional Layer (Liquid Glass Dark) */
+  --sr-glass-bg: rgba(20, 23, 29, 0.76);
+  --sr-glass-bg-heavy: rgba(24, 28, 36, 0.88);
+  --sr-glass-border: rgba(255, 255, 255, 0.12);
+  --sr-glass-edge: rgba(255, 255, 255, 0.08);
+  --sr-glass-shadow: 0 16px 44px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+
+  /* Legacy Bridge */
+  --ink: var(--sr-text-primary);
+  --muted: var(--sr-text-secondary);
+}
+
+/* ==========================================================================
+   Accessibility: Reduced Transparency & Increased Contrast
+   ========================================================================== */
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --sr-glass-bg: #FFFFFF;
+    --sr-glass-bg-heavy: #FFFFFF;
+    --sr-glass-blur: 0px;
+    --sr-glass-saturate: 1;
+  }
+  [data-resolved-theme="dark"],
+  .dark {
+    --sr-glass-bg: #14171D;
+    --sr-glass-bg-heavy: #1C2028;
+  }
+  .sr-liquid-glass,
+  .sr-liquid-glass-heavy {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --sr-border-subtle: rgba(15, 23, 42, 0.28);
+    --sr-border-strong: rgba(15, 23, 42, 0.45);
+    --sr-text-secondary: #27272A;
+  }
+  [data-resolved-theme="dark"],
+  .dark {
+    --sr-border-subtle: rgba(255, 255, 255, 0.24);
+    --sr-border-strong: rgba(255, 255, 255, 0.42);
+    --sr-text-secondary: #E4E4E7;
+  }
+}
+
+/* ==========================================================================
+   Typography Discipline (Persian RTL + LTR Numbers)
+   ========================================================================== */
+html {
+  -webkit-tap-highlight-color: transparent;
+  text-size-adjust: 100%;
+}
+
+html,
+body {
+  overscroll-behavior: none;
+  background-color: var(--sr-bg-canvas);
+  color: var(--sr-text-primary);
+}
+
+/* Keep letter-spacing: 0 on Persian text so connected glyphs stay intact */
+h1, h2, h3, h4, h5, h6, p, span, label, button, a, li, td, th {
+  letter-spacing: 0;
+}
+
+/* Apply tight tracking ONLY to LTR numbers, codes, and Latin text */
+.sr-num,
+.sr-ltr,
+[dir="ltr"],
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.sr-num-display {
+  direction: ltr;
+  unicode-bidi: isolate;
+  display: inline-block;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.sr-num-inline {
+  direction: ltr;
+  unicode-bidi: isolate;
+  display: inline-block;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.015em;
+}
+
+/* ==========================================================================
+   Mobile-Native Touch & Input Discipline
+   ========================================================================== */
+button,
+a,
+[role="button"],
+[role="tab"],
+.sr-tappable {
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.sr-pressable {
+  transition: transform var(--dur-press) var(--ease-out),
+              background-color var(--dur-ui) var(--ease-out),
+              border-color var(--dur-ui) var(--ease-out),
+              opacity var(--dur-ui) var(--ease-out);
+}
+
+.sr-pressable:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* Prevent iOS Safari zoom on coarse-pointer inputs (<16px) */
+@media (pointer: coarse) {
+  input,
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+}
+
+/* Gate hover lift/highlights behind fine pointer */
+@media (hover: hover) and (pointer: fine) {
+  .sr-hover-lift:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--sr-shadow-card-hover);
+  }
+}
+
+/* Safe-Area Helpers (using Logical Properties where applicable) */
+.sr-safe-top {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.sr-safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.sr-sheet-scroll {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* ==========================================================================
+   Two-Layer Material Utilities
+   ========================================================================== */
+.sr-surface-card {
+  background-color: var(--sr-bg-surface);
+  border: 1px solid var(--sr-border-subtle);
+  box-shadow: var(--sr-shadow-card);
+  color: var(--sr-text-primary);
+}
+
+.sr-liquid-glass {
+  background-color: var(--sr-glass-bg);
+  backdrop-filter: blur(var(--sr-glass-blur)) saturate(var(--sr-glass-saturate));
+  -webkit-backdrop-filter: blur(var(--sr-glass-blur)) saturate(var(--sr-glass-saturate));
+  border: 1px solid var(--sr-glass-border);
+  box-shadow: var(--sr-glass-shadow);
+  color: var(--sr-text-primary);
+}
+
+.sr-liquid-glass-heavy {
+  background-color: var(--sr-glass-bg-heavy);
+  backdrop-filter: blur(28px) saturate(var(--sr-glass-saturate));
+  -webkit-backdrop-filter: blur(28px) saturate(var(--sr-glass-saturate));
+  border: 1px solid var(--sr-glass-border);
+  box-shadow: var(--sr-glass-shadow);
+  color: var(--sr-text-primary);
+}
+
+/* ==========================================================================
+   Reduced Motion (Gentle cross-fade fallback, NOT nuclear none)
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  .sr-pressable:active:not(:disabled) {
+    transform: none;
+  }
+  .sr-hover-lift:hover {
+    transform: none;
+  }
+  .animate-pulse,
+  .animate-ping,
+  .animate-spin-slow,
+  .animate-pulse-glow {
+    animation: none !important;
+  }
+}
