@@ -192,13 +192,13 @@ def resolve_device_metadata(
     return mac, domain
 
 
-def check_access(
+def check_blocklist(
     con: sqlite3.Connection | None,
     ip_str: str,
     device_id: str = "",
     mac: str = "",
 ) -> tuple[bool, str]:
-    """Evaluate blocklist and active IP allowlist. Returns `(allowed, reason_fa)`."""
+    """Evaluate explicit IP/device blocklist. Returns `(allowed, reason_fa)`."""
     if con is None:
         return True, ""
 
@@ -213,12 +213,35 @@ def check_access(
                 return False, "دسترسی این دستگاه توسط مدیر سیستم مسدود شده است"
             if norm_mac and val.upper() == norm_mac:
                 return False, "دسترسی این دستگاه (MAC) توسط مدیر سیستم مسدود شده است"
-
-    allowed_rows = con.execute("SELECT cidr FROM allowed_ip_ranges WHERE is_active = 1").fetchall()
-    if allowed_rows:
-        if not any(ip_matches_rule(ip_str, r["cidr"]) for r in allowed_rows):
-            return False, "دسترسی از این محدوده IP مجاز نیست"
     return True, ""
+
+
+def check_allowlist(
+    con: sqlite3.Connection | None,
+    ip_str: str,
+    bypass: bool = False,
+) -> tuple[bool, str]:
+    """Evaluate active IP allowlist unless `bypass` is True (admin or ip_exempt user)."""
+    if con is None or bypass:
+        return True, ""
+    allowed_rows = con.execute("SELECT cidr FROM allowed_ip_ranges WHERE is_active = 1").fetchall()
+    if allowed_rows and not any(ip_matches_rule(ip_str, r["cidr"]) for r in allowed_rows):
+        return False, "شما در محدوده مجاز استفاده از داشبورد نیستید"
+    return True, ""
+
+
+def check_access(
+    con: sqlite3.Connection | None,
+    ip_str: str,
+    device_id: str = "",
+    mac: str = "",
+    bypass_allowlist: bool = False,
+) -> tuple[bool, str]:
+    """Evaluate blocklist and (unless bypassed) active IP allowlist. Returns `(allowed, reason_fa)`."""
+    ok, reason = check_blocklist(con, ip_str, device_id=device_id, mac=mac)
+    if not ok:
+        return False, reason
+    return check_allowlist(con, ip_str, bypass=bypass_allowlist)
 
 
 def session_matches_block(row: sqlite3.Row, kind: str, value: str) -> bool:

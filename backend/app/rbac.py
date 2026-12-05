@@ -63,6 +63,7 @@ CREATE TABLE IF NOT EXISTS users(
     branches TEXT NOT NULL DEFAULT '[]',
     supervisors TEXT NOT NULL DEFAULT '[]',
     trade_supervisors TEXT NOT NULL DEFAULT '[]',
+    ip_exempt INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
     last_login_at TEXT);
@@ -175,6 +176,8 @@ def _migrate(con: sqlite3.Connection) -> None:
     for col in ("branches", "supervisors", "offices", "trade_supervisors"):
         if col not in _columns(con, "users"):
             con.execute(f"ALTER TABLE users ADD COLUMN {col} TEXT NOT NULL DEFAULT '[]'")
+    if "ip_exempt" not in _columns(con, "users"):
+        con.execute("ALTER TABLE users ADD COLUMN ip_exempt INTEGER NOT NULL DEFAULT 0")
     for col in ("device_id", "mac", "domain"):
         if _columns(con, "sessions") and col not in _columns(con, "sessions"):
             con.execute(f"ALTER TABLE sessions ADD COLUMN {col} TEXT NOT NULL DEFAULT ''")
@@ -338,17 +341,18 @@ class Principal:
     superadmin: bool = False
     display_name: str = ""
     token_version: int | None = None      # None for the environment superadmin
+    ip_exempt: bool = False
 
     def me(self) -> dict:
         return {"user": self.user, "display_name": self.display_name, "role": self.role, "is_admin": self.is_admin,
-                "superadmin": self.superadmin, "pages": list(self.pages), "cores": list(self.cores),
+                "superadmin": self.superadmin, "ip_exempt": self.ip_exempt, "pages": list(self.pages), "cores": list(self.cores),
                 "scope_mode": self.scope_mode, "branches": list(self.branches), "supervisors": list(self.supervisors),
                 "offices": list(self.offices), "trade_supervisors": list(self.trade_supervisors),
                 "all_branches": self.scope_mode == "all"}
 
 
 def superadmin() -> Principal:
-    return Principal(auth.username(), "superadmin", True, PAGES, tuple(CORES), "all", superadmin=True)
+    return Principal(auth.username(), "superadmin", True, PAGES, tuple(CORES), "all", superadmin=True, ip_exempt=True)
 
 
 def _principal(user: sqlite3.Row, role: sqlite3.Row) -> Principal:
@@ -363,7 +367,8 @@ def _principal(user: sqlite3.Row, role: sqlite3.Row) -> Principal:
                      tuple(json.loads(user["branches"])), tuple(json.loads(user["supervisors"])),
                      display_name=user["display_name"], token_version=user["token_version"],
                      offices=tuple(json.loads(user["offices"])) if "offices" in user.keys() else (),
-                     trade_supervisors=tuple(json.loads(user["trade_supervisors"])) if "trade_supervisors" in user.keys() else ())
+                     trade_supervisors=tuple(json.loads(user["trade_supervisors"])) if "trade_supervisors" in user.keys() else (),
+                     ip_exempt=bool(user["ip_exempt"]) if "ip_exempt" in user.keys() else False)
 
 
 def _is_env_user(name: str) -> bool:
@@ -459,8 +464,8 @@ def start_session(
     return sid
 
 
-def check_network_access(ip_str: str, device_id: str = "", mac: str = "", sid: str = "") -> tuple[bool, str]:
-    """Check IP allowlist and IP/device blocklist against accounts.sqlite."""
+def check_blocklist_only(ip_str: str, device_id: str = "", mac: str = "", sid: str = "") -> tuple[bool, str]:
+    """Check only explicit IP/device blocklist (used pre-auth so the login page stays open)."""
     from . import network_security
 
     try:
@@ -474,7 +479,33 @@ def check_network_access(ip_str: str, device_id: str = "", mac: str = "", sid: s
                 if row is not None:
                     sess_dev = sess_dev or row["device_id"]
                     sess_mac = sess_mac or row["mac"]
-            return network_security.check_access(con, ip_str, sess_dev, sess_mac)
+            return network_security.check_blocklist(con, ip_str, sess_dev, sess_mac)
+    except (sqlite3.Error, OSError):
+        return True, ""
+
+
+def check_network_access(
+    ip_str: str,
+    device_id: str = "",
+    mac: str = "",
+    sid: str = "",
+    bypass_allowlist: bool = False,
+) -> tuple[bool, str]:
+    """Check IP/device blocklist and (unless `bypass_allowlist`) active IP allowlist."""
+    from . import network_security
+
+    try:
+        con = connect()
+        if con is None:
+            return True, ""
+        with closing(con):
+            sess_dev, sess_mac = device_id, mac
+            if sid:
+                row = con.execute("SELECT device_id, mac FROM sessions WHERE sid=?", (sid,)).fetchone()
+                if row is not None:
+                    sess_dev = sess_dev or row["device_id"]
+                    sess_mac = sess_mac or row["mac"]
+            return network_security.check_access(con, ip_str, sess_dev, sess_mac, bypass_allowlist=bypass_allowlist)
     except (sqlite3.Error, OSError):
         return True, ""
 

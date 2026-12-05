@@ -50,6 +50,7 @@ class UserBody(BaseModel):
     supervisors: list[str] = Field(default_factory=list, max_length=2000)
     offices: list[str] = Field(default_factory=list, max_length=500)
     trade_supervisors: list[str] = Field(default_factory=list, max_length=100)
+    ip_exempt: bool = False
 
 
 class UserPatch(BaseModel):
@@ -60,6 +61,7 @@ class UserPatch(BaseModel):
     supervisors: list[str] | None = Field(None, max_length=2000)
     offices: list[str] | None = Field(None, max_length=500)
     trade_supervisors: list[str] | None = Field(None, max_length=100)
+    ip_exempt: bool | None = None
 
 
 class PasswordBody(BaseModel):
@@ -214,6 +216,7 @@ def _user_dict(row: sqlite3.Row) -> dict:
             "supervisors": json.loads(row["supervisors"]),
             "offices": json.loads(row["offices"]) if "offices" in row.keys() else [],
             "trade_supervisors": json.loads(row["trade_supervisors"]) if "trade_supervisors" in row.keys() else [],
+            "ip_exempt": bool(row["ip_exempt"]) if "ip_exempt" in row.keys() else False,
             "created_at": row["created_at"], "updated_at": row["updated_at"], "last_login_at": row["last_login_at"]}
 
 
@@ -377,14 +380,15 @@ def create_user(body: UserBody, request: Request):
             trade_sups = _clean(body.trade_supervisors, tuple(known_ts) if known_ts else None, "سرپرست ترید")
             cur = con.execute(
                 "INSERT INTO users(username, display_name, password_hash, role_id, is_active, branches, supervisors, "
-                "offices, trade_supervisors, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                "offices, trade_supervisors, ip_exempt, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
                 (username, body.display_name.strip(), pw_hash, body.role_id, int(body.is_active),
                  json.dumps(branches, ensure_ascii=False), json.dumps(supervisors, ensure_ascii=False),
-                 json.dumps(offices, ensure_ascii=False), json.dumps(trade_sups, ensure_ascii=False), now, now))
+                 json.dumps(offices, ensure_ascii=False), json.dumps(trade_sups, ensure_ascii=False),
+                 int(body.ip_exempt), now, now))
             rbac.audit_row(con, _actor(), "user.create", "user", username,
                            {"user_id": cur.lastrowid, "role_id": body.role_id, "is_active": body.is_active,
                             "branches": branches, "supervisors": supervisors, "offices": offices,
-                            "trade_supervisors": trade_sups}, _ip(request))
+                            "trade_supervisors": trade_sups, "ip_exempt": body.ip_exempt}, _ip(request))
             return _user_dict(_get_user(con, cur.lastrowid))
     return _unique(write)
 
@@ -415,17 +419,21 @@ def update_user(user_id: int, body: UserPatch, request: Request):
         else:
             known_ts = _vip_trade_supervisors()
             trade_sups = _clean(body.trade_supervisors, tuple(known_ts) if known_ts else None, "سرپرست ترید")
+        old_ip_exempt = bool(cur["ip_exempt"]) if "ip_exempt" in cur.keys() else False
+        ip_exempt = old_ip_exempt if body.ip_exempt is None else bool(body.ip_exempt)
         # Deactivating ends the user's open sessions at once.
         bump = 1 if cur["is_active"] and not active else 0
         con.execute("UPDATE users SET display_name=?, role_id=?, is_active=?, branches=?, supervisors=?, offices=?, "
-                    "trade_supervisors=?, token_version=token_version+?, updated_at=? WHERE id=?",
+                    "trade_supervisors=?, ip_exempt=?, token_version=token_version+?, updated_at=? WHERE id=?",
                     (name, role_id, active, json.dumps(branches, ensure_ascii=False),
                      json.dumps(supervisors, ensure_ascii=False), json.dumps(offices, ensure_ascii=False),
-                     json.dumps(trade_sups, ensure_ascii=False), bump, rbac.now_iso(), user_id))
+                     json.dumps(trade_sups, ensure_ascii=False), int(ip_exempt), bump, rbac.now_iso(), user_id))
         old = {"display_name": cur["display_name"], "role_id": cur["role_id"], "is_active": bool(cur["is_active"]),
-               "branches": old_b, "supervisors": old_s, "offices": old_o, "trade_supervisors": old_ts}
+               "branches": old_b, "supervisors": old_s, "offices": old_o, "trade_supervisors": old_ts,
+               "ip_exempt": old_ip_exempt}
         new = {"display_name": name, "role_id": role_id, "is_active": bool(active), "branches": branches,
-               "supervisors": supervisors, "offices": offices, "trade_supervisors": trade_sups}
+               "supervisors": supervisors, "offices": offices, "trade_supervisors": trade_sups,
+               "ip_exempt": ip_exempt}
         changed = {k: v for k, v in new.items() if v != old[k]}
         rbac.audit_row(con, _actor(), "user.update", "user", cur["username"], {"user_id": user_id, "changed": changed},
                        _ip(request))

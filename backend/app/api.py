@@ -71,13 +71,14 @@ async def require_login(request: Request, call_next):
     if path.startswith("/api/"):
         ip_addr = network_security.client_ip(request)
         dev_id = network_security.device_id_from_request(request)
+        sid = ""
         if path != "/api/health":
             cookie_tok = request.cookies.get(auth.COOKIE)
             parsed = auth.verify_signed(cookie_tok) if cookie_tok else None
             sid = parsed[2] if parsed else ""
-            net_ok, net_reason = rbac.check_network_access(ip_addr, dev_id, sid=sid)
-            if not net_ok:
-                return JSONResponse({"detail": net_reason}, status_code=403,
+            blk_ok, blk_reason = rbac.check_blocklist_only(ip_addr, dev_id, sid=sid)
+            if not blk_ok:
+                return JSONResponse({"detail": blk_reason}, status_code=403,
                                     headers={"Cache-Control": "no-store", "X-Request-ID": req_id})
         principal = None
         if path not in PUBLIC_API:
@@ -94,6 +95,12 @@ async def require_login(request: Request, call_next):
                 principal = rbac.principal_from_token(request.cookies.get(auth.COOKIE))
             if principal is None:
                 return JSONResponse({"detail": "نیاز به ورود"}, status_code=401,
+                                    headers={"Cache-Control": "no-store", "X-Request-ID": req_id})
+            net_ok, net_reason = rbac.check_network_access(
+                ip_addr, dev_id, sid=sid, bypass_allowlist=(principal.is_admin or principal.ip_exempt)
+            )
+            if not net_ok:
+                return JSONResponse({"detail": net_reason}, status_code=403,
                                     headers={"Cache-Control": "no-store", "X-Request-ID": req_id})
             if not rbac.allowed(principal, request.method, path):
                 return JSONResponse({"detail": "دسترسی به این بخش مجاز نیست"}, status_code=403,
@@ -142,11 +149,11 @@ def login(body: LoginBody, request: Request, response: Response):
     mac, domain = network_security.resolve_device_metadata(
         request, key, explicit_mac=body.mac, explicit_domain=body.domain
     )
-    net_ok, net_reason = rbac.check_network_access(key, dev_id, mac)
-    if not net_ok:
+    blk_ok, blk_reason = rbac.check_blocklist_only(key, dev_id, mac)
+    if not blk_ok:
         rbac.audit(_audit_name(body.username), "login.blocked", ip=key,
-                   detail={"reason": net_reason, "device_id": dev_id, "mac": mac, "domain": domain})
-        raise HTTPException(403, net_reason)
+                   detail={"reason": blk_reason, "device_id": dev_id, "mac": mac, "domain": domain})
+        raise HTTPException(403, blk_reason)
     pair = f"{key}|{_audit_name(body.username.strip().casefold())}"
     if limiter.blocked(key) or limiter.blocked(pair):
         raise HTTPException(429, "تلاش ناموفق زیاد بود؛ چند دقیقه بعد دوباره امتحان کنید")
@@ -157,6 +164,13 @@ def login(body: LoginBody, request: Request, response: Response):
         rbac.audit(_audit_name(body.username), "login.failed", ip=key)
         time.sleep(0.4)
         raise HTTPException(401, "نام کاربری یا رمز عبور درست نیست")
+    net_ok, net_reason = rbac.check_network_access(
+        key, dev_id, mac, bypass_allowlist=(principal.is_admin or principal.ip_exempt)
+    )
+    if not net_ok:
+        rbac.audit(principal.user, "login.blocked", ip=key,
+                   detail={"reason": net_reason, "device_id": dev_id, "mac": mac, "domain": domain})
+        raise HTTPException(403, net_reason)
     limiter.ok(pair)   # the per-address counter is never cleared by a success, so alternating with a valid login cannot reset it
     # One device per user: start_session ends the user's other sessions, so the previous device gets 401 on its next call.
     device = auth.device_of(request.headers.get("user-agent"))

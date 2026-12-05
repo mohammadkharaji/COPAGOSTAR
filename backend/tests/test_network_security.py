@@ -14,6 +14,22 @@ def test_allowed_ip_ranges_crud_and_enforcement(tmp_path, monkeypatch):
     with build_client(tmp_path, monkeypatch, {}) as client:
         assert _login(client, headers={"X-Forwarded-For": "10.10.1.5"}).status_code == 200
 
+        # Create a non-admin role and two users: one normal, one ip_exempt (e.g. CEO)
+        role_res = client.post(
+            "/api/admin/roles",
+            json={"name": "مدیر فروش", "pages": ["overview"], "cores": ["kg"], "scope_mode": "all", "is_admin": False},
+        )
+        assert role_res.status_code == 201
+        role_id = role_res.json()["id"]
+        assert client.post(
+            "/api/admin/users",
+            json={"username": "normal_user", "password": TEST_PASSWORD, "role_id": role_id, "ip_exempt": False},
+        ).status_code == 201
+        assert client.post(
+            "/api/admin/users",
+            json={"username": "ceo_user", "password": TEST_PASSWORD, "role_id": role_id, "ip_exempt": True},
+        ).status_code == 201
+
         # Create an allowed IP range (CIDR)
         r = client.post(
             "/api/admin/allowed-ips",
@@ -24,14 +40,27 @@ def test_allowed_ip_ranges_crud_and_enforcement(tmp_path, monkeypatch):
         range_id = r.json()["id"]
         assert r.json()["cidr"] == "10.10.1.0/24"
 
-        # Requests from inside range succeed
-        assert client.get("/api/admin/network-security", headers={"X-Forwarded-For": "10.10.1.99"}).status_code == 200
+        # Admin can still access and log in from ANY IP (outside allowed range)
+        assert client.get("/api/admin/network-security", headers={"X-Forwarded-For": "192.168.50.10"}).status_code == 200
+        assert _login(client, headers={"X-Forwarded-For": "192.168.50.10"}).status_code == 200
 
-        # Requests from outside range are rejected with 403
-        denied = client.get("/api/admin/network-security", headers={"X-Forwarded-For": "192.168.50.10"})
-        assert denied.status_code == 403
+        # Login page check (/api/auth/me when logged out) returns 401 (not 403) from outside IP
+        client.post("/api/auth/logout")
+        assert client.get("/api/auth/me", headers={"X-Forwarded-For": "192.168.50.10"}).status_code == 401
 
-        # Edit range to hyphenated IP range
+        # Normal user outside range gets 403 with the exact Persian message on login
+        denied_login = _login(client, username="normal_user", headers={"X-Forwarded-For": "192.168.50.10"})
+        assert denied_login.status_code == 403
+        assert denied_login.json()["detail"] == "شما در محدوده مجاز استفاده از داشبورد نیستید"
+
+        # Normal user inside range logs in successfully
+        assert _login(client, username="normal_user", headers={"X-Forwarded-For": "10.10.1.99"}).status_code == 200
+
+        # Exempt user (CEO) can log in from outside range
+        assert _login(client, username="ceo_user", headers={"X-Forwarded-For": "192.168.50.10"}).status_code == 200
+
+        # Re-login as admin, edit range to hyphenated IP range, and verify
+        assert _login(client, headers={"X-Forwarded-For": "10.10.1.5"}).status_code == 200
         upd = client.patch(
             f"/api/admin/allowed-ips/{range_id}",
             json={"cidr": "192.168.50.1-192.168.50.20", "label": "شعبه جدید", "is_active": True},
@@ -40,13 +69,14 @@ def test_allowed_ip_ranges_crud_and_enforcement(tmp_path, monkeypatch):
         assert upd.status_code == 200
         assert upd.json()["cidr"] == "192.168.50.1-192.168.50.20"
 
-        # Now 192.168.50.10 is allowed and 10.10.1.5 is rejected
-        assert client.get("/api/admin/network-security", headers={"X-Forwarded-For": "192.168.50.10"}).status_code == 200
-        assert client.get("/api/admin/network-security", headers={"X-Forwarded-For": "10.10.1.5"}).status_code == 403
+        # Normal user is now allowed from 192.168.50.10 and blocked from 10.10.1.5
+        assert _login(client, username="normal_user", headers={"X-Forwarded-For": "192.168.50.10"}).status_code == 200
+        assert _login(client, username="normal_user", headers={"X-Forwarded-For": "10.10.1.5"}).status_code == 403
 
-        # Delete range -> open access restored
-        assert client.delete(f"/api/admin/allowed-ips/{range_id}", headers={"X-Forwarded-For": "192.168.50.10"}).status_code == 200
-        assert client.get("/api/admin/network-security", headers={"X-Forwarded-For": "10.10.1.5"}).status_code == 200
+        # Re-login as admin, delete range -> normal user open from everywhere again
+        assert _login(client, headers={"X-Forwarded-For": "10.10.1.5"}).status_code == 200
+        assert client.delete(f"/api/admin/allowed-ips/{range_id}", headers={"X-Forwarded-For": "10.10.1.5"}).status_code == 200
+        assert _login(client, username="normal_user", headers={"X-Forwarded-For": "10.10.1.5"}).status_code == 200
 
 
 def test_block_ip_and_device_and_session_mac_domain(tmp_path, monkeypatch):

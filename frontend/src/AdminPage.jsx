@@ -237,7 +237,7 @@ function ScopePicker({ mode, options, branches, supervisors, offices, onBranches
 }
 
 /* ---------- کاربران ---------- */
-const NEW_USER = { id: null, username: '', display_name: '', password: '', role_id: '', is_active: true, branches: [], supervisors: [], offices: [], trade_supervisors: [] }
+const NEW_USER = { id: null, username: '', display_name: '', password: '', role_id: '', is_active: true, ip_exempt: false, branches: [], supervisors: [], offices: [], trade_supervisors: [] }
 
 function UsersTab({ options, roles, ver, bump }) {
   const { isDark } = useAppearance()
@@ -269,13 +269,13 @@ function UsersTab({ options, roles, ver, bump }) {
   }
   const open = (u) => {
     act.setMsg(null)
-    setForm(u ? { id: u.id, username: u.username, display_name: u.display_name ?? '', password: '', role_id: String(u.role_id), is_active: u.is_active, branches: u.branches ?? [], supervisors: u.supervisors ?? [], offices: u.offices ?? [], trade_supervisors: u.trade_supervisors ?? [] } : { ...NEW_USER })
+    setForm(u ? { id: u.id, username: u.username, display_name: u.display_name ?? '', password: '', role_id: String(u.role_id), is_active: u.is_active, ip_exempt: Boolean(u.ip_exempt), branches: u.branches ?? [], supervisors: u.supervisors ?? [], offices: u.offices ?? [], trade_supervisors: u.trade_supervisors ?? [] } : { ...NEW_USER })
   }
   const submit = async (e) => {
     e.preventDefault()
     const f = form
     const body = {
-      display_name: f.display_name.trim(), role_id: Number(f.role_id), is_active: f.is_active,
+      display_name: f.display_name.trim(), role_id: Number(f.role_id), is_active: f.is_active, ip_exempt: Boolean(f.ip_exempt),
       branches: mode === 'branch' ? f.branches : [], supervisors: mode === 'supervisor' ? f.supervisors : [],
       offices: mode === 'office' ? f.offices : [],
       trade_supervisors: f.trade_supervisors ?? [],
@@ -401,15 +401,29 @@ function UsersTab({ options, roles, ver, bump }) {
             </div>
           </div>
 
-          <div className="flex items-center gap-2 pt-1">
-            <input
-              type="checkbox"
-              id="user_active_check"
-              checked={form.is_active}
-              onChange={(e) => set({ is_active: e.target.checked })}
-              className="rounded"
-            />
-            <label htmlFor="user_active_check" className={`text-xs font-medium ${isDark ? 'text-slate-200' : 'text-[#1D1D1F]'}`}>حساب فعال</label>
+          <div className="flex items-center gap-6 flex-wrap pt-1">
+            <div className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                id="user_active_check"
+                checked={form.is_active}
+                onChange={(e) => set({ is_active: e.target.checked })}
+                className="rounded"
+              />
+              <label htmlFor="user_active_check" className={`text-xs font-medium ${isDark ? 'text-slate-200' : 'text-[#1D1D1F]'}`}>حساب فعال</label>
+            </div>
+            <div className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                id="user_ip_exempt_check"
+                checked={Boolean(form.ip_exempt)}
+                onChange={(e) => set({ ip_exempt: e.target.checked })}
+                className="rounded"
+              />
+              <label htmlFor="user_ip_exempt_check" className={`text-xs font-medium ${isDark ? 'text-slate-200' : 'text-[#1D1D1F]'}`}>
+                دسترسی از هر IP (معاف از محدودیت رنج IP)
+              </label>
+            </div>
           </div>
 
           <div className={`p-4 rounded-xl border space-y-2 ${
@@ -483,6 +497,7 @@ function UsersTab({ options, roles, ver, bump }) {
                   <td className="py-3 px-3">
                     <span className={`font-semibold ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`}>{u.role}</span>
                     {u.is_admin && <span className={`mr-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold ${isDark ? 'bg-amber-500/20 text-amber-300' : 'bg-amber-500/15 text-amber-700'}`}>مدیر</span>}
+                    {!u.is_admin && u.ip_exempt && <span className={`mr-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold ${isDark ? 'bg-blue-500/20 text-blue-300' : 'bg-blue-50 text-blue-700'}`}>هر IP</span>}
                   </td>
                   <td className="py-3 px-3">
                     <span className={isDark ? 'text-slate-400' : 'text-[#86868B]'}>{scopeText(u)}</span>
