@@ -1,12 +1,20 @@
 """Tests for allowed IP ranges, IP/device blocking, and MAC/domain session metadata."""
 from __future__ import annotations
 
+from fastapi.testclient import TestClient
+
 from test_api import TEST_PASSWORD, build_client
 
 
 def _login(client, username="admin", password=TEST_PASSWORD, headers=None, **extra):
     payload = {"username": username, "password": password, **extra}
     return client.post("/api/auth/login", json=payload, headers=headers or {})
+
+
+def _arp_table(monkeypatch, table):
+    """Replace the server's ARP lookup with a fixed table: the MAC is only what the server itself can see."""
+    from app import network_security
+    monkeypatch.setattr(network_security, "_arp_mac_for_ip", lambda ip: table.get(ip, ""))
 
 
 def test_allowed_ip_ranges_crud_and_enforcement(tmp_path, monkeypatch):
@@ -81,56 +89,81 @@ def test_allowed_ip_ranges_crud_and_enforcement(tmp_path, monkeypatch):
 
 def test_block_ip_and_device_and_session_mac_domain(tmp_path, monkeypatch):
     monkeypatch.setenv("SR_DISABLE_RDNS", "1")
+    from app import network_security
     with build_client(tmp_path, monkeypatch, {}) as client:
-        # Login with MAC, domain, and device_id headers
+        _arp_table(monkeypatch, {"172.16.0.15": "10:20:30:40:50:60", "172.16.0.16": "AA:BB:CC:DD:EE:FF"})
+        admin_ip = {"X-Forwarded-For": "172.16.0.15"}
+
+        # The MAC comes from the server's ARP view; the X-Device-Mac header and body are not trusted.
         login_res = _login(
             client,
-            headers={
-                "X-Forwarded-For": "172.16.0.15",
-                "X-Device-Id": "dev-abc-1234",
-                "X-Device-Mac": "aa-bb-cc-dd-ee-ff",
-                "X-Device-Domain": "copagostar.local",
-            },
+            headers={**admin_ip, "X-Device-Mac": "AA-BB-CC-DD-EE-FF", "X-Device-Domain": "copagostar.local"},
         )
         assert login_res.status_code == 200
+        device_cookie = client.cookies.get(network_security.DEVICE_COOKIE)
+        assert device_cookie
 
-        sessions = client.get("/api/admin/sessions", headers={"X-Forwarded-For": "172.16.0.15", "X-Device-Id": "dev-abc-1234"}).json()
+        sessions = client.get("/api/admin/sessions", headers=admin_ip).json()
         assert sessions["count"] == 1
         row = sessions["rows"][0]
-        assert row["mac"] == "AA:BB:CC:DD:EE:FF"
+        assert row["mac"] == "10:20:30:40:50:60"
         assert row["domain"] == "copagostar.local"
-        assert row["device_id"] == "dev-abc-1234"
+        assert row["device_id"] == device_cookie
 
         # Block another IP
         blk_ip = client.post(
             "/api/admin/blocked",
             json={"kind": "ip", "value": "203.0.113.5", "label": "تست بلاک IP"},
-            headers={"X-Forwarded-For": "172.16.0.15", "X-Device-Id": "dev-abc-1234"},
+            headers=admin_ip,
         )
         assert blk_ip.status_code == 201
         assert _login(client, headers={"X-Forwarded-For": "203.0.113.5"}).status_code == 403
 
         # Unblock IP -> login works again
-        assert client.delete(
-            f"/api/admin/blocked/{blk_ip.json()['id']}",
-            headers={"X-Forwarded-For": "172.16.0.15", "X-Device-Id": "dev-abc-1234"},
-        ).status_code == 200
-        assert _login(client, headers={"X-Forwarded-For": "203.0.113.5", "X-Device-Id": "dev-other"}).status_code == 200
+        assert client.delete(f"/api/admin/blocked/{blk_ip.json()['id']}", headers=admin_ip).status_code == 200
+        assert _login(client, headers={"X-Forwarded-For": "203.0.113.5"}).status_code == 200
 
-        # Re-login as admin and block device by MAC
-        assert _login(
-            client,
-            headers={"X-Forwarded-For": "172.16.0.15", "X-Device-Id": "dev-admin-01"},
-        ).status_code == 200
-        blk_dev = client.post(
+        # Block the MAC that the ARP table shows for 172.16.0.16
+        blk_mac = client.post(
             "/api/admin/blocked",
             json={"kind": "device", "value": "aa:bb:cc:dd:ee:ff", "label": "دستگاه مسدود"},
-            headers={"X-Forwarded-For": "172.16.0.15", "X-Device-Id": "dev-admin-01"},
+            headers=admin_ip,
         )
-        assert blk_dev.status_code == 201
-
-        # Device with that MAC cannot log in
+        assert blk_mac.status_code == 201
+        # Sending a different MAC in the header or the body does not get past the ARP-derived MAC
         assert _login(
             client,
-            headers={"X-Forwarded-For": "172.16.0.16", "X-Device-Id": "dev-new", "X-Device-Mac": "AA:BB:CC:DD:EE:FF"},
+            headers={"X-Forwarded-For": "172.16.0.16", "X-Device-Mac": "10:20:30:40:50:60"},
         ).status_code == 403
+        assert _login(client, headers={"X-Forwarded-For": "172.16.0.16"}, mac="10:20:30:40:50:60").status_code == 403
+
+        # Cookie-based device block: a second device logs in, the admin blocks its cookie, and the device is refused
+        role_id = client.post(
+            "/api/admin/roles",
+            json={"name": "کاربر تست دستگاه", "pages": ["overview"], "cores": ["kg"], "scope_mode": "all", "is_admin": False},
+        ).json()["id"]
+        assert client.post(
+            "/api/admin/users",
+            json={"username": "device_user", "password": TEST_PASSWORD, "role_id": role_id, "ip_exempt": False},
+        ).status_code == 201
+        other = TestClient(client.app, base_url="https://testserver")
+        assert _login(other, username="device_user", headers={"X-Forwarded-For": "172.16.0.20"}).status_code == 200
+        other_cookie = other.cookies.get(network_security.DEVICE_COOKIE)
+        assert other_cookie and other_cookie != device_cookie
+
+        blk_dev = client.post(
+            "/api/admin/blocked",
+            json={"kind": "device", "value": other_cookie, "label": "دستگاه کوکی"},
+            headers=admin_ip,
+        )
+        assert blk_dev.status_code == 201
+        assert _login(other, username="device_user", headers={"X-Forwarded-For": "172.16.0.20"}).status_code == 403
+        # A fresh header value does not get the blocked device past the check
+        assert _login(
+            other, username="device_user", headers={"X-Forwarded-For": "172.16.0.20", "X-Device-Id": "dev-fresh-99"},
+        ).status_code == 403
+
+        # Clearing the cookie gives a new device id (the known residual bypass; account deactivation is the real stop)
+        other.cookies.clear()
+        assert _login(other, username="device_user", headers={"X-Forwarded-For": "172.16.0.20", "X-Device-Id": other_cookie}).status_code == 200
+        assert other.cookies.get(network_security.DEVICE_COOKIE) != other_cookie

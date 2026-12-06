@@ -5,6 +5,7 @@ import ipaddress
 import os
 import platform
 import re
+import secrets
 import socket
 import sqlite3
 import subprocess
@@ -98,11 +99,22 @@ def normalize_mac(raw: str | None) -> str:
     return val.replace("-", ":").upper()
 
 
-def device_id_from_request(request: Request, explicit: str = "") -> str:
-    candidate = (explicit or request.headers.get("x-device-id") or "").strip()
-    if candidate and _DEVICE_ID_RE.match(candidate):
-        return candidate
-    return ""
+DEVICE_COOKIE = "sr_device"
+DEVICE_COOKIE_SECONDS = 10 * 365 * 24 * 3600
+
+
+def device_id_from_request(request: Request) -> str:
+    """Device identity used for blocking: the random id this server set in an httpOnly cookie at login.
+
+    Headers and body fields are not read here. A client can set those to any value, so a block keyed on them could
+    be dodged by changing one header. The cookie is still under the client's control (clearing it gives a new
+    device), so a device block is a deterrent; account deactivation and IP blocks are the enforcement."""
+    candidate = (request.cookies.get(DEVICE_COOKIE) or "").strip()
+    return candidate if _DEVICE_ID_RE.match(candidate) else ""
+
+
+def new_device_id() -> str:
+    return secrets.token_urlsafe(24)
 
 
 def _arp_mac_for_ip(ip_str: str) -> str:
@@ -173,13 +185,12 @@ def _rdns_domain_for_ip(ip_str: str) -> str:
 def resolve_device_metadata(
     request: Request,
     ip_str: str,
-    explicit_mac: str = "",
     explicit_domain: str = "",
 ) -> tuple[str, str]:
-    """Return `(mac, domain)` from trusted headers/payload or local LAN ARP/rDNS when reachable."""
-    mac = normalize_mac(explicit_mac or request.headers.get("x-device-mac"))
-    if not mac:
-        mac = _arp_mac_for_ip(ip_str)
+    """Return `(mac, domain)`. The MAC is only what this server sees in its ARP table for a LAN client; a MAC sent by
+    the client is never trusted, because a device block keyed on it could then be dodged. The domain is a label for
+    the admin screens, not an enforcement input."""
+    mac = _arp_mac_for_ip(ip_str)
 
     raw_domain = (explicit_domain or request.headers.get("x-device-domain") or "").strip()
     if not raw_domain:

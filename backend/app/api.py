@@ -126,8 +126,6 @@ async def require_login(request: Request, call_next):
 class LoginBody(BaseModel):
     username: str = Field(max_length=100)
     password: str = Field(max_length=256)
-    device_id: str = Field("", max_length=100)
-    mac: str = Field("", max_length=32)
     domain: str = Field("", max_length=120)
 
 
@@ -145,10 +143,9 @@ def login(body: LoginBody, request: Request, response: Response):
     if not auth.configured():
         raise HTTPException(503, "ورود پیکربندی نشده است")
     key = _client_key(request)
-    dev_id = network_security.device_id_from_request(request, body.device_id)
-    mac, domain = network_security.resolve_device_metadata(
-        request, key, explicit_mac=body.mac, explicit_domain=body.domain
-    )
+    # Device identity comes only from the httpOnly cookie set on a previous successful login; a new one is minted otherwise.
+    dev_id = network_security.device_id_from_request(request) or network_security.new_device_id()
+    mac, domain = network_security.resolve_device_metadata(request, key, explicit_domain=body.domain)
     blk_ok, blk_reason = rbac.check_blocklist_only(key, dev_id, mac)
     if not blk_ok:
         rbac.audit(_audit_name(body.username), "login.blocked", ip=key,
@@ -183,10 +180,15 @@ def login(body: LoginBody, request: Request, response: Response):
     if domain:
         audit_detail["domain"] = domain
     rbac.audit(principal.user, "login", ip=key, detail=audit_detail)
+    secure_cookie = os.environ.get("SR_COOKIE_SECURE", "1") != "0"
     response.set_cookie(
         auth.COOKIE, auth.make_token(principal.user, version=principal.token_version, sid=sid),
         max_age=auth.SESSION_SECONDS, httponly=True, samesite="strict",
-        secure=os.environ.get("SR_COOKIE_SECURE", "1") != "0", path="/")
+        secure=secure_cookie, path="/")
+    response.set_cookie(
+        network_security.DEVICE_COOKIE, dev_id,
+        max_age=network_security.DEVICE_COOKIE_SECONDS, httponly=True, samesite="strict",
+        secure=secure_cookie, path="/")
     return {"ok": True, **principal.me()}
 
 
