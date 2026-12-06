@@ -6,6 +6,7 @@ import CohortRfmChurnPanel from './customers/CohortRfmChurnPanel'
 import { getDockTabs, WORKSPACES } from './ExecutiveDashboard'
 import HoldingAndAlertsSection from './overview/HoldingAndAlertsSection'
 import EgmClubPanel from './club/EgmClubPanel'
+import { VisitorProfile } from './VisitorPage'
 import * as apiMod from './api'
 
 describe('Phase 3 & 4 Workspaces, Role Landing & Dock', () => {
@@ -58,6 +59,78 @@ describe('Phase 3 & 4 Analytical & Club UI Components', () => {
     expect(screen.getByText('شعبه تهران')).toBeInTheDocument()
     expect(screen.queryByText(/کوپا گستر \+ چیتا/)).not.toBeInTheDocument()
     expect(screen.queryByText(/مرکز هشدارهای مدیریتی/)).not.toBeInTheDocument()
+  })
+
+  it('switches to استاندارد تحقق تا روز tab on branch deviation card', () => {
+    render(
+      <AppearanceProvider>
+        <HoldingAndAlertsSection
+          branchTargets={{
+            expected_pct: 0.5,
+            elapsed_working_days: 12,
+            working_days: 24,
+            as_of: '1405/08/15',
+            rows: [{
+              key: 'شعبه تهران',
+              label: 'شعبه تهران',
+              synthetic: false,
+              target_rial: 1_000_000_000,
+              actual_rial: 600_000_000,
+              expected_rial: 500_000_000,
+              gap_rial: 100_000_000,
+              achieved_pct: 0.6,
+              status: 'ahead',
+              needed_per_day_rial: 33_333_333,
+            }],
+          }}
+        />
+      </AppearanceProvider>,
+    )
+    fireEvent.click(screen.getByRole('tab', { name: 'استاندارد تحقق تا روز' }))
+    expect(screen.getByText(/استاندارد تحقق تا روز:/)).toBeInTheDocument()
+    expect(screen.getByText(/۱۲ از ۲۴ روز کاری/)).toBeInTheDocument()
+    expect(screen.getByText(/جلوتر/)).toBeInTheDocument()
+  })
+
+  it('passes selected day filter to visitor profile API', () => {
+    const spy = vi.spyOn(apiMod, 'useApi').mockReturnValue({
+      loading: false,
+      error: null,
+      data: {
+        code: 'V01',
+        name: 'ویزیتور نمونه',
+        names: ['ویزیتور نمونه'],
+        all_branches: ['تهران'],
+        sales_rial: 1_000_000_000,
+        net_rial: 950_000_000,
+        sum_qty: 100,
+        share: 0.1,
+        rank: 1,
+        visitor_count: 10,
+        sales_invoices: 5,
+        buying_customers: 4,
+        active_days: 1,
+        sales_lines: 10,
+        avg_lines_per_invoice: 2,
+        return_percent: 0,
+        months: [],
+        days: [],
+        branches: [],
+        brands: [],
+        grades: [],
+        products: [],
+        customers: [],
+      },
+    })
+    render(
+      <AppearanceProvider>
+        <VisitorProfile p={{ core: 'kg', start: '1405/08/01', end: '1405/08/31' }} code="V01" back={vi.fn()} openCustomer={vi.fn()} openReturns={vi.fn()} />
+      </AppearanceProvider>,
+    )
+    const select = screen.getByLabelText('فیلتر روز')
+    fireEvent.change(select, { target: { value: '05' } })
+    expect(spy).toHaveBeenLastCalledWith('/visitor/V01', { core: 'kg', start: '1405/08/01', end: '1405/08/31', day: '05' })
+    vi.restoreAllMocks()
   })
 
   it('renders Cohort retention matrix, RFM segments, and early churn risk table', () => {
