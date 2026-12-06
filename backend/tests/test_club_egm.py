@@ -71,6 +71,8 @@ def test_egm_api_profile_events_and_redeem(tmp_path: Path, monkeypatch):
     rows = [make_row("SRSalesProcedure1405", "i1", "C1", "2000000", "2", vcode="V100", vname="ویزیتور صد", date="1405/08/15")]
     admin = build_client(tmp_path, monkeypatch, {"sr_kg_140508": rows})
     club_store._ready.clear()
+    # Pin "today" to the event month: the wall clock would otherwise trigger the 30-day decay.
+    monkeypatch.setattr("app.club_egm._today_jdate", lambda: 14050815)
 
     assert admin.put("/api/club/link", json={"username": "vis1", "kind": "visitor", "code": "V100"}).status_code == 200
     for i in range(1, 10):
