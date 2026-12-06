@@ -1,8 +1,9 @@
+import { useMemo, useState } from 'react'
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Award, Calendar, CircleDollarSign, FileText, Layers, Package, Percent, PieChart as PieIcon, RotateCcw, TrendingUp, UserCheck, UserRound, Users } from 'lucide-react'
 import { useApi } from './api'
 import { useAppearance } from './AppearanceContext'
-import { dayLabel, fa, fa2, monthName } from './format'
+import { dayLabel, fa, fa2, faDigits, monthName } from './format'
 import { AppleCard, AppleKpiCard, ChartTip, pct, rial, Status, Table } from './ui'
 import { ReturnsProfileCard, returnsArg } from './ReturnsPage'
 
@@ -162,7 +163,14 @@ export function VisitorList({ p, openVisitor }) {
 
 export function VisitorProfile({ p, code, back, openCustomer, openReturns }) {
   const { isDark } = useAppearance()
-  const r = useApi(`/visitor/${encodeURIComponent(code)}`, p)
+  const [selectedDay, setSelectedDay] = useState('')
+  const dayOptions = useMemo(() => {
+    const mNum = p?.start ? Number(String(p.start).split('/')[1]) : 0
+    const maxDays = mNum >= 7 && mNum <= 12 ? 30 : 31
+    return Array.from({ length: maxDays }, (_, idx) => String(idx + 1).padStart(2, '0'))
+  }, [p?.start])
+  const profileParams = useMemo(() => (selectedDay ? { ...p, day: selectedDay } : p), [p, selectedDay])
+  const r = useApi(`/visitor/${encodeURIComponent(code)}`, profileParams)
   if (r.error) {
     return (
       <div className="w-full max-w-[1600px] mx-auto p-6">
@@ -275,10 +283,33 @@ export function VisitorProfile({ p, code, back, openCustomer, openReturns }) {
                     </div>
                   </div>
 
+                  <div className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-2xl border min-h-[40px] ${
+                    selectedDay
+                      ? (isDark ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300' : 'bg-emerald-50 border-emerald-300 text-emerald-800')
+                      : (isDark ? 'bg-black/40 border-white/10 text-slate-200' : 'bg-slate-50 border-slate-200 text-slate-700')
+                  }`}>
+                    <Calendar size={14} className={selectedDay ? 'text-emerald-400 shrink-0' : 'opacity-70 shrink-0'} />
+                    <label htmlFor="visitor-day-filter" className="text-xs font-semibold whitespace-nowrap">فیلتر روز:</label>
+                    <select
+                      id="visitor-day-filter"
+                      aria-label="فیلتر روز"
+                      value={selectedDay}
+                      onChange={(e) => setSelectedDay(e.target.value)}
+                      className={`bg-transparent text-xs font-bold tabular-nums outline-none cursor-pointer pe-1 ${
+                        isDark ? 'text-slate-100 [&>option]:bg-[#0F1412] [&>option]:text-slate-100' : 'text-slate-900 [&>option]:bg-white [&>option]:text-slate-900'
+                      }`}
+                    >
+                      <option value="">همه روزها</option>
+                      {dayOptions.map((d) => (
+                        <option key={d} value={d}>{faDigits(d)}</option>
+                      ))}
+                    </select>
+                  </div>
+
                   <button
                     type="button"
                     onClick={back}
-                    className={`inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl text-xs font-bold transition-all shrink-0 shadow-xs ${
+                    className={`sr-pressable inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl text-xs font-bold transition-all shrink-0 shadow-xs cursor-pointer ${
                       isDark
                         ? 'bg-white/10 hover:bg-white/15 text-slate-100 border border-white/10'
                         : 'bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200'
