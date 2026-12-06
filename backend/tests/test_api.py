@@ -305,6 +305,7 @@ def test_visitor_profile_metrics_filters_and_errors(client):
     j = client.get("/api/visitor/11").json()
     assert j["code"] == "11" and j["names"] == ["علی رضایی"] and j["all_branches"] == ["شعبه تهران"]
     assert j["sales_rial"] == 1000 and j["sales_invoices"] == 1 and j["buying_customers"] == 1 and j["active_days"] == 1
+    assert j["total_subscriptions"] == 1 and j["new_subscriptions"] == 1
     assert j["avg_invoice_rial"] == 1000 and j["avg_customer_rial"] == 1000 and j["avg_active_day_rial"] == 1000
     assert j["rank"] == 1 and j["visitor_count"] == 2 and abs(j["share"] - 1000 / 1500) < 1e-9
     assert (j["first_sale"], j["last_sale"]) == ("1405/07/18", "1405/07/18")

@@ -109,6 +109,8 @@ describe('Phase 3 & 4 Analytical & Club UI Components', () => {
         visitor_count: 10,
         sales_invoices: 5,
         buying_customers: 4,
+        total_subscriptions: 25,
+        new_subscriptions: 3,
         active_days: 1,
         sales_lines: 10,
         avg_lines_per_invoice: 2,
@@ -127,8 +129,10 @@ describe('Phase 3 & 4 Analytical & Club UI Components', () => {
         <VisitorProfile p={{ core: 'kg', start: '1405/08/01', end: '1405/08/31' }} code="V01" back={vi.fn()} openCustomer={vi.fn()} openReturns={vi.fn()} />
       </AppearanceProvider>,
     )
-    const select = screen.getByLabelText('فیلتر روز')
-    fireEvent.change(select, { target: { value: '05' } })
+    expect(screen.getByText('تعداد اشتراک')).toBeInTheDocument()
+    expect(screen.getByText('تعداد اشتراک جدید')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'فیلتر روز' }))
+    fireEvent.click(screen.getByRole('button', { name: '۰۵' }))
     expect(spy).toHaveBeenLastCalledWith('/visitor/V01', { core: 'kg', start: '1405/08/01', end: '1405/08/31', day: '05' })
     vi.restoreAllMocks()
   })

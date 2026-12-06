@@ -916,6 +916,22 @@ def visitor_profile(code: str, request: Request, core: str = DEFAULT_CORE, start
             f"""SELECT customer_code, ANY_VALUE(customer_name), SUM(rial_vat), COUNT(DISTINCT invoice_code)
                 FROM fact_sales WHERE {base} AND {VISITOR_SALES} AND customer_code IS NOT NULL
                 GROUP BY 1 HAVING SUM(rial_vat) > 0 ORDER BY 3 DESC LIMIT 20""", bargs).fetchall()
+        total_subscriptions = con.execute(
+            f"""SELECT COUNT(DISTINCT customer_code) FROM fact_sales
+                WHERE core=? AND visitor_code=? AND {VISITOR_SALES} AND customer_code IS NOT NULL{dim}""",
+            [name, code, *dargs]).fetchone()[0]
+        new_subscriptions = con.execute(
+            f"""WITH first_buy AS (
+                    SELECT customer_code, MIN(jdate_key) AS first_day
+                    FROM fact_sales
+                    WHERE core=? AND customer_code IS NOT NULL AND {SALES_ONLY}
+                    GROUP BY 1
+                )
+                SELECT COUNT(DISTINCT fact_sales.customer_code)
+                FROM fact_sales
+                JOIN first_buy fb ON fb.customer_code = fact_sales.customer_code AND fb.first_day = fact_sales.jdate_key
+                WHERE {base} AND {VISITOR_SALES}""",
+            [name, *bargs]).fetchone()[0]
         dispatch_returns = _returns.visitor_returns(con, name, code, start, end, request.query_params.get("reason") or None, day=day_int)
     finally:
         con.close()
@@ -927,6 +943,7 @@ def visitor_profile(code: str, request: Request, core: str = DEFAULT_CORE, start
     m.update(
         code=code, name=names[0] if names else None, names=names, all_branches=all_branches,
         sales_rial=sales, sales_invoices=invoices, buying_customers=buyers, active_days=active_days,
+        total_subscriptions=total_subscriptions, new_subscriptions=new_subscriptions,
         sales_lines=lines, avg_lines_per_invoice=(lines / invoices) if invoices else None,
         first_sale=_jdate(first), last_sale=_jdate(last),
         avg_invoice_rial=(sales / invoices) if invoices else None,

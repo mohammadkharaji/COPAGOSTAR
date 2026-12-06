@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { Award, Calendar, CircleDollarSign, FileText, Layers, Package, Percent, PieChart as PieIcon, RotateCcw, TrendingUp, UserCheck, UserRound, Users } from 'lucide-react'
+import { Award, Calendar, ChevronDown, CircleDollarSign, FileText, Layers, Package, Percent, PieChart as PieIcon, RotateCcw, TrendingUp, UserCheck, UserPlus, UserRound, Users, X } from 'lucide-react'
 import { useApi } from './api'
 import { useAppearance } from './AppearanceContext'
 import { dayLabel, fa, fa2, faDigits, monthName } from './format'
@@ -164,6 +164,27 @@ export function VisitorList({ p, openVisitor }) {
 export function VisitorProfile({ p, code, back, openCustomer, openReturns }) {
   const { isDark } = useAppearance()
   const [selectedDay, setSelectedDay] = useState('')
+  const [dayOpen, setDayOpen] = useState(false)
+  const dayPickerRef = useRef(null)
+
+  useEffect(() => {
+    if (!dayOpen) return undefined
+    const onPointerDown = (e) => {
+      if (dayPickerRef.current && !dayPickerRef.current.contains(e.target)) {
+        setDayOpen(false)
+      }
+    }
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setDayOpen(false)
+    }
+    document.addEventListener('mousedown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [dayOpen])
+
   const dayOptions = useMemo(() => {
     const mNum = p?.start ? Number(String(p.start).split('/')[1]) : 0
     const maxDays = mNum >= 7 && mNum <= 12 ? 30 : 31
@@ -196,13 +217,15 @@ export function VisitorProfile({ p, code, back, openCustomer, openReturns }) {
           <>
             {/* Executive Visitor Hero Card */}
             <div
-              className={`rounded-2xl sm:rounded-3xl border transition-all p-5 sm:p-6 overflow-hidden relative ${
+              className={`rounded-2xl sm:rounded-3xl border transition-all p-5 sm:p-6 relative ${
                 isDark
                   ? 'bg-[#0B100E]/90 backdrop-blur-2xl border-emerald-500/20 shadow-[0_12px_40px_rgba(0,0,0,0.5)]'
                   : 'bg-white/95 backdrop-blur-xl border-slate-200/90 shadow-[0_8px_30px_rgb(0,0,0,0.04)]'
               }`}
             >
-              <div className="absolute top-0 right-0 left-0 h-1.5 bg-gradient-to-r from-emerald-500 via-teal-400 to-emerald-600 opacity-80" />
+              <div className="absolute inset-0 rounded-2xl sm:rounded-3xl overflow-hidden pointer-events-none">
+                <div className="absolute top-0 right-0 left-0 h-1.5 bg-gradient-to-r from-emerald-500 via-teal-400 to-emerald-600 opacity-80" />
+              </div>
 
               {/* Header: Visitor Name, Badges & Quick Stats */}
               <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 pb-5 border-b border-white/5">
@@ -283,27 +306,103 @@ export function VisitorProfile({ p, code, back, openCustomer, openReturns }) {
                     </div>
                   </div>
 
-                  <div className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-2xl border min-h-[40px] ${
-                    selectedDay
-                      ? (isDark ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300' : 'bg-emerald-50 border-emerald-300 text-emerald-800')
-                      : (isDark ? 'bg-black/40 border-white/10 text-slate-200' : 'bg-slate-50 border-slate-200 text-slate-700')
-                  }`}>
-                    <Calendar size={14} className={selectedDay ? 'text-emerald-400 shrink-0' : 'opacity-70 shrink-0'} />
-                    <label htmlFor="visitor-day-filter" className="text-xs font-semibold whitespace-nowrap">فیلتر روز:</label>
-                    <select
-                      id="visitor-day-filter"
-                      aria-label="فیلتر روز"
-                      value={selectedDay}
-                      onChange={(e) => setSelectedDay(e.target.value)}
-                      className={`bg-transparent text-xs font-bold tabular-nums outline-none cursor-pointer pe-1 ${
-                        isDark ? 'text-slate-100 [&>option]:bg-[#0F1412] [&>option]:text-slate-100' : 'text-slate-900 [&>option]:bg-white [&>option]:text-slate-900'
-                      }`}
-                    >
-                      <option value="">همه روزها</option>
-                      {dayOptions.map((d) => (
-                        <option key={d} value={d}>{faDigits(d)}</option>
-                      ))}
-                    </select>
+                  <div ref={dayPickerRef} className="relative">
+                    <div className="inline-flex items-center">
+                      <button
+                        type="button"
+                        aria-label="فیلتر روز"
+                        aria-expanded={dayOpen}
+                        aria-haspopup="dialog"
+                        onClick={() => setDayOpen((o) => !o)}
+                        className={`sr-pressable inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl border min-h-[40px] text-xs font-bold transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40 ${
+                          selectedDay
+                            ? (isDark
+                                ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300 hover:bg-emerald-500/20'
+                                : 'bg-emerald-50 border-emerald-300 text-emerald-800 hover:bg-emerald-100/80')
+                            : (isDark
+                                ? 'bg-black/40 border-white/10 text-slate-200 hover:bg-white/[0.06]'
+                                : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100')
+                        }`}
+                      >
+                        <Calendar size={14} className={selectedDay ? 'text-emerald-400 shrink-0' : 'opacity-70 shrink-0'} />
+                        <span className={isDark ? 'text-slate-400 font-medium' : 'text-slate-500 font-medium'}>روز:</span>
+                        <span className="tabular-nums">{selectedDay ? faDigits(selectedDay) : 'همه روزها'}</span>
+                        <ChevronDown size={14} className={`opacity-70 transition-transform duration-150 ${dayOpen ? 'rotate-180' : ''}`} />
+                      </button>
+                      {selectedDay && (
+                        <button
+                          type="button"
+                          aria-label="حذف فیلتر روز"
+                          onClick={() => {
+                            setSelectedDay('')
+                            setDayOpen(false)
+                          }}
+                          className={`sr-pressable ms-1.5 w-8 h-8 rounded-xl border inline-flex items-center justify-center transition-colors cursor-pointer ${
+                            isDark
+                              ? 'bg-white/5 border-white/10 text-slate-300 hover:bg-rose-500/20 hover:text-rose-300 hover:border-rose-500/30'
+                              : 'bg-slate-100 border-slate-200 text-slate-600 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200'
+                          }`}
+                          title="نمایش همه روزها"
+                        >
+                          <X size={13} />
+                        </button>
+                      )}
+                    </div>
+
+                    {dayOpen && (
+                      <div
+                        role="dialog"
+                        aria-label="انتخاب روز ماه"
+                        style={{ transformOrigin: 'top left' }}
+                        className={`absolute top-full mt-2 end-0 z-50 w-[276px] sm:w-[300px] rounded-2xl border p-3.5 transition-all duration-150 ease-out ${
+                          isDark
+                            ? 'bg-[#121816]/95 backdrop-blur-2xl border-white/12 shadow-[0_20px_50px_rgba(0,0,0,0.65)]'
+                            : 'bg-white/95 backdrop-blur-2xl border-slate-200/90 shadow-[0_16px_40px_rgba(15,23,42,0.14)]'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-[var(--sr-border-subtle)]">
+                          <span className={`text-xs font-bold ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>انتخاب روز ماه</span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedDay('')
+                              setDayOpen(false)
+                            }}
+                            className={`sr-pressable px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${
+                              !selectedDay
+                                ? 'bg-emerald-500 text-white'
+                                : (isDark ? 'bg-white/[0.06] text-slate-300 hover:bg-white/10' : 'bg-slate-100 text-slate-700 hover:bg-slate-200')
+                            }`}
+                          >
+                            همه روزها
+                          </button>
+                        </div>
+                        <div className="grid grid-cols-6 gap-1.5">
+                          {dayOptions.map((d) => {
+                            const active = selectedDay === d
+                            return (
+                              <button
+                                key={d}
+                                type="button"
+                                onClick={() => {
+                                  setSelectedDay(d)
+                                  setDayOpen(false)
+                                }}
+                                className={`sr-pressable h-9 rounded-xl text-xs font-bold tabular-nums transition-colors cursor-pointer ${
+                                  active
+                                    ? 'bg-emerald-500 text-white shadow-sm shadow-emerald-500/30'
+                                    : (isDark
+                                        ? 'bg-white/[0.04] text-slate-200 hover:bg-emerald-500/20 hover:text-emerald-300 border border-white/[0.05]'
+                                        : 'bg-slate-50 text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 border border-slate-200/70')
+                                }`}
+                              >
+                                {faDigits(d)}
+                              </button>
+                            )
+                          })}
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   <button
@@ -378,6 +477,8 @@ export function VisitorProfile({ p, code, back, openCustomer, openReturns }) {
               <AppleKpiCard label="سهم از کل فروش" value={pct(j.share, 2)} unit="سهم از فروش عادی کل" icon={PieIcon} tone="blue" />
               <AppleKpiCard label="فاکتور فروش" value={fa(j.sales_invoices)} unit="فقره فاکتور صادرشده" icon={FileText} tone="teal" />
               <AppleKpiCard label="مشتری خریدار" value={fa(j.buying_customers)} unit="مشتری یکتا دارای خرید" icon={Users} tone="green" />
+              <AppleKpiCard label="تعداد اشتراک" value={fa(j.total_subscriptions)} unit="کل اشتراک‌های ویزیتور" icon={Users} tone="blue" />
+              <AppleKpiCard label="تعداد اشتراک جدید" value={fa(j.new_subscriptions)} unit="اشتراک جدید در بازه" icon={UserPlus} tone="green" />
               <AppleKpiCard label="روزهای فروش" value={fa(j.active_days)} unit="روز دارای فاکتور موفق" icon={Calendar} tone="teal" />
               <AppleKpiCard label="میانگین هر فاکتور" value={dash(j.avg_invoice_rial)} unit="ریال به ازای هر فاکتور" icon={TrendingUp} tone="blue" />
               <AppleKpiCard label="میانگین هر مشتری" value={dash(j.avg_customer_rial)} unit="ریال به ازای هر خریدار" icon={UserCheck} tone="green" />
