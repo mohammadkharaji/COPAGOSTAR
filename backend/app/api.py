@@ -852,13 +852,27 @@ def visitor_profile(code: str, request: Request, core: str = DEFAULT_CORE, start
                     end: str | None = None, day: str | None = None):
     name = _core(core)
     rng, args = _range(start, end)
-    day_int: int | None = None
+    day_filter: int | tuple[int, int] | None = None
     if day:
-        if not day.isdigit() or not 1 <= int(day) <= 31:
-            raise HTTPException(400, "روز باید عددی بین ۰۱ تا ۳۱ باشد")
-        day_int = int(day)
-        rng += " AND (jdate_key % 100) = ?"
-        args.append(day_int)
+        if "-" in day:
+            parts = day.split("-")
+            if len(parts) != 2 or not all(p.isdigit() and 1 <= int(p) <= 31 for p in parts):
+                raise HTTPException(400, "بازه روز باید به شکل 01-15 باشد")
+            d1, d2 = sorted((int(parts[0]), int(parts[1])))
+            if d1 == d2:
+                day_filter = d1
+                rng += " AND (jdate_key % 100) = ?"
+                args.append(d1)
+            else:
+                day_filter = (d1, d2)
+                rng += " AND (jdate_key % 100) BETWEEN ? AND ?"
+                args.extend([d1, d2])
+        else:
+            if not day.isdigit() or not 1 <= int(day) <= 31:
+                raise HTTPException(400, "روز باید عددی بین ۰۱ تا ۳۱ باشد")
+            day_filter = int(day)
+            rng += " AND (jdate_key % 100) = ?"
+            args.append(day_filter)
     dim, dargs = _dims(request)
     scope, sargs = rbac.scope_clause()
     con = _con()
@@ -932,7 +946,7 @@ def visitor_profile(code: str, request: Request, core: str = DEFAULT_CORE, start
                 JOIN first_buy fb ON fb.customer_code = fact_sales.customer_code AND fb.first_day = fact_sales.jdate_key
                 WHERE {base} AND {VISITOR_SALES}""",
             [name, *bargs]).fetchone()[0]
-        dispatch_returns = _returns.visitor_returns(con, name, code, start, end, request.query_params.get("reason") or None, day=day_int)
+        dispatch_returns = _returns.visitor_returns(con, name, code, start, end, request.query_params.get("reason") or None, day=day_filter)
     finally:
         con.close()
     m = _metrics(row[:9])

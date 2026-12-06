@@ -321,8 +321,11 @@ def test_visitor_profile_metrics_filters_and_errors(client):
     assert client.get("/api/visitor/11' OR '1'='1").status_code == 404
     assert client.get("/api/visitor/11", params={"core": "zz"}).status_code == 400
     assert client.get("/api/visitor/11", params={"day": "18"}).json()["sales_rial"] == 1000
+    assert client.get("/api/visitor/11", params={"day": "15-20"}).json()["sales_rial"] == 1000
+    assert client.get("/api/visitor/11", params={"day": "01-10"}).json()["sales_rial"] == 0
     assert client.get("/api/visitor/11", params={"day": "01"}).json()["sales_rial"] == 0
     assert client.get("/api/visitor/11", params={"day": "32"}).status_code == 400
+    assert client.get("/api/visitor/11", params={"day": "01-32"}).status_code == 400
 
 
 def test_pareto_by_branch_and_day(growth_client):

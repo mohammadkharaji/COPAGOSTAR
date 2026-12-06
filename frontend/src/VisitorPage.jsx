@@ -164,8 +164,40 @@ export function VisitorList({ p, openVisitor }) {
 export function VisitorProfile({ p, code, back, openCustomer, openReturns }) {
   const { isDark } = useAppearance()
   const [selectedDay, setSelectedDay] = useState('')
+  const [anchorDay, setAnchorDay] = useState('')
   const [dayOpen, setDayOpen] = useState(false)
   const dayPickerRef = useRef(null)
+
+  const [rangeStart, rangeEnd] = useMemo(() => {
+    if (!selectedDay) return ['', '']
+    const parts = selectedDay.split('-')
+    return parts.length === 2 ? parts : [parts[0], parts[0]]
+  }, [selectedDay])
+
+  const dayButtonText = !selectedDay
+    ? 'همه روزها'
+    : rangeStart === rangeEnd
+      ? faDigits(rangeStart)
+      : `از ${faDigits(rangeStart)} تا ${faDigits(rangeEnd)}`
+
+  const handleDayClick = (d, e) => {
+    if (e.shiftKey) {
+      const base = anchorDay || rangeStart
+      if (base) {
+        const [a, b] = [base, d].sort()
+        setSelectedDay(a === b ? a : `${a}-${b}`)
+        if (!anchorDay) setAnchorDay(base)
+        setDayOpen(false)
+      } else {
+        setAnchorDay(d)
+        setSelectedDay(d)
+      }
+      return
+    }
+    setAnchorDay(d)
+    setSelectedDay(d)
+    setDayOpen(false)
+  }
 
   useEffect(() => {
     if (!dayOpen) return undefined
@@ -326,7 +358,7 @@ export function VisitorProfile({ p, code, back, openCustomer, openReturns }) {
                       >
                         <Calendar size={14} className={selectedDay ? 'text-emerald-400 shrink-0' : 'opacity-70 shrink-0'} />
                         <span className={isDark ? 'text-slate-400 font-medium' : 'text-slate-500 font-medium'}>روز:</span>
-                        <span className="tabular-nums">{selectedDay ? faDigits(selectedDay) : 'همه روزها'}</span>
+                        <span className="tabular-nums">{dayButtonText}</span>
                         <ChevronDown size={14} className={`opacity-70 transition-transform duration-150 ${dayOpen ? 'rotate-180' : ''}`} />
                       </button>
                       {selectedDay && (
@@ -335,6 +367,7 @@ export function VisitorProfile({ p, code, back, openCustomer, openReturns }) {
                           aria-label="حذف فیلتر روز"
                           onClick={() => {
                             setSelectedDay('')
+                            setAnchorDay('')
                             setDayOpen(false)
                           }}
                           className={`sr-pressable ms-1.5 w-8 h-8 rounded-xl border inline-flex items-center justify-center transition-colors cursor-pointer ${
@@ -361,11 +394,12 @@ export function VisitorProfile({ p, code, back, openCustomer, openReturns }) {
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-[var(--sr-border-subtle)]">
-                          <span className={`text-xs font-bold ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>انتخاب روز ماه</span>
+                          <span className={`text-xs font-bold ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>انتخاب روز یا بازه</span>
                           <button
                             type="button"
                             onClick={() => {
                               setSelectedDay('')
+                              setAnchorDay('')
                               setDayOpen(false)
                             }}
                             className={`sr-pressable px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${
@@ -377,23 +411,25 @@ export function VisitorProfile({ p, code, back, openCustomer, openReturns }) {
                             همه روزها
                           </button>
                         </div>
-                        <div className="grid grid-cols-6 gap-1.5">
+                        <div className="grid grid-cols-6 gap-1.5 select-none">
                           {dayOptions.map((d) => {
-                            const active = selectedDay === d
+                            const isEdge = d === rangeStart || d === rangeEnd
+                            const isInRange = Boolean(rangeStart && rangeEnd && d > rangeStart && d < rangeEnd)
                             return (
                               <button
                                 key={d}
                                 type="button"
-                                onClick={() => {
-                                  setSelectedDay(d)
-                                  setDayOpen(false)
-                                }}
+                                onClick={(e) => handleDayClick(d, e)}
                                 className={`sr-pressable h-9 rounded-xl text-xs font-bold tabular-nums transition-colors cursor-pointer ${
-                                  active
+                                  isEdge
                                     ? 'bg-emerald-500 text-white shadow-sm shadow-emerald-500/30'
-                                    : (isDark
-                                        ? 'bg-white/[0.04] text-slate-200 hover:bg-emerald-500/20 hover:text-emerald-300 border border-white/[0.05]'
-                                        : 'bg-slate-50 text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 border border-slate-200/70')
+                                    : isInRange
+                                      ? (isDark
+                                          ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                                          : 'bg-emerald-100 text-emerald-800 border border-emerald-300')
+                                      : (isDark
+                                          ? 'bg-white/[0.04] text-slate-200 hover:bg-emerald-500/20 hover:text-emerald-300 border border-white/[0.05]'
+                                          : 'bg-slate-50 text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 border border-slate-200/70')
                                 }`}
                               >
                                 {faDigits(d)}
@@ -401,6 +437,13 @@ export function VisitorProfile({ p, code, back, openCustomer, openReturns }) {
                             )
                           })}
                         </div>
+                        <p className={`text-[11px] mt-2.5 pt-2 border-t border-[var(--sr-border-subtle)] text-center ${
+                          isDark ? 'text-slate-400' : 'text-slate-500'
+                        }`}>
+                          برای انتخاب بازه (از تا)، کلید <kbd className={`px-1.5 py-0.5 rounded text-[10px] font-mono border ${
+                            isDark ? 'bg-white/10 border-white/15 text-slate-200' : 'bg-slate-100 border-slate-300 text-slate-700'
+                          }`}>Shift</kbd> را نگه دارید
+                        </p>
                       </div>
                     )}
                   </div>

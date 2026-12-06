@@ -245,7 +245,7 @@ def supervisor_returns(con, name: str, supervisor: str, start: str | None = None
 
 
 def visitor_returns(con, name: str, code: str, start: str | None = None, end: str | None = None, reason: str | None = None,
-                    day: int | None = None) -> dict | None:
+                    day: int | tuple[int, int] | None = None) -> dict | None:
     """Returns of one visitor, matched by the visitor's name(s) in the sales data (the returns file has no visitor code).
 
     A name that is also used under another visitor code cannot be attributed to one person; such names are listed in
@@ -262,7 +262,10 @@ def visitor_returns(con, name: str, code: str, start: str | None = None, end: st
         [name, *names, *sargs]).fetchall()} if names else set()
     usable = [n for n in names if n not in shared]
     rng, rargs = _range(start, end)
-    if day is not None:
+    if isinstance(day, tuple):
+        rng += " AND (jdate_key % 100) BETWEEN ? AND ?"
+        rargs.extend(day)
+    elif day is not None:
         rng += " AND (jdate_key % 100) = ?"
         rargs.append(day)
     out = (_profile(con, name, f"visitor IN ({','.join('?' * len(usable))})", usable, rng, rargs, reason) if usable else

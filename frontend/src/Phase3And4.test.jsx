@@ -134,6 +134,10 @@ describe('Phase 3 & 4 Analytical & Club UI Components', () => {
     fireEvent.click(screen.getByRole('button', { name: 'فیلتر روز' }))
     fireEvent.click(screen.getByRole('button', { name: '۰۵' }))
     expect(spy).toHaveBeenLastCalledWith('/visitor/V01', { core: 'kg', start: '1405/08/01', end: '1405/08/31', day: '05' })
+    fireEvent.click(screen.getByRole('button', { name: 'فیلتر روز' }))
+    fireEvent.click(screen.getByRole('button', { name: '۱۲' }), { shiftKey: true })
+    expect(spy).toHaveBeenLastCalledWith('/visitor/V01', { core: 'kg', start: '1405/08/01', end: '1405/08/31', day: '05-12' })
+    expect(screen.getByText('از ۰۵ تا ۱۲')).toBeInTheDocument()
     vi.restoreAllMocks()
   })
 
