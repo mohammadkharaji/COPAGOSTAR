@@ -40,6 +40,7 @@ const cleanDistrictLabel = (label) => (typeof label === 'string' ? label.replace
 
 const DIM_OPTIONS = [
   ['branch', 'شعبه'],
+  ['supervisor', 'سرپرست'],
   ['region', 'منطقه'],
   ['state', 'منطقه شهرداری'],
   ['city', 'شهر'],
@@ -48,7 +49,8 @@ const DIM_OPTIONS = [
 ]
 
 const DRILL_CHILDREN = {
-  branch: ['visitor', 'city', 'grade'],
+  branch: ['supervisor', 'visitor', 'city', 'grade'],
+  supervisor: ['visitor', 'city', 'grade'],
   region: ['city', 'branch'],
 }
 
@@ -239,22 +241,28 @@ function BranchChartTooltip({ active, payload, label, isDark, onNavigate, isVisi
 export default function BranchRegionPage({ p, openProfile, openVisitor }) {
   const { isDark } = useAppearance()
   const [by, setBy] = useState('branch')
-  const [sel, setSel] = useState(null) // { by: 'branch', key: 'تهران مرکز' }
+  const [sel, setSel] = useState(null) // { by: 'branch', key: 'شعبه تهران' }
+  const [selSupervisor, setSelSupervisor] = useState(null)
   const [childBy, setChildBy] = useState(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [metricView, setMetricView] = useState('gross') // 'gross' | 'net' | 'customers'
 
-  const children = sel ? DRILL_CHILDREN[sel.by] : null
+  const children = sel ? DRILL_CHILDREN[selSupervisor ? 'supervisor' : sel.by] : null
   const activeChild = sel ? (children && children.includes(childBy) ? childBy : children?.[0] || 'visitor') : null
 
   const handleItemNavigation = (key) => {
     if (!key) return
-    const isVisitor = sel ? activeChild === 'visitor' : by === 'visitor'
-    if (isVisitor) {
+    const currentDim = sel ? activeChild : by
+    if (currentDim === 'visitor') {
       if (openVisitor) openVisitor(String(key))
       else if (openProfile) openProfile('visitor', String(key))
+    } else if (sel?.by === 'branch' && activeChild === 'supervisor' && !selSupervisor) {
+      setSelSupervisor(String(key))
+      setChildBy(null)
     } else if (!sel && (by === 'branch' || by === 'region')) {
       setSel({ by, key: String(key) })
+      setSelSupervisor(null)
+      setChildBy(null)
     } else if (openProfile) {
       openProfile(by === 'branch' ? 'branch' : 'brand', String(key))
     }
@@ -263,16 +271,24 @@ export default function BranchRegionPage({ p, openProfile, openVisitor }) {
   // Fetch breakdown rows
   const query = useMemo(() => {
     if (sel) {
-      return { ...p, [sel.by]: sel.key, by: activeChild, limit: 200 }
+      return {
+        ...p,
+        [sel.by]: sel.key,
+        ...(selSupervisor ? { supervisor: selSupervisor } : {}),
+        by: activeChild,
+        limit: 200,
+      }
     }
     return { ...p, by, limit: 60 }
-  }, [p, sel, by, activeChild])
+  }, [p, sel, selSupervisor, by, activeChild])
 
   const r = useApi('/breakdown', query)
-  const targetRes = useApi('/target', { core: p.core || 'kg', ...(p.month ? { month: p.month } : {}), by: 'branch' }, by === 'branch' && !sel)
+  const targetRes = useApi('/target', { core: p.core || 'kg', ...(p.month ? { month: p.month } : {}), by: 'branch' }, by === 'branch' && (!sel || sel.by === 'branch'))
   const branchTargets = (targetRes.data?.available ? targetRes.data.rows : []).filter((row) => !row.synthetic)
 
-  const activeLabel = sel ? `${sel.key} به تفکیک ${DIM_OPTIONS.find(([k]) => k === activeChild)?.[1]}` : (DIM_OPTIONS.find(([k]) => k === by)?.[1] ?? 'واحد')
+  const activeLabel = sel
+    ? `${sel.key}${selSupervisor ? ` · سرپرست ${selSupervisor}` : ''} به تفکیک ${DIM_OPTIONS.find(([k]) => k === activeChild)?.[1]}`
+    : (DIM_OPTIONS.find(([k]) => k === by)?.[1] ?? 'واحد')
 
   return (
     <div className="w-full max-w-[1600px] mx-auto space-y-5 sm:space-y-6">
@@ -304,6 +320,8 @@ export default function BranchRegionPage({ p, openProfile, openVisitor }) {
                   onClick={() => {
                     setBy(k)
                     setSel(null)
+                    setSelSupervisor(null)
+                    setChildBy(null)
                   }}
                   className={`relative shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all select-none cursor-pointer ${
                     active
@@ -343,7 +361,7 @@ export default function BranchRegionPage({ p, openProfile, openVisitor }) {
       </div>
 
       {/* Branch Target & Pace Comparison (BI-03) */}
-      {by === 'branch' && !sel && branchTargets.length > 0 && (
+      {by === 'branch' && (!sel || sel.by === 'branch') && branchTargets.length > 0 && (
         <div className={`rounded-2xl sm:rounded-3xl p-4 sm:p-5 border ${
           isDark ? 'bg-[#0F1412] border-white/[0.06] text-slate-100' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
         }`}>
@@ -351,23 +369,62 @@ export default function BranchRegionPage({ p, openProfile, openVisitor }) {
             <div>
               <h3 className="text-sm font-bold">رتبه‌بندی شعب بر اساس تحقق تارگت و Pace ماهانه</h3>
               <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
-                مقایسه تحقق فعلی، انتظار زمانی ({fa(Math.round((targetRes.data?.expected_pct || 0) * 100))}٪) و سهمیه روزانه باقیمانده
+                مقایسه تحقق فعلی، انتظار زمانی ({fa(Math.round((targetRes.data?.expected_pct || 0) * 100))}٪) و سهمیه روزانه باقیمانده · برای فیلتر جزئیات پایین روی نام شعبه کلیک کنید
               </p>
             </div>
+            {sel?.by === 'branch' && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSel(null)
+                  setSelSupervisor(null)
+                  setChildBy(null)
+                }}
+                className={`sr-pressable text-xs font-bold px-3 py-1.5 rounded-xl border transition-colors cursor-pointer ${
+                  isDark
+                    ? 'bg-white/[0.06] border-white/10 text-slate-200 hover:bg-white/10'
+                    : 'bg-slate-100 border-slate-200 text-slate-700 hover:bg-slate-200'
+                }`}
+              >
+                نمایش همه شعب
+              </button>
+            )}
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {branchTargets.slice(0, 9).map((bt) => {
+              const branchName = String(bt.label || bt.key)
+              const isSelected = sel?.by === 'branch' && sel.key === branchName
               const achPct = bt.achieved_pct != null ? Math.round(bt.achieved_pct * 100) : 0
-              const clr = bt.status === 'on_track' ? 'text-emerald-700 dark:text-emerald-400' : bt.status === 'watch' ? 'text-amber-700 dark:text-amber-400' : 'text-rose-600 dark:text-rose-400'
-              const badgeCls = bt.status === 'on_track'
+              const isAhead = bt.status === 'ahead' || bt.status === 'on_track'
+              const isNear = bt.status === 'near' || bt.status === 'watch'
+              const clr = isAhead ? 'text-emerald-700 dark:text-emerald-400' : isNear ? 'text-amber-700 dark:text-amber-400' : 'text-rose-600 dark:text-rose-400'
+              const badgeCls = isAhead
                 ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                : bt.status === 'watch'
+                : isNear
                 ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
                 : 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
-              const statusLabel = bt.status === 'on_track' ? 'در مسیر' : bt.status === 'watch' ? 'مرزی' : 'عقب از برنامه'
-              const barCls = bt.status === 'on_track' ? 'bg-emerald-500' : bt.status === 'watch' ? 'bg-amber-500' : 'bg-rose-500'
+              const statusLabel = isAhead ? 'در مسیر' : isNear ? 'مرزی' : 'عقب از برنامه'
+              const barCls = isAhead ? 'bg-emerald-500' : isNear ? 'bg-amber-500' : 'bg-rose-500'
               return (
-                <div key={bt.key} className={`p-3.5 rounded-2xl border transition-colors ${isDark ? 'bg-white/[0.03] border-white/[0.08] hover:border-white/20' : 'bg-slate-50 border-slate-200 hover:border-slate-300'}`}>
+                <button
+                  type="button"
+                  key={bt.key}
+                  aria-pressed={isSelected}
+                  onClick={() => {
+                    setSel((prev) => (prev?.by === 'branch' && prev.key === branchName ? null : { by: 'branch', key: branchName }))
+                    setSelSupervisor(null)
+                    setChildBy(null)
+                  }}
+                  className={`sr-pressable w-full text-right p-3.5 rounded-2xl border transition-colors cursor-pointer ${
+                    isSelected
+                      ? (isDark
+                          ? 'bg-emerald-500/12 border-emerald-500/50 ring-1 ring-emerald-500/40'
+                          : 'bg-emerald-50/90 border-emerald-400 ring-1 ring-emerald-400/40')
+                      : (isDark
+                          ? 'bg-white/[0.03] border-white/[0.08] hover:border-emerald-500/35 hover:bg-white/[0.05]'
+                          : 'bg-slate-50 border-slate-200 hover:border-emerald-300 hover:bg-white')
+                  }`}
+                >
                   <div className="flex items-center justify-between gap-2 text-xs font-bold mb-2">
                     <span className="truncate">{bt.label}</span>
                     <div className="flex items-center gap-1.5 shrink-0">
@@ -386,7 +443,7 @@ export default function BranchRegionPage({ p, openProfile, openVisitor }) {
                       </span>
                     )}
                   </div>
-                </div>
+                </button>
               )
             })}
           </div>
@@ -409,7 +466,11 @@ export default function BranchRegionPage({ p, openProfile, openVisitor }) {
             <div className="flex items-center gap-3 flex-wrap">
               <button
                 type="button"
-                onClick={() => setSel(null)}
+                onClick={() => {
+                  setSel(null)
+                  setSelSupervisor(null)
+                  setChildBy(null)
+                }}
                 className={`flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold transition-all shadow-sm cursor-pointer ${
                   isDark
                     ? 'bg-[#0F1412] text-slate-200 border border-white/10 hover:bg-white/10'
@@ -419,9 +480,33 @@ export default function BranchRegionPage({ p, openProfile, openVisitor }) {
                 <span>← بازگشت به همه {DIM_OPTIONS.find(([k]) => k === sel.by)?.[1]}‌ها</span>
               </button>
 
+              {selSupervisor && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelSupervisor(null)
+                    setChildBy(null)
+                  }}
+                  className={`flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold transition-all shadow-sm cursor-pointer ${
+                    isDark
+                      ? 'bg-[#0F1412] text-emerald-300 border border-emerald-500/30 hover:bg-white/10'
+                      : 'bg-white text-emerald-800 border border-emerald-200 hover:bg-slate-100'
+                  }`}
+                >
+                  <span>← بازگشت به سرپرستان {sel.key}</span>
+                </button>
+              )}
+
               <span className="text-xs font-extrabold flex items-center gap-1">
                 <span>{DIM_OPTIONS.find(([k]) => k === sel.by)?.[1]}:</span>
                 <span className="underline decoration-emerald-400 decoration-2">{sel.key}</span>
+                {selSupervisor && (
+                  <>
+                    <span className="mx-1 opacity-60">/</span>
+                    <span>سرپرست:</span>
+                    <span className="underline decoration-emerald-400 decoration-2">{selSupervisor}</span>
+                  </>
+                )}
               </span>
 
               {children && (
@@ -1056,7 +1141,15 @@ export default function BranchRegionPage({ p, openProfile, openVisitor }) {
                                     : 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
                                 }`}
                               >
-                                <span>پروفایل {(sel ? activeChild === 'visitor' : by === 'visitor') ? 'ویزیتور' : ''}</span>
+                                <span>
+                                  {(sel ? activeChild === 'visitor' : by === 'visitor')
+                                    ? 'پروفایل ویزیتور'
+                                    : (sel ? activeChild === 'supervisor' : by === 'supervisor')
+                                    ? 'ویزیتورهای سرپرست'
+                                    : !sel && by === 'branch'
+                                    ? 'سرپرستان شعبه'
+                                    : 'مشاهده جزئیات'}
+                                </span>
                                 <ChevronLeft size={11} />
                               </button>
                             )}

@@ -7,6 +7,7 @@ import { getDockTabs, WORKSPACES } from './ExecutiveDashboard'
 import HoldingAndAlertsSection from './overview/HoldingAndAlertsSection'
 import EgmClubPanel from './club/EgmClubPanel'
 import { VisitorProfile } from './VisitorPage'
+import BranchRegionPage from './branch/BranchRegionPage'
 import * as apiMod from './api'
 
 describe('Phase 3 & 4 Workspaces, Role Landing & Dock', () => {
@@ -138,6 +139,41 @@ describe('Phase 3 & 4 Analytical & Club UI Components', () => {
     fireEvent.click(screen.getByRole('button', { name: '۱۲' }), { shiftKey: true })
     expect(spy).toHaveBeenLastCalledWith('/visitor/V01', { core: 'kg', start: '1405/08/01', end: '1405/08/31', day: '05-12' })
     expect(screen.getByText('از ۰۵ تا ۱۲')).toBeInTheDocument()
+    vi.restoreAllMocks()
+  })
+
+  it('filters BranchRegionPage lower sections when clicking a branch target card', () => {
+    const spy = vi.spyOn(apiMod, 'useApi').mockImplementation((path) => {
+      if (path === '/target') {
+        return {
+          loading: false,
+          error: null,
+          data: {
+            available: true,
+            expected_pct: 0.46,
+            rows: [{ key: 'شعبه تهران', label: 'شعبه تهران', synthetic: false, achieved_pct: 0.29, status: 'behind', target_rial: 2_230_000_000_000, needed_per_day_rial: 112_600_000_000 }],
+          },
+        }
+      }
+      if (path === '/breakdown') {
+        return {
+          loading: false,
+          error: null,
+          data: [{ key: 'سرپرست نمونه', sum_rial_vat: 500_000_000, net_rial: 480_000_000, invoice_count: 10, active_customers: 8, promo_percent: 0.02, return_percent: 0 }],
+        }
+      }
+      return { loading: false, error: null, data: [] }
+    })
+    render(
+      <AppearanceProvider>
+        <BranchRegionPage p={{ core: 'kg' }} openProfile={vi.fn()} openVisitor={vi.fn()} />
+      </AppearanceProvider>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: /شعبه تهران/ }))
+    expect(spy).toHaveBeenCalledWith('/breakdown', expect.objectContaining({ branch: 'شعبه تهران', by: 'supervisor' }))
+    expect(screen.getByText(/جدول تفصیلی تحلیل جغرافیایی \(شعبه تهران به تفکیک سرپرست\)/)).toBeInTheDocument()
+    fireEvent.click(screen.getAllByRole('button', { name: /سرپرست نمونه/ })[0])
+    expect(spy).toHaveBeenCalledWith('/breakdown', expect.objectContaining({ branch: 'شعبه تهران', supervisor: 'سرپرست نمونه', by: 'visitor' }))
     vi.restoreAllMocks()
   })
 
