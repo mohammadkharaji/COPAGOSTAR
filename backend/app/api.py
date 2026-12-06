@@ -236,7 +236,7 @@ CONSOLIDATION_STATUS = {
 }
 
 from .queries import METRICS_SQL, metrics_dict as _metrics, distinct_months as _distinct_months
-from .query_helpers import _con, _core, DIMS, _dims, _jdate, _range, BREAKDOWN_BY, SALES_ONLY, cache_key, cache_get, cache_set
+from .query_helpers import _con, _core, DIMS, _dims, _jdate, _range, BREAKDOWN_BY, SALES_ONLY, cache_key, cache_get, cache_set, db_version
 
 
 @app.get("/api/health")
@@ -816,23 +816,18 @@ def visitors(request: Request, core: str = DEFAULT_CORE, start: str | None = Non
         rows = con.execute(
             f"""SELECT visitor_code, MODE(visitor), COUNT(DISTINCT branch), {METRICS_SQL},
                        COALESCE(SUM(rial_vat) FILTER (WHERE {VISITOR_SALES}), 0), MAX(jdate_key),
-                       COALESCE(SUM(rial_vat) FILTER (WHERE guild = '{PERSONNEL_GUILD}'), 0)
+                       COALESCE(SUM(rial_vat) FILTER (WHERE guild = '{PERSONNEL_GUILD}'), 0),
+                       COUNT(*) FILTER (WHERE {VISITOR_SALES}),
+                       COALESCE(SUM(rial_vat), 0)
                 FROM fact_sales WHERE core=? AND visitor_code IS NOT NULL{rng}{dim}
                 GROUP BY 1 ORDER BY SUM(rial_vat) DESC""",
             [*PROMO_KALA_SOURCES, name, *args, *dargs]).fetchall()
-        per_personnel = con.execute(
-            f"""SELECT visitor_code, COALESCE(SUM(rial_vat) FILTER (WHERE guild = '{PERSONNEL_GUILD}'), 0)
-                FROM fact_sales WHERE core=? AND visitor_code IS NOT NULL{rng}{dim} GROUP BY 1 HAVING SUM(rial_vat) > 0""",
-            [name, *args, *dargs]).fetchall()
-        regular_codes = {r[0] for r in con.execute(
-            f"""SELECT DISTINCT visitor_code FROM fact_sales
-                WHERE core=? AND visitor_code IS NOT NULL AND {VISITOR_SALES}{rng}{dim}""",
-            [name, *args, *dargs]).fetchall()}
-        personnel_only = [r for r in per_personnel if r[0] not in regular_codes]
-        personnel_visitors = len(personnel_only)
-        personnel_rial = sum(r[1] for r in personnel_only)
     finally:
         con.close()
+    regular_codes = {r[0] for r in rows if r[15] > 0}
+    personnel_only = [r for r in rows if r[16] > 0 and r[0] not in regular_codes]
+    personnel_visitors = len(personnel_only)
+    personnel_rial = sum(r[14] for r in personnel_only)
     total_sales = sum(r[12] for r in rows if r[12] > 0)
     out = []
     for rank, r in enumerate(rows, 1):
@@ -854,9 +849,16 @@ def visitors(request: Request, core: str = DEFAULT_CORE, start: str | None = Non
 
 @app.get("/api/visitor/{code}")
 def visitor_profile(code: str, request: Request, core: str = DEFAULT_CORE, start: str | None = None,
-                    end: str | None = None):
+                    end: str | None = None, day: str | None = None):
     name = _core(core)
     rng, args = _range(start, end)
+    day_int: int | None = None
+    if day:
+        if not day.isdigit() or not 1 <= int(day) <= 31:
+            raise HTTPException(400, "روز باید عددی بین ۰۱ تا ۳۱ باشد")
+        day_int = int(day)
+        rng += " AND (jdate_key % 100) = ?"
+        args.append(day_int)
     dim, dargs = _dims(request)
     scope, sargs = rbac.scope_clause()
     con = _con()
@@ -914,7 +916,7 @@ def visitor_profile(code: str, request: Request, core: str = DEFAULT_CORE, start
             f"""SELECT customer_code, ANY_VALUE(customer_name), SUM(rial_vat), COUNT(DISTINCT invoice_code)
                 FROM fact_sales WHERE {base} AND {VISITOR_SALES} AND customer_code IS NOT NULL
                 GROUP BY 1 HAVING SUM(rial_vat) > 0 ORDER BY 3 DESC LIMIT 20""", bargs).fetchall()
-        dispatch_returns = _returns.visitor_returns(con, name, code, start, end, request.query_params.get("reason") or None)
+        dispatch_returns = _returns.visitor_returns(con, name, code, start, end, request.query_params.get("reason") or None, day=day_int)
     finally:
         con.close()
     m = _metrics(row[:9])
@@ -1257,19 +1259,41 @@ def pace(request: Request, core: str = DEFAULT_CORE, month: str | None = None):
 
 @app.get("/api/data-health")
 def data_health():
+    p = rbac.require()
+    scope_sig = (
+        getattr(p, "scope_mode", "all"),
+        tuple(getattr(p, "branches", ()) or ()),
+        tuple(getattr(p, "supervisors", ()) or ()),
+        tuple(getattr(p, "offices", ()) or ()),
+        tuple(getattr(p, "trade_supervisors", ()) or ()),
+    )
+    ck = (db_version(), "data_health_counts", scope_sig)
+    counts = cache_get(ck)
     c_sql, c_args = rbac.core_clause()
     b_sql, b_args = rbac.scope_clause()
     scope, sargs = c_sql + b_sql, [*c_args, *b_args]    # counts cover only what the user may see
     con = _con()
     try:
-        q = lambda s: con.execute(f"SELECT COUNT(*) FROM fact_sales WHERE 1=1{scope}{s}", sargs).fetchone()[0]
+        if counts is None:
+            row = con.execute(
+                f"""SELECT COUNT(*),
+                           COUNT(*) FILTER (WHERE customer_code IS NULL),
+                           COUNT(*) FILTER (WHERE jdate_key IS NULL),
+                           COUNT(*) FILTER (WHERE rial_vat < 0 AND NOT is_return)
+                    FROM fact_sales WHERE 1=1{scope}""",
+                sargs,
+            ).fetchone()
+            counts = {
+                "rows": row[0],
+                "null_customer_code": row[1],
+                "null_invoice_date": row[2],
+                "negative_rows_non_return": row[3],
+            }
+            cache_set(ck, counts)
         manual_uploads = _manual_uploads_status(con)
         from . import diagnostics as _diagnostics
         return {
-            "rows": q(""),
-            "null_customer_code": q(" AND customer_code IS NULL"),
-            "null_invoice_date": q(" AND jdate_key IS NULL"),
-            "negative_rows_non_return": q(" AND rial_vat<0 AND NOT is_return"),
+            **counts,
             "limitations": LIMITATIONS,
             "consolidation": CONSOLIDATION_STATUS,
             "manual_uploads": manual_uploads,

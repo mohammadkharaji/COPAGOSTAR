@@ -19,6 +19,7 @@ from .club_ladder import LadderConfig
 from .config import CORES, DB_PATH, DEFAULT_CORE
 from .db import connect
 from .jalali import days_in_jalali_month, gregorian_to_jalali, jalali_to_gregorian
+from .query_helpers import cache_get, cache_set, db_version
 from .target import TARGET_CORES, _table_exists
 
 router = APIRouter(prefix="/api/club")
@@ -174,22 +175,22 @@ def _scores(plan: dict, kind: str, member_code: str | None = None) -> dict[str, 
     m_args = [member_code] if member_code is not None else []
     con = _con()
     try:
-        names = {r[0]: r[1] for r in con.execute(
-            f"SELECT {col}, MODE({name_col}) FROM fact_sales WHERE core=? AND {col} IS NOT NULL{m_sql} GROUP BY 1",
-            [core, *m_args]).fetchall()}
-        sales = {r[0]: float(r[1]) for r in con.execute(
-            f"SELECT {col}, {NET_RIAL_SQL} FROM fact_sales WHERE core=? AND {col} IS NOT NULL{m_sql} AND {BASE_SALES} "
-            f"AND jdate_key>=? AND jdate_key<=? GROUP BY 1", [core, *m_args, plan["start_key"], plan["end_key"]]).fetchall()}
+        need_new = any(r.get("new_customers") for r in rules)
+        new_col = f", MIN(jdate_key) FILTER (WHERE {ACTIVE_SALES})" if need_new else ""
+        base_rows = con.execute(
+            f"SELECT {col}, MODE({name_col}), "
+            f"COALESCE(SUM(CASE WHEN is_return THEN -ABS(rial_vat) ELSE ABS(rial_vat) END) "
+            f"FILTER (WHERE {BASE_SALES} AND jdate_key>=? AND jdate_key<=?), 0){new_col} "
+            f"FROM fact_sales WHERE core=? AND {col} IS NOT NULL{m_sql} GROUP BY 1",
+            [plan["start_key"], plan["end_key"], core, *m_args]).fetchall()
+        names = {r[0]: r[1] for r in base_rows}
+        sales = {r[0]: float(r[2]) for r in base_rows if r[2] != 0}
         if not rules:
             price = plan["rial_per_point"]
             return {c: {"name": names.get(c, c), "sales_rial": v, "points": max(0, int(v // price)), "breakdown": []}
-                    for c, v in sales.items() if v != 0}
+                    for c, v in sales.items()}
 
-        # New-customer rules count only customers whose first active purchase in this core falls inside the window.
-        new_codes = {r[0] for r in con.execute(
-            f"SELECT {col} FROM fact_sales WHERE core=? AND {col} IS NOT NULL{m_sql} AND {ACTIVE_SALES} "
-            f"GROUP BY 1 HAVING MIN(jdate_key) >= ? AND MIN(jdate_key) <= ?",
-            [core, *m_args, plan["start_key"], plan["end_key"]]).fetchall()}
+        new_codes = {r[0] for r in base_rows if r[3] is not None and plan["start_key"] <= r[3] <= plan["end_key"]} if need_new else set()
         out: dict[str, dict] = {}
         for c, v in sales.items():
             out[c] = {"name": names.get(c, c), "sales_rial": v, "points": 0, "breakdown": []}
@@ -210,6 +211,14 @@ def _scores(plan: dict, kind: str, member_code: str | None = None) -> dict[str, 
         return out
     finally:
         con.close()
+
+
+def _club_version() -> tuple[int, int]:
+    try:
+        st = club_store.path().stat()
+        return (st.st_mtime_ns, st.st_size)
+    except OSError:
+        return (0, 0)
 
 
 def _compute(plan: dict, kind: str) -> list[dict]:
@@ -312,18 +321,20 @@ def _routes(kind: str) -> None:
         plan = next((x for x in _plans(kind) if x["id"] == plan_id), None)
         if plan is None:
             raise HTTPException(404, "طرح پیدا نشد")
-        if plan.get("plan_type") == "ladder":
-            unavailable = _ladder_unavailable(plan)
-            if unavailable:
-                return unavailable
-            board = club_ladder_report.leaderboard(plan)
-            if own_code is not None:
-                board = {**board, "rows": [r for r in board["rows"] if r["code"] == own_code]}
-            return board
-        rows = _compute(plan, kind)
+        ck = (db_version(), _club_version(), "club_points", kind, plan_id)
+        cached = cache_get(ck)
+        if cached is None:
+            if plan.get("plan_type") == "ladder":
+                unavailable = _ladder_unavailable(plan)
+                if unavailable:
+                    return unavailable
+                cached = club_ladder_report.leaderboard(plan)
+            else:
+                cached = {"plan": plan, "rows": _compute(plan, kind)}
+            cache_set(ck, cached)
         if own_code is not None:
-            rows = [r for r in rows if r["code"] == own_code]
-        return {"plan": plan, "rows": rows}
+            return {**cached, "rows": [r for r in cached["rows"] if r["code"] == own_code]}
+        return cached
 
 
 def _month_windows(start: int, end: int) -> list[tuple[str, int, int]]:
