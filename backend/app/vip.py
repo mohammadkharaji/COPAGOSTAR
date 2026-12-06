@@ -11,6 +11,8 @@ import json
 import logging
 import os
 import time
+import zipfile
+import zlib
 from datetime import datetime
 from pathlib import Path
 
@@ -771,6 +773,47 @@ def download_vip_template_roster():
 
 
 VIP_UPLOAD_ROLES = frozenset({"مدیر VIP", "دستیار VIP"})
+VIP_UPLOAD_LIMIT_BYTES = 25 * 1024 * 1024
+VIP_XLSX_UNPACKED_LIMIT_BYTES = 200 * 1024 * 1024
+VIP_UPLOAD_TOO_LARGE_MESSAGE = "حجم فایل نباید بیشتر از ۲۵ مگابایت باشد"
+VIP_XLSX_UNPACKED_MESSAGE = "حجم داخلی فایل اکسل بیش از حد مجاز است"
+_UNPACK_CHUNK_BYTES = 64 * 1024
+
+
+async def _read_vip_upload(request: Request) -> bytes:
+    """Read the upload body, stopping once it passes the cap so an oversized POST is never fully buffered."""
+    declared = (request.headers.get("content-length") or "").strip()
+    if declared.isdigit() and int(declared) > VIP_UPLOAD_LIMIT_BYTES:
+        raise HTTPException(400, VIP_UPLOAD_TOO_LARGE_MESSAGE)
+    chunks: list[bytes] = []
+    received = 0
+    async for chunk in request.stream():
+        received += len(chunk)
+        if received > VIP_UPLOAD_LIMIT_BYTES:
+            raise HTTPException(400, VIP_UPLOAD_TOO_LARGE_MESSAGE)
+        chunks.append(chunk)
+    return b"".join(chunks)
+
+
+def _check_xlsx_unpacked_size(data: bytes) -> None:
+    """Refuse a workbook whose parts inflate past the cap (zip bomb). Counts real decompressed bytes, not declared sizes.
+
+    Non-zip or corrupt input returns without error: the parser rejects it with its own 400."""
+    try:
+        archive = zipfile.ZipFile(io.BytesIO(data))
+    except zipfile.BadZipFile:
+        return
+    total = 0
+    try:
+        with archive:
+            for info in archive.infolist():
+                with archive.open(info) as member:
+                    while block := member.read(_UNPACK_CHUNK_BYTES):
+                        total += len(block)
+                        if total > VIP_XLSX_UNPACKED_LIMIT_BYTES:
+                            raise HTTPException(400, VIP_XLSX_UNPACKED_MESSAGE)
+    except (zipfile.BadZipFile, zlib.error, NotImplementedError, RuntimeError):
+        return
 
 
 @router.post("/upload")
@@ -785,11 +828,10 @@ async def upload_vip_excel_roster(request: Request, filename: str = Query("vip_r
 @admin_router.post("/upload")
 async def upload_vip_excel(request: Request, filename: str = Query("vip_roster.xlsx", max_length=200)):
     p = rbac.require()
-    data = await request.body()
+    data = await _read_vip_upload(request)
     if not data or len(data) < 100:
         raise HTTPException(400, "فایل اکسل خالی یا نامعتبر است")
-    if len(data) > 25 * 1024 * 1024:
-        raise HTTPException(400, "حجم فایل نباید بیشتر از ۲۵ مگابایت باشد")
+    _check_xlsx_unpacked_size(data)
     try:
         count = load_vip_from_bytes(data)
     except ValueError as exc:
