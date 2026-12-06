@@ -24,9 +24,9 @@ echo.
 echo   [1] Publish Daily Returns      (40614*.xlsx -^> server)
 echo   [2] Publish Customers          (Customers Excel -^> server)
 echo   [3] Publish Monthly Target     (Target.MM.xlsx -^> server)
-echo   [4] Publish Products           (Product.xlsx -^> local or server)
+echo   [4] Publish Products           (Product.xlsx -^> server)
 echo   [5] Publish Recent Sales       (SR-1405.xlsx -^> server)
-echo   [6] Manual Returns Convert     (choose file path / local or server)
+echo   [6] Manual Returns Convert     (choose file path -^> server)
 echo   [7] Start Local Dashboard      (Backend + Frontend + Sync)
 echo   [0] Exit
 echo.
@@ -104,30 +104,13 @@ if errorlevel 1 (
 )
 
 echo.
-echo Converting to customer.tsv...
-"%PY%" -X utf8 "%CONVERTER%" "%WORKBOOK%"
+echo Converting to customer.tsv and uploading to %SERVER%...
+"%PY%" -X utf8 "%CONVERTER%" "%WORKBOOK%" --upload "%SERVER%" --port %PORT% --key "%KEY%"
 if errorlevel 1 (
-  echo [ERROR] Conversion failed.
-  pause
-  goto menu
-)
-
-echo.
-choice /M "Upload to server (%SERVER%)"
-if errorlevel 2 (
-  echo Converted locally only (data/raw/customer.tsv).
-  pause
-  goto menu
-)
-
-echo.
-echo Uploading and applying changes on server...
-"%PY%" -X utf8 "%CONVERTER%" --upload-only --upload "%SERVER%" --port %PORT% --key "%KEY%"
-if errorlevel 1 (
-  echo [ERROR] Server upload failed.
+  echo [ERROR] Conversion or server upload failed.
 ) else (
   echo.
-  echo [OK] Customers uploaded and applied on server.
+  echo [OK] Customers converted, uploaded, and applied on server.
 )
 pause
 goto menu
@@ -186,19 +169,15 @@ if errorlevel 1 (
   pause
   goto menu
 )
-choice /M "Write product.tsv locally"
-if errorlevel 2 goto menu
-set "TARGET_SRV="
-set /p "TARGET_SRV=Server to upload to (e.g. %SERVER%, empty = local only): "
-if not defined TARGET_SRV (
-  "%PY%" -X utf8 "%PROD_CONVERTER%" "%WORKBOOK%"
-  pause
-  goto menu
+echo.
+echo Converting and uploading products to %SERVER%...
+"%PY%" -X utf8 "%PROD_CONVERTER%" "%WORKBOOK%" --upload "%SERVER%" --key "%KEY%" --port "%PORT%"
+if errorlevel 1 (
+  echo [ERROR] Product publish failed.
+) else (
+  echo.
+  echo [OK] Products converted and uploaded to server.
 )
-set "TARGET_PORT="
-set /p "TARGET_PORT=SSH port (Enter = %PORT%): "
-if not defined TARGET_PORT set "TARGET_PORT=%PORT%"
-"%PY%" -X utf8 "%PROD_CONVERTER%" "%WORKBOOK%" --upload "%TARGET_SRV%" --key "%KEY%" --port "%TARGET_PORT%"
 pause
 goto menu
 
@@ -253,19 +232,15 @@ if errorlevel 1 (
   pause
   goto menu
 )
-choice /M "Write the delta file locally (state is updated)"
-if errorlevel 2 goto menu
-set "TARGET_SRV="
-set /p "TARGET_SRV=Server to upload to (e.g. %SERVER%, empty = local only): "
-if not defined TARGET_SRV (
-  "%PY%" -X utf8 "%RET_CONVERTER%" "%WORKBOOK%"
-  pause
-  goto menu
+echo.
+echo Converting and uploading returns delta to %SERVER%...
+"%PY%" -X utf8 "%RET_CONVERTER%" "%WORKBOOK%" --upload "%SERVER%" --key "%KEY%" --port "%PORT%"
+if errorlevel 1 (
+  echo [ERROR] Returns upload failed.
+) else (
+  echo.
+  echo [OK] Returns converted and uploaded to server.
 )
-set "TARGET_PORT="
-set /p "TARGET_PORT=SSH port (Enter = %PORT%): "
-if not defined TARGET_PORT set "TARGET_PORT=%PORT%"
-"%PY%" -X utf8 "%RET_CONVERTER%" "%WORKBOOK%" --upload "%TARGET_SRV%" --key "%KEY%" --port "%TARGET_PORT%"
 pause
 goto menu
 

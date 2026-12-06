@@ -237,20 +237,17 @@ def upload(path: Path, server: str, key: str | None, remote: str, port: int | No
 
     # Trigger staged atomic ingest with zero API downtime (uses sync.lock + staged_connect)
     print("Triggering DuckDB customer staged ingest on the server...")
-    remote_script = (
-        "su -s /bin/sh sr -c '"
-        "cd /opt/sr/backend && "
-        "/opt/sr/backend/.venv/bin/python -c \""
-        "from pathlib import Path; "
-        "from app.db import staged_connect; "
-        "from app.ingest import ingest_customer; "
-        "cm = staged_connect(Path(\"/opt/sr/data/sr.duckdb\")); "
-        "con = cm.__enter__(); "
-        "res = ingest_customer(con, Path(\"/opt/sr/data/raw/customer.tsv\")); "
-        "print(\"Ingest result:\", res); "
-        "cm.__exit__(None, None, None)"
-        "\"'"
+    db_path = f"{remote.rstrip('/')}/sr.duckdb"
+    py_code = (
+        "from pathlib import Path\n"
+        "from app.db import staged_connect\n"
+        "from app.ingest import ingest_customer\n"
+        f"with staged_connect(Path({db_path!r})) as con:\n"
+        f"    res = ingest_customer(con, Path({dest!r}))\n"
+        "    print('Ingest result:', res)\n"
     )
+    inner_cmd = f"cd /opt/sr/backend && /opt/sr/backend/.venv/bin/python -c {shlex.quote(py_code)}"
+    remote_script = f"su -s /bin/sh sr -c {shlex.quote(inner_cmd)}"
     subprocess.run(ssh + [server, remote_script], check=True)
 
 
