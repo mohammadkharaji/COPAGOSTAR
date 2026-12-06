@@ -59,5 +59,25 @@ describe('historical reconciliation', () => {
     expect(screen.getByText('گزارش‌گیری و خروجی لاگ‌های عیب‌یابی سیستم')).toBeInTheDocument()
     expect(screen.getByText('دانلود گزارش کامل (.txt)')).toBeInTheDocument()
     expect(screen.getByText('دانلود خروجی (.json)')).toBeInTheDocument()
+    expect(screen.getByText('ریستارت سرویس‌ها (sr-sync / sr-api)')).toBeInTheDocument()
+  })
+
+  it('shows service restart alert banner when service_alert needs_restart is true', () => {
+    const quality = {
+      rows: 100,
+      null_customer_code: 0,
+      null_invoice_date: 0,
+      negative_rows_non_return: 0,
+      manual_uploads: [],
+      service_alert: {
+        needs_restart: true,
+        service: 'sr-sync',
+        message: 'سرویس همگام‌سازی فایل‌ها (sr-sync) دچار خطا شده و نیاز به ریستارت دارد.',
+        detail: 'Timed out waiting for write lock',
+      },
+    }
+    render(<AppearanceProvider><HealthPage health={health} quality={quality} isAdmin /></AppearanceProvider>)
+    expect(screen.getByText(quality.service_alert.message)).toBeInTheDocument()
+    expect(screen.getByText('ریستارت سرویس‌ها')).toBeInTheDocument()
   })
 })

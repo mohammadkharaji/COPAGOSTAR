@@ -2,11 +2,12 @@
 from __future__ import annotations
 
 import json
+import os
 import platform
 import re
 import subprocess
 import sys
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -163,6 +164,116 @@ def _collect_db_summary() -> dict[str, Any]:
     return summary
 
 
+def _age_seconds(iso_ts: str | None) -> float | None:
+    if not iso_ts:
+        return None
+    try:
+        dt = datetime.fromisoformat(str(iso_ts))
+        now = datetime.now(dt.tzinfo) if dt.tzinfo else datetime.now()
+        return (now - dt).total_seconds()
+    except ValueError:
+        return None
+
+
+def detect_service_restart_alert(
+    sync_status: dict[str, Any] | None,
+    services: dict[str, Any] | None = None,
+    manual_uploads: list[dict[str, Any]] | None = None,
+) -> dict[str, Any] | None:
+    """Return a structured restart warning when sr-sync or sr-api appears stuck, failed, or inactive."""
+    if services:
+        for svc_name, svc in services.items():
+            state = svc.get("state")
+            if state not in ("active", "unavailable"):
+                return {
+                    "needs_restart": True,
+                    "service": svc_name,
+                    "message": f"سرویس {svc_name} در وضعیت {state} قرار دارد و نیاز به ریستارت دارد.",
+                    "detail": str(state),
+                }
+
+    if sync_status:
+        if sync_status.get("state") == "failed" or sync_status.get("error"):
+            return {
+                "needs_restart": True,
+                "service": "sr-sync",
+                "message": "سرویس همگام‌سازی فایل‌ها (sr-sync) دچار خطا شده و نیاز به ریستارت دارد.",
+                "detail": str(sync_status.get("error") or "sync failed"),
+            }
+        if sync_status.get("state") == "running":
+            age = _age_seconds(sync_status.get("started_at"))
+            if age is not None and age > 300:
+                return {
+                    "needs_restart": True,
+                    "service": "sr-sync",
+                    "message": "سرویس همگام‌سازی فایل‌ها (sr-sync) بیش از ۵ دقیقه در حالت اجرا متوقف مانده و نیاز به ریستارت دارد.",
+                    "detail": f"started_at: {sync_status.get('started_at')}",
+                }
+
+    if manual_uploads:
+        stale_pending = []
+        for item in manual_uploads:
+            if item.get("status") == "pending":
+                age = _age_seconds(item.get("file_mtime"))
+                if age is None or age > 180:
+                    stale_pending.append(str(item.get("file_name") or ""))
+        if stale_pending:
+            return {
+                "needs_restart": True,
+                "service": "sr-sync",
+                "message": "فایل دستی در انتظار اعمال باقی مانده است؛ سرویس همگام‌سازی (sr-sync) نیاز به ریستارت دارد.",
+                "detail": ", ".join(stale_pending),
+            }
+
+    return None
+
+
+def get_data_health_service_alert(manual_uploads: list[dict[str, Any]] | None = None) -> dict[str, Any] | None:
+    """Lightweight check for /api/data-health without reading full journalctl logs."""
+    sync_status = _read_json_file(config.DATA_DIR / "sync_status.json")
+    return detect_service_restart_alert(sync_status, manual_uploads=manual_uploads)
+
+
+def restart_services(target: str = "all") -> dict[str, Any]:
+    """Restart sr-sync (and optionally sr-api) via scoped sudo systemctl."""
+    if target not in ("sync", "all"):
+        raise ValueError("target must be 'sync' or 'all'")
+    if os.name == "nt":
+        raise RuntimeError("ریستارت سرویس‌های systemd فقط روی سرور لینوکسی پشتیبانی می‌شود.")
+
+    proc = subprocess.run(
+        ["sudo", "-n", "/usr/bin/systemctl", "restart", "sr-sync"],
+        capture_output=True,
+        text=True,
+        timeout=20,
+        check=False,
+    )
+    if proc.returncode != 0:
+        err = (proc.stderr or proc.stdout or "").strip()
+        raise RuntimeError(f"خطا در ریستارت سرویس sr-sync: {err or f'exit {proc.returncode}'}")
+
+    restarted = ["sr-sync"]
+    if target == "all":
+        # Delay sr-api restart slightly so this HTTP response reaches the browser cleanly.
+        subprocess.Popen(
+            ["/bin/sh", "-c", "sleep 0.6 && sudo -n /usr/bin/systemctl restart sr-api"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+        restarted.append("sr-api")
+
+    return {
+        "ok": True,
+        "restarted": restarted,
+        "message": (
+            "سرویس‌های sr-sync و sr-api با موفقیت در حال ریستارت هستند."
+            if target == "all"
+            else "سرویس sr-sync با موفقیت ریستارت شد."
+        ),
+    }
+
+
 def collect_diagnostics(log_lines: int = 120) -> dict[str, Any]:
     """Gather system health, database core counts, sync statuses, and recent service logs."""
     sync_status = _read_json_file(config.DATA_DIR / "sync_status.json")
@@ -191,11 +302,17 @@ def collect_diagnostics(log_lines: int = 120) -> dict[str, Any]:
     if nginx_errors:
         issues.append(f"{len(nginx_errors)} خطای اخیر در nginx error.log")
 
+    restart_alert = detect_service_restart_alert(sync_status, services=services)
+    if restart_alert:
+        issues.insert(0, restart_alert["message"])
+
     payload: dict[str, Any] = {
         "generated_at": datetime.now().isoformat(timespec="seconds"),
         "platform": platform.platform(),
         "python_version": sys.version.split()[0],
         "issues": issues,
+        "needs_restart": bool(restart_alert),
+        "restart_alert": restart_alert,
         "db_summary": db_summary,
         "sync_status": sync_status,
         "bi_sync_status": bi_sync_status,

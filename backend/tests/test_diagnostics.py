@@ -69,3 +69,26 @@ def test_format_text_report_lists_missing_core():
     report = diagnostics.format_text_report(sample)
     assert "MISSING CORES: زنجیره ای" in report
     assert "هسته «زنجیره ای»" in report
+
+
+def test_detect_service_restart_alert_flags_failed_sync():
+    alert = diagnostics.detect_service_restart_alert({"state": "failed", "error": "Timed out waiting for write lock"})
+    assert alert is not None
+    assert alert["needs_restart"] is True
+    assert alert["service"] == "sr-sync"
+    assert "نیاز به ریستارت" in alert["message"]
+
+
+def test_restart_services_endpoint_requires_admin_and_delegates(tmp_path, monkeypatch):
+    client = build_client(tmp_path, monkeypatch, _sample_sales())
+    anon = TestClient(api.app)
+    assert anon.post("/api/admin/diagnostics/restart-services", json={"target": "all"}).status_code in (401, 403)
+    monkeypatch.setattr(
+        diagnostics,
+        "restart_services",
+        lambda target="all": {"ok": True, "restarted": ["sr-sync", "sr-api"], "message": "ok"},
+    )
+    res = client.post("/api/admin/diagnostics/restart-services", json={"target": "all"})
+    assert res.status_code == 200
+    assert res.json()["ok"] is True
+    assert res.json()["restarted"] == ["sr-sync", "sr-api"]
