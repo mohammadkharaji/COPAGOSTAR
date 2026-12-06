@@ -123,7 +123,7 @@ export default function NetworkSecurityTab() {
 
         <form onSubmit={submitRange} className="flex flex-wrap items-end gap-3 mb-5">
           <div className="flex flex-col gap-1 min-w-[210px] flex-1">
-            <label className={`text-[11px] font-semibold ${isDark ? 'text-slate-300' : 'text-[#1D1D1F]'}`}>
+            <label className={`text-xs font-semibold ${isDark ? 'text-slate-300' : 'text-[#1D1D1F]'}`}>
               IP یا رنج مجاز
             </label>
             <input
@@ -136,7 +136,7 @@ export default function NetworkSecurityTab() {
             />
           </div>
           <div className="flex flex-col gap-1 min-w-[180px] flex-1">
-            <label className={`text-[11px] font-semibold ${isDark ? 'text-slate-300' : 'text-[#1D1D1F]'}`}>
+            <label className={`text-xs font-semibold ${isDark ? 'text-slate-300' : 'text-[#1D1D1F]'}`}>
               عنوان / توضیح
             </label>
             <input
@@ -251,7 +251,7 @@ export default function NetworkSecurityTab() {
       >
         <form onSubmit={submitBlock} className="flex flex-wrap items-end gap-3 mb-5">
           <div className="flex flex-col gap-1 min-w-[140px]">
-            <label className={`text-[11px] font-semibold ${isDark ? 'text-slate-300' : 'text-[#1D1D1F]'}`}>
+            <label className={`text-xs font-semibold ${isDark ? 'text-slate-300' : 'text-[#1D1D1F]'}`}>
               نوع مسدودیت
             </label>
             <select
@@ -264,7 +264,7 @@ export default function NetworkSecurityTab() {
             </select>
           </div>
           <div className="flex flex-col gap-1 min-w-[210px] flex-1">
-            <label className={`text-[11px] font-semibold ${isDark ? 'text-slate-300' : 'text-[#1D1D1F]'}`}>
+            <label className={`text-xs font-semibold ${isDark ? 'text-slate-300' : 'text-[#1D1D1F]'}`}>
               {blockForm.kind === 'ip' ? 'آدرس یا رنج IP' : 'MAC یا شناسه دستگاه'}
             </label>
             <input
@@ -277,7 +277,7 @@ export default function NetworkSecurityTab() {
             />
           </div>
           <div className="flex flex-col gap-1 min-w-[180px] flex-1">
-            <label className={`text-[11px] font-semibold ${isDark ? 'text-slate-300' : 'text-[#1D1D1F]'}`}>
+            <label className={`text-xs font-semibold ${isDark ? 'text-slate-300' : 'text-[#1D1D1F]'}`}>
               دلیل / توضیح
             </label>
             <input
@@ -316,7 +316,7 @@ export default function NetworkSecurityTab() {
                     isDark ? 'border-white/[0.04] hover:bg-white/[0.03]' : 'border-black/[0.03] hover:bg-black/[0.015]'
                   }`}>
                     <td className="py-3 px-3">
-                      <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                      <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${
                         isDark ? 'bg-rose-500/15 text-rose-300' : 'bg-rose-500/10 text-rose-700'
                       }`}>
                         {b.kind === 'ip' ? 'IP' : 'دستگاه'}

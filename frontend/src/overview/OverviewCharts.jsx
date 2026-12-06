@@ -120,7 +120,7 @@ export function SalesShareCard({ p }) {
       <div>
         <div className="flex items-center justify-between mb-3 gap-2">
           <h2 className={`text-base font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>سهم از فروش</h2>
-          <span className={`text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>۸ مورد برتر و بقیه در «سایر»</span>
+          <span className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>۸ مورد برتر و بقیه در «سایر»</span>
         </div>
 
         <div className={`flex items-center gap-1 p-1 rounded-xl overflow-x-auto no-scrollbar mb-3 border ${
@@ -181,11 +181,11 @@ export function SalesShareCard({ p }) {
             </PieChart>
           </ResponsiveContainer>
           <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
-            <span className={`text-[10px] font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>مجموع سهم</span>
+            <span className={`text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>مجموع سهم</span>
             <span className={`text-base font-extrabold tabular-nums font-sans mt-0.5 ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
               {fa(Math.round(total / 1e9))}
             </span>
-            <span className={`text-[10px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>میلیارد ریال</span>
+            <span className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>میلیارد ریال</span>
           </div>
         </div>
       </div>
@@ -226,7 +226,7 @@ export function DeltaBadge({ cur, prev }) {
   const d = cur / prev - 1
   const up = d >= 0
   return (
-    <span className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-md border tabular-nums font-sans ${
+    <span className={`inline-flex items-center gap-1 text-xs font-bold px-2 py-0.5 rounded-md border tabular-nums font-sans ${
       up ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' : 'bg-red-500/10 text-red-400 border-red-500/20'
     }`}>
       {up ? <TrendingUp size={12} /> : <TrendingDown size={12} />}
@@ -269,7 +269,7 @@ export function MonthCompareCard({ dims, month, pace, months = [] }) {
             {ready ? `${monthLabel(ym)}${span} در برابر ${monthLabel(pym)}${span}` : 'برای مقایسه به دو ماه متوالی داده نیاز است'}
           </p>
         </div>
-        <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
+        <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full border ${
           isDark ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20' : 'text-emerald-800 bg-emerald-50 border-emerald-200'
         }`}>
           {partial ? 'هم‌بازه' : 'ماه کامل'}
@@ -291,7 +291,7 @@ export function MonthCompareCard({ dims, month, pace, months = [] }) {
                   <span className={`font-medium ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>{label}</span>
                   <div className="flex items-center gap-4">
                     <span className={`font-bold tabular-nums font-sans ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>{fa(curVal)}</span>
-                    <span className={`tabular-nums font-sans text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{fa(prevVal)}</span>
+                    <span className={`tabular-nums font-sans text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{fa(prevVal)}</span>
                     <DeltaBadge cur={c[key]} prev={b[key]} />
                   </div>
                 </div>
@@ -302,7 +302,7 @@ export function MonthCompareCard({ dims, month, pace, months = [] }) {
       </div>
 
       {partial && (
-        <p className={`text-[10px] pt-2 border-t ${isDark ? 'text-slate-400 border-white/[0.06]' : 'text-slate-500 border-slate-100'}`}>
+        <p className={`text-xs pt-2 border-t ${isDark ? 'text-slate-400 border-white/[0.06]' : 'text-slate-500 border-slate-100'}`}>
           ماه جاری کامل نیست؛ برای انصاف، همان روزهای ابتدای ماه قبل مقایسه می‌شود.
         </p>
       )}
@@ -330,7 +330,7 @@ export function DailyTrendCard({ days = [], month }) {
             {month ? `روزهای ${monthLabel(month)} · میلیارد ریال` : 'روزهای دورهٔ انتخاب‌شده · میلیارد ریال'}
           </p>
         </div>
-        <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
+        <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full border ${
           isDark ? 'text-slate-400 bg-white/[0.04] border-white/[0.06]' : 'text-slate-600 bg-slate-100 border-slate-200'
         }`}>
           Rial+Vat

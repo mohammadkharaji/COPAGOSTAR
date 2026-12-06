@@ -33,7 +33,7 @@ export default function PwaInstallCard({ glassCard = '', subCard = '', onDismiss
           <CheckCircle2 className="w-5 h-5 text-emerald-500" />
           <div>
             <h3 className="text-xs font-extrabold text-slate-900 dark:text-white">داشبورد روی گوشی نصب شده است</h3>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">از آیکون «نبض فروش» در صفحه اصلی، داشبورد کامل باز می‌شود.</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">از آیکون «نبض فروش» در صفحه اصلی، داشبورد کامل باز می‌شود.</p>
           </div>
         </div>
       </div>
@@ -49,7 +49,7 @@ export default function PwaInstallCard({ glassCard = '', subCard = '', onDismiss
           </div>
           <div>
             <h3 className="text-xs font-extrabold text-slate-900 dark:text-white">نصب داشبورد کامل روی گوشی</h3>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">بدون نوار آدرس، مثل یک برنامه واقعی باز می‌شود.</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">بدون نوار آدرس، مثل یک برنامه واقعی باز می‌شود.</p>
           </div>
         </div>
         {onDismiss && (
@@ -69,12 +69,12 @@ export default function PwaInstallCard({ glassCard = '', subCard = '', onDismiss
       </button>
 
       {status && (
-        <p role="status" className="text-[11px] text-amber-600 dark:text-amber-400 bg-amber-500/10 border border-amber-500/20 rounded-xl px-3 py-2">
+        <p role="status" className="text-xs text-amber-600 dark:text-amber-400 bg-amber-500/10 border border-amber-500/20 rounded-xl px-3 py-2">
           {status}
         </p>
       )}
 
-      <div className={`p-3 rounded-2xl ${subCard} text-[11px] text-slate-600 dark:text-slate-300 space-y-1.5`}>
+      <div className={`p-3 rounded-2xl ${subCard} text-xs text-slate-600 dark:text-slate-300 space-y-1.5`}>
         {isIos ? (
           <>
             <p className="flex items-center gap-1.5 font-bold"><Share className="w-3.5 h-3.5" /> آیفون (Safari)</p>

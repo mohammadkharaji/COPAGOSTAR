@@ -152,7 +152,7 @@ export function TicketsPage({ isAdmin }) {
                       </div>
                       <div className={`flex items-center justify-between text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                         <span>{isAdmin ? `${t.owner ?? ''} · ` : ''}{t.updated_at?.slice(0, 16).replace('T', ' ')}</span>
-                        {active && <span className="text-emerald-500 font-medium text-[11px]">انتخاب‌شده</span>}
+                        {active && <span className="text-emerald-500 font-medium text-xs">انتخاب‌شده</span>}
                       </div>
                     </button>
                   )

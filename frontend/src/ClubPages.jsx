@@ -37,7 +37,7 @@ function Progress({ value, label, subtitle }) {
         />
       </div>
       {subtitle && (
-        <div className={`text-[11px] font-medium text-left ${isDark ? 'text-slate-400' : 'text-slate-500'}`} dir="rtl">
+        <div className={`text-xs font-medium text-left ${isDark ? 'text-slate-400' : 'text-slate-500'}`} dir="rtl">
           {subtitle}
         </div>
       )}
@@ -194,7 +194,7 @@ function PlanForm({ kind, core, onCreated }) {
             <span>افزودن قانون</span>
           </button>
         </div>
-        <p className={`text-[11px] ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>اگر خالی بماند: امتیاز = فروش خالص (پس از کسر مرجوعی) ÷ ریال به ازای هر امتیاز.</p>
+        <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>اگر خالی بماند: امتیاز = فروش خالص (پس از کسر مرجوعی) ÷ ریال به ازای هر امتیاز.</p>
         {rules.map((r, i) => (
           <div className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 items-end p-3 rounded-xl border ${
             isDark ? 'bg-white/5 border-white/10' : 'bg-[#F5F5F7] border-black/[0.03]'
@@ -852,7 +852,7 @@ export function MyClub({ arg }) {
                 <div className="mr-auto text-left">
                   <span className={`text-xs ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>فروش خالص: </span>
                   <span className={`text-sm font-extrabold tabular-nums ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`}>{fa(plan.sales_rial)}</span>
-                  <span className={`text-[11px] mr-1 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>ریال</span>
+                  <span className={`text-xs mr-1 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>ریال</span>
                 </div>
               </div>
 
@@ -1054,7 +1054,7 @@ export function MyVisitorClub({ arg }) {
             <div className="mr-auto text-left">
               <span className={`text-xs ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>فروش خالص کل پرتفوی: </span>
               <span className={`text-sm font-extrabold tabular-nums ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`}>{fa(summary.sales_rial)}</span>
-              <span className={`text-[11px] mr-1 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>ریال</span>
+              <span className={`text-xs mr-1 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>ریال</span>
             </div>
           </div>
 

@@ -83,7 +83,7 @@ function MonthlyChartTooltip({ active, payload, label, isDark, chartMetric = 'am
           <Calendar size={13} className="text-emerald-400" />
           <span>{monthName(label)}</span>
         </span>
-        <span className={`text-[10px] font-mono px-2 py-0.5 rounded-full ${
+        <span className={`text-xs font-mono px-2 py-0.5 rounded-full ${
           isDark ? 'bg-white/[0.06] text-slate-400' : 'bg-slate-100 text-slate-600'
         }`}>
           {monthLabel(label)}
@@ -100,7 +100,7 @@ function MonthlyChartTooltip({ active, payload, label, isDark, chartMetric = 'am
               <span>تعداد کل کالا:</span>
             </span>
             <b className={`font-sans font-black tabular-nums text-sm ${isDark ? 'text-violet-300' : 'text-violet-900'}`}>
-              {fa(row.sum_qty)} <span className="text-[10px] font-normal opacity-75">عدد</span>
+              {fa(row.sum_qty)} <span className="text-xs font-normal opacity-75">عدد</span>
             </b>
           </div>
         )}
@@ -111,7 +111,7 @@ function MonthlyChartTooltip({ active, payload, label, isDark, chartMetric = 'am
             <span>فروش ناخالص:</span>
           </span>
           <b className={`font-sans font-bold tabular-nums ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>
-            {fa(row.sum_rial_vat)} <span className="text-[10px] font-normal text-slate-400">ریال</span>
+            {fa(row.sum_rial_vat)} <span className="text-xs font-normal text-slate-400">ریال</span>
           </b>
         </div>
 
@@ -121,7 +121,7 @@ function MonthlyChartTooltip({ active, payload, label, isDark, chartMetric = 'am
             <span>ریال خالص:</span>
           </span>
           <b className={`font-sans font-bold tabular-nums ${isDark ? 'text-teal-400' : 'text-teal-700'}`}>
-            {fa(row.net_rial)} <span className="text-[10px] font-normal text-slate-400">ریال</span>
+            {fa(row.net_rial)} <span className="text-xs font-normal text-slate-400">ریال</span>
           </b>
         </div>
 
@@ -132,7 +132,7 @@ function MonthlyChartTooltip({ active, payload, label, isDark, chartMetric = 'am
               <span>تعداد کالا:</span>
             </span>
             <b className={`font-sans font-bold tabular-nums ${isDark ? 'text-violet-400' : 'text-violet-700'}`}>
-              {fa(row.sum_qty)} <span className="text-[10px] font-normal text-slate-400">عدد</span>
+              {fa(row.sum_qty)} <span className="text-xs font-normal text-slate-400">عدد</span>
             </b>
           </div>
         )}
@@ -150,7 +150,7 @@ function MonthlyChartTooltip({ active, payload, label, isDark, chartMetric = 'am
         )}
 
         {row.invoice_count > 0 && (
-          <div className={`flex items-center justify-between gap-3 pt-1.5 border-t text-[11px] ${
+          <div className={`flex items-center justify-between gap-3 pt-1.5 border-t text-xs ${
             isDark ? 'border-white/[0.06] text-slate-400' : 'border-slate-100 text-slate-500'
           }`}>
             <span>تعداد فاکتورها:</span>
@@ -161,7 +161,7 @@ function MonthlyChartTooltip({ active, payload, label, isDark, chartMetric = 'am
         )}
 
         {row.active_customers > 0 && (
-          <div className="flex items-center justify-between gap-3 text-[11px]">
+          <div className="flex items-center justify-between gap-3 text-xs">
             <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>مشتریان فعال:</span>
             <span className="font-sans font-semibold tabular-nums text-cyan-400">
               {fa(row.active_customers)} خریدار یکتا
@@ -193,7 +193,7 @@ function MonthlyShareDonut({ p, defaultBy = 'month' }) {
             <span className={`w-2 h-2 rounded-full ${isDark ? 'bg-emerald-400 shadow-[0_0_8px_#10B981]' : 'bg-emerald-500'}`} />
             <h2 className={`text-base font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>سهم از فروش</h2>
           </div>
-          <span className={`text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>۸ مورد برتر + سایر</span>
+          <span className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>۸ مورد برتر + سایر</span>
         </div>
 
         {/* Dimension Selector Pills */}
@@ -284,11 +284,11 @@ function MonthlyShareDonut({ p, defaultBy = 'month' }) {
                   </PieChart>
                 </ResponsiveContainer>
                 <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
-                  <span className={`text-[10px] font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>مجموع سهم</span>
+                  <span className={`text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>مجموع سهم</span>
                   <span className={`text-base font-extrabold tabular-nums font-sans mt-0.5 ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
                     {fa(Math.round(total / 1e9))}
                   </span>
-                  <span className={`text-[10px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>میلیارد ریال</span>
+                  <span className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>میلیارد ریال</span>
                 </div>
               </div>
 
@@ -401,13 +401,13 @@ export default function MonthlyTrendPage({ p, branch = '', branches = [], onBran
                 }`}>
                   {billions1(totalGross)} <span className={`text-xs font-bold ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>م. ریال</span>
                 </div>
-                <div className={`text-[11px] font-mono font-medium tabular-nums mt-0.5 truncate ${
+                <div className={`text-xs font-mono font-medium tabular-nums mt-0.5 truncate ${
                   isDark ? 'text-slate-400' : 'text-slate-500'
                 }`}>
                   {fa(totalGross)} ریال
                 </div>
               </div>
-              <div className="flex items-center gap-1.5 text-[11px] text-emerald-400 font-semibold pt-2 border-t border-white/[0.06]">
+              <div className="flex items-center gap-1.5 text-xs text-emerald-400 font-semibold pt-2 border-t border-white/[0.06]">
                 <ArrowUpRight size={13} />
                 <span>شامل مالیات و عوارض (Rial+Vat)</span>
               </div>
@@ -433,11 +433,11 @@ export default function MonthlyTrendPage({ p, branch = '', branches = [], onBran
                 }`}>
                   {billions1(totalNet)} <span className={`text-xs font-bold ${isDark ? 'text-teal-400' : 'text-teal-700'}`}>م. ریال</span>
                 </div>
-                <div className={`text-[11px] font-medium mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                <div className={`text-xs font-medium mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                   پروموشن کل: {pct(overallPromoPct)} ({billions1(totalPromo)} م. ریال)
                 </div>
               </div>
-              <div className="flex items-center gap-1.5 text-[11px] text-teal-400 font-semibold pt-2 border-t border-white/[0.06]">
+              <div className="flex items-center gap-1.5 text-xs text-teal-400 font-semibold pt-2 border-t border-white/[0.06]">
                 <Percent size={13} />
                 <span>خالص پس از کسر پروموشن</span>
               </div>
@@ -463,11 +463,11 @@ export default function MonthlyTrendPage({ p, branch = '', branches = [], onBran
                 }`}>
                   {billions1(avgMonthlySales)} <span className={`text-xs font-bold ${isDark ? 'text-cyan-400' : 'text-cyan-700'}`}>م. ریال</span>
                 </div>
-                <div className={`text-[11px] font-medium mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                <div className={`text-xs font-medium mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                   طی {fa(rows.length)} ماه مالی ثبت‌شده
                 </div>
               </div>
-              <div className="flex items-center gap-1.5 text-[11px] text-cyan-400 font-semibold pt-2 border-t border-white/[0.06]">
+              <div className="flex items-center gap-1.5 text-xs text-cyan-400 font-semibold pt-2 border-t border-white/[0.06]">
                 <BarChart3 size={13} />
                 <span>میانگین جریان ماهانه</span>
               </div>
@@ -499,7 +499,7 @@ export default function MonthlyTrendPage({ p, branch = '', branches = [], onBran
                   {bestMonth ? `${billions1(bestMonth.sum_rial_vat)} میلیارد ریال` : '—'}
                 </div>
               </div>
-              <div className="flex items-center gap-1.5 text-[11px] text-amber-400 font-semibold pt-2 border-t border-white/[0.06]">
+              <div className="flex items-center gap-1.5 text-xs text-amber-400 font-semibold pt-2 border-t border-white/[0.06]">
                 <Sparkles size={13} />
                 <span>{bestMonth ? `${fa(bestMonth.invoice_count)} فاکتور صادرشده` : '—'}</span>
               </div>
@@ -764,7 +764,7 @@ export default function MonthlyTrendPage({ p, branch = '', branches = [], onBran
                 </ResponsiveContainer>
               </div>
               <div className="pt-2 border-t border-black/[0.05] dark:border-white/[0.06]">
-                <div className={`text-[11px] font-semibold mb-1 px-1 flex items-center gap-1.5 ${isDark ? 'text-violet-300' : 'text-violet-700'}`}>
+                <div className={`text-xs font-semibold mb-1 px-1 flex items-center gap-1.5 ${isDark ? 'text-violet-300' : 'text-violet-700'}`}>
                   <span className="w-2 h-2 rounded-full bg-violet-500" />
                   <span>تعداد کالای فروخته‌شده</span>
                 </div>
@@ -851,7 +851,7 @@ export default function MonthlyTrendPage({ p, branch = '', branches = [], onBran
                           <div className="flex items-center gap-1.5">
                             {isBest && <Award size={14} className="text-amber-400 shrink-0" />}
                             <span className="font-bold">{monthName(row.year_month)}</span>
-                            <span className="text-[10px] font-mono text-slate-400">({monthLabel(row.year_month)})</span>
+                            <span className="text-xs font-mono text-slate-400">({monthLabel(row.year_month)})</span>
                           </div>
                         </td>
                         <td className="py-3 px-3 font-sans font-bold tabular-nums text-emerald-400">
@@ -868,7 +868,7 @@ export default function MonthlyTrendPage({ p, branch = '', branches = [], onBran
                         </td>
                         <td className="py-3 px-3 font-sans tabular-nums">
                           {row.growth != null ? (
-                            <span className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                            <span className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-xs font-bold ${
                               row.growth >= 0
                                 ? isDark
                                   ? 'bg-emerald-500/15 text-emerald-400'

@@ -147,7 +147,7 @@ function TrajectoryTooltip({ active, payload, label, isDark }) {
           <span>{dayLabel(label)}</span>
         </span>
         <span
-          className={`text-[10px] font-mono px-2 py-0.5 rounded-full ${
+          className={`text-xs font-mono px-2 py-0.5 rounded-full ${
             isDark ? 'bg-white/[0.06] text-slate-400' : 'bg-slate-100 text-slate-600'
           }`}
         >
@@ -178,7 +178,7 @@ function TrajectoryTooltip({ active, payload, label, isDark }) {
 
         {delta != null && (
           <div
-            className={`flex items-center justify-between gap-3 pt-1.5 border-t text-[11px] ${
+            className={`flex items-center justify-between gap-3 pt-1.5 border-t text-xs ${
               isDark ? 'border-white/[0.06]' : 'border-slate-100'
             }`}
           >
@@ -216,7 +216,7 @@ function StatusBadge({ status, isDark }) {
 
   return (
     <span
-      className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+      className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold ${
         isAhead
           ? isDark
             ? 'bg-emerald-500/15 border border-emerald-500/30 text-emerald-400'
@@ -496,7 +496,7 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
           <button
             type="button"
             onClick={() => setSel({})}
-            className="px-3 py-1 rounded-lg bg-rose-600 text-white text-[11px] cursor-pointer"
+            className="px-3 py-1 rounded-lg bg-rose-600 text-white text-xs cursor-pointer"
           >
             پاک‌سازی فیلترها
           </button>
@@ -567,7 +567,7 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
             </div>
           </div>
 
-          <div className="flex items-center gap-2 text-[11px]">
+          <div className="flex items-center gap-2 text-xs">
             {r.loading && (
               <span className="flex items-center gap-1 text-emerald-400 font-medium">
                 <Sparkles size={13} className="animate-spin" />
@@ -636,7 +636,7 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 sm:gap-2.5 w-full">
         {/* Card 1: Target Month */}
         <div className={`rounded-xl sm:rounded-2xl p-2.5 sm:p-3 flex flex-col justify-between transition-all border ${cardSurface}`}>
-          <div className="flex items-center justify-between text-[11px] font-semibold">
+          <div className="flex items-center justify-between text-xs font-semibold">
             <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>هدف کل ماه</span>
             <span
               className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${
@@ -653,22 +653,22 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
               }`}
             >
               {bn(s.target_rial)}{' '}
-              <span className={`text-[10px] font-bold ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>
+              <span className={`text-xs font-bold ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>
                 میلیارد ریال
               </span>
             </div>
             <div
               title={`${fa(s.target_rial)} ریال`}
               dir="rtl"
-              className={`text-[11px] font-sans font-semibold tabular-nums truncate ${
+              className={`text-xs font-sans font-semibold tabular-nums truncate ${
                 isDark ? 'text-slate-300' : 'text-slate-600'
               }`}
             >
-              <span>{fa(s.target_rial)}</span> <span className="text-[10px] font-normal opacity-75">ریال</span>
+              <span>{fa(s.target_rial)}</span> <span className="text-xs font-normal opacity-75">ریال</span>
             </div>
           </div>
           <div
-            className={`flex items-center gap-1 text-[10px] font-medium pt-1.5 border-t truncate ${cardBorder} ${
+            className={`flex items-center gap-1 text-xs font-medium pt-1.5 border-t truncate ${cardBorder} ${
               isDark ? 'text-emerald-400' : 'text-emerald-700'
             }`}
           >
@@ -679,7 +679,7 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
 
         {/* Card 2: Actual Realized */}
         <div className={`rounded-xl sm:rounded-2xl p-2.5 sm:p-3 flex flex-col justify-between transition-all border ${cardSurface}`}>
-          <div className="flex items-center justify-between text-[11px] font-semibold">
+          <div className="flex items-center justify-between text-xs font-semibold">
             <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>تحقق تا امروز</span>
             <span
               className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${
@@ -696,16 +696,16 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
               }`}
             >
               {bn(s.actual_rial)}{' '}
-              <span className={`text-[10px] font-bold ${isDark ? 'text-teal-400' : 'text-teal-700'}`}>
+              <span className={`text-xs font-bold ${isDark ? 'text-teal-400' : 'text-teal-700'}`}>
                 میلیارد ریال
               </span>
             </div>
-            <div className={`text-[11px] font-sans font-medium truncate ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
+            <div className={`text-xs font-sans font-medium truncate ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
               {d.as_of ? `تا تاریخ ${dayLabel(d.as_of)}` : 'در جریان'}
             </div>
           </div>
           <div
-            className={`flex items-center gap-1 text-[10px] font-medium pt-1.5 border-t truncate ${cardBorder} ${
+            className={`flex items-center gap-1 text-xs font-medium pt-1.5 border-t truncate ${cardBorder} ${
               isDark ? 'text-teal-400' : 'text-teal-700'
             }`}
           >
@@ -720,7 +720,7 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
 
         {/* Card 3: Achieved vs. Expected Pace */}
         <div className={`rounded-xl sm:rounded-2xl p-2.5 sm:p-3 flex flex-col justify-between transition-all border ${cardSurface}`}>
-          <div className="flex items-center justify-between text-[11px] font-semibold">
+          <div className="flex items-center justify-between text-xs font-semibold">
             <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>درصد تحقق هدف</span>
             <span
               className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${
@@ -758,12 +758,12 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
             >
               {pct(s.achieved_pct)}
             </div>
-            <div className={`text-[11px] font-sans font-medium truncate ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
+            <div className={`text-xs font-sans font-medium truncate ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
               انتظار تا امروز: <b>{pct(exp)}</b> ({fa(d.elapsed_working_days)}/{fa(d.working_days)} روز)
             </div>
           </div>
           <div
-            className={`flex items-center gap-1 text-[10px] font-medium pt-1.5 border-t truncate ${cardBorder} ${
+            className={`flex items-center gap-1 text-xs font-medium pt-1.5 border-t truncate ${cardBorder} ${
               isTargetAhead
                 ? isDark
                   ? 'text-emerald-400'
@@ -785,7 +785,7 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
 
         {/* Card 4: Required Daily Sales Run-Rate */}
         <div className={`rounded-xl sm:rounded-2xl p-2.5 sm:p-3 flex flex-col justify-between transition-all border ${cardSurface}`}>
-          <div className="flex items-center justify-between text-[11px] font-semibold">
+          <div className="flex items-center justify-between text-xs font-semibold">
             <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>فروش روزانه لازم</span>
             <span
               className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${
@@ -802,16 +802,16 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
               }`}
             >
               {bn(s.needed_per_day_rial)}{' '}
-              <span className={`text-[10px] font-bold ${isDark ? 'text-cyan-400' : 'text-cyan-700'}`}>
+              <span className={`text-xs font-bold ${isDark ? 'text-cyan-400' : 'text-cyan-700'}`}>
                 میلیارد ریال
               </span>
             </div>
-            <div className={`text-[11px] font-sans font-medium truncate ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
+            <div className={`text-xs font-sans font-medium truncate ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
               میانگین فعلی: <b>{bn(s.actual_per_day_rial)}</b> · {fa(d.remaining_working_days)} روز مانده
             </div>
           </div>
           <div
-            className={`flex items-center gap-1 text-[10px] font-medium pt-1.5 border-t truncate ${cardBorder} ${
+            className={`flex items-center gap-1 text-xs font-medium pt-1.5 border-t truncate ${cardBorder} ${
               isDark ? 'text-cyan-400' : 'text-cyan-700'
             }`}
           >
@@ -822,7 +822,7 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
 
         {/* Card 5: Month-End Projection */}
         <div className={`rounded-xl sm:rounded-2xl p-2.5 sm:p-3 flex flex-col justify-between transition-all border col-span-2 sm:col-span-1 ${cardSurface}`}>
-          <div className="flex items-center justify-between text-[11px] font-semibold">
+          <div className="flex items-center justify-between text-xs font-semibold">
             <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>پیش‌بینی پایان ماه</span>
             <span
               className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${
@@ -841,7 +841,7 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
               {pct(s.projected_pct)}
             </div>
             <div
-              className={`text-[11px] font-sans font-medium tabular-nums truncate ${
+              className={`text-xs font-sans font-medium tabular-nums truncate ${
                 isDark ? 'text-slate-300' : 'text-slate-600'
               }`}
             >
@@ -849,7 +849,7 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
             </div>
           </div>
           <div
-            className={`flex items-center gap-1 text-[10px] font-medium pt-1.5 border-t truncate ${cardBorder} ${
+            className={`flex items-center gap-1 text-xs font-medium pt-1.5 border-t truncate ${cardBorder} ${
               isDark ? 'text-purple-400' : 'text-purple-700'
             }`}
           >
@@ -1002,7 +1002,7 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
                       <span className={`text-xs font-bold block ${isDark ? c.titleDark : c.titleLight}`}>
                         {c.title}
                       </span>
-                      <span className={`text-[11px] ${isDark ? c.subDark : c.subLight}`}>{c.desc}</span>
+                      <span className={`text-xs ${isDark ? c.subDark : c.subLight}`}>{c.desc}</span>
                     </div>
                     <div className="flex items-baseline gap-1">
                       <b className={`text-2xl font-black font-sans tabular-nums ${isDark ? c.numDark : c.numLight}`}>
@@ -1146,7 +1146,7 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
                       <td className="py-3 px-3 font-bold">
                         <div>{x.label}</div>
                         {by === 'visitor' && (x.branch || x.supervisor) && (
-                          <div className={`text-[10px] font-normal mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                          <div className={`text-xs font-normal mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                             {[x.branch, x.supervisor].filter(Boolean).join(' · ')}
                           </div>
                         )}
@@ -1165,7 +1165,7 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
                           <span className={isDark ? 'text-slate-500' : 'text-slate-400'}>—</span>
                         ) : (
                           <span
-                            className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                            className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold ${
                               isPositiveGap
                                 ? isDark
                                   ? 'bg-emerald-500/15 text-emerald-400'
@@ -1247,7 +1247,7 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
             <b className={`text-base font-bold block ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
               {fa(q.visitors_in_target)} نفر
             </b>
-            <span className={`text-[11px] mt-1 block ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+            <span className={`text-xs mt-1 block ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
               بدون کد سیستمی: {fa(q.visitors_without_code)} نفر ({billions1(q.target_rial_without_code)} میلیارد ریال)
             </span>
           </div>
@@ -1259,7 +1259,7 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
             <b className={`text-base font-bold block ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
               {billions1(q.sales_outside_target_categories_rial)} میلیارد ریال
             </b>
-            <span className={`text-[11px] mt-1 block ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+            <span className={`text-xs mt-1 block ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
               در ردیف «سایر» به طور شفاف تفکیک و لحاظ می‌گردد
             </span>
           </div>
@@ -1271,7 +1271,7 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
             <b className={`text-base font-bold block ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
               {fa(q.target_categories)} دسته کالا
             </b>
-            <span className={`text-[11px] mt-1 block ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+            <span className={`text-xs mt-1 block ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
               مطابق با ساختار استاندارد فایل مرجع
             </span>
           </div>

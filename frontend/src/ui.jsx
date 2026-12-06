@@ -139,7 +139,7 @@ export function ChartTip({ active, payload, label, labelFn, unit, valueFn }) {
             <i style={{ background: p.color || p.fill }} className="w-2 h-2 rounded-xs inline-block ml-1.5 shrink-0" />
             <span className={`font-medium ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>{p.name}:</span>
             <span className={`font-bold tabular-nums ${isDark ? 'text-white' : 'text-slate-900'}`}>{displayVal}</span>
-            {unit && <span className={`text-[11px] font-normal ${isDark ? 'text-slate-300' : 'text-slate-500'}`}>{unit}</span>}
+            {unit && <span className={`text-xs font-normal ${isDark ? 'text-slate-300' : 'text-slate-500'}`}>{unit}</span>}
           </div>
         )
       })}
@@ -299,7 +299,7 @@ export function Table({ columns, rows, onRow, highlight, rowClassName, name = 'Ú
             <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
               {columns.slice(2).map((c) => (
                 <div key={c.label} className="min-w-0">
-                  <span className="block text-[11px] text-[var(--sr-text-secondary)] truncate">{c.label}</span>
+                  <span className="block text-xs text-[var(--sr-text-secondary)] truncate">{c.label}</span>
                   <span className="font-semibold text-[var(--sr-text-primary)] tabular-nums break-words block">{c.render(r)}</span>
                 </div>
               ))}

@@ -79,7 +79,7 @@ export default function LadderPlanForm({ value, onChange }) {
       </div>
 
       {errors.length > 0 && (
-        <ul className="text-[11px] font-semibold text-rose-600 list-disc pr-4" role="alert">
+        <ul className="text-xs font-semibold text-rose-600 list-disc pr-4" role="alert">
           {errors.map((e) => <li key={e}>{e}</li>)}
         </ul>
       )}

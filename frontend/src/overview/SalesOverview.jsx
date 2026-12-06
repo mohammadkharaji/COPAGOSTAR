@@ -381,7 +381,7 @@ export default function SalesOverview({
             <div className="flex items-center gap-2">
               <Boxes size={18} className={isDark ? 'text-violet-400' : 'text-violet-600'} />
               <h2 className={`text-base font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>آمار فروش تعدادی</h2>
-              <span className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${
+              <span className={`text-xs font-semibold px-2.5 py-0.5 rounded-full border ${
                 isDark ? 'text-violet-300 bg-violet-500/10 border-violet-500/20' : 'text-violet-700 bg-violet-50 border-violet-200'
               }`}>
                 تعداد کالا بر مبنای قلم
@@ -471,7 +471,7 @@ export default function SalesOverview({
                 <h2 className={`text-base font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>خلاصهٔ ماهانه</h2>
                 <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>برای تمرکز روی یک ماه، ردیف آن را انتخاب کنید</p>
               </div>
-              <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
+              <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full border ${
                 isDark ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20' : 'text-emerald-800 bg-emerald-50 border-emerald-200'
               }`}>
                 تحلیل عملکرد جامع

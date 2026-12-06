@@ -149,21 +149,21 @@ function DonutChartTip({ active, payload, total }) {
           <span className="w-2.5 h-2.5 rounded-full shrink-0 shadow-2xs" style={{ backgroundColor: fill }} />
           <span className="font-bold text-xs text-white truncate max-w-[130px]">{d.name}</span>
         </div>
-        <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-white/10 text-emerald-300 tabular-nums shrink-0">
+        <span className="text-xs font-black px-2 py-0.5 rounded-full bg-white/10 text-emerald-300 tabular-nums shrink-0">
           {sharePct} از کل
         </span>
       </div>
       <div className="space-y-1.5 text-xs">
         <div className="flex items-center justify-between text-slate-300 gap-2">
-          <span className="text-[11px]">مبلغ برگشتی:</span>
-          <span className="font-bold text-white tabular-nums whitespace-nowrap">{rial(val)} <span className="text-[10px] font-normal text-slate-400">ریال</span></span>
+          <span className="text-xs">مبلغ برگشتی:</span>
+          <span className="font-bold text-white tabular-nums whitespace-nowrap">{rial(val)} <span className="text-xs font-normal text-slate-400">ریال</span></span>
         </div>
-        <div className="flex items-center justify-between text-slate-300 text-[11px] gap-2">
+        <div className="flex items-center justify-between text-slate-300 text-xs gap-2">
           <span>معادل همگن:</span>
           <span className="font-extrabold text-amber-300 tabular-nums whitespace-nowrap">{billions1(val)} میلیارد ریال</span>
         </div>
         {d.payload?.orders > 0 && (
-          <div className="flex items-center justify-between text-slate-400 text-[11px] pt-1 border-t border-white/5">
+          <div className="flex items-center justify-between text-slate-400 text-xs pt-1 border-t border-white/5">
             <span>تعداد حواله‌ها:</span>
             <span className="font-medium text-slate-200 tabular-nums">{fa(d.payload.orders)} حواله</span>
           </div>
@@ -184,21 +184,21 @@ function MonthlyTrendTip({ active, payload, total }) {
     <div className="backdrop-blur-xl border border-white/10 dark:bg-[#141A18]/95 bg-slate-900/95 text-white rounded-2xl p-3 shadow-2xl min-w-[210px] text-right pointer-events-none select-none z-50">
       <div className="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-white/10">
         <span className="font-bold text-xs text-white">{d.fullMonth}</span>
-        <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30 tabular-nums">
+        <span className="text-xs font-black px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30 tabular-nums">
           {pct(share / 100, 1)} از کل دوره
         </span>
       </div>
       <div className="space-y-1.5 text-xs">
         <div className="flex items-center justify-between text-slate-300 gap-2">
-          <span className="text-[11px]">مبلغ برگشتی:</span>
-          <span className="font-bold text-white tabular-nums whitespace-nowrap">{rial(val)} <span className="text-[10px] text-slate-400 font-normal">ریال</span></span>
+          <span className="text-xs">مبلغ برگشتی:</span>
+          <span className="font-bold text-white tabular-nums whitespace-nowrap">{rial(val)} <span className="text-xs text-slate-400 font-normal">ریال</span></span>
         </div>
-        <div className="flex items-center justify-between text-slate-300 text-[11px] gap-2">
+        <div className="flex items-center justify-between text-slate-300 text-xs gap-2">
           <span>معادل همگن:</span>
           <span className="font-extrabold text-amber-300 tabular-nums whitespace-nowrap">{billions1(val)} میلیارد ریال</span>
         </div>
         {d.returnedOrders > 0 && (
-          <div className="flex items-center justify-between text-slate-400 text-[11px] pt-1 border-t border-white/5">
+          <div className="flex items-center justify-between text-slate-400 text-xs pt-1 border-t border-white/5">
             <span>تعداد برگشتی:</span>
             <span className="font-medium text-slate-200 tabular-nums">{fa(d.returnedOrders)} از {fa(d.orders)} حواله</span>
           </div>
@@ -301,13 +301,13 @@ function AppleDonutBreakdown({
           {/* Central Metric Hole */}
           <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center px-4">
             <div className="w-28 h-28 rounded-full flex flex-col items-center justify-center backdrop-blur-xs bg-white/[0.04] dark:bg-black/40 border border-white/5 shadow-inner">
-              <span className="text-[11px] font-semibold text-[#86868B] dark:text-[#98989D] max-w-[100px] truncate mb-0.5">
+              <span className="text-xs font-semibold text-[#86868B] dark:text-[#98989D] max-w-[100px] truncate mb-0.5">
                 {activeItem ? activeItem.name : 'مجموع برگشتی'}
               </span>
               <span className="text-xl md:text-2xl font-black text-[#1D1D1F] dark:text-white tabular-nums tracking-tight">
                 {billions1(activeValue)}
               </span>
-              <span className="text-[10px] font-bold mt-0.5">
+              <span className="text-xs font-bold mt-0.5">
                 {activeItem ? (
                   <span className="text-rose-500 dark:text-rose-400 font-extrabold px-1.5 py-0.2 rounded-md bg-rose-500/10">
                     {pct(activePercent / 100, 1)} از کل
@@ -337,7 +337,7 @@ function AppleDonutBreakdown({
           <span className="text-xs sm:text-sm font-bold text-[#1D1D1F] dark:text-[#F5F5F7]">
             {title}
           </span>
-          <span className="text-[11px] text-[#86868B] dark:text-[#98989D] tabular-nums font-semibold bg-black/[0.04] dark:bg-white/[0.06] px-2.5 py-0.5 rounded-full">
+          <span className="text-xs text-[#86868B] dark:text-[#98989D] tabular-nums font-semibold bg-black/[0.04] dark:bg-white/[0.06] px-2.5 py-0.5 rounded-full">
             {fa(data.length)} مورد
           </span>
         </div>
@@ -379,19 +379,19 @@ function AppleDonutBreakdown({
                   <div className="flex items-center gap-2.5 min-w-0">
                     {/* Rank badge with podium highlight */}
                     {i === 0 ? (
-                      <span className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-black bg-amber-500/20 text-amber-600 dark:text-amber-300 border border-amber-400/40 shrink-0 tabular-nums shadow-xs shadow-amber-500/20">
+                      <span className="w-5 h-5 rounded-full flex items-center justify-center text-xs font-black bg-amber-500/20 text-amber-600 dark:text-amber-300 border border-amber-400/40 shrink-0 tabular-nums shadow-xs shadow-amber-500/20">
                         #{fa(1)}
                       </span>
                     ) : i === 1 ? (
-                      <span className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-black bg-sky-500/20 text-sky-600 dark:text-sky-300 border border-sky-400/40 shrink-0 tabular-nums shadow-xs shadow-sky-500/20">
+                      <span className="w-5 h-5 rounded-full flex items-center justify-center text-xs font-black bg-sky-500/20 text-sky-600 dark:text-sky-300 border border-sky-400/40 shrink-0 tabular-nums shadow-xs shadow-sky-500/20">
                         #{fa(2)}
                       </span>
                     ) : i === 2 ? (
-                      <span className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-black bg-emerald-500/20 text-emerald-600 dark:text-emerald-300 border border-emerald-400/40 shrink-0 tabular-nums shadow-xs shadow-emerald-500/20">
+                      <span className="w-5 h-5 rounded-full flex items-center justify-center text-xs font-black bg-emerald-500/20 text-emerald-600 dark:text-emerald-300 border border-emerald-400/40 shrink-0 tabular-nums shadow-xs shadow-emerald-500/20">
                         #{fa(3)}
                       </span>
                     ) : (
-                      <span className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold bg-black/[0.05] dark:bg-white/10 text-[#86868B] shrink-0 tabular-nums">
+                      <span className="w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold bg-black/[0.05] dark:bg-white/10 text-[#86868B] shrink-0 tabular-nums">
                         {fa(i + 1)}
                       </span>
                     )}
@@ -411,11 +411,11 @@ function AppleDonutBreakdown({
                     {/* Value in Rial */}
                     <span className="font-bold text-[#1D1D1F] dark:text-white whitespace-nowrap">
                       {rial(d.value)}
-                      <span className="text-[10px] font-normal text-[#86868B] mr-1">ریال</span>
+                      <span className="text-xs font-normal text-[#86868B] mr-1">ریال</span>
                     </span>
                     {/* Share badge */}
                     <span
-                      className="px-2 py-0.5 rounded-full text-[10px] font-black min-w-[46px] text-center border"
+                      className="px-2 py-0.5 rounded-full text-xs font-black min-w-[46px] text-center border"
                       style={{
                         backgroundColor: `${color}18`,
                         color: color,
@@ -475,14 +475,14 @@ function MonthlyReturnTrend({ rows = [] }) {
               : 'bg-rose-50/80 border-rose-200 shadow-xs'
           }`}>
             <div>
-              <div className="flex items-center gap-1.5 text-[11px] font-bold text-rose-600 dark:text-rose-400">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-rose-600 dark:text-rose-400">
                 <TrendingUp size={13} />
                 <span>ماه اوج برگشتی</span>
               </div>
               <div className="text-base sm:text-lg font-black text-rose-950 dark:text-rose-100 mt-1 tabular-nums">
                 {stats.peak.fullMonth}
               </div>
-              <div className="text-[11px] text-rose-700/80 dark:text-rose-300/80 mt-0.5 tabular-nums">
+              <div className="text-xs text-rose-700/80 dark:text-rose-300/80 mt-0.5 tabular-nums">
                 {pct(stats.peak.returnRial / (stats.total || 1), 1)} از کل دوره ۱۸ ماهه
               </div>
             </div>
@@ -500,14 +500,14 @@ function MonthlyReturnTrend({ rows = [] }) {
               : 'bg-amber-50/80 border-amber-200 shadow-xs'
           }`}>
             <div>
-              <div className="flex items-center gap-1.5 text-[11px] font-bold text-amber-600 dark:text-amber-400">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-amber-600 dark:text-amber-400">
                 <BarChart3 size={13} />
                 <span>میانگین ماهانه برگشتی</span>
               </div>
               <div className="text-base sm:text-lg font-black text-amber-950 dark:text-amber-100 mt-1 tabular-nums">
                 {billions1(stats.avg)} میلیارد ریال
               </div>
-              <div className="text-[11px] text-amber-700/80 dark:text-amber-300/80 mt-0.5 tabular-nums">
+              <div className="text-xs text-amber-700/80 dark:text-amber-300/80 mt-0.5 tabular-nums">
                 بر اساس {fa(chartData.length)} ماه ثبت‌شده
               </div>
             </div>
@@ -525,14 +525,14 @@ function MonthlyReturnTrend({ rows = [] }) {
               : 'bg-sky-50/80 border-sky-200 shadow-xs'
           }`}>
             <div>
-              <div className="flex items-center gap-1.5 text-[11px] font-bold text-sky-600 dark:text-sky-400">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-sky-600 dark:text-sky-400">
                 <Calendar size={13} />
                 <span>آخرین ماه ثبت‌شده</span>
               </div>
               <div className="text-base sm:text-lg font-black text-sky-950 dark:text-sky-100 mt-1 tabular-nums">
                 {stats.latest.fullMonth}
               </div>
-              <div className="text-[11px] text-sky-700/80 dark:text-sky-300/80 mt-0.5 tabular-nums">
+              <div className="text-xs text-sky-700/80 dark:text-sky-300/80 mt-0.5 tabular-nums">
                 {stats.avg > 0 ? (
                   stats.latest.returnRial < stats.avg
                     ? `${pct((stats.avg - stats.latest.returnRial) / stats.avg, 0)} پایین‌تر از میانگین (بهبود)`
@@ -774,7 +774,7 @@ export function ReturnsPage({ p, arg, setArg, openCustomer, onReason }) {
                 <span className="text-xs font-bold text-rose-500 dark:text-rose-400">
                   وضعیت جامع برگشتی حواله‌های پخش
                 </span>
-                <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-black/[0.04] dark:bg-white/10 text-[#86868B] dark:text-[#98989D]">
+                <span className="text-xs px-2.5 py-0.5 rounded-full bg-black/[0.04] dark:bg-white/10 text-[#86868B] dark:text-[#98989D]">
                   مستقل از ردیف‌های مرجوعی فروش (SR)
                 </span>
               </div>
@@ -818,19 +818,19 @@ export function ReturnsPage({ p, arg, setArg, openCustomer, onReason }) {
             {/* Left: Return Rate Badge / Quality Status */}
             <div className="flex flex-col sm:flex-row lg:flex-col items-start lg:items-end gap-3 shrink-0">
               <div className="p-4 rounded-2xl bg-black/[0.03] dark:bg-white/[0.04] border border-black/[0.06] dark:border-white/[0.08] text-right min-w-[200px]">
-                <div className="text-[11px] font-bold text-[#86868B] dark:text-[#98989D] mb-1">
+                <div className="text-xs font-bold text-[#86868B] dark:text-[#98989D] mb-1">
                   نرخ ریالی برگشتی
                 </div>
                 <div className="text-2xl sm:text-3xl font-black text-amber-500 dark:text-amber-400 tabular-nums">
                   {pct(sum.data.total.return_percent, 2)}
                 </div>
-                <div className="text-[10px] text-[#86868B] dark:text-[#98989D] mt-0.5">
+                <div className="text-xs text-[#86868B] dark:text-[#98989D] mt-0.5">
                   از کل ارزش ریالی حواله‌ها
                 </div>
               </div>
 
               {sum.data?.quality?.negative_return_orders > 0 && (
-                <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-700 dark:text-amber-300 text-[11px] font-semibold">
+                <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-700 dark:text-amber-300 text-xs font-semibold">
                   <ShieldAlert size={14} className="shrink-0" />
                   <span>{fa(sum.data.quality.negative_return_orders)} حواله با ثبت منفی (محاسبه شد)</span>
                 </div>
@@ -1018,19 +1018,19 @@ export function ReturnsProfileCard({ data, onOpen, entity }) {
         <div className="space-y-5">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 w-full">
             <div className="p-3.5 rounded-2xl border bg-black/[0.03] dark:bg-white/[0.04] border-black/[0.05] dark:border-white/[0.06]">
-              <div className="text-[11px] text-[#86868B]">تعداد حواله</div>
+              <div className="text-xs text-[#86868B]">تعداد حواله</div>
               <div className="text-lg font-bold tabular-nums text-[#1D1D1F] dark:text-white mt-1">{fa(t.orders)}</div>
             </div>
             <div className="p-3.5 rounded-2xl border bg-rose-500/10 border-rose-500/20">
-              <div className="text-[11px] text-rose-600 dark:text-rose-400">حواله برگشتی</div>
+              <div className="text-xs text-rose-600 dark:text-rose-400">حواله برگشتی</div>
               <div className="text-lg font-bold tabular-nums text-rose-700 dark:text-rose-300 mt-1">{fa(t.returned_orders)}</div>
             </div>
             <div className="p-3.5 rounded-2xl border bg-amber-500/10 border-amber-500/20">
-              <div className="text-[11px] text-amber-600 dark:text-amber-400">مبلغ برگشتی</div>
+              <div className="text-xs text-amber-600 dark:text-amber-400">مبلغ برگشتی</div>
               <div className="text-lg font-bold tabular-nums text-amber-700 dark:text-amber-300 mt-1">{rial(t.return_rial)}</div>
             </div>
             <div className="p-3.5 rounded-2xl border bg-emerald-500/10 border-emerald-500/20">
-              <div className="text-[11px] text-emerald-600 dark:text-emerald-400">درصد برگشتی</div>
+              <div className="text-xs text-emerald-600 dark:text-emerald-400">درصد برگشتی</div>
               <div className="text-lg font-bold tabular-nums text-emerald-700 dark:text-emerald-300 mt-1">{pct(t.return_percent, 2)}</div>
             </div>
           </div>

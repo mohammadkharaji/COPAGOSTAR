@@ -85,7 +85,7 @@ function BranchOffices({ branch, p }) {
           <Building2 size={16} className={isDark ? 'text-amber-400' : 'text-amber-600'} />
           <h3 className={`text-sm font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>آمار دفاتر {branch}</h3>
         </div>
-        <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
+        <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold border ${
           isDark ? 'bg-amber-500/10 border-amber-500/20 text-amber-400' : 'bg-amber-50 border-amber-200 text-amber-800'
         }`}>{fa(rows.length)} دفتر</span>
       </div>
@@ -160,7 +160,7 @@ function BranchChartTooltip({ active, payload, label, isDark, onNavigate, isVisi
           <MapPin size={13} className="text-emerald-400" />
           <span>{row.name}</span>
         </span>
-        <span className={`text-[10px] font-mono px-2 py-0.5 rounded-full ${
+        <span className={`text-xs font-mono px-2 py-0.5 rounded-full ${
           isDark ? 'bg-white/[0.06] text-slate-400' : 'bg-slate-100 text-slate-600'
         }`}>
           رتبه #{fa(row.rank)}
@@ -174,7 +174,7 @@ function BranchChartTooltip({ active, payload, label, isDark, onNavigate, isVisi
             <span>فروش ناخالص:</span>
           </span>
           <b className={`font-sans font-bold tabular-nums ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>
-            {fa(row.sum_rial_vat)} <span className="text-[10px] font-normal text-slate-400">ریال</span>
+            {fa(row.sum_rial_vat)} <span className="text-xs font-normal text-slate-400">ریال</span>
           </b>
         </div>
 
@@ -184,18 +184,18 @@ function BranchChartTooltip({ active, payload, label, isDark, onNavigate, isVisi
             <span>ریال خالص:</span>
           </span>
           <b className={`font-sans font-bold tabular-nums ${isDark ? 'text-teal-400' : 'text-teal-700'}`}>
-            {fa(row.net_rial)} <span className="text-[10px] font-normal text-slate-400">ریال</span>
+            {fa(row.net_rial)} <span className="text-xs font-normal text-slate-400">ریال</span>
           </b>
         </div>
 
-        <div className="flex items-center justify-between gap-3 pt-1.5 border-t text-[11px]">
+        <div className="flex items-center justify-between gap-3 pt-1.5 border-t text-xs">
           <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>مشتریان فعال:</span>
           <span className="font-sans font-semibold tabular-nums text-cyan-400">
             {fa(row.active_customers)} خریدار یکتا
           </span>
         </div>
 
-        <div className="flex items-center justify-between gap-3 text-[11px]">
+        <div className="flex items-center justify-between gap-3 text-xs">
           <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>تعداد فاکتورها:</span>
           <span className="font-sans font-semibold tabular-nums text-amber-400">
             {fa(row.invoice_count)} فاکتور
@@ -203,7 +203,7 @@ function BranchChartTooltip({ active, payload, label, isDark, onNavigate, isVisi
         </div>
 
         {row.return_percent > 0 && (
-          <div className="flex items-center justify-between gap-3 text-[11px]">
+          <div className="flex items-center justify-between gap-3 text-xs">
             <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>درصد برگشتی:</span>
             <span className="font-sans font-semibold tabular-nums text-rose-400">
               {pct(row.return_percent, 1)}
@@ -371,14 +371,14 @@ export default function BranchRegionPage({ p, openProfile, openVisitor }) {
                   <div className="flex items-center justify-between gap-2 text-xs font-bold mb-2">
                     <span className="truncate">{bt.label}</span>
                     <div className="flex items-center gap-1.5 shrink-0">
-                      <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${badgeCls}`}>{statusLabel}</span>
+                      <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${badgeCls}`}>{statusLabel}</span>
                       <span className={`tabular-nums font-black ${clr}`}>{fa(achPct)}٪</span>
                     </div>
                   </div>
                   <div className={`h-2 rounded-full overflow-hidden mb-2.5 ${isDark ? 'bg-white/[0.07]' : 'bg-slate-200'}`}>
                     <div className={`h-full rounded-full transition-all duration-500 ${barCls}`} style={{ width: `${Math.min(100, Math.max(0, achPct))}%` }} />
                   </div>
-                  <div className={`text-[11px] flex items-center justify-between gap-2 tabular-nums ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+                  <div className={`text-xs flex items-center justify-between gap-2 tabular-nums ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
                     <span>تارگت: <strong className={isDark ? 'text-slate-200' : 'text-slate-800'}>{fa(Math.round((bt.target_rial || 0) / 1e9))} م.ر</strong></span>
                     {bt.needed_per_day_rial != null && (
                       <span title={`${fa(Math.round(bt.needed_per_day_rial))} ریال`}>
@@ -528,13 +528,13 @@ export default function BranchRegionPage({ p, openProfile, openVisitor }) {
                   }`}>
                     {billions1(totalGross)} <span className={`text-xs font-bold ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>م. ریال</span>
                   </div>
-                  <div className={`text-[11px] font-mono font-medium tabular-nums mt-0.5 truncate ${
+                  <div className={`text-xs font-mono font-medium tabular-nums mt-0.5 truncate ${
                     isDark ? 'text-slate-400' : 'text-slate-500'
                   }`}>
                     خالص: {billions1(totalNet)} میلیارد ریال
                   </div>
                 </div>
-                <div className="flex items-center gap-1.5 text-[11px] text-emerald-400 font-semibold pt-2 border-t border-white/[0.06]">
+                <div className="flex items-center gap-1.5 text-xs text-emerald-400 font-semibold pt-2 border-t border-white/[0.06]">
                   <ArrowUpRight size={13} />
                   <span>توزیع روی {fa(rows.length)} {activeLabel}</span>
                 </div>
@@ -570,7 +570,7 @@ export default function BranchRegionPage({ p, openProfile, openVisitor }) {
                     {topPerformer ? `${billions1(topPerformer.sum_rial_vat)} میلیارد ریال` : '—'}
                   </div>
                 </div>
-                <div className="flex items-center gap-1.5 text-[11px] text-amber-400 font-semibold pt-2 border-t border-white/[0.06]">
+                <div className="flex items-center gap-1.5 text-xs text-amber-400 font-semibold pt-2 border-t border-white/[0.06]">
                   <Sparkles size={13} />
                   <span>سهم: {topPerformer && totalGross > 0 ? pct(topPerformer.sum_rial_vat / totalGross) : '—'}</span>
                 </div>
@@ -596,11 +596,11 @@ export default function BranchRegionPage({ p, openProfile, openVisitor }) {
                   }`}>
                     {fa(totalInvoices)} <span className="text-xs font-bold text-slate-400">فاکتور</span>
                   </div>
-                  <div className={`text-[11px] font-medium mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                  <div className={`text-xs font-medium mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                     پوشش {fa(totalCustomers)} خریدار فعال یکتا
                   </div>
                 </div>
-                <div className="flex items-center gap-1.5 text-[11px] text-cyan-400 font-semibold pt-2 border-t border-white/[0.06]">
+                <div className="flex items-center gap-1.5 text-xs text-cyan-400 font-semibold pt-2 border-t border-white/[0.06]">
                   <FileText size={13} />
                   <span>سرانه: {totalCustomers > 0 ? fa(Math.round(totalInvoices / totalCustomers * 10) / 10) : '—'} فاکتور/مشتری</span>
                 </div>
@@ -626,13 +626,13 @@ export default function BranchRegionPage({ p, openProfile, openVisitor }) {
                   }`}>
                     {billions1(avgGrossPerUnit)} <span className={`text-xs font-bold ${isDark ? 'text-teal-400' : 'text-teal-700'}`}>م. ریال</span>
                   </div>
-                  <div className={`text-[11px] font-mono font-medium tabular-nums mt-0.5 truncate ${
+                  <div className={`text-xs font-mono font-medium tabular-nums mt-0.5 truncate ${
                     isDark ? 'text-slate-400' : 'text-slate-500'
                   }`}>
                     میانگین عملکرد واحدها
                   </div>
                 </div>
-                <div className="flex items-center gap-1.5 text-[11px] text-teal-400 font-semibold pt-2 border-t border-white/[0.06]">
+                <div className="flex items-center gap-1.5 text-xs text-teal-400 font-semibold pt-2 border-t border-white/[0.06]">
                   <Building2 size={13} />
                   <span>شاخص تمرکز جغرافیایی</span>
                 </div>
@@ -842,7 +842,7 @@ export default function BranchRegionPage({ p, openProfile, openVisitor }) {
                         سهم و تمرکز فروش
                       </h3>
                     </div>
-                    <span className={`text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                    <span className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                       ۷ واحد برتر + سایر
                     </span>
                   </div>
@@ -890,11 +890,11 @@ export default function BranchRegionPage({ p, openProfile, openVisitor }) {
                       </PieChart>
                     </ResponsiveContainer>
                     <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
-                      <span className={`text-[10px] font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>مجموع کل</span>
+                      <span className={`text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>مجموع کل</span>
                       <span className={`text-base font-extrabold tabular-nums font-sans mt-0.5 ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
                         {fa(Math.round(totalGross / 1e9))}
                       </span>
-                      <span className={`text-[10px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>میلیارد ریال</span>
+                      <span className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>میلیارد ریال</span>
                     </div>
                   </div>
 
@@ -1036,7 +1036,7 @@ export default function BranchRegionPage({ p, openProfile, openVisitor }) {
                           </td>
                           <td className="py-3 px-3 font-sans tabular-nums">
                             {x.return_percent > 0 ? (
-                              <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                              <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold ${
                                 isDark ? 'bg-rose-500/15 text-rose-400' : 'bg-rose-50 text-rose-800'
                               }`}>
                                 {pct(x.return_percent, 1)}
@@ -1050,7 +1050,7 @@ export default function BranchRegionPage({ p, openProfile, openVisitor }) {
                               <button
                                 type="button"
                                 onClick={() => handleItemNavigation(x.key)}
-                                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                                   isDark
                                     ? 'bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20'
                                     : 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100'

@@ -131,7 +131,7 @@ export default function JalaliDatePicker({ value, onChange, placeholder = '14050
             </button>
           </div>
 
-          <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-slate-400 mb-1">
+          <div className="grid grid-cols-7 gap-1 text-center text-xs font-bold text-slate-400 mb-1">
             {WEEKDAYS.map((w) => <span key={w}>{w}</span>)}
           </div>
 
@@ -158,7 +158,7 @@ export default function JalaliDatePicker({ value, onChange, placeholder = '14050
             })}
           </div>
 
-          <div className="flex items-center justify-between gap-2 mt-2.5 pt-2 border-t border-white/10 text-[11px]">
+          <div className="flex items-center justify-between gap-2 mt-2.5 pt-2 border-t border-white/10 text-xs">
             <button type="button" onClick={() => pick(1)} className="px-2 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 font-semibold cursor-pointer">
               اول ماه
             </button>

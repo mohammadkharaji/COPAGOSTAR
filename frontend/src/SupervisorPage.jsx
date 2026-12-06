@@ -116,7 +116,7 @@ function RankList({ rows, onRow, empty, sub = (x) => `${fa(x.invoices ?? 0)} ف�
                 <div className={`mt-2 h-1.5 rounded-full overflow-hidden ${isDark ? 'bg-white/10' : 'bg-black/[0.06]'}`}>
                   <div className="h-full rounded-full bg-gradient-to-l from-emerald-500 to-teal-400" style={{ width: `${Math.max(3, ((r.sales_rial || 0) / max) * 100)}%` }} />
                 </div>
-                <div className={`mt-1.5 flex items-center justify-between gap-2 text-[11px] ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>
+                <div className={`mt-1.5 flex items-center justify-between gap-2 text-xs ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>
                   <span className="font-mono" dir="ltr">{r.code ?? ''}</span>
                   <span className="truncate">{sub(r)}{r.last_sale ? ` · ${r.last_sale}` : ''}</span>
                 </div>
@@ -143,7 +143,7 @@ function GroupCoverage({ rows }) {
           <div className={`h-1.5 rounded-full overflow-hidden ${isDark ? 'bg-white/10' : 'bg-black/[0.06]'}`}>
             <div className="h-full rounded-full bg-sky-500" style={{ width: `${Math.min(100, g.coverage_pct)}%` }} />
           </div>
-          <div className={`flex justify-between text-[11px] ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>
+          <div className={`flex justify-between text-xs ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>
             <span>خرید کرده: {fa(g.buying_vips)} از {fa(g.total_vips)}</span>
             <span className="tabular-nums text-violet-500 font-semibold">{fa(Math.round(g.net_qty))} قلم</span>
           </div>
@@ -163,7 +163,7 @@ function RankBadge({ rank }) {
     : rank === 3 ? 'bg-amber-700/20 text-amber-500 border-amber-600/40'
     : 'bg-black/[0.04] dark:bg-white/[0.06] text-[#86868B] border-transparent'
   return (
-    <span className={`inline-flex items-center justify-center min-w-[1.5rem] h-6 px-1.5 rounded-lg border text-[11px] font-bold tabular-nums ${medal}`}>
+    <span className={`inline-flex items-center justify-center min-w-[1.5rem] h-6 px-1.5 rounded-lg border text-xs font-bold tabular-nums ${medal}`}>
       {fa(rank)}
     </span>
   )
@@ -173,7 +173,7 @@ function MoneyCell({ value }) {
   return (
     <span className="tabular-nums font-bold text-emerald-500" title={`${fa(value)} ریال`}>
       {billions(value).toFixed(1)}
-      <span className="text-[10px] font-normal opacity-70"> م.ر</span>
+      <span className="text-xs font-normal opacity-70"> م.ر</span>
     </span>
   )
 }
@@ -213,7 +213,7 @@ function MiniTable({ rows, columns, onRow, empty }) {
             isDark ? 'bg-white/10 text-slate-100' : 'bg-black/[0.04] text-[#1D1D1F]'
           }`}
         />
-        <span className={`text-[11px] tabular-nums shrink-0 ${mutedCls}`}>
+        <span className={`text-xs tabular-nums shrink-0 ${mutedCls}`}>
           {q ? `${fa(shown.length)} از ${fa(rows.length)}` : fa(rows.length)}
         </span>
       </div>
@@ -225,7 +225,7 @@ function MiniTable({ rows, columns, onRow, empty }) {
                 <th key={c.label} className={`py-2 px-2 font-semibold whitespace-nowrap border-b ${isDark ? 'border-white/10' : 'border-black/[0.06]'}`}>
                   <button type="button" onClick={() => toggleSort(i)} className={`inline-flex items-center gap-1 cursor-pointer ${sort.i === i ? 'text-emerald-500' : mutedCls}`}>
                     {c.label}
-                    <span aria-hidden="true" className="text-[9px]">{sort.i === i ? (sort.dir === 'asc' ? '▲' : '▼') : '↕'}</span>
+                    <span aria-hidden="true" className="text-xs">{sort.i === i ? (sort.dir === 'asc' ? '▲' : '▼') : '↕'}</span>
                   </button>
                 </th>
               ))}
@@ -309,7 +309,7 @@ export function SupervisorProfile({ p, kind, code, back, openCustomer, openRetur
                       <CircleDollarSign size={20} />
                     </div>
                     <div>
-                      <span className={`text-[10px] block font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>فروش عادی دوره</span>
+                      <span className={`text-xs block font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>فروش عادی دوره</span>
                       <span className={`text-base font-black tabular-nums ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>
                         {billions(j.sales_rial).toFixed(1)} <span className="text-xs font-normal">میلیارد ریال</span>
                       </span>
@@ -320,7 +320,7 @@ export function SupervisorProfile({ p, kind, code, back, openCustomer, openRetur
                       <Package size={20} />
                     </div>
                     <div>
-                      <span className={`text-[10px] block font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>تعداد کالا</span>
+                      <span className={`text-xs block font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>تعداد کالا</span>
                       <span className={`text-base font-black tabular-nums ${isDark ? 'text-violet-300' : 'text-violet-700'}`}>
                         {fa(Math.round(j.sum_qty || 0))} <span className="text-xs font-normal">قلم کالا</span>
                       </span>
@@ -331,7 +331,7 @@ export function SupervisorProfile({ p, kind, code, back, openCustomer, openRetur
                       <Users size={20} />
                     </div>
                     <div>
-                      <span className={`text-[10px] block font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>ویزیتورها</span>
+                      <span className={`text-xs block font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>ویزیتورها</span>
                       <span className={`text-base font-black tabular-nums ${isDark ? 'text-teal-300' : 'text-teal-700'}`}>
                         {fa(j.visitor_count)}
                       </span>
@@ -350,21 +350,21 @@ export function SupervisorProfile({ p, kind, code, back, openCustomer, openRetur
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3.5 pt-5">
                 <div className={`p-3.5 rounded-2xl border ${isDark ? 'bg-black/30 border-white/5' : 'bg-slate-50/80 border-slate-200'}`}>
-                  <span className={`text-[11px] block font-medium mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>فاکتورها</span>
+                  <span className={`text-xs block font-medium mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>فاکتورها</span>
                   <span className={`text-sm font-bold ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>{fa(j.invoices)} فقره</span>
                 </div>
                 <div className={`p-3.5 rounded-2xl border ${isDark ? 'bg-black/30 border-white/5' : 'bg-slate-50/80 border-slate-200'}`}>
-                  <span className={`text-[11px] block font-medium mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>مشتری خریدار</span>
+                  <span className={`text-xs block font-medium mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>مشتری خریدار</span>
                   <span className={`text-sm font-bold ${isDark ? 'text-teal-300' : 'text-teal-700'}`}>{fa(j.buying_customers)}</span>
                 </div>
                 <div className={`p-3.5 rounded-2xl border ${isDark ? 'bg-black/30 border-white/5' : 'bg-slate-50/80 border-slate-200'}`}>
-                  <span className={`text-[11px] block font-medium mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>بازه فروش</span>
+                  <span className={`text-xs block font-medium mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>بازه فروش</span>
                   <span className={`text-xs sm:text-sm font-medium block tabular-nums ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
                     {j.first_sale ?? '—'} تا {j.last_sale ?? '—'}
                   </span>
                 </div>
                 <div className={`p-3.5 rounded-2xl border ${isDark ? 'bg-black/30 border-white/5' : 'bg-slate-50/80 border-slate-200'}`}>
-                  <span className={`text-[11px] block font-medium mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>درصد مرجوعی</span>
+                  <span className={`text-xs block font-medium mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>درصد مرجوعی</span>
                   <span className={`text-sm font-bold text-rose-500`}>{pct(j.return_percent, 2)}</span>
                 </div>
               </div>

@@ -126,7 +126,7 @@ export default function CohortRfmChurnPanel({
               </div>
               <div>
                 <h3 className="text-sm sm:text-base font-bold">بخش‌بندی RFM مشتریان (تازگی · تکرار · ارزش)</h3>
-                <p className={`text-[11px] mt-0.5 ${sub}`}>برای مشاهده لیست مشتریان هر بخش، روی کارت آن کلیک کنید</p>
+                <p className={`text-xs mt-0.5 ${sub}`}>برای مشاهده لیست مشتریان هر بخش، روی کارت آن کلیک کنید</p>
               </div>
             </div>
             <div className={`px-3 py-1.5 rounded-xl border text-xs tabular-nums ${
@@ -164,10 +164,10 @@ export default function CohortRfmChurnPanel({
                       </span>
                       <div className="min-w-0">
                         <div className="text-xs font-extrabold truncate">{SEG_FA[s.segment] || s.segment}</div>
-                        <div className={`text-[10px] truncate ${sub}`}>{meta.desc}</div>
+                        <div className={`text-xs truncate ${sub}`}>{meta.desc}</div>
                       </div>
                     </div>
-                    <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full border tabular-nums shrink-0 ${
+                    <span className={`text-xs font-bold px-2 py-0.5 rounded-full border tabular-nums shrink-0 ${
                       isDark ? meta.badgeDark : meta.badgeLight
                     }`}>
                       {fa(s.pct)}٪
@@ -177,18 +177,18 @@ export default function CohortRfmChurnPanel({
                   <div>
                     <div className="flex items-baseline gap-1.5">
                       <span className="text-2xl font-black tabular-nums tracking-tight">{fa(s.count)}</span>
-                      <span className={`text-[11px] ${sub}`}>مشتری</span>
+                      <span className={`text-xs ${sub}`}>مشتری</span>
                     </div>
                     <div className={`h-1.5 w-full rounded-full overflow-hidden mt-2 ${isDark ? 'bg-white/10' : 'bg-slate-200'}`}>
                       <div className={`h-full rounded-full transition-all duration-500 ${meta.bar}`} style={{ width: `${barPct}%` }} />
                     </div>
                   </div>
 
-                  <div className={`pt-2 border-t flex items-center justify-between gap-2 text-[11px] ${
+                  <div className={`pt-2 border-t flex items-center justify-between gap-2 text-xs ${
                     isDark ? 'border-white/[0.06]' : 'border-slate-200/80'
                   }`}>
                     <span className={`tabular-nums font-semibold ${sub}`}>{billions1(s.sales_rial)} م.ر</span>
-                    <span className={`text-[10px] font-bold transition-opacity ${
+                    <span className={`text-xs font-bold transition-opacity ${
                       active ? 'opacity-100 text-emerald-500' : 'opacity-60 group-hover:opacity-100'
                     }`}>
                       {active ? 'انتخاب‌شده ✓' : 'مشاهده لیست ←'}
@@ -210,7 +210,7 @@ export default function CohortRfmChurnPanel({
             </div>
             <div>
               <h3 className="text-sm sm:text-base font-bold">ماتریس ماندگاری کوهورت ماهانه (Cohort Retention)</h3>
-              <p className={`text-[11px] mt-0.5 ${sub}`}>درصد مشتریانی که در ماه‌های پس از اولین خرید مجدداً سفارش ثبت کرده‌اند</p>
+              <p className={`text-xs mt-0.5 ${sub}`}>درصد مشتریانی که در ماه‌های پس از اولین خرید مجدداً سفارش ثبت کرده‌اند</p>
             </div>
           </div>
           <table className="w-full text-right text-xs border-collapse tabular-nums min-w-[520px]">
@@ -289,7 +289,7 @@ export default function CohortRfmChurnPanel({
                 لیست مشتریان بخش «{SEG_FA[selectedSegment] || selectedSegment}»
               </h3>
               {rfmListRes.data?.total != null && (
-                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 tabular-nums">
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 tabular-nums">
                   {fa(rfmListRes.data.total)} مشتری
                 </span>
               )}

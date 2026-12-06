@@ -36,7 +36,7 @@ function QuantityMonthTip({ active, payload }) {
       <div className="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-white/10">
         <span className="font-bold text-xs text-white">{d.label}</span>
         {d.growth != null && (
-          <span className={`text-[10px] font-black px-2 py-0.5 rounded-full border tabular-nums ${
+          <span className={`text-xs font-black px-2 py-0.5 rounded-full border tabular-nums ${
             d.growth >= 0
               ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
               : 'bg-rose-500/20 text-rose-300 border-rose-500/30'
@@ -47,11 +47,11 @@ function QuantityMonthTip({ active, payload }) {
       </div>
       <div className="space-y-1.5 text-xs">
         <div className="flex items-center justify-between text-slate-300 gap-2">
-          <span className="text-[11px]">تعداد خالص کالا:</span>
-          <span className="font-bold text-emerald-400 tabular-nums whitespace-nowrap">{fa(d.net_qty)} <span className="text-[10px] text-slate-400 font-normal">عدد</span></span>
+          <span className="text-xs">تعداد خالص کالا:</span>
+          <span className="font-bold text-emerald-400 tabular-nums whitespace-nowrap">{fa(d.net_qty)} <span className="text-xs text-slate-400 font-normal">عدد</span></span>
         </div>
         {d.net_rial > 0 && (
-          <div className="flex items-center justify-between text-slate-300 text-[11px] gap-2">
+          <div className="flex items-center justify-between text-slate-300 text-xs gap-2">
             <span>فروش خالص:</span>
             <span className="font-extrabold text-amber-300 tabular-nums whitespace-nowrap">{billions(d.net_rial).toFixed(1)} میلیارد ریال</span>
           </div>
@@ -74,26 +74,26 @@ function ProductBarTip({ active, payload, totalTopQty }) {
       </div>
       <div className="space-y-1.5 text-xs">
         <div className="flex items-center justify-between text-slate-300 gap-2">
-          <span className="text-[11px]">تعداد کالای خالص:</span>
+          <span className="text-xs">تعداد کالای خالص:</span>
           <span className="font-bold text-emerald-400 tabular-nums whitespace-nowrap">
             {d.net_cartons != null ? fa(d.net_cartons) : '—'}
-            <span className="text-[10px] text-slate-400 font-normal"> قلم کالا</span>
+            <span className="text-xs text-slate-400 font-normal"> قلم کالا</span>
           </span>
         </div>
-        <div className="flex items-center justify-between text-slate-400 text-[11px] gap-2">
+        <div className="flex items-center justify-between text-slate-400 text-xs gap-2">
           <span>تعداد خالص (واحد):</span>
-          <span className="font-medium text-slate-200 tabular-nums whitespace-nowrap">{fa(d.net_qty)} <span className="text-[10px] font-normal">عدد</span></span>
+          <span className="font-medium text-slate-200 tabular-nums whitespace-nowrap">{fa(d.net_qty)} <span className="text-xs font-normal">عدد</span></span>
         </div>
-        <div className="flex items-center justify-between text-slate-300 text-[11px] gap-2">
+        <div className="flex items-center justify-between text-slate-300 text-xs gap-2">
           <span>سهم از ۲۰ برتر:</span>
           <span className="font-bold text-sky-300 tabular-nums">{share}</span>
         </div>
-        <div className="flex items-center justify-between text-slate-300 text-[11px] gap-2">
+        <div className="flex items-center justify-between text-slate-300 text-xs gap-2">
           <span>فروش خالص:</span>
           <span className="font-bold text-white tabular-nums">{rial(d.net_rial)} ریال</span>
         </div>
         {d.invoices > 0 && (
-          <div className="flex items-center justify-between text-slate-400 text-[11px] pt-1 border-t border-white/5">
+          <div className="flex items-center justify-between text-slate-400 text-xs pt-1 border-t border-white/5">
             <span>تعداد فاکتورها:</span>
             <span className="font-medium text-slate-200 tabular-nums">{fa(d.invoices)} فاکتور</span>
           </div>
@@ -128,7 +128,7 @@ function QuantityHeroCard({ p }) {
             <span className="text-xs font-bold text-emerald-500 dark:text-emerald-400">
               تحلیل تیراژ و حجم فروش کالا · خالص از مرجوعی
             </span>
-            <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-black/[0.04] dark:bg-white/10 text-[#86868B] dark:text-[#98989D]">
+            <span className="text-xs px-2.5 py-0.5 rounded-full bg-black/[0.04] dark:bg-white/10 text-[#86868B] dark:text-[#98989D]">
               بدون احتساب پروموشن
             </span>
           </div>
@@ -183,7 +183,7 @@ function QuantityHeroCard({ p }) {
         <div className="flex flex-col sm:flex-row lg:flex-col items-start lg:items-end gap-3 shrink-0">
           <div className="p-4 rounded-2xl bg-black/[0.03] dark:bg-white/[0.04] border border-black/[0.06] dark:border-white/[0.08] text-right min-w-[210px]">
             <div className="flex items-center justify-between gap-2 mb-1">
-              <span className="text-[11px] font-bold text-[#86868B] dark:text-[#98989D]">
+              <span className="text-xs font-bold text-[#86868B] dark:text-[#98989D]">
                 تغییر نسبت به ماه قبل
               </span>
               <div className={`w-6 h-6 rounded-lg flex items-center justify-center ${
@@ -197,7 +197,7 @@ function QuantityHeroCard({ p }) {
             }`}>
               {pctChange(change)}
             </div>
-            <div className="text-[10px] text-[#86868B] dark:text-[#98989D] mt-0.5">
+            <div className="text-xs text-[#86868B] dark:text-[#98989D] mt-0.5">
               {delta == null ? 'بدون داده پیشین' : `${delta > 0 ? 'افزایش' : 'کاهش'} ${fa(Math.abs(delta))} قلم کالا`}
             </div>
           </div>
@@ -424,7 +424,7 @@ export const QuantityPage = ({ p }) => {
                   return (
                     <div className="flex items-center gap-2">
                       <span className={`font-bold ${isDark ? 'text-amber-300' : 'text-amber-800'}`}>{r.product}</span>
-                      <span className="text-[10px] font-black px-1.5 py-0.5 rounded-md bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-400/30">پیشتاز تیراژ</span>
+                      <span className="text-xs font-black px-1.5 py-0.5 rounded-md bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-400/30">پیشتاز تیراژ</span>
                     </div>
                   )
                 }
@@ -432,7 +432,7 @@ export const QuantityPage = ({ p }) => {
                   return (
                     <div className="flex items-center gap-2">
                       <span className={`font-bold ${isDark ? 'text-sky-300' : 'text-sky-800'}`}>{r.product}</span>
-                      <span className="text-[10px] font-black px-1.5 py-0.5 rounded-md bg-sky-500/20 text-sky-700 dark:text-sky-300 border border-sky-400/30">رتبه ۲</span>
+                      <span className="text-xs font-black px-1.5 py-0.5 rounded-md bg-sky-500/20 text-sky-700 dark:text-sky-300 border border-sky-400/30">رتبه ۲</span>
                     </div>
                   )
                 }
@@ -440,7 +440,7 @@ export const QuantityPage = ({ p }) => {
                   return (
                     <div className="flex items-center gap-2">
                       <span className={`font-bold ${isDark ? 'text-emerald-300' : 'text-emerald-800'}`}>{r.product}</span>
-                      <span className="text-[10px] font-black px-1.5 py-0.5 rounded-md bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-400/30">رتبه ۳</span>
+                      <span className="text-xs font-black px-1.5 py-0.5 rounded-md bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-400/30">رتبه ۳</span>
                     </div>
                   )
                 }

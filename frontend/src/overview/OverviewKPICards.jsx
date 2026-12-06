@@ -68,7 +68,7 @@ export function CalendarStatusBar({ cal }) {
               transition={{ duration: 0.9, ease: 'easeOut' }}
             />
           </div>
-          <span className={`text-[11px] font-bold tabular-nums font-sans ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>{pct(share)}</span>
+          <span className={`text-xs font-bold tabular-nums font-sans ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>{pct(share)}</span>
         </div>
       </div>
     </div>
@@ -328,7 +328,7 @@ export function KpiCard({ m, idx = 0 }) {
         </div>
 
         <div className="mt-1 min-w-0">
-          <span className={`text-[10.5px] sm:text-[11.5px] font-medium leading-relaxed block break-words ${
+          <span className={`text-xs sm:text-xs font-medium leading-relaxed block break-words ${
             isDark ? 'text-slate-400' : 'text-slate-600'
           }`}>
             {m.unit}
@@ -518,7 +518,7 @@ export function CartonForecastCard({ pace }) {
             <span className={`text-xs sm:text-sm font-extrabold tabular-nums font-sans ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
               {fa(daysPassed)} از {fa(totalDays)}
             </span>
-            <span className={`text-[10px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>روز کاری</span>
+            <span className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>روز کاری</span>
           </div>
         </div>
 
@@ -530,7 +530,7 @@ export function CartonForecastCard({ pace }) {
             }`}>
               {projected != null ? fa(Math.round(projected)) : '—'}
             </span>
-            <span className={`text-[11px] sm:text-xs font-semibold whitespace-nowrap ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+            <span className={`text-xs sm:text-xs font-semibold whitespace-nowrap ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
               قلم کالا
             </span>
           </div>
@@ -539,7 +539,7 @@ export function CartonForecastCard({ pace }) {
             <div className="flex justify-between items-center">
               <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>قلم کالا خالص واقعی:</span>
               <span className={`tabular-nums font-bold whitespace-nowrap text-xs sm:text-sm font-sans ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
-                {fa(Math.round(actualCartons))} <span className="text-[10px] font-normal text-slate-400">قلم کالا</span>
+                {fa(Math.round(actualCartons))} <span className="text-xs font-normal text-slate-400">قلم کالا</span>
               </span>
             </div>
             <div className="flex justify-between items-center">
@@ -552,7 +552,7 @@ export function CartonForecastCard({ pace }) {
         </div>
       </div>
 
-      <p className={`text-[10px] leading-relaxed ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+      <p className={`text-xs leading-relaxed ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
         بر مبنای میانگین قلم کالای خالص هر روز کاری تا آخرین روز دارای داده.
       </p>
     </div>

@@ -218,7 +218,7 @@ export default function ActivityRingsWidget({
               <span className="text-2xl font-black tabular-nums tracking-normal" style={{ color: rings[0].color }}>
                 {fa(rings[0].percentage)}٪
               </span>
-              <span className="text-[10px] font-bold text-[#86868B] dark:text-[#98989D] -mt-0.5">
+              <span className="text-xs font-bold text-[#86868B] dark:text-[#98989D] -mt-0.5">
                 میانگین تحقق
               </span>
             </div>
@@ -269,7 +269,7 @@ export default function ActivityRingsWidget({
                   />
                 </div>
 
-                <div className="flex items-center justify-between text-[11px] text-[#86868B] dark:text-[#98989D] mt-1.5">
+                <div className="flex items-center justify-between text-xs text-[#86868B] dark:text-[#98989D] mt-1.5">
                   <span>عملکرد: <strong className="text-[#1D1D1F] dark:text-[#F5F5F7]">{ring.value}</strong></span>
                   <span>هدف: <strong>{ring.target}</strong></span>
                 </div>

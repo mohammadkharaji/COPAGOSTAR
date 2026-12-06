@@ -61,14 +61,14 @@ export default function EgmClubPanel({ arg, kind = 'visitor' }) {
             <div className={`px-3.5 py-2 rounded-2xl border flex items-center gap-2 ${isDark ? 'bg-violet-500/10 border-violet-500/25' : 'bg-violet-50 border-violet-200'}`}>
               <Sparkles size={16} className="text-violet-400" />
               <div className="text-right">
-                <div className={`text-[10px] ${sub}`}>XP (ارتقای سطح)</div>
+                <div className={`text-xs ${sub}`}>XP (ارتقای سطح)</div>
                 <div className="text-sm font-black tabular-nums text-violet-400">{fa(data.xp)}</div>
               </div>
             </div>
             <div className={`px-3.5 py-2 rounded-2xl border flex items-center gap-2 ${isDark ? 'bg-amber-500/10 border-amber-500/25' : 'bg-amber-50 border-amber-200'}`}>
               <Coins size={16} className="text-amber-400" />
               <div className="text-right">
-                <div className={`text-[10px] ${sub}`}>Coin (قابل خرج)</div>
+                <div className={`text-xs ${sub}`}>Coin (قابل خرج)</div>
                 <div className="text-sm font-black tabular-nums text-amber-400">{fa(data.coin)}</div>
               </div>
             </div>
@@ -108,14 +108,14 @@ export default function EgmClubPanel({ arg, kind = 'visitor' }) {
                 <div key={m.id} className={`p-3.5 rounded-2xl border space-y-2 ${isDark ? 'bg-white/[0.03] border-white/10' : 'bg-slate-50 border-slate-200/80'}`}>
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-bold">{m.title}</span>
-                    <span className={`text-[11px] px-2 py-0.5 rounded-full font-semibold ${m.completed ? 'bg-emerald-500/20 text-emerald-400' : 'bg-amber-500/15 text-amber-400'}`}>
+                    <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${m.completed ? 'bg-emerald-500/20 text-emerald-400' : 'bg-amber-500/15 text-amber-400'}`}>
                       {m.completed ? 'تکمیل شد' : `${fa(m.current_count)} / ${fa(m.target_count)}`}
                     </span>
                   </div>
                   <div className={`h-2 rounded-full overflow-hidden ${isDark ? 'bg-black/40' : 'bg-slate-200'}`}>
                     <div className="h-full rounded-full bg-emerald-500 transition-all" style={{ width: `${mpct}%` }} />
                   </div>
-                  <div className={`flex items-center justify-between text-[11px] ${sub}`}>
+                  <div className={`flex items-center justify-between text-xs ${sub}`}>
                     <span>پاداش: +{fa(m.xp_reward)} XP · +{fa(m.coin_reward)} Coin</span>
                     <span>{m.period_type === 'daily' ? 'روزانه' : m.period_type === 'weekly' ? 'هفتگی' : 'ماهانه'}</span>
                   </div>
@@ -142,7 +142,7 @@ export default function EgmClubPanel({ arg, kind = 'visitor' }) {
                 <div key={rw.id} className={`flex items-center justify-between gap-3 p-3 rounded-2xl border ${isDark ? 'bg-white/[0.03] border-white/10' : 'bg-slate-50 border-slate-200/80'}`}>
                   <div>
                     <div className="text-xs font-bold">{rw.title}</div>
-                    <div className={`text-[11px] ${sub}`}>هزینه: {fa(rw.coin_cost)} Coin · موجودی: {fa(rw.stock)}</div>
+                    <div className={`text-xs ${sub}`}>هزینه: {fa(rw.coin_cost)} Coin · موجودی: {fa(rw.stock)}</div>
                   </div>
                   <button
                     type="button"
@@ -170,7 +170,7 @@ export default function EgmClubPanel({ arg, kind = 'visitor' }) {
                   <div key={item.id} className={`flex items-center justify-between gap-2 p-2.5 rounded-xl border text-xs ${isDark ? 'bg-white/[0.02] border-white/5' : 'bg-slate-50 border-slate-200/70'}`}>
                     <div className="min-w-0">
                       <div className="font-semibold truncate">{item.description}</div>
-                      <div className={`text-[10px] ${sub}`}>{faDigits(item.jdate_key)} · {item.entry_type}</div>
+                      <div className={`text-xs ${sub}`}>{faDigits(item.jdate_key)} · {item.entry_type}</div>
                     </div>
                     <div className="flex items-center gap-2 shrink-0 tabular-nums font-bold">
                       {item.xp_delta !== 0 && (
@@ -210,9 +210,9 @@ export default function EgmClubPanel({ arg, kind = 'visitor' }) {
                     <div key={rd.id} className={`flex items-center justify-between gap-2 p-2.5 rounded-xl border text-xs ${isDark ? 'bg-white/[0.02] border-white/10' : 'bg-slate-50 border-slate-200'}`}>
                       <div>
                         <div className="font-bold">{rd.reward_title}</div>
-                        <div className={`text-[10px] ${sub}`}>{fa(rd.coin_spent)} Coin · {rd.created_at?.slice(0, 10) || '—'}</div>
+                        <div className={`text-xs ${sub}`}>{fa(rd.coin_spent)} Coin · {rd.created_at?.slice(0, 10) || '—'}</div>
                       </div>
-                      <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${st.cls}`}>{st.lbl}</span>
+                      <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${st.cls}`}>{st.lbl}</span>
                     </div>
                   )
                 })}
@@ -228,7 +228,7 @@ export default function EgmClubPanel({ arg, kind = 'visitor' }) {
                   <div key={rl.id} className={`flex items-center justify-between gap-2 p-2.5 rounded-xl border text-xs ${isDark ? 'bg-white/[0.02] border-white/10' : 'bg-slate-50 border-slate-200'}`}>
                     <div>
                       <div className="font-bold">{rl.name}</div>
-                      <div className={`text-[10px] ${sub}`}>رویداد: {rl.event_type} · ضریب ×{fa(rl.multiplier)}</div>
+                      <div className={`text-xs ${sub}`}>رویداد: {rl.event_type} · ضریب ×{fa(rl.multiplier)}</div>
                     </div>
                     <div className="font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
                       +{fa(rl.xp_delta)} XP / +{fa(rl.coin_delta)} Coin

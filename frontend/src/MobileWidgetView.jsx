@@ -378,11 +378,11 @@ export default function MobileWidgetView({ principal, core, month = '', filters,
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
                 <h1 className="text-sm font-black tracking-tight leading-tight truncate">نبض فروش کوپا گستر</h1>
-                <span className="text-[10px] px-1.5 py-0.5 rounded-md font-bold bg-[#0071E3]/15 text-[#0071E3] dark:text-[#38BDF8] flex-none">
+                <span className="text-xs px-1.5 py-0.5 rounded-md font-bold bg-[#0071E3]/15 text-[#0071E3] dark:text-[#38BDF8] flex-none">
                   همراه
                 </span>
               </div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium truncate">
+              <p className="text-xs text-slate-500 dark:text-slate-400 font-medium truncate">
                 {isVisitor ? 'کارنامه باشگاه قدرت فروش' : 'پایش لحظه‌ای تارگت و فروش'}
               </p>
             </div>
@@ -416,13 +416,13 @@ export default function MobileWidgetView({ principal, core, month = '', filters,
             <span className="flex-none">کاربر:</span>
             <b className="text-slate-900 dark:text-slate-200 truncate">{principal?.display_name || principal?.user || 'مدیر'}</b>
             {isVisitor && (
-              <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-purple-500/15 text-purple-600 dark:text-purple-400 border border-purple-500/20 flex-none">
+              <span className="text-xs px-2 py-0.5 rounded-full font-bold bg-purple-500/15 text-purple-600 dark:text-purple-400 border border-purple-500/20 flex-none">
                 ویزیتور
               </span>
             )}
           </div>
           {data?.latest_bi_sync && (
-            <div className="flex items-center gap-1 text-[11px] text-emerald-600 dark:text-emerald-400 font-bold bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20 flex-none max-w-[55%]">
+            <div className="flex items-center gap-1 text-xs text-emerald-600 dark:text-emerald-400 font-bold bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20 flex-none max-w-[55%]">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse flex-none" />
               <span className="truncate">BI: {data.latest_bi_sync}</span>
             </div>
@@ -452,7 +452,7 @@ export default function MobileWidgetView({ principal, core, month = '', filters,
             </div>
             <div className="h-4 bg-slate-300 dark:bg-white/10 rounded-md w-40 mb-3" />
             <div className="h-7 bg-slate-300 dark:bg-white/10 rounded-lg w-60 mb-2" />
-            <p className="text-[11px] text-slate-400">در حال دریافت نبض لحظه‌ای فروش...</p>
+            <p className="text-xs text-slate-400">در حال دریافت نبض لحظه‌ای فروش...</p>
           </div>
         )}
 
@@ -482,7 +482,7 @@ export default function MobileWidgetView({ principal, core, month = '', filters,
               <div className="flex items-center gap-1 bg-black/5 dark:bg-white/5 p-1 rounded-xl">
                 <button
                   onClick={() => setWidgetTheme('mili-blue')}
-                  className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all ${
+                  className={`px-2.5 py-1 rounded-lg font-bold text-xs transition-all ${
                     widgetTheme === 'mili-blue'
                       ? 'bg-blue-600 text-white shadow-xs'
                       : 'text-slate-500 dark:text-slate-400'
@@ -492,7 +492,7 @@ export default function MobileWidgetView({ principal, core, month = '', filters,
                 </button>
                 <button
                   onClick={() => setWidgetTheme('dark-glass')}
-                  className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all ${
+                  className={`px-2.5 py-1 rounded-lg font-bold text-xs transition-all ${
                     widgetTheme === 'dark-glass'
                       ? 'bg-slate-700 text-white shadow-xs'
                       : 'text-slate-500 dark:text-slate-400'
@@ -502,7 +502,7 @@ export default function MobileWidgetView({ principal, core, month = '', filters,
                 </button>
                 <button
                   onClick={() => setWidgetTheme('emerald')}
-                  className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all ${
+                  className={`px-2.5 py-1 rounded-lg font-bold text-xs transition-all ${
                     widgetTheme === 'emerald'
                       ? 'bg-emerald-600 text-white shadow-xs'
                       : 'text-slate-500 dark:text-slate-400'
@@ -514,7 +514,7 @@ export default function MobileWidgetView({ principal, core, month = '', filters,
 
               {/* Toman / Rial toggle */}
               {!isVisitor && (
-                <div className="flex items-center gap-1 bg-black/5 dark:bg-white/5 p-1 rounded-xl text-[11px]">
+                <div className="flex items-center gap-1 bg-black/5 dark:bg-white/5 p-1 rounded-xl text-xs">
                   <button
                     onClick={() => setUnitMode('toman')}
                     className={`px-2.5 py-1 rounded-lg font-bold transition-all ${
@@ -647,14 +647,14 @@ export default function MobileWidgetView({ principal, core, month = '', filters,
               {/* Top-3 branches podium */}
               {!isVisitor && Array.isArray(data.top_branches) && data.top_branches.length > 0 && (
                 <div className="mt-3 pt-3 border-t border-white/15">
-                  <div className="flex items-center gap-1.5 mb-2 text-[10px] font-bold text-white/60">
+                  <div className="flex items-center gap-1.5 mb-2 text-xs font-bold text-white/60">
                     <Trophy className="w-3 h-3 text-amber-300" />
                     <span>سه شعبهٔ برتر</span>
                   </div>
                   <div className="space-y-1.5">
                     {data.top_branches.slice(0, 3).map((b, i) => (
-                      <div key={b.name} className="flex items-center gap-2 text-[11px]">
-                        <span className={`w-4 h-4 rounded-md flex items-center justify-center font-black text-[9px] flex-none ${
+                      <div key={b.name} className="flex items-center gap-2 text-xs">
+                        <span className={`w-4 h-4 rounded-md flex items-center justify-center font-black text-xs flex-none ${
                           i === 0 ? 'bg-amber-400 text-slate-950' : i === 1 ? 'bg-slate-300 text-slate-800' : 'bg-amber-700 text-white'
                         }`}>{fa(i + 1)}</span>
                         <span className="flex-1 truncate font-semibold text-white/90">{b.name}</span>
@@ -675,7 +675,7 @@ export default function MobileWidgetView({ principal, core, month = '', filters,
                 <div className="flex items-center justify-between">
                   <div>
                     <h3 className="text-xs font-bold text-slate-800 dark:text-slate-200">کارنامه باشگاه</h3>
-                    <p className="text-[11px] text-slate-500">{data.visitor_name} ({data.visitor_code})</p>
+                    <p className="text-xs text-slate-500">{data.visitor_name} ({data.visitor_code})</p>
                   </div>
                   <div className="flex items-center gap-1 bg-amber-500/15 text-amber-600 dark:text-amber-400 px-2.5 py-1 rounded-xl text-xs font-black">
                     <span>گرید عملکرد:</span>
@@ -685,15 +685,15 @@ export default function MobileWidgetView({ principal, core, month = '', filters,
 
                 <div className="grid grid-cols-3 gap-2 text-center text-xs">
                   <div className={`p-2.5 rounded-xl ${subCard}`}>
-                    <span className="text-[10px] text-slate-400 block mb-0.5">فروش ریالی</span>
+                    <span className="text-xs text-slate-400 block mb-0.5">فروش ریالی</span>
                     <span className="font-black text-emerald-500">{fa(data.rings?.rial ?? 0)}٪</span>
                   </div>
                   <div className={`p-2.5 rounded-xl ${subCard}`}>
-                    <span className="text-[10px] text-slate-400 block mb-0.5">پوشش مشتری</span>
+                    <span className="text-xs text-slate-400 block mb-0.5">پوشش مشتری</span>
                     <span className="font-black text-purple-500">{fa(data.rings?.coverage ?? 0)}٪</span>
                   </div>
                   <div className={`p-2.5 rounded-xl ${subCard}`}>
-                    <span className="text-[10px] text-slate-400 block mb-0.5">سبد فروشی</span>
+                    <span className="text-xs text-slate-400 block mb-0.5">سبد فروشی</span>
                     <span className="font-black text-blue-500">{fa(data.rings?.basket ?? 0)}٪</span>
                   </div>
                 </div>
@@ -724,7 +724,7 @@ export default function MobileWidgetView({ principal, core, month = '', filters,
                     <h3 className="text-xs font-extrabold text-slate-900 dark:text-white">
                       راهنمای نصب ویجت روی صفحه اصلی گوشی
                     </h3>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
                       افزودن به صفحه اصلی iOS / Android و Scriptable
                     </p>
                   </div>
@@ -761,7 +761,7 @@ export default function MobileWidgetView({ principal, core, month = '', filters,
                   {guideTab === 'android' ? (
                     <div className="text-xs text-slate-600 dark:text-slate-300 space-y-2.5">
                       <div className="flex items-start gap-2">
-                        <span className="w-5 h-5 rounded-full bg-[#0071E3]/15 text-[#0071E3] font-bold text-[10px] flex items-center justify-center flex-none mt-0.5">
+                        <span className="w-5 h-5 rounded-full bg-[#0071E3]/15 text-[#0071E3] font-bold text-xs flex items-center justify-center flex-none mt-0.5">
                           ۱
                         </span>
                         <p>
@@ -776,24 +776,24 @@ export default function MobileWidgetView({ principal, core, month = '', filters,
                         <Download className="w-4 h-4" />
                         <span>دانلود برنامهٔ ویجت اندروید (APK)</span>
                       </a>
-                      <p className="text-[10px] text-slate-400 text-center">
+                      <p className="text-xs text-slate-400 text-center">
                         پس از نصب، ویجت «نبض فروش — کوپا گستر» در منوی ویجت‌های صفحه اصلی ظاهر می‌شود.
                       </p>
 
                       <div className="flex items-start gap-2">
-                        <span className="w-5 h-5 rounded-full bg-[#0071E3]/15 text-[#0071E3] font-bold text-[10px] flex items-center justify-center flex-none mt-0.5">
+                        <span className="w-5 h-5 rounded-full bg-[#0071E3]/15 text-[#0071E3] font-bold text-xs flex items-center justify-center flex-none mt-0.5">
                           ۲
                         </span>
                         <p>توکن زیر را بسازید. این توکن <b>فقط روی همین دستگاه</b> کار می‌کند؛ روی دستگاه دیگر توکن جدا بسازید.</p>
                       </div>
 
                       {!widgetAllowed && (
-                        <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-[11px] text-amber-600 dark:text-amber-400">
+                        <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-600 dark:text-amber-400">
                           ساخت توکن ویجت فقط برای مدیران و مدیران شعبه/دفتر فعال است. برای دریافت دسترسی با مدیر سامانه تماس بگیرید.
                         </div>
                       )}
                       {widgetAllowed && (
-                      <div className="p-3 rounded-2xl bg-black/5 dark:bg-white/5 space-y-2 text-[11px]">
+                      <div className="p-3 rounded-2xl bg-black/5 dark:bg-white/5 space-y-2 text-xs">
                         <p className="text-amber-500 font-medium">توکن ۹۰ روز اعتبار دارد و فقط همین ویجت را می‌خواند. آن را منتشر نکنید. سازگار با ویجت اندروید و Scriptable آیفون.</p>
                         <div className="flex flex-wrap items-center gap-2 pt-1">
                           <button
@@ -831,14 +831,14 @@ export default function MobileWidgetView({ principal, core, month = '', filters,
                             />
                           </div>
                         )}
-                        {tokenMsg && <p role="status" className="text-[11px] text-emerald-600 dark:text-emerald-400">{tokenMsg}</p>}
+                        {tokenMsg && <p role="status" className="text-xs text-emerald-600 dark:text-emerald-400">{tokenMsg}</p>}
                       </div>
                       )}
                     </div>
                   ) : (
                     <div className="text-xs text-slate-600 dark:text-slate-300 space-y-2.5">
                       <div className="flex items-start gap-2">
-                        <span className="w-5 h-5 rounded-full bg-[#0071E3]/15 text-[#0071E3] font-bold text-[10px] flex items-center justify-center flex-none mt-0.5">
+                        <span className="w-5 h-5 rounded-full bg-[#0071E3]/15 text-[#0071E3] font-bold text-xs flex items-center justify-center flex-none mt-0.5">
                           ۱
                         </span>
                         <p>
@@ -846,7 +846,7 @@ export default function MobileWidgetView({ principal, core, month = '', filters,
                         </p>
                       </div>
                       <div className="flex items-start gap-2">
-                        <span className="w-5 h-5 rounded-full bg-[#0071E3]/15 text-[#0071E3] font-bold text-[10px] flex items-center justify-center flex-none mt-0.5">
+                        <span className="w-5 h-5 rounded-full bg-[#0071E3]/15 text-[#0071E3] font-bold text-xs flex items-center justify-center flex-none mt-0.5">
                           ۲
                         </span>
                         <p>
@@ -855,12 +855,12 @@ export default function MobileWidgetView({ principal, core, month = '', filters,
                       </div>
 
                       {!widgetAllowed && (
-                        <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-[11px] text-amber-600 dark:text-amber-400">
+                        <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-600 dark:text-amber-400">
                           ساخت توکن ویجت فقط برای مدیران و مدیران شعبه/دفتر فعال است.
                         </div>
                       )}
                       {widgetAllowed && (
-                      <div className="p-3 rounded-2xl bg-black/5 dark:bg-white/5 space-y-2 text-[11px]">
+                      <div className="p-3 rounded-2xl bg-black/5 dark:bg-white/5 space-y-2 text-xs">
                         <p>کد زیر ماه، هسته و فیلترهای فعلی تارگت را همراه دارد؛ بعد از تغییر انتخاب‌ها، کد Scriptable را دوباره کپی کنید. حالت بدون انتخاب ماه، آخرین ماه دارای تارگت را نشان می‌دهد.</p>
                         <p className="text-amber-500 font-medium">توکن ۹۰ روز اعتبار دارد و فقط همین ویجت را می‌خواند. ساخت توکن جدید، قبلی را باطل می‌کند. آن را منتشر نکنید.</p>
                         
@@ -899,7 +899,7 @@ export default function MobileWidgetView({ principal, core, month = '', filters,
                       <div className="relative mt-2">
                         <button
                           onClick={copyScript}
-                          className="absolute top-2 left-2 z-10 px-3 py-1.5 rounded-xl bg-[#0071E3] hover:bg-[#005bb5] text-white text-[11px] font-bold flex items-center gap-1.5 shadow-md shadow-[#0071E3]/30 transition-all"
+                          className="absolute top-2 left-2 z-10 px-3 py-1.5 rounded-xl bg-[#0071E3] hover:bg-[#005bb5] text-white text-xs font-bold flex items-center gap-1.5 shadow-md shadow-[#0071E3]/30 transition-all"
                         >
                           {copied ? (
                             <>
@@ -913,7 +913,7 @@ export default function MobileWidgetView({ principal, core, month = '', filters,
                             </>
                           )}
                         </button>
-                        <pre className="text-[10px] p-3 pt-10 rounded-2xl bg-slate-900 text-slate-300 font-mono overflow-x-auto max-h-48 text-left border border-white/10" dir="ltr">
+                        <pre className="text-xs p-3 pt-10 rounded-2xl bg-slate-900 text-slate-300 font-mono overflow-x-auto max-h-48 text-left border border-white/10" dir="ltr">
                           {generatedScript}
                         </pre>
                       </div>

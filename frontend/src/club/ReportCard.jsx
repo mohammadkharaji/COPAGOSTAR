@@ -63,7 +63,7 @@ export default function ReportCard({ scorecard, months = [], month, onMonth }) {
       <div className="flex items-center gap-3 flex-wrap">
         <div>
           <div className={`text-sm font-bold ${primaryText}`}>{scorecard.name || scorecard.code}</div>
-          <div className={`text-[11px] mt-0.5 ${tone}`}>
+          <div className={`text-xs mt-0.5 ${tone}`}>
             درجه {scorecard.grade ?? '—'} · {fa(scorecard.tenure ?? 0)} ماه · رتبه کشوری {fa(scorecard.rank_national ?? '—')}
             {' · '}رتبه شعبه و درجه {fa(scorecard.rank_branch ?? '—')}
             {scorecard.prize ? ` · جایزه برآوردی ${fa(scorecard.prize)} ریال` : ''}
@@ -96,7 +96,7 @@ export default function ReportCard({ scorecard, months = [], month, onMonth }) {
           <div key={k.key} className="text-xs leading-relaxed space-y-1">
             <p>
               {k.label}
-              {k.target_estimated ? <span className="mx-1.5 text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300">تارگت برآوردی</span> : null}:{' '}
+              {k.target_estimated ? <span className="mx-1.5 text-xs px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300">تارگت برآوردی</span> : null}:{' '}
               {k.target_missing ? 'هدف ثبت نشده؛ ابتدا هدف این شاخص باید تکمیل شود.'
                 : k.next_step ? (
                   <>
@@ -107,7 +107,7 @@ export default function ReportCard({ scorecard, months = [], month, onMonth }) {
                 ) : 'بالاترین پلهٔ امتیازی این شاخص محقق شده است.'}
             </p>
             {k.metric === 'basket' && k.near_threshold_groups?.length > 0 && (
-              <p className={`text-[11px] ${tone}`}>
+              <p className={`text-xs ${tone}`}>
                 گروه‌های نزدیک به ۷۰٪: {k.near_threshold_groups.slice(0, 3).map((g) => `${g.group} (${faDigits(Math.round(g.ratio * 100))}٪)`).join(' · ')}
               </p>
             )}
@@ -148,7 +148,7 @@ export default function ReportCard({ scorecard, months = [], month, onMonth }) {
       )}
 
       {rows.filter((k) => k.ladder?.length).map((k) => (
-        <p key={k.key} className={`text-[11px] leading-relaxed ${tone}`}>قاعده نردبان {k.label}: {ladderRule(k.ladder, k.metric)}</p>
+        <p key={k.key} className={`text-xs leading-relaxed ${tone}`}>قاعده نردبان {k.label}: {ladderRule(k.ladder, k.metric)}</p>
       ))}
     </div>
   )

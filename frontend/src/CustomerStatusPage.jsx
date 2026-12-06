@@ -225,7 +225,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {/* Filter: Status (وضعیت سیستم) */}
           <div className="space-y-1.5">
-            <label className={`text-[11px] font-bold ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+            <label className={`text-xs font-bold ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
               وضعیت در سیستم:
             </label>
             <select
@@ -245,7 +245,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
 
           {/* Filter: Buying Status (وضعیت خرید در ماه) */}
           <div className="space-y-1.5">
-            <label className={`text-[11px] font-bold ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+            <label className={`text-xs font-bold ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
               وضعیت خرید در دوره:
             </label>
             <select
@@ -266,7 +266,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
 
           {/* Filter: Grade (گرید) */}
           <div className="space-y-1.5">
-            <label className={`text-[11px] font-bold ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+            <label className={`text-xs font-bold ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
               گرید مشتری:
             </label>
             <select
@@ -285,7 +285,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
 
           {/* Filter: Sales Line (لاین فروش) */}
           <div className="space-y-1.5">
-            <label className={`text-[11px] font-bold ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+            <label className={`text-xs font-bold ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
               لاین فروش:
             </label>
             <select
@@ -352,9 +352,9 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
                   <div className={`text-lg sm:text-xl font-black font-sans tabular-nums ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
                     {fa(k.total_customers)}
                   </div>
-                  <div className={`text-[11px] mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>کل مشتریان ثبتی</div>
+                  <div className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>کل مشتریان ثبتی</div>
                 </div>
-                <div className={`text-[10px] pt-1.5 border-t flex items-center justify-between ${
+                <div className={`text-xs pt-1.5 border-t flex items-center justify-between ${
                   isDark ? 'text-slate-400 border-white/[0.06]' : 'text-slate-500 border-slate-200/80'
                 }`}>
                   <span>سهم:</span>
@@ -378,9 +378,9 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
                   <div className="text-lg sm:text-xl font-black font-sans tabular-nums text-emerald-400">
                     {fa(k.active_db)}
                   </div>
-                  <div className="text-[11px] text-emerald-500/80 mt-0.5">وضعیت فعال سیستم</div>
+                  <div className="text-xs text-emerald-500/80 mt-0.5">وضعیت فعال سیستم</div>
                 </div>
-                <div className="text-[10px] text-emerald-400 pt-1.5 border-t border-white/[0.06] flex items-center justify-between">
+                <div className="text-xs text-emerald-400 pt-1.5 border-t border-white/[0.06] flex items-center justify-between">
                   <span>درصد فعال:</span>
                   <b className="font-sans font-bold">{k.active_pct}٪</b>
                 </div>
@@ -402,9 +402,9 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
                   <div className="text-lg sm:text-xl font-black font-sans tabular-nums text-cyan-400">
                     {fa(k.added_customers)}
                   </div>
-                  <div className="text-[11px] text-cyan-500/80 mt-0.5">جذب جدید دوره/ماه</div>
+                  <div className="text-xs text-cyan-500/80 mt-0.5">جذب جدید دوره/ماه</div>
                 </div>
-                <div className="text-[10px] text-cyan-400 pt-1.5 border-t border-white/[0.06] flex items-center justify-between">
+                <div className="text-xs text-cyan-400 pt-1.5 border-t border-white/[0.06] flex items-center justify-between">
                   <span>سهم خرید:</span>
                   <b className="font-sans font-bold">{k.added_pct}٪</b>
                 </div>
@@ -426,9 +426,9 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
                   <div className="text-lg sm:text-xl font-black font-sans tabular-nums text-rose-400">
                     {fa(k.churned_customers)}
                   </div>
-                  <div className="text-[11px] text-rose-500/80 mt-0.5">ریزش دوره قبل</div>
+                  <div className="text-xs text-rose-500/80 mt-0.5">ریزش دوره قبل</div>
                 </div>
-                <div className="text-[10px] text-rose-400 pt-1.5 border-t border-white/[0.06] flex items-center justify-between">
+                <div className="text-xs text-rose-400 pt-1.5 border-t border-white/[0.06] flex items-center justify-between">
                   <span>نرخ ریزش:</span>
                   <b className="font-sans font-bold">{k.churn_pct}٪</b>
                 </div>
@@ -450,9 +450,9 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
                   <div className="text-lg sm:text-xl font-black font-sans tabular-nums text-amber-400">
                     {fa(k.temp_registered)}
                   </div>
-                  <div className="text-[11px] text-amber-500/80 mt-0.5">وضعیت «ثبت موقت»</div>
+                  <div className="text-xs text-amber-500/80 mt-0.5">وضعیت «ثبت موقت»</div>
                 </div>
-                <div className="text-[10px] text-amber-400 pt-1.5 border-t border-white/[0.06] flex items-center justify-between">
+                <div className="text-xs text-amber-400 pt-1.5 border-t border-white/[0.06] flex items-center justify-between">
                   <span>سهم دیتابیس:</span>
                   <b className="font-sans font-bold">{k.temp_pct}٪</b>
                 </div>
@@ -474,9 +474,9 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
                   <div className="text-lg sm:text-xl font-black font-sans tabular-nums text-purple-400">
                     {fa(k.editing_db)}
                   </div>
-                  <div className="text-[11px] text-purple-500/80 mt-0.5">در حال ویرایش سیستم</div>
+                  <div className="text-xs text-purple-500/80 mt-0.5">در حال ویرایش سیستم</div>
                 </div>
-                <div className="text-[10px] text-purple-400 pt-1.5 border-t border-white/[0.06] flex items-center justify-between">
+                <div className="text-xs text-purple-400 pt-1.5 border-t border-white/[0.06] flex items-center justify-between">
                   <span>سهم دیتابیس:</span>
                   <b className="font-sans font-bold">{k.editing_pct}٪</b>
                 </div>
@@ -498,9 +498,9 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
                   <div className="text-lg sm:text-xl font-black font-sans tabular-nums text-red-400">
                     {fa(k.inactive_db)}
                   </div>
-                  <div className="text-[11px] text-red-500/80 mt-0.5">وضعیت «غیرفعال»</div>
+                  <div className="text-xs text-red-500/80 mt-0.5">وضعیت «غیرفعال»</div>
                 </div>
-                <div className="text-[10px] text-red-400 pt-1.5 border-t border-white/[0.06] flex items-center justify-between">
+                <div className="text-xs text-red-400 pt-1.5 border-t border-white/[0.06] flex items-center justify-between">
                   <span>سهم دیتابیس:</span>
                   <b className="font-sans font-bold">{k.inactive_pct}٪</b>
                 </div>
@@ -522,9 +522,9 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
                   <div className="text-lg sm:text-xl font-black font-sans tabular-nums text-teal-400">
                     {fa(k.buying_customers)}
                   </div>
-                  <div className="text-[11px] text-teal-500/80 mt-0.5">پوشش {k.coverage_pct}٪</div>
+                  <div className="text-xs text-teal-500/80 mt-0.5">پوشش {k.coverage_pct}٪</div>
                 </div>
-                <div className="text-[10px] text-teal-400 pt-1.5 border-t border-white/[0.06] flex items-center justify-between">
+                <div className="text-xs text-teal-400 pt-1.5 border-t border-white/[0.06] flex items-center justify-between">
                   <span>ضریب نفوذ:</span>
                   <b className="font-sans font-bold">{k.coverage_pct}٪</b>
                 </div>
@@ -552,7 +552,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
                 }`}>
                   <div className="flex items-center justify-between text-xs font-bold mb-2">
                     <span className={isDark ? 'text-slate-300' : 'text-slate-700'}>درصد پوشش پایگاه فعال (ماه)</span>
-                    <span className="px-2 py-0.5 rounded-full text-[11px] font-sans bg-teal-500/15 text-teal-400">
+                    <span className="px-2 py-0.5 rounded-full text-xs font-sans bg-teal-500/15 text-teal-400">
                       {k.coverage_pct}٪
                     </span>
                   </div>
@@ -565,7 +565,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
                       style={{ width: `${Math.min(100, Math.max(0, k.coverage_pct || 0))}%` }}
                     />
                   </div>
-                  <div className={`flex items-center justify-between text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                  <div className={`flex items-center justify-between text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                     <span>{fa(k.buying_customers)} از {fa(k.active_db)} فعال</span>
                     <span>از کل دیتابیس: <b className={`font-sans ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>{k.total_db_coverage_pct}٪</b></span>
                   </div>
@@ -577,7 +577,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
                 }`}>
                   <div className="flex items-center justify-between text-xs font-bold mb-2">
                     <span className={isDark ? 'text-slate-300' : 'text-slate-700'}>پوشش تجمعی از ابتدای سال</span>
-                    <span className="px-2 py-0.5 rounded-full text-[11px] font-sans bg-emerald-500/15 text-emerald-400">
+                    <span className="px-2 py-0.5 rounded-full text-xs font-sans bg-emerald-500/15 text-emerald-400">
                       {k.year_coverage_pct}٪
                     </span>
                   </div>
@@ -590,7 +590,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
                       style={{ width: `${Math.min(100, Math.max(0, k.year_coverage_pct || 0))}%` }}
                     />
                   </div>
-                  <div className="flex items-center justify-between text-[11px] text-slate-400">
+                  <div className="flex items-center justify-between text-xs text-slate-400">
                     <span>{fa(k.total_buyers_all_time)} خریدار سال</span>
                     <span>بدون خرید سال: <b className="font-sans text-rose-400">{fa(k.never_bought)}</b></span>
                   </div>
@@ -610,7 +610,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
                 >
                   <div className="flex items-center justify-between text-xs font-bold mb-2">
                     <span className={isDark ? 'text-slate-300' : 'text-slate-700'}>فعالِ بدون خرید (پتانسیل پوشش)</span>
-                    <span className="px-2 py-0.5 rounded-full text-[11px] font-sans bg-amber-500/15 text-amber-400">
+                    <span className="px-2 py-0.5 rounded-full text-xs font-sans bg-amber-500/15 text-amber-400">
                       {k.dormant_active_pct}٪
                     </span>
                   </div>
@@ -623,7 +623,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
                       style={{ width: `${Math.min(100, Math.max(0, k.dormant_active_pct || 0))}%` }}
                     />
                   </div>
-                  <div className="flex items-center justify-between text-[11px] text-slate-400">
+                  <div className="flex items-center justify-between text-xs text-slate-400">
                     <span>فعالِ راکد در {data.target_month_label?.split(' ')[0] || 'ماه'}</span>
                     <span className="text-amber-400 font-bold">فیلتر در جدول ↓</span>
                   </div>
@@ -635,14 +635,14 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
                 }`}>
                   <div className="flex items-center justify-between text-xs font-bold mb-2">
                     <span className={isDark ? 'text-slate-300' : 'text-slate-700'}>میانگین خرید هر مشتریِ پوشش</span>
-                    <span className="px-2 py-0.5 rounded-full text-[11px] font-sans bg-cyan-500/15 text-cyan-400">
+                    <span className="px-2 py-0.5 rounded-full text-xs font-sans bg-cyan-500/15 text-cyan-400">
                       {fa2(k.avg_invoices_per_buyer)} فاکتور
                     </span>
                   </div>
                   <div className="text-xl sm:text-2xl font-black font-sans tabular-nums text-cyan-400">
                     {rial(k.avg_sales_per_buyer)}
                   </div>
-                  <div className={`text-[11px] mt-3 pt-2 border-t flex items-center justify-between ${
+                  <div className={`text-xs mt-3 pt-2 border-t flex items-center justify-between ${
                     isDark ? 'text-slate-400 border-white/[0.06]' : 'text-slate-500 border-slate-200/80'
                   }`}>
                     <span>فروش کل دوره: <b className={`font-sans ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>{rial(k.month_sales_rial)}</b></span>
@@ -776,7 +776,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
                         <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: STATUS_COLORS[s.status] || '#64748B' }} />
                         <span className={isDark ? 'text-slate-300' : 'text-slate-700'}>{s.status}</span>
                       </div>
-                      <b className="font-sans text-[11px] text-slate-400">{s.pct}٪</b>
+                      <b className="font-sans text-xs text-slate-400">{s.pct}٪</b>
                     </div>
                   ))}
                 </div>

@@ -176,7 +176,7 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
                 <h1 className="text-lg sm:text-xl font-black tracking-tight">
                   آنالیز شاخص‌های خرید مشتریان
                 </h1>
-                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/25">
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/25">
                   Cohort & Retention
                 </span>
               </div>
@@ -544,7 +544,7 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
               title={`ریزشی‌ها: ${fa2(metrics.churn_rate)}٪`}
             />
           </div>
-          <div className="flex items-center justify-between text-[11px] text-slate-400 pt-0.5">
+          <div className="flex items-center justify-between text-xs text-slate-400 pt-0.5">
             <span>مشتریان بازگشتی (ماندگاری سالم در دوره)</span>
             <span>مشتریان از دست رفته نیازمند پیگیری فروش و تارگت‌گذاری مجدد</span>
           </div>
@@ -731,7 +731,7 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
                   <h3 className="text-sm font-black">
                     {prodMode === 'brand' ? 'تحلیل شاخص بر اساس برندها' : 'تحلیل شاخص بر اساس گروه کالا'}
                   </h3>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
+                  <p className="text-xs text-slate-400 mt-0.5">
                     نمایش «{activeMetricObj.label}» برای ۱۰ {prodMode === 'brand' ? 'برند اصلی' : 'گروه کالای پرفروش'}
                   </p>
                 </div>
@@ -764,11 +764,11 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
 
             {/* Sorting & Threshold header */}
             <div className="flex items-center justify-between text-xs font-bold mb-2">
-              <span className={`text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+              <span className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                 مرتب‌سازی: بیشترین {activeMetricObj.label}
               </span>
               {selectedMetric === 'churn_rate' ? (
-                <div className="flex items-center gap-3 text-[11px]">
+                <div className="flex items-center gap-3 text-xs">
                   <span className="flex items-center gap-1 text-rose-400">
                     <span className="w-2 h-2 rounded-full bg-rose-400" />
                     ریزش بالا (&gt;۶۵٪)
@@ -779,7 +779,7 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
                   </span>
                 </div>
               ) : (
-                <span className={`text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                <span className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                   واحد سنجش: {activeMetricObj.unit}
                 </span>
               )}
@@ -838,7 +838,7 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
                             </span>
                           </div>
                           {item.active_custs != null && (
-                            <div className="flex items-center justify-between gap-4 text-[11px] text-slate-400 mt-1.5 pt-1.5 border-t border-white/10">
+                            <div className="flex items-center justify-between gap-4 text-xs text-slate-400 mt-1.5 pt-1.5 border-t border-white/10">
                               <span>خریداران در دوره:</span>
                               <span className="font-bold tabular-nums text-slate-200">{fa(item.active_custs)} خریدار</span>
                             </div>
@@ -880,7 +880,7 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
                   <h3 className="text-sm font-black">
                     {geoMode === 'branch' ? 'رتبه‌بندی جغرافیایی شعب' : 'رتبه‌بندی مناطق توزیع'}
                   </h3>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
+                  <p className="text-xs text-slate-400 mt-0.5">
                     عملکرد شاخص «{activeMetricObj.label}» به تفکیک {geoMode === 'branch' ? 'شعب' : 'مناطق'}
                   </p>
                 </div>

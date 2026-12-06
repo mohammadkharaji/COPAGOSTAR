@@ -241,7 +241,7 @@ export default function VipCustomersPage({ core = 'kg', isAdmin = false, isVipSt
             </span>
             <div>
               <h2 className={`text-xs sm:text-sm font-extrabold ${textMain}`}>فیلترها و کنترل نمای VIP</h2>
-              <p className={`text-[11px] ${textSub}`}>پایش پوشش، فروش خالص، تعداد کالا و مرجوعی مشتریان ویژه</p>
+              <p className={`text-xs ${textSub}`}>پایش پوشش، فروش خالص، تعداد کالا و مرجوعی مشتریان ویژه</p>
             </div>
           </div>
 
@@ -315,7 +315,7 @@ export default function VipCustomersPage({ core = 'kg', isAdmin = false, isVipSt
         )}
 
         <div className={`pt-3 border-t flex flex-wrap items-center gap-2 ${isDark ? 'border-white/[0.07]' : 'border-slate-200/80'}`}>
-          <span className={`inline-flex items-center gap-1 text-[11px] font-bold ml-1 ${textSub}`}>
+          <span className={`inline-flex items-center gap-1 text-xs font-bold ml-1 ${textSub}`}>
             <Filter size={13} />
             فیلتر:
           </span>
@@ -386,7 +386,7 @@ export default function VipCustomersPage({ core = 'kg', isAdmin = false, isVipSt
             <Crown className="w-4 h-4 text-amber-400" />
           </div>
           <div className={`text-xl font-black tabular-nums ${textMain}`}>{fa(k.total_vips ?? 0)}</div>
-          <div className={`text-[11px] ${textSub}`}>
+          <div className={`text-xs ${textSub}`}>
             VIP+: <span className="text-amber-500 font-bold">{fa(k.vip_plus_count ?? 0)}</span> · VIP:{' '}
             <span className="text-cyan-500 font-bold">{fa(k.vip_count ?? 0)}</span>
           </div>
@@ -399,7 +399,7 @@ export default function VipCustomersPage({ core = 'kg', isAdmin = false, isVipSt
             <Users className="w-4 h-4 text-cyan-500" />
           </div>
           <div className="text-xl font-black text-cyan-500 tabular-nums">{fa(k.buying_vips ?? 0)}</div>
-          <div className={`text-[11px] ${textSub}`}>
+          <div className={`text-xs ${textSub}`}>
             بدون خرید: <span className={`font-semibold ${textMain}`}>{fa(k.non_buying_vips ?? 0)}</span>
           </div>
         </div>
@@ -423,7 +423,7 @@ export default function VipCustomersPage({ core = 'kg', isAdmin = false, isVipSt
             <TrendingUp className="w-4 h-4 text-emerald-500" />
           </div>
           <div className="text-xl font-black text-emerald-500 tabular-nums">{billions1(k.gross_rial ?? 0)}</div>
-          <div className={`text-[11px] tabular-nums ${textSub}`}>{fa(Math.round(k.gross_qty ?? 0))} قلم کالا</div>
+          <div className={`text-xs tabular-nums ${textSub}`}>{fa(Math.round(k.gross_qty ?? 0))} قلم کالا</div>
         </div>
 
         <div className={`${cardCls} relative overflow-hidden p-4 space-y-1.5`}>
@@ -433,7 +433,7 @@ export default function VipCustomersPage({ core = 'kg', isAdmin = false, isVipSt
             <Undo2 className="w-4 h-4 text-rose-500" />
           </div>
           <div className="text-xl font-black text-rose-500 tabular-nums">{billions1(k.return_rial ?? 0)}</div>
-          <div className="text-[11px] text-rose-400 tabular-nums">
+          <div className="text-xs text-rose-400 tabular-nums">
             {fa1(k.return_pct ?? 0)}٪ ناخالص · {fa(Math.round(k.return_qty ?? 0))} قلم کالا
           </div>
         </div>
@@ -445,7 +445,7 @@ export default function VipCustomersPage({ core = 'kg', isAdmin = false, isVipSt
             <Package className="w-4 h-4 text-violet-500" />
           </div>
           <div className={`text-xl font-black tabular-nums ${isDark ? 'text-emerald-300' : 'text-emerald-700'}`}>{billions1(k.net_rial ?? 0)}</div>
-          <div className="text-[11px] text-violet-500 font-semibold tabular-nums">{fa(Math.round(k.net_qty ?? 0))} قلم کالا خالص</div>
+          <div className="text-xs text-violet-500 font-semibold tabular-nums">{fa(Math.round(k.net_qty ?? 0))} قلم کالا خالص</div>
         </div>
       </div>
 
@@ -468,7 +468,7 @@ export default function VipCustomersPage({ core = 'kg', isAdmin = false, isVipSt
                   </span>
                   <span className="text-xs text-sky-500 font-bold tabular-nums">پوشش {fa1(t.coverage_pct)}٪</span>
                 </div>
-                <div className={`flex justify-between text-[11px] ${textSub}`}>
+                <div className={`flex justify-between text-xs ${textSub}`}>
                   <span>خرید کرده: {fa(t.buying_vips)} از {fa(t.total_vips)}</span>
                   <span className="text-violet-500 font-semibold tabular-nums">{fa(Math.round(t.net_qty))} قلم کالا</span>
                 </div>
@@ -495,10 +495,10 @@ export default function VipCustomersPage({ core = 'kg', isAdmin = false, isVipSt
                 className={`${subCardCls} p-3.5 space-y-2 cursor-pointer transition-colors hover:border-teal-500/60 ${isDark ? 'hover:bg-white/[0.06]' : 'hover:bg-white'}`}
               >
                 <div className="flex items-center justify-between">
-                  <span className={`text-xs font-extrabold ${textMain}`}>{t.name} <span className="text-[10px] text-teal-500 font-semibold">← پروفایل</span></span>
+                  <span className={`text-xs font-extrabold ${textMain}`}>{t.name} <span className="text-xs text-teal-500 font-semibold">← پروفایل</span></span>
                   <span className="text-xs text-sky-500 font-bold tabular-nums">پوشش {fa1(t.coverage_pct)}٪</span>
                 </div>
-                <div className={`flex justify-between text-[11px] ${textSub}`}>
+                <div className={`flex justify-between text-xs ${textSub}`}>
                   <span>خرید کرده: {fa(t.buying_vips)} از {fa(t.total_vips)}</span>
                   <span className="text-violet-500 font-semibold tabular-nums">{fa(Math.round(t.net_qty))} قلم کالا</span>
                 </div>
@@ -586,14 +586,14 @@ export default function VipCustomersPage({ core = 'kg', isAdmin = false, isVipSt
                               <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
                                 {(row.product_groups ?? []).map((pg) => (
                                   <div key={pg.product_group} className={`${subCardCls} p-2.5 space-y-1`}>
-                                    <div className="flex justify-between text-[11px]">
+                                    <div className="flex justify-between text-xs">
                                       <span className={`font-bold ${textMain}`}>{pg.product_group}</span>
                                       <span className="text-sky-500 font-semibold">{fa1(pg.coverage_pct)}٪</span>
                                     </div>
-                                    <div className={`text-[11px] ${textSub}`}>
+                                    <div className={`text-xs ${textSub}`}>
                                       خرید کرده: {fa(pg.buying_vips)} · {fa(Math.round(pg.net_qty))} قلم کالا
                                     </div>
-                                    <div className="flex justify-between text-[11px]">
+                                    <div className="flex justify-between text-xs">
                                       <span className="text-emerald-500 font-semibold">{billions1(pg.net_rial)}</span>
                                       {pg.return_rial > 0 && <span className="text-rose-500">-{billions1(pg.return_rial)}</span>}
                                     </div>
@@ -710,12 +710,12 @@ export default function VipCustomersPage({ core = 'kg', isAdmin = false, isVipSt
                           {c.customer_name}
                           <ExternalLink className="w-3 h-3 opacity-0 group-hover:opacity-100 transition-opacity" />
                         </div>
-                        <div className={`text-[11px] font-mono ${textSub}`}>{c.customer_code}</div>
+                        <div className={`text-xs font-mono ${textSub}`}>{c.customer_code}</div>
                       </button>
                     </td>
                     <td className="py-2.5 px-3">
                       <span
-                        className={`px-2 py-0.5 rounded-lg text-[11px] font-bold ${
+                        className={`px-2 py-0.5 rounded-lg text-xs font-bold ${
                           c.vip_tier === 'VIP+' ? 'bg-amber-500/15 text-amber-500' : 'bg-cyan-500/15 text-cyan-500'
                         }`}
                       >

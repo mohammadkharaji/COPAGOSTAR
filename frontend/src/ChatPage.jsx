@@ -110,7 +110,7 @@ export default function ChatPage() {
             <div>
               <div className="flex items-center gap-2">
                 <h1 className={`text-base font-bold ${isDark ? 'text-[#F5F5F7]' : 'text-[#1D1D1F]'}`}>دستیار هوشمند تحلیل فروش</h1>
-                <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
+                <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
                   isDark ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/25' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                 }`}>
                   هوش مصنوعی
@@ -149,7 +149,7 @@ export default function ChatPage() {
                 </p>
               </div>
               <div className="flex flex-col gap-2 w-full pt-2">
-                <span className={`text-[11px] font-semibold text-right ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>نمونه سؤالات پیشنهادی:</span>
+                <span className={`text-xs font-semibold text-right ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>نمونه سؤالات پیشنهادی:</span>
                 {SAMPLES.map((s) => (
                   <button
                     key={s}
@@ -228,7 +228,7 @@ export default function ChatPage() {
               <ArrowUp size={18} />
             </button>
           </form>
-          <p className="flex items-center justify-center gap-1.5 text-[11px] text-slate-500 mt-2.5">
+          <p className="flex items-center justify-center gap-1.5 text-xs text-slate-500 mt-2.5">
             <Database size={12} />
             <span>هر پاسخ از داده‌های زنده داشبورد خوانده می‌شود · Enter ارسال، Shift+Enter خط جدید</span>
           </p>

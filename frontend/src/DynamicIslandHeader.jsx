@@ -166,7 +166,7 @@ export default function DynamicIslandHeader({
                       onClick={(e) => handleCoreSwitch(e, k)}
                       className={`sr-pressable min-h-[34px] px-3 py-1 rounded-full text-xs font-bold cursor-pointer flex items-center ${
                         active
-                          ? 'bg-gradient-to-l from-emerald-600 to-teal-500 text-white shadow-sm shadow-emerald-500/25'
+                          ? 'bg-emerald-700 text-white shadow-sm shadow-emerald-500/25'
                           : isDark
                           ? 'text-slate-400 hover:text-white'
                           : 'text-slate-500 hover:text-slate-900'
@@ -177,7 +177,7 @@ export default function DynamicIslandHeader({
                   )
                 })
               ) : (
-                <span className="px-3 py-1 font-bold text-[11px] text-emerald-500">
+                <span className={`px-3 py-1 font-bold text-xs ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>
                   {coreLabel}
                 </span>
               )}
@@ -192,7 +192,7 @@ export default function DynamicIslandHeader({
                   running ? 'bg-amber-500' : isHealthy ? 'bg-emerald-500' : 'bg-rose-500'
                 }`}
               />
-              <span className="text-[11.5px] font-semibold whitespace-nowrap">
+              <span className="text-xs font-semibold whitespace-nowrap">
                 {running
                   ? (syncMessage || 'در حال دریافت از سرور BI…')
                   : lastDataDate
@@ -203,7 +203,7 @@ export default function DynamicIslandHeader({
 
             {/* 3-Procedure Live Reconciliation Pill */}
             <div
-              className={`hidden md:flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10.5px] font-bold border ${
+              className={`hidden md:flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold border ${
                 isDark
                   ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-300'
                   : 'bg-emerald-50 border-emerald-200 text-emerald-700'
@@ -267,9 +267,9 @@ export default function DynamicIslandHeader({
                   <div className="text-xs sm:text-sm font-black tracking-tight">
                     دیده‌بان هوشمند فروش و باشگاه مشتریان
                   </div>
-                  <div className={`text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                  <div className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                     هسته فعال:{' '}
-                    <b className="text-emerald-500">{coreLabel}</b>
+                    <b className={isDark ? 'text-emerald-400' : 'text-emerald-700'}>{coreLabel}</b>
                     {summary.net_rial != null && (
                       <>
                         {' · '}خالص کل:{' '}
@@ -297,7 +297,7 @@ export default function DynamicIslandHeader({
                         onClick={(e) => handleCoreSwitch(e, k)}
                         className={`sr-pressable px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
                           active
-                            ? 'bg-gradient-to-l from-emerald-600 to-teal-500 text-white shadow-xs'
+                            ? 'bg-emerald-700 text-white shadow-xs'
                             : isDark
                             ? 'text-slate-400 hover:text-white'
                             : 'text-slate-500 hover:text-slate-900'
@@ -334,11 +334,11 @@ export default function DynamicIslandHeader({
                 }`}
               >
                 <div className="flex items-center justify-between mb-3">
-                  <div className="flex items-center gap-1.5 text-xs font-extrabold text-amber-500">
+                  <div className={`flex items-center gap-1.5 text-xs font-extrabold ${isDark ? 'text-amber-400' : 'text-amber-700'}`}>
                     <Crown size={14} />
                     <span>برترین ویزیتورهای هسته</span>
                   </div>
-                  <span className={`text-[10px] font-semibold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                  <span className={`text-xs font-semibold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                     ۳ رتبه برتر
                   </span>
                 </div>
@@ -356,7 +356,7 @@ export default function DynamicIslandHeader({
                       ))}
                     </div>
                   ) : visitorsApi.error ? (
-                    <div className={`text-[11px] py-4 text-center ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                    <div className={`text-xs py-4 text-center ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                       عدم دسترسی به لیست ویزیتورها
                     </div>
                   ) : topVisitors.length > 0 ? (
@@ -378,7 +378,7 @@ export default function DynamicIslandHeader({
                           />
                           <div className="relative flex items-center gap-2 min-w-0">
                             <span
-                              className={`w-5 h-5 rounded-full flex items-center justify-center font-black text-[10px] shrink-0 ${
+                              className={`w-5 h-5 rounded-full flex items-center justify-center font-black text-xs shrink-0 ${
                                 idx === 0
                                   ? 'bg-amber-400 text-amber-950'
                                   : idx === 1
@@ -388,18 +388,18 @@ export default function DynamicIslandHeader({
                             >
                               {fa(idx + 1)}
                             </span>
-                            <span className="font-bold truncate text-[11px]">
+                            <span className="font-bold truncate text-xs">
                               {v.name || v.code || 'ویزیتور'}
                             </span>
                           </div>
-                          <span className="relative text-[11px] font-extrabold text-emerald-500 tabular-nums shrink-0 mr-2">
+                          <span className={`relative text-xs font-extrabold tabular-nums shrink-0 mr-2 ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>
                             {billions1(val)}
                           </span>
                         </div>
                       )
                     })
                   ) : (
-                    <div className={`text-[11px] py-4 text-center ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                    <div className={`text-xs py-4 text-center ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                       داده‌ای برای ویزیتورها ثبت نشده است
                     </div>
                   )}
@@ -415,12 +415,12 @@ export default function DynamicIslandHeader({
                 }`}
               >
                 <div className="flex items-center justify-between mb-3">
-                  <div className="flex items-center gap-1.5 text-xs font-extrabold text-sky-400">
+                  <div className={`flex items-center gap-1.5 text-xs font-extrabold ${isDark ? 'text-sky-400' : 'text-sky-700'}`}>
                     {clubStats.hasPlan ? <Award size={14} /> : <Users size={14} />}
                     <span>{clubStats.hasPlan ? 'باشگاه مشتریان B2B' : 'خلاصه شبکه مشتریان'}</span>
                   </div>
                   <span
-                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                    className={`text-xs font-bold px-2 py-0.5 rounded-full border ${
                       isDark
                         ? 'bg-sky-500/12 border-sky-500/25 text-sky-300'
                         : 'bg-sky-50 border-sky-200 text-sky-700'
@@ -441,12 +441,12 @@ export default function DynamicIslandHeader({
                       <span className="text-2xl font-black tabular-nums">
                         {fa(clubStats.total)}
                       </span>
-                      <span className={`text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                      <span className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                         مشتریان دارای امتیاز
                       </span>
                     </div>
 
-                    <div className="grid grid-cols-3 gap-1.5 text-center text-[10.5px]">
+                    <div className="grid grid-cols-3 gap-1.5 text-center text-xs">
                       <div className="p-1.5 rounded-xl bg-amber-500/12 border border-amber-500/20 text-amber-400 font-bold">
                         طلا: {fa(clubStats.gold)}
                       </div>
@@ -465,9 +465,9 @@ export default function DynamicIslandHeader({
                     </div>
                   </div>
                 ) : (
-                  <div className="space-y-2.5 text-[11.5px]">
+                  <div className="space-y-2.5 text-xs">
                     <div className="flex items-baseline justify-between">
-                      <span className="text-2xl font-black tabular-nums text-sky-400">
+                      <span className={`text-2xl font-black tabular-nums ${isDark ? 'text-sky-400' : 'text-sky-700'}`}>
                         {summary.customer_count != null ? fa(summary.customer_count) : '—'}
                       </span>
                       <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>
@@ -497,12 +497,12 @@ export default function DynamicIslandHeader({
                 }`}
               >
                 <div className="flex items-center justify-between mb-3">
-                  <div className="flex items-center gap-1.5 text-xs font-extrabold text-emerald-400">
+                  <div className={`flex items-center gap-1.5 text-xs font-extrabold ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>
                     <Database size={14} />
                     <span>سلامت تجمیع ۳ پروسیجر BI</span>
                   </div>
                   <span
-                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                    className={`text-xs font-bold px-2 py-0.5 rounded-full border ${
                       isDark
                         ? 'bg-emerald-500/12 border-emerald-500/25 text-emerald-300'
                         : 'bg-emerald-50 border-emerald-200 text-emerald-700'
@@ -512,14 +512,14 @@ export default function DynamicIslandHeader({
                   </span>
                 </div>
 
-                <div className="space-y-1.5 text-[11px]">
+                <div className="space-y-1.5 text-xs">
                   <div className="flex justify-between">
                     <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>آخرین به‌روزرسانی:</span>
                     <b className="font-bold">{lastDataDate ? dayLabel(lastDataDate) : 'نامشخص'}</b>
                   </div>
                   <div className="flex justify-between">
                     <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>فرمول خالص:</span>
-                    <span className="font-semibold text-emerald-500">فروش + پروموشن - مرجوعی</span>
+                    <span className={`font-semibold ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>فروش + پروموشن - مرجوعی</span>
                   </div>
                   <div className="flex justify-between">
                     <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>اتصال زنده:</span>

@@ -315,7 +315,7 @@ export default function LoginPage({ onSuccess }) {
               </span>
             </div>
             <p
-              className={`text-[11px] hidden sm:block ${
+              className={`text-xs hidden sm:block ${
                 isDark ? 'text-slate-400' : 'text-slate-500'
               }`}
             >
@@ -326,7 +326,7 @@ export default function LoginPage({ onSuccess }) {
 
         <div className="flex items-center gap-2 sm:gap-3">
           <div
-            className={`hidden lg:flex items-center gap-2 px-3 py-1.5 rounded-full border text-[11px] font-medium backdrop-blur-xl ${
+            className={`hidden lg:flex items-center gap-2 px-3 py-1.5 rounded-full border text-xs font-medium backdrop-blur-xl ${
               isDark
                 ? 'bg-[#0F1412]/80 border-white/10 text-slate-300'
                 : 'bg-white/80 border-slate-200/90 text-slate-600'
@@ -336,7 +336,7 @@ export default function LoginPage({ onSuccess }) {
           </div>
 
           <div
-            className={`hidden md:flex items-center gap-2 px-3 py-1.5 rounded-full border text-[11px] font-semibold backdrop-blur-xl ${
+            className={`hidden md:flex items-center gap-2 px-3 py-1.5 rounded-full border text-xs font-semibold backdrop-blur-xl ${
               isDark
                 ? 'bg-[#0F1412]/80 border-emerald-500/20 text-emerald-300'
                 : 'bg-white/80 border-emerald-200 text-emerald-700'
@@ -369,7 +369,7 @@ export default function LoginPage({ onSuccess }) {
             <div>
               {/* Security Badge */}
               <div
-                className={`inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-bold border mb-5 ${
+                className={`inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold border mb-5 ${
                   isDark
                     ? 'bg-emerald-500/12 text-emerald-300 border-emerald-500/25'
                     : 'bg-emerald-50 text-emerald-700 border-emerald-200'
@@ -450,7 +450,7 @@ export default function LoginPage({ onSuccess }) {
                         </span>
                       )}
                       {password.length > 0 && (
-                        <span className="text-[11px] font-bold text-emerald-500 tabular-nums">
+                        <span className="text-xs font-bold text-emerald-500 tabular-nums">
                           {password.length.toLocaleString('fa-IR')} کاراکتر
                         </span>
                       )}
@@ -528,7 +528,7 @@ export default function LoginPage({ onSuccess }) {
                       ذخیره نام کاربری در این دستگاه
                     </span>
                   </button>
-                  <span className={`text-[11px] ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
+                  <span className={`text-xs ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
                     نشست امن کوکی
                   </span>
                 </div>
@@ -575,7 +575,7 @@ export default function LoginPage({ onSuccess }) {
 
             {/* Bottom Security Meta */}
             <div
-              className={`mt-8 pt-4 border-t flex items-center justify-between text-[11px] ${
+              className={`mt-8 pt-4 border-t flex items-center justify-between text-xs ${
                 isDark
                   ? 'border-white/[0.08] text-slate-400'
                   : 'border-slate-200/80 text-slate-500'
@@ -709,7 +709,7 @@ export default function LoginPage({ onSuccess }) {
                           <h3 className="text-sm sm:text-base font-black text-white">
                             {activeModule.title}
                           </h3>
-                          <p className="text-[11px] text-slate-300">
+                          <p className="text-xs text-slate-300">
                             {activeModule.subtitle}
                           </p>
                         </div>
@@ -764,7 +764,7 @@ export default function LoginPage({ onSuccess }) {
                     {activeModule.highlights.map((item) => (
                       <span
                         key={item}
-                        className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-white/[0.06] border border-white/10 text-slate-200"
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-white/[0.06] border border-white/10 text-slate-200"
                       >
                         <CheckCircle2 size={12} style={{ color: activeModule.accent }} />
                         <span>{item}</span>

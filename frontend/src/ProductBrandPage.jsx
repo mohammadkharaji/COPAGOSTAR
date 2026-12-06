@@ -192,7 +192,7 @@ export function ProductBrandPage({ p, openProfile }) {
             : 'bg-amber-50 text-amber-700 border border-amber-200'
         }
         return (
-          <span className={`inline-flex items-center px-2 py-0.5 rounded-lg text-[11px] font-bold tabular-nums font-sans ${badgeCls}`}>
+          <span className={`inline-flex items-center px-2 py-0.5 rounded-lg text-xs font-bold tabular-nums font-sans ${badgeCls}`}>
             {fa1(cycle)} روز
           </span>
         )
@@ -290,7 +290,7 @@ export function ProductBrandPage({ p, openProfile }) {
             }`}>
               <span>فیلتر عمیق:</span>
               <span className="underline font-black">{sel.key}</span>
-              <span className="text-[10px] opacity-75">({DIM_LABELS[sel.by]})</span>
+              <span className="text-xs opacity-75">({DIM_LABELS[sel.by]})</span>
             </div>
 
             {children && (
@@ -344,7 +344,7 @@ export function ProductBrandPage({ p, openProfile }) {
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 w-full">
         {/* KPI 1: خرید تعدادی */}
         <div className={`rounded-xl sm:rounded-2xl p-2.5 sm:p-3 flex flex-col justify-between transition-all border ${cardCls}`}>
-          <div className="flex items-center justify-between text-[11px] font-semibold">
+          <div className="flex items-center justify-between text-xs font-semibold">
             <span className={isDark ? 'text-slate-400' : 'text-slate-600'}>خرید تعدادی / حجم</span>
             <span className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${
               isDark ? 'bg-emerald-500/15 text-emerald-400' : 'bg-emerald-50 text-emerald-700'
@@ -356,13 +356,13 @@ export function ProductBrandPage({ p, openProfile }) {
             <div className={`text-base sm:text-lg font-black tabular-nums font-sans tracking-tight break-words ${
               isDark ? 'text-slate-100' : 'text-slate-900'
             }`}>
-              {fa(Math.round(kpis.total_cartons || 0))} <span className={`text-[10px] font-bold ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>قلم کالا</span>
+              {fa(Math.round(kpis.total_cartons || 0))} <span className={`text-xs font-bold ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>قلم کالا</span>
             </div>
-            <div className={`text-[11px] font-sans font-medium ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
+            <div className={`text-xs font-sans font-medium ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
               فروش خالص تعدادی
             </div>
           </div>
-          <div className={`flex items-center gap-1 text-[10px] font-medium pt-1.5 border-t ${isDark ? 'border-white/[0.06] text-emerald-400' : 'border-slate-200 text-emerald-700'}`}>
+          <div className={`flex items-center gap-1 text-xs font-medium pt-1.5 border-t ${isDark ? 'border-white/[0.06] text-emerald-400' : 'border-slate-200 text-emerald-700'}`}>
             <CheckCircle2 size={11} className="shrink-0" />
             <span>حجم ناخالص کالا</span>
           </div>
@@ -370,7 +370,7 @@ export function ProductBrandPage({ p, openProfile }) {
 
         {/* KPI 2: خرید ریالی */}
         <div className={`rounded-xl sm:rounded-2xl p-2.5 sm:p-3 flex flex-col justify-between transition-all border ${cardCls}`}>
-          <div className="flex items-center justify-between text-[11px] font-semibold">
+          <div className="flex items-center justify-between text-xs font-semibold">
             <span className={isDark ? 'text-slate-400' : 'text-slate-600'}>خرید ریالی کل</span>
             <span className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${
               isDark ? 'bg-teal-500/15 text-teal-400' : 'bg-teal-50 text-teal-700'
@@ -384,11 +384,11 @@ export function ProductBrandPage({ p, openProfile }) {
             }`}>
               {rial(kpis.total_rial || 0)}
             </div>
-            <div className={`text-[11px] font-sans font-medium ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
+            <div className={`text-xs font-sans font-medium ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
               فروش با احتساب مالیات
             </div>
           </div>
-          <div className={`flex items-center gap-1 text-[10px] font-medium pt-1.5 border-t ${isDark ? 'border-white/[0.06] text-teal-400' : 'border-slate-200 text-teal-700'}`}>
+          <div className={`flex items-center gap-1 text-xs font-medium pt-1.5 border-t ${isDark ? 'border-white/[0.06] text-teal-400' : 'border-slate-200 text-teal-700'}`}>
             <Sparkles size={11} className="shrink-0" />
             <span>ریال با ارزش افزوده</span>
           </div>
@@ -396,7 +396,7 @@ export function ProductBrandPage({ p, openProfile }) {
 
         {/* KPI 3: مشتریان خریدار */}
         <div className={`rounded-xl sm:rounded-2xl p-2.5 sm:p-3 flex flex-col justify-between transition-all border ${cardCls}`}>
-          <div className="flex items-center justify-between text-[11px] font-semibold">
+          <div className="flex items-center justify-between text-xs font-semibold">
             <span className={isDark ? 'text-slate-400' : 'text-slate-600'}>مشتریان خریدار</span>
             <span className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${
               isDark ? 'bg-cyan-500/15 text-cyan-400' : 'bg-cyan-50 text-cyan-700'
@@ -408,13 +408,13 @@ export function ProductBrandPage({ p, openProfile }) {
             <div className={`text-base sm:text-lg font-black tabular-nums font-sans tracking-tight break-words ${
               isDark ? 'text-cyan-400' : 'text-cyan-700'
             }`}>
-              {fa(kpis.unique_customers || 0)} <span className="text-[10px] font-bold">مشتری</span>
+              {fa(kpis.unique_customers || 0)} <span className="text-xs font-bold">مشتری</span>
             </div>
-            <div className={`text-[11px] font-sans font-medium ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
+            <div className={`text-xs font-sans font-medium ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
               خریداران یکتا با فاکتور
             </div>
           </div>
-          <div className={`flex items-center gap-1 text-[10px] font-medium pt-1.5 border-t ${isDark ? 'border-white/[0.06] text-cyan-400' : 'border-slate-200 text-cyan-700'}`}>
+          <div className={`flex items-center gap-1 text-xs font-medium pt-1.5 border-t ${isDark ? 'border-white/[0.06] text-cyan-400' : 'border-slate-200 text-cyan-700'}`}>
             <TrendingUp size={11} className="shrink-0" />
             <span>پوشش فعال مشتری</span>
           </div>
@@ -422,7 +422,7 @@ export function ProductBrandPage({ p, openProfile }) {
 
         {/* KPI 4: فروشندگان کالا */}
         <div className={`rounded-xl sm:rounded-2xl p-2.5 sm:p-3 flex flex-col justify-between transition-all border ${cardCls}`}>
-          <div className="flex items-center justify-between text-[11px] font-semibold">
+          <div className="flex items-center justify-between text-xs font-semibold">
             <span className={isDark ? 'text-slate-400' : 'text-slate-600'}>ویزیتورهای فعال</span>
             <span className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${
               isDark ? 'bg-amber-500/15 text-amber-400' : 'bg-amber-50 text-amber-700'
@@ -434,13 +434,13 @@ export function ProductBrandPage({ p, openProfile }) {
             <div className={`text-base sm:text-lg font-black tabular-nums font-sans tracking-tight break-words ${
               isDark ? 'text-amber-400' : 'text-amber-700'
             }`}>
-              {fa(kpis.unique_sellers || 0)} <span className="text-[10px] font-bold">ویزیتور</span>
+              {fa(kpis.unique_sellers || 0)} <span className="text-xs font-bold">ویزیتور</span>
             </div>
-            <div className={`text-[11px] font-sans font-medium ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
+            <div className={`text-xs font-sans font-medium ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
               ویزیتور با فروش موفق
             </div>
           </div>
-          <div className={`flex items-center gap-1 text-[10px] font-medium pt-1.5 border-t ${isDark ? 'border-white/[0.06] text-amber-400' : 'border-slate-200 text-amber-700'}`}>
+          <div className={`flex items-center gap-1 text-xs font-medium pt-1.5 border-t ${isDark ? 'border-white/[0.06] text-amber-400' : 'border-slate-200 text-amber-700'}`}>
             <CheckCircle2 size={11} className="shrink-0" />
             <span>نیروی فروش درگیر</span>
           </div>
@@ -448,7 +448,7 @@ export function ProductBrandPage({ p, openProfile }) {
 
         {/* KPI 5: تاریخ آخرین خرید */}
         <div className={`rounded-xl sm:rounded-2xl p-2.5 sm:p-3 flex flex-col justify-between transition-all border col-span-2 sm:col-span-1 ${cardCls}`}>
-          <div className="flex items-center justify-between text-[11px] font-semibold">
+          <div className="flex items-center justify-between text-xs font-semibold">
             <span className={isDark ? 'text-slate-400' : 'text-slate-600'}>آخرین تاریخ خرید</span>
             <span className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${
               isDark ? 'bg-purple-500/15 text-purple-400' : 'bg-purple-50 text-purple-700'
@@ -462,11 +462,11 @@ export function ProductBrandPage({ p, openProfile }) {
             }`}>
               {faDate(kpis.last_purchase_date)}
             </div>
-            <div className={`text-[11px] font-sans font-medium ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
+            <div className={`text-xs font-sans font-medium ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
               آخرین سفارش ثبت‌شده
             </div>
           </div>
-          <div className={`flex items-center gap-1 text-[10px] font-medium pt-1.5 border-t ${isDark ? 'border-white/[0.06] text-purple-400' : 'border-slate-200 text-purple-700'}`}>
+          <div className={`flex items-center gap-1 text-xs font-medium pt-1.5 border-t ${isDark ? 'border-white/[0.06] text-purple-400' : 'border-slate-200 text-purple-700'}`}>
             <Clock size={11} className="shrink-0" />
             <span>تازگی داده‌های فروش</span>
           </div>
@@ -484,7 +484,7 @@ export function ProductBrandPage({ p, openProfile }) {
                 <h3 className={`text-sm font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
                   الگوی تناوب خرید مشتریان
                 </h3>
-                <p className={`text-[11px] mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                   توزیع بازه تکرار خرید (میانگین روز بین سفارشات)
                 </p>
               </div>
@@ -534,7 +534,7 @@ export function ProductBrandPage({ p, openProfile }) {
           </div>
 
           {/* Quick Frequency Breakdown Footers */}
-          <div className={`pt-2.5 mt-2 border-t grid grid-cols-4 gap-1.5 text-center text-[10px] ${
+          <div className={`pt-2.5 mt-2 border-t grid grid-cols-4 gap-1.5 text-center text-xs ${
             isDark ? 'border-white/[0.06]' : 'border-slate-100'
           }`}>
             {freqPattern.map((f) => (
@@ -559,7 +559,7 @@ export function ProductBrandPage({ p, openProfile }) {
                 <h3 className={`text-sm font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
                   الگوی ماهانه خرید کالا
                 </h3>
-                <p className={`text-[11px] mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                   روند ماهانه مشتریان خریدار و حجم فروش
                 </p>
               </div>
@@ -592,7 +592,7 @@ export function ProductBrandPage({ p, openProfile }) {
             </div>
           </div>
 
-          <div className={`pt-2.5 mt-2 border-t flex items-center justify-between text-[11px] ${
+          <div className={`pt-2.5 mt-2 border-t flex items-center justify-between text-xs ${
             isDark ? 'border-white/[0.06] text-slate-400' : 'border-slate-100 text-slate-500'
           }`}>
             <span>ابتدا: <strong className={isDark ? 'text-slate-200' : 'text-slate-800'}>{monthlyTrend[0]?.month_label || '—'}</strong></span>
@@ -609,7 +609,7 @@ export function ProductBrandPage({ p, openProfile }) {
                 <h3 className={`text-sm font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
                   الگوی ماهانه تخفیف و پروموشن
                 </h3>
-                <p className={`text-[11px] mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                   درصد تخفیفات فاکتور و کل پروموشن‌ها به تفکیک ماه
                 </p>
               </div>
@@ -650,7 +650,7 @@ export function ProductBrandPage({ p, openProfile }) {
             </div>
           </div>
 
-          <div className={`pt-2.5 mt-2 border-t flex items-center justify-between text-[11px] ${
+          <div className={`pt-2.5 mt-2 border-t flex items-center justify-between text-xs ${
             isDark ? 'border-white/[0.06] text-slate-400' : 'border-slate-100 text-slate-500'
           }`}>
             <span>میانگین تخفیف: <strong className="text-amber-400 font-bold">{fa2(monthlyDiscount.reduce((acc, m) => acc + m.discount_pct, 0) / (monthlyDiscount.length || 1))}٪</strong></span>

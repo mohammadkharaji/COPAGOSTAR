@@ -41,7 +41,7 @@ export function ProfileCommon({ j, back, openCustomer, openVisitor }) {
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+              <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
                 isDark ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/25' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
               }`}>
                 پروفایل {PROFILE_LABELS_FULL[j.by]}
@@ -95,8 +95,8 @@ export function ProfileCommon({ j, back, openCustomer, openVisitor }) {
           badge={chartMetric === 'cartons' ? 'تعداد' : 'ماهانه'}
           action={
             <div className={`flex items-center gap-1 p-1 rounded-xl ${isDark ? 'bg-black/30' : 'bg-slate-100'}`}>
-              <button type="button" onClick={() => setChartMetric('sales')} className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all ${chartMetric === 'sales' ? 'bg-emerald-500 text-[#090C0B]' : isDark ? 'text-slate-400' : 'text-slate-600'}`}>ریالی</button>
-              <button type="button" onClick={() => setChartMetric('cartons')} className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all ${chartMetric === 'cartons' ? 'bg-violet-500 text-white' : isDark ? 'text-slate-400' : 'text-slate-600'}`}>تعداد</button>
+              <button type="button" onClick={() => setChartMetric('sales')} className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all ${chartMetric === 'sales' ? 'bg-emerald-500 text-[#090C0B]' : isDark ? 'text-slate-400' : 'text-slate-600'}`}>ریالی</button>
+              <button type="button" onClick={() => setChartMetric('cartons')} className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all ${chartMetric === 'cartons' ? 'bg-violet-500 text-white' : isDark ? 'text-slate-400' : 'text-slate-600'}`}>تعداد</button>
             </div>
           }
         >
@@ -266,8 +266,8 @@ export function ProfileDirectory({ p, openProfile }) {
                 badge={chartMetric === 'cartons' ? 'تعداد' : 'ریالی'}
                 action={
                   <div className={`flex items-center gap-1 p-1 rounded-xl ${isDark ? 'bg-black/30' : 'bg-slate-100'}`}>
-                    <button type="button" onClick={() => setChartMetric('sales')} className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all ${chartMetric === 'sales' ? 'bg-emerald-500 text-[#090C0B]' : isDark ? 'text-slate-400' : 'text-slate-600'}`}>فروش ریالی</button>
-                    <button type="button" onClick={() => setChartMetric('cartons')} className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all ${chartMetric === 'cartons' ? 'bg-violet-500 text-white' : isDark ? 'text-slate-400' : 'text-slate-600'}`}>تعداد کالا</button>
+                    <button type="button" onClick={() => setChartMetric('sales')} className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all ${chartMetric === 'sales' ? 'bg-emerald-500 text-[#090C0B]' : isDark ? 'text-slate-400' : 'text-slate-600'}`}>فروش ریالی</button>
+                    <button type="button" onClick={() => setChartMetric('cartons')} className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all ${chartMetric === 'cartons' ? 'bg-violet-500 text-white' : isDark ? 'text-slate-400' : 'text-slate-600'}`}>تعداد کالا</button>
                   </div>
                 }
               >

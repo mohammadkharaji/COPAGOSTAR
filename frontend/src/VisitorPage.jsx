@@ -54,7 +54,7 @@ export function SplitPie({ title, rows }) {
               </PieChart>
             </ResponsiveContainer>
             <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center">
-              <span className={`text-[10px] font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>مجموع</span>
+              <span className={`text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>مجموع</span>
               <span className={`text-xs font-black tabular-nums ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>
                 {billions(total) >= 1 ? `${billions(total).toFixed(1)} م.ر` : `${fa(Math.round(total / 1e6))} م.ر`}
               </span>
@@ -244,7 +244,7 @@ export function VisitorProfile({ p, code, back, openCustomer, openReturns }) {
                       <CircleDollarSign size={20} />
                     </div>
                     <div>
-                      <span className={`text-[10px] block font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>فروش عادی دوره</span>
+                      <span className={`text-xs block font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>فروش عادی دوره</span>
                       <span className={`text-base font-black tabular-nums ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>
                         {billions(j.sales_rial).toFixed(1)} <span className="text-xs font-normal">میلیارد ریال</span>
                       </span>
@@ -256,7 +256,7 @@ export function VisitorProfile({ p, code, back, openCustomer, openReturns }) {
                       <Package size={20} />
                     </div>
                     <div>
-                      <span className={`text-[10px] block font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>تعداد کالای دوره</span>
+                      <span className={`text-xs block font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>تعداد کالای دوره</span>
                       <span className={`text-base font-black tabular-nums ${isDark ? 'text-violet-300' : 'text-violet-700'}`}>
                         {fa(Math.round(j.sum_qty || 0))} <span className="text-xs font-normal">قلم کالا</span>
                       </span>
@@ -268,7 +268,7 @@ export function VisitorProfile({ p, code, back, openCustomer, openReturns }) {
                       <Percent size={20} />
                     </div>
                     <div>
-                      <span className={`text-[10px] block font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>سهم از کل فروش</span>
+                      <span className={`text-xs block font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>سهم از کل فروش</span>
                       <span className={`text-base font-black tabular-nums ${isDark ? 'text-teal-300' : 'text-teal-700'}`}>
                         {pct(j.share, 2)}
                       </span>
@@ -293,7 +293,7 @@ export function VisitorProfile({ p, code, back, openCustomer, openReturns }) {
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3.5 pt-5">
                 {/* کد ویزیتور */}
                 <div className={`p-3.5 rounded-2xl border ${isDark ? 'bg-black/30 border-white/5' : 'bg-slate-50/80 border-slate-200'}`}>
-                  <span className={`text-[11px] block font-medium mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>کد ویزیتور</span>
+                  <span className={`text-xs block font-medium mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>کد ویزیتور</span>
                   <span className={`text-xs sm:text-sm font-mono font-bold block ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`} dir="ltr">
                     {j.code}
                   </span>
@@ -301,7 +301,7 @@ export function VisitorProfile({ p, code, back, openCustomer, openReturns }) {
 
                 {/* شعبه */}
                 <div className={`p-3.5 rounded-2xl border ${isDark ? 'bg-black/30 border-white/5' : 'bg-slate-50/80 border-slate-200'}`}>
-                  <span className={`text-[11px] block font-medium mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>شعبه‌های فعال</span>
+                  <span className={`text-xs block font-medium mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>شعبه‌های فعال</span>
                   <span className={`text-xs sm:text-sm font-bold block truncate ${isDark ? 'text-teal-300' : 'text-teal-700'}`} title={j.all_branches?.join('، ')}>
                     {j.all_branches?.join('، ') || '—'}
                   </span>
@@ -309,7 +309,7 @@ export function VisitorProfile({ p, code, back, openCustomer, openReturns }) {
 
                 {/* بازه فروش */}
                 <div className={`p-3.5 rounded-2xl border ${isDark ? 'bg-black/30 border-white/5' : 'bg-slate-50/80 border-slate-200'}`}>
-                  <span className={`text-[11px] block font-medium mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>بازه ثبت فروش</span>
+                  <span className={`text-xs block font-medium mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>بازه ثبت فروش</span>
                   <span className={`text-xs sm:text-sm font-medium block tabular-nums ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
                     {j.first_sale ?? '—'} تا {j.last_sale ?? '—'}
                   </span>
@@ -317,7 +317,7 @@ export function VisitorProfile({ p, code, back, openCustomer, openReturns }) {
 
                 {/* روزهای فعال */}
                 <div className={`p-3.5 rounded-2xl border ${isDark ? 'bg-black/30 border-white/5' : 'bg-slate-50/80 border-slate-200'}`}>
-                  <span className={`text-[11px] block font-medium mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>روزهای فروش فعال</span>
+                  <span className={`text-xs block font-medium mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>روزهای فروش فعال</span>
                   <span className={`text-xs sm:text-sm font-bold block ${isDark ? 'text-amber-400' : 'text-amber-700'}`}>
                     {fa(j.active_days)} روز کاری
                   </span>
@@ -449,7 +449,7 @@ export function VisitorProfile({ p, code, back, openCustomer, openReturns }) {
                       render: (x) => (
                         <div className="flex flex-col">
                           <span className={`tabular-nums font-bold ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>{rial(x.sales_rial)}</span>
-                          <span className={`text-[10px] tabular-nums font-normal ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                          <span className={`text-xs tabular-nums font-normal ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                             {billions(x.sales_rial).toFixed(1)} م.ر
                           </span>
                         </div>
@@ -491,7 +491,7 @@ export function VisitorProfile({ p, code, back, openCustomer, openReturns }) {
                       render: (x) => (
                         <div className="flex flex-col">
                           <span className={`tabular-nums font-bold ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>{rial(x.sales_rial)}</span>
-                          <span className={`text-[10px] tabular-nums font-normal ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                          <span className={`text-xs tabular-nums font-normal ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                             {billions(x.sales_rial).toFixed(1)} م.ر
                           </span>
                         </div>
@@ -501,7 +501,7 @@ export function VisitorProfile({ p, code, back, openCustomer, openReturns }) {
                     },
                     {
                       label: 'تعداد فروش',
-                      render: (x) => <span className="tabular-nums font-bold text-amber-400">{fa(x.qty)} <span className="text-[10px] text-slate-400 font-normal">عدد</span></span>,
+                      render: (x) => <span className="tabular-nums font-bold text-amber-400">{fa(x.qty)} <span className="text-xs text-slate-400 font-normal">عدد</span></span>,
                       value: (x) => x.qty,
                     },
                   ]}

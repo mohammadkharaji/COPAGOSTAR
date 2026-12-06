@@ -475,7 +475,7 @@ export function ExecShell({
           <b className={`text-sm font-bold tracking-tight shrink-0 ${isDark ? 'text-[#F5F5F7]' : 'text-[#1D1D1F]'}`}>
             نبض فروش
           </b>
-          <span className={`text-[11px] font-semibold border px-2.5 py-0.5 rounded-full truncate max-w-[130px] ${
+          <span className={`text-xs font-semibold border px-2.5 py-0.5 rounded-full truncate max-w-[130px] ${
             isDark ? 'text-emerald-400 bg-emerald-500/15 border-emerald-500/25' : 'text-emerald-800 bg-emerald-50 border-emerald-200'
           }`}>
             {currentPageLabel}
@@ -665,7 +665,7 @@ export function ExecShell({
               }
               return (
                 <div className="space-y-1 px-0.5">
-                  <div className={`px-2 pb-1 text-[10.5px] font-bold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                  <div className={`px-2 pb-1 text-xs font-bold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                     نتایج جستجو ({fa(matches.length)})
                   </div>
                   {matches.map(({ item, pillar }) => renderMenuItem(item, pillar, false))}
@@ -718,7 +718,7 @@ export function ExecShell({
                         <span className="font-extrabold text-xs whitespace-nowrap">{pillar.label}</span>
                         {pillar.badge && pillar.id !== 'club_visitor' && (
                           <span
-                            className="text-[11px] px-2 py-0.5 rounded-full font-bold shrink-0 border"
+                            className="text-xs px-2 py-0.5 rounded-full font-bold shrink-0 border"
                             style={{
                               backgroundColor: `${pillar.accentColor}14`,
                               color: pillar.accentColor,
@@ -788,7 +788,7 @@ export function ExecShell({
                                           >
                                             <SgIcon size={12} />
                                           </span>
-                                          <span className="font-bold tracking-tight truncate text-[11px]">
+                                          <span className="font-bold tracking-tight truncate text-xs">
                                             {sg.label}
                                           </span>
                                         </div>
@@ -962,7 +962,7 @@ export function ExecShell({
                 >
                   <b dir="ltr">{user || 'کاربر'}</b>
                 </button>
-                <span className={`inline-block text-[10px] font-semibold mt-0.5 ${
+                <span className={`inline-block text-xs font-semibold mt-0.5 ${
                   isDark ? 'text-emerald-400/90' : 'text-emerald-700'
                 }`}>
                   {isAdmin ? 'مدیر سیستم' : 'حساب کاربری'}
@@ -1068,7 +1068,7 @@ export function ExecShell({
             >
               <Icon size={active ? 16 : 18} />
               <span
-                className={active ? 'text-xs font-bold whitespace-nowrap' : 'text-[11px] font-medium whitespace-nowrap mt-0.5'}
+                className={active ? 'text-xs font-bold whitespace-nowrap' : 'text-xs font-medium whitespace-nowrap mt-0.5'}
               >
                 {tab.label}
               </span>
@@ -1090,7 +1090,7 @@ export function ExecShell({
         >
           <LayoutGrid size={isMoreActive ? 16 : 18} />
           <span
-            className={isMoreActive ? 'text-xs font-bold whitespace-nowrap' : 'text-[11px] font-medium whitespace-nowrap mt-0.5'}
+            className={isMoreActive ? 'text-xs font-bold whitespace-nowrap' : 'text-xs font-medium whitespace-nowrap mt-0.5'}
           >
             منوها
           </span>
@@ -1211,13 +1211,13 @@ export function ExecShell({
                           >
                             <PillarIcon size={12} />
                           </span>
-                          <span className="text-[11px] font-bold tracking-wider block">
+                          <span className="text-xs font-bold tracking-wider block">
                             {pillar.label}
                           </span>
                         </div>
                         {pillar.badge && (
                           <span
-                            className="text-[10px] px-2 py-0.5 rounded-full font-semibold"
+                            className="text-xs px-2 py-0.5 rounded-full font-semibold"
                             style={{ backgroundColor: `${pillar.accentColor}18`, color: pillar.accentColor }}
                           >
                             {pillar.badge}
@@ -1263,7 +1263,7 @@ export function ExecShell({
                               >
                                 <Icon size={14} />
                               </div>
-                              <span className="truncate flex-1 font-medium text-[11.5px]">
+                              <span className="truncate flex-1 font-medium text-xs">
                                 {item.label}
                               </span>
                             </button>
@@ -1277,7 +1277,7 @@ export function ExecShell({
                 {/* Utility Pillar for Mobile Sheet */}
                 {filteredUtility.items.length > 0 && (
                   <div className="space-y-1.5">
-                    <span className="text-[11px] font-bold text-slate-400 px-2 tracking-wider block">
+                    <span className="text-xs font-bold text-slate-500 dark:text-slate-400 px-2 tracking-wider block">
                       {filteredUtility.label}
                     </span>
                     <div className={`rounded-2xl p-1.5 grid grid-cols-2 gap-1.5 shadow-xs border ${
@@ -1315,7 +1315,7 @@ export function ExecShell({
                             >
                               <Icon size={14} />
                             </div>
-                            <span className="truncate flex-1 font-medium text-[11.5px]">
+                            <span className="truncate flex-1 font-medium text-xs">
                               {item.label}
                             </span>
                           </button>
@@ -1348,7 +1348,7 @@ export function ExecShell({
                     >
                       <span dir="ltr">{user || 'کاربر'}</span>
                     </button>
-                    <small className="text-[10px] text-[#86868B] dark:text-[#98989D] block">حساب کاربری</small>
+                    <small className="text-xs text-[#6E6E73] dark:text-[#98989D] block">حساب کاربری</small>
                   </div>
                 </div>
 

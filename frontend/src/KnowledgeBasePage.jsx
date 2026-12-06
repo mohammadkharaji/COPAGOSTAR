@@ -249,7 +249,7 @@ export default function KnowledgeBasePage({ isAdmin = false }) {
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="text-lg font-bold">پایگاه دانش سامانه نبض فروش</h1>
-                <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
                   isDark ? 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/25' : 'bg-cyan-50 text-cyan-800 border border-cyan-200'
                 }`}>
                   {fa(articles.length)} مقاله
@@ -377,12 +377,12 @@ export default function KnowledgeBasePage({ isAdmin = false }) {
                     )}
                   </div>
                   {item.summary && (
-                    <p className={`text-[11px] leading-5 line-clamp-2 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+                    <p className={`text-xs leading-5 line-clamp-2 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
                       {item.summary}
                     </p>
                   )}
                   <div className="flex items-center justify-between gap-2 pt-1">
-                    <span className={`text-[10px] px-2 py-0.5 rounded-md ${
+                    <span className={`text-xs px-2 py-0.5 rounded-md ${
                       isDark ? 'bg-white/[0.05] text-slate-300' : 'bg-white text-slate-600 border border-slate-200'
                     }`}>
                       {categoryLabel[item.category] || item.category}
@@ -408,21 +408,21 @@ export default function KnowledgeBasePage({ isAdmin = false }) {
               }`}>
                 <div className="space-y-2">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-[11px] font-semibold ${
+                    <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-xs font-semibold ${
                       isDark ? 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/25' : 'bg-cyan-50 text-cyan-800 border border-cyan-200'
                     }`}>
                       <Layers size={12} />
                       {categoryLabel[activeArticle.category] || activeArticle.category}
                     </span>
                     {activeArticle.is_pinned && (
-                      <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-semibold ${
+                      <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-xs font-semibold ${
                         isDark ? 'bg-amber-500/15 text-amber-300 border border-amber-500/25' : 'bg-amber-50 text-amber-800 border border-amber-200'
                       }`}>
                         <Pin size={11} />
                         مهم
                       </span>
                     )}
-                    <span className={`inline-flex items-center gap-1 text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+                    <span className={`inline-flex items-center gap-1 text-xs ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
                       <Clock size={12} />
                       به‌روزرسانی: {activeArticle.updated_at ? (() => {
                         const d = new Date(activeArticle.updated_at)
@@ -497,7 +497,7 @@ export default function KnowledgeBasePage({ isAdmin = false }) {
                   {activeArticle.tags.map((t, i) => (
                     <span
                       key={i}
-                      className={`px-2.5 py-0.5 rounded-lg text-[11px] ${
+                      className={`px-2.5 py-0.5 rounded-lg text-xs ${
                         isDark ? 'bg-white/[0.04] text-slate-300 border border-white/[0.06]' : 'bg-slate-100 text-slate-700 border border-slate-200'
                       }`}
                     >
@@ -583,7 +583,7 @@ export default function KnowledgeBasePage({ isAdmin = false }) {
 
               <label className="space-y-1 block">
                 <span className={`text-xs font-semibold ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
-                  متن مقاله * <span className={`text-[10px] font-normal ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>(پشتیبانی از ## تیتر، - لیست، **بولد** و `کد`)</span>
+                  متن مقاله * <span className={`text-xs font-normal ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>(پشتیبانی از ## تیتر، - لیست، **بولد** و `کد`)</span>
                 </span>
                 <textarea
                   rows={10}

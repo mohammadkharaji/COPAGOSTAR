@@ -208,7 +208,7 @@ export function ParetoPage({ p, openCustomer, openVisitor, openProfile }) {
                       return (
                         <div className="flex items-center gap-2">
                           <span className={`font-bold ${isDark ? 'text-amber-300' : 'text-amber-800'}`}>{x.name}</span>
-                          <span className="text-[10px] font-black px-1.5 py-0.5 rounded-md bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-400/30">پیشتاز</span>
+                          <span className="text-xs font-black px-1.5 py-0.5 rounded-md bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-400/30">پیشتاز</span>
                         </div>
                       )
                     }
@@ -216,7 +216,7 @@ export function ParetoPage({ p, openCustomer, openVisitor, openProfile }) {
                       return (
                         <div className="flex items-center gap-2">
                           <span className={`font-bold ${isDark ? 'text-sky-300' : 'text-sky-800'}`}>{x.name}</span>
-                          <span className="text-[10px] font-black px-1.5 py-0.5 rounded-md bg-sky-500/20 text-sky-700 dark:text-sky-300 border border-sky-400/30">رتبه ۲</span>
+                          <span className="text-xs font-black px-1.5 py-0.5 rounded-md bg-sky-500/20 text-sky-700 dark:text-sky-300 border border-sky-400/30">رتبه ۲</span>
                         </div>
                       )
                     }
@@ -224,7 +224,7 @@ export function ParetoPage({ p, openCustomer, openVisitor, openProfile }) {
                       return (
                         <div className="flex items-center gap-2">
                           <span className={`font-bold ${isDark ? 'text-emerald-300' : 'text-emerald-800'}`}>{x.name}</span>
-                          <span className="text-[10px] font-black px-1.5 py-0.5 rounded-md bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-400/30">رتبه ۳</span>
+                          <span className="text-xs font-black px-1.5 py-0.5 rounded-md bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-400/30">رتبه ۳</span>
                         </div>
                       )
                     }

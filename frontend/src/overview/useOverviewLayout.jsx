@@ -339,7 +339,7 @@ export function DraggableCard({
 
       {/* Live resize dimension badge */}
       {resizing && (
-        <div className="absolute bottom-8 left-2.5 z-30 px-2 py-0.5 rounded-md text-[10px] font-bold tabular-nums bg-cyan-500 text-slate-950 shadow-md pointer-events-none">
+        <div className="absolute bottom-8 left-2.5 z-30 px-2 py-0.5 rounded-md text-xs font-bold tabular-nums bg-cyan-500 text-slate-950 shadow-md pointer-events-none">
           {resizing.cols} از ۱۲ ستون{resizing.height ? ` · ${resizing.height}px` : ''}
         </div>
       )}

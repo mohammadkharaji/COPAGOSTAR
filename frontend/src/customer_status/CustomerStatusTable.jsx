@@ -81,7 +81,7 @@ export default function CustomerStatusTable({ isDark, list, page, setPage, handl
           <div className="overflow-x-auto">
             <table className="w-full text-right text-xs">
               <thead>
-                <tr className={`border-b text-[11px] font-bold ${
+                <tr className={`border-b text-xs font-bold ${
                   isDark ? 'bg-white/[0.02] border-white/[0.06] text-slate-400' : 'bg-slate-50/80 border-slate-100 text-slate-600'
                 }`}>
                   <th className="py-3.5 px-4 cursor-pointer hover:text-emerald-400" onClick={() => handleSort('code')}>
@@ -119,13 +119,13 @@ export default function CustomerStatusTable({ isDark, list, page, setPage, handl
                       <td className={`py-3.5 px-4 font-sans font-bold ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>{row.customer_code}</td>
                       <td className="py-3.5 px-4">
                         <div className={`font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>{row.customer_name}</div>
-                        <div className={`text-[10px] mt-0.5 line-clamp-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                        <div className={`text-xs mt-0.5 line-clamp-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                           {row.route_no ? `مسیر: ${row.route_no}` : '—'}
                         </div>
                       </td>
                       <td className="py-3.5 px-4">
                         <span
-                          className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border"
+                          className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold border"
                           style={{ backgroundColor: `${statusColor}15`, borderColor: `${statusColor}30`, color: statusColor }}
                         >
                           <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: statusColor }} />
@@ -133,35 +133,35 @@ export default function CustomerStatusTable({ isDark, list, page, setPage, handl
                         </span>
                       </td>
                       <td className={`py-3.5 px-4 font-medium ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>{row.branch || '—'}</td>
-                      <td className={`py-3.5 px-4 text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>{row.sales_line || '—'}</td>
+                      <td className={`py-3.5 px-4 text-xs ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>{row.sales_line || '—'}</td>
                       <td className="py-3.5 px-4">
                         {row.grade ? (
                           <span
-                            className="font-sans font-extrabold px-2 py-0.5 rounded text-[10px] border"
+                            className="font-sans font-extrabold px-2 py-0.5 rounded text-xs border"
                             style={{ backgroundColor: `${gradeColor}15`, borderColor: `${gradeColor}30`, color: gradeColor }}
                           >
                             {row.grade}
                           </span>
                         ) : (
-                          <span className="text-slate-500 text-[10px]">—</span>
+                          <span className="text-slate-500 text-xs">—</span>
                         )}
                       </td>
-                      <td className={`py-3.5 px-4 text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>{row.guild || '—'}</td>
-                      <td className={`py-3.5 px-4 font-sans text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>{row.route_no ? `مسیر ${row.route_no}` : '—'}</td>
+                      <td className={`py-3.5 px-4 text-xs ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>{row.guild || '—'}</td>
+                      <td className={`py-3.5 px-4 font-sans text-xs ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>{row.route_no ? `مسیر ${row.route_no}` : '—'}</td>
                       <td className="py-3.5 px-4 text-left font-sans tabular-nums font-bold">
                         {row.month_sales_rial > 0 ? <span className={isDark ? 'text-emerald-400' : 'text-emerald-700'}>{rial(row.month_sales_rial)}</span> : <span className="text-slate-500">—</span>}
                       </td>
                       <td className="py-3.5 px-4 text-center">
                         {row.is_added ? (
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-cyan-500/15 border border-cyan-500/30 text-cyan-400">اضافه شده جدید</span>
+                          <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-cyan-500/15 border border-cyan-500/30 text-cyan-400">اضافه شده جدید</span>
                         ) : row.is_churned ? (
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 border border-rose-500/30 text-rose-400">غیرفعال‌شده (ریزش)</span>
+                          <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-rose-500/15 border border-rose-500/30 text-rose-400">غیرفعال‌شده (ریزش)</span>
                         ) : row.bought_in_month ? (
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 border border-emerald-500/30 text-emerald-400">خریدار فعال</span>
+                          <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-500/15 border border-emerald-500/30 text-emerald-400">خریدار فعال</span>
                         ) : row.status === 'فعال' ? (
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 border border-amber-500/20 text-amber-400">فعال بدون خرید (راکد)</span>
+                          <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-amber-500/10 border border-amber-500/20 text-amber-400">فعال بدون خرید (راکد)</span>
                         ) : (
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-500/10 border border-slate-500/20 text-slate-400">بدون خرید</span>
+                          <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-slate-500/10 border border-slate-500/20 text-slate-400">بدون خرید</span>
                         )}
                       </td>
                       <td className="py-3.5 px-4 text-center">

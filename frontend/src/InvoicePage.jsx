@@ -111,13 +111,13 @@ export function InvoiceCompare({ p }) {
                 <div className="space-y-2 mt-2">
                   <div>
                     <div className="flex items-baseline justify-between text-xs">
-                      <span className={`text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>این ماه ({daysCur} روز):</span>
+                      <span className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>این ماه ({daysCur} روز):</span>
                       <span className={`text-base font-black tabular-nums ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>
                         {it.current}
                       </span>
                     </div>
                     {it.curUnit && (
-                      <div className={`text-[10px] text-left tabular-nums ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                      <div className={`text-xs text-left tabular-nums ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                         {it.curUnit}
                       </div>
                     )}
@@ -131,7 +131,7 @@ export function InvoiceCompare({ p }) {
 
                   <div className="pt-1.5 border-t border-white/5">
                     <div className="flex items-baseline justify-between text-xs">
-                      <span className={`text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>مدت مشابه ماه قبل:</span>
+                      <span className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>مدت مشابه ماه قبل:</span>
                       <span className={`text-sm font-semibold tabular-nums ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
                         {it.previous}
                       </span>
@@ -277,7 +277,7 @@ export function InvoiceLinesSection({ p, linesState }) {
                   render: (m) => (
                     <div className="flex flex-col">
                       <span className={`tabular-nums font-bold ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>{rial(m.sales_rial)}</span>
-                      <span className={`text-[10px] tabular-nums font-normal ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                      <span className={`text-xs tabular-nums font-normal ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                         {billions(m.sales_rial).toFixed(1)} م.ر
                       </span>
                     </div>
@@ -337,7 +337,7 @@ export function InvoicePage({ p }) {
               badge="بازه مبالغ"
               action={
                 <div className={`flex items-center gap-1.5 p-1 rounded-xl flex-wrap ${isDark ? 'bg-black/30' : 'bg-slate-100'}`}>
-                  <span className={`text-[11px] px-2 font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>عرض بازه:</span>
+                  <span className={`text-xs px-2 font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>عرض بازه:</span>
                   {[
                     ['5000000', '۵ م'],
                     ['10000000', '۱۰ م'],
@@ -415,7 +415,7 @@ export function InvoicePage({ p }) {
                   render: (b) => (
                     <div className="flex flex-col">
                       <span className={`tabular-nums font-bold ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>{rial(b.sales_rial)}</span>
-                      <span className={`text-[10px] tabular-nums font-normal ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                      <span className={`text-xs tabular-nums font-normal ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                         {billions(b.sales_rial).toFixed(1)} م.ر
                       </span>
                     </div>

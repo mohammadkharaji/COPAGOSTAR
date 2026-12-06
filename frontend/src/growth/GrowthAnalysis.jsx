@@ -72,7 +72,7 @@ function GrowthChartTooltip({ active, payload, label, isDark, chartMetric = 'sal
           <Calendar size={13} className="text-emerald-400" />
           <span>{label}</span>
         </span>
-        <span className={`text-[10px] font-mono px-2 py-0.5 rounded-full ${
+        <span className={`text-xs font-mono px-2 py-0.5 rounded-full ${
           isDark ? 'bg-white/[0.06] text-slate-400' : 'bg-slate-100 text-slate-600'
         }`}>
           {row.range || ''}
@@ -86,7 +86,7 @@ function GrowthChartTooltip({ active, payload, label, isDark, chartMetric = 'sal
             <span>فروش این دوره:</span>
           </span>
           <b className={`font-sans font-bold tabular-nums ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>
-            {fa(current)} <span className="text-[10px] font-normal text-slate-400">ریال</span>
+            {fa(current)} <span className="text-xs font-normal text-slate-400">ریال</span>
           </b>
         </div>
 
@@ -97,13 +97,13 @@ function GrowthChartTooltip({ active, payload, label, isDark, chartMetric = 'sal
               <span>دوره مقایسه ({row.compareLabel}):</span>
             </span>
             <b className={`font-sans font-bold tabular-nums ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
-              {fa(previous)} <span className="text-[10px] font-normal text-slate-400">ریال</span>
+              {fa(previous)} <span className="text-xs font-normal text-slate-400">ریال</span>
             </b>
           </div>
         )}
 
         {growth != null && (
-          <div className={`flex items-center justify-between gap-3 pt-1.5 border-t text-[11px] ${
+          <div className={`flex items-center justify-between gap-3 pt-1.5 border-t text-xs ${
             isDark ? 'border-white/[0.06]' : 'border-slate-100'
           }`}>
             <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>تغییر و رشد ریالی:</span>
@@ -113,7 +113,7 @@ function GrowthChartTooltip({ active, payload, label, isDark, chartMetric = 'sal
                 : isDark ? 'text-rose-400' : 'text-rose-700'
             }`}>
               {growth >= 0 ? '+' : ''}{pct(growth / 100, 1)}
-              <span className="text-[10px] font-normal text-slate-400">
+              <span className="text-xs font-normal text-slate-400">
                 ({delta >= 0 ? '+' : ''}{billions1(delta)} م. ریال)
               </span>
             </span>
@@ -128,7 +128,7 @@ function GrowthChartTooltip({ active, payload, label, isDark, chartMetric = 'sal
             <span>تعداد کالای این دوره:</span>
           </span>
           <b className={`font-sans font-bold tabular-nums ${isDark ? 'text-violet-400' : 'text-violet-700'}`}>
-            {fa(curCartons)} <span className="text-[10px] font-normal text-slate-400">قلم کالا</span>
+            {fa(curCartons)} <span className="text-xs font-normal text-slate-400">قلم کالا</span>
           </b>
         </div>
         {prevCartons > 0 && (
@@ -293,13 +293,13 @@ export default function GrowthPage({ p, branch = '', branches = [], onBranchChan
                         }`}>
                           {billions1(last.sales_rial)} <span className={`text-xs font-bold ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>م. ریال</span>
                         </div>
-                        <div className={`text-[11px] font-mono font-medium tabular-nums mt-0.5 truncate ${
+                        <div className={`text-xs font-mono font-medium tabular-nums mt-0.5 truncate ${
                           isDark ? 'text-slate-400' : 'text-slate-500'
                         }`}>
                           {fa(last.sales_rial)} ریال
                         </div>
                       </div>
-                      <div className="flex items-center gap-1.5 text-[11px] text-emerald-400 font-semibold pt-2 border-t border-white/[0.06]">
+                      <div className="flex items-center gap-1.5 text-xs text-emerald-400 font-semibold pt-2 border-t border-white/[0.06]">
                         <CheckCircle2 size={13} />
                         <span>وضعیت: {last.complete ? 'دوره کامل' : 'در جریان (تا امروز)'}</span>
                       </div>
@@ -327,13 +327,13 @@ export default function GrowthPage({ p, branch = '', branches = [], onBranchChan
                         }`}>
                           {last.compare ? billions1(last.compare.sales_rial) : '—'} <span className="text-xs font-bold text-slate-400">م. ریال</span>
                         </div>
-                        <div className={`text-[11px] font-mono font-medium tabular-nums mt-0.5 truncate ${
+                        <div className={`text-xs font-mono font-medium tabular-nums mt-0.5 truncate ${
                           isDark ? 'text-slate-400' : 'text-slate-500'
                         }`}>
                           {last.compare ? `${fa(last.compare.sales_rial)} ریال` : 'بدون مبنا'}
                         </div>
                       </div>
-                      <div className="flex items-center gap-1.5 text-[11px] text-slate-400 font-semibold pt-2 border-t border-white/[0.06]">
+                      <div className="flex items-center gap-1.5 text-xs text-slate-400 font-semibold pt-2 border-t border-white/[0.06]">
                         <Calendar size={13} />
                         <span>{last.compare ? `${fa(last.compare.sales_days)} روز دارای فروش` : '—'}</span>
                       </div>
@@ -363,13 +363,13 @@ export default function GrowthPage({ p, branch = '', branches = [], onBranchChan
                         }`}>
                           {latestGrowth != null ? `${latestGrowth >= 0 ? '+' : ''}${pct(latestGrowth, 1)}` : '—'}
                         </div>
-                        <div className={`text-[11px] font-bold tabular-nums font-sans mt-0.5 truncate ${
+                        <div className={`text-xs font-bold tabular-nums font-sans mt-0.5 truncate ${
                           (latestDelta ?? 0) >= 0 ? 'text-emerald-400' : 'text-rose-400'
                         }`}>
                           {latestDelta != null ? `${latestDelta >= 0 ? '+' : ''}${billions1(latestDelta)} میلیارد ریال تغییر` : '—'}
                         </div>
                       </div>
-                      <div className={`flex items-center gap-1.5 text-[11px] font-semibold pt-2 border-t border-white/[0.06] ${
+                      <div className={`flex items-center gap-1.5 text-xs font-semibold pt-2 border-t border-white/[0.06] ${
                         (latestGrowth ?? 0) >= 0 ? 'text-emerald-400' : 'text-rose-400'
                       }`}>
                         {(latestGrowth ?? 0) >= 0 ? <ArrowUpRight size={13} /> : <ArrowDownRight size={13} />}
@@ -397,11 +397,11 @@ export default function GrowthPage({ p, branch = '', branches = [], onBranchChan
                         }`}>
                           {fa(last.invoice_count)} <span className="text-xs font-bold text-slate-400">فقره فاکتور</span>
                         </div>
-                        <div className={`text-[11px] font-medium mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                        <div className={`text-xs font-medium mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                           {fa(last.active_customers)} مشتری فعال یکتا
                         </div>
                       </div>
-                      <div className="flex items-center gap-1.5 text-[11px] text-amber-400 font-semibold pt-2 border-t border-white/[0.06]">
+                      <div className="flex items-center gap-1.5 text-xs text-amber-400 font-semibold pt-2 border-t border-white/[0.06]">
                         <Users size={13} />
                         <span>سرانه: {last.active_customers > 0 ? fa(Math.round(last.invoice_count / last.active_customers * 10) / 10) : '—'} فاکتور/مشتری</span>
                       </div>
@@ -427,7 +427,7 @@ export default function GrowthPage({ p, branch = '', branches = [], onBranchChan
                         }`}>
                           {fa(Math.round(last.sum_qty || 0))} <span className="text-xs font-bold text-slate-400">قلم کالا</span>
                         </div>
-                        <div className={`text-[11px] font-bold tabular-nums font-sans mt-0.5 truncate ${
+                        <div className={`text-xs font-bold tabular-nums font-sans mt-0.5 truncate ${
                           (latestCartonGrowth ?? 0) >= 0 ? 'text-emerald-400' : 'text-rose-400'
                         }`}>
                           {latestCartonGrowth != null
@@ -435,7 +435,7 @@ export default function GrowthPage({ p, branch = '', branches = [], onBranchChan
                             : 'بدون دوره مبنا'}
                         </div>
                       </div>
-                      <div className="flex items-center gap-1.5 text-[11px] text-violet-400 font-semibold pt-2 border-t border-white/[0.06]">
+                      <div className="flex items-center gap-1.5 text-xs text-violet-400 font-semibold pt-2 border-t border-white/[0.06]">
                         <Package size={13} />
                         <span>مبنا: {last.compare ? `${fa(Math.round(last.compare.sum_qty || 0))} قلم کالا` : '—'}</span>
                       </div>
@@ -629,11 +629,11 @@ export default function GrowthPage({ p, branch = '', branches = [], onBranchChan
                               <td className="py-3 px-3 font-bold">
                                 {x.label}
                               </td>
-                              <td className="py-3 px-3 font-mono text-[11px] text-slate-400">
+                              <td className="py-3 px-3 font-mono text-xs text-slate-400">
                                 {x.start} تا {x.end}
                               </td>
                               <td className="py-3 px-3">
-                                <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                                <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold ${
                                   x.complete
                                     ? isDark ? 'bg-emerald-500/15 text-emerald-400' : 'bg-emerald-50 text-emerald-800'
                                     : x.full_coverage
@@ -654,7 +654,7 @@ export default function GrowthPage({ p, branch = '', branches = [], onBranchChan
                               </td>
                               <td className="py-3 px-3 font-sans tabular-nums">
                                 {gc != null ? (
-                                  <span className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                                  <span className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-xs font-bold ${
                                     gc >= 0
                                       ? isDark ? 'bg-violet-500/15 text-violet-300' : 'bg-violet-50 text-violet-800'
                                       : isDark ? 'bg-rose-500/15 text-rose-400' : 'bg-rose-50 text-rose-800'
@@ -671,12 +671,12 @@ export default function GrowthPage({ p, branch = '', branches = [], onBranchChan
                               <td className="py-3 px-3 font-sans font-bold tabular-nums text-cyan-400">
                                 {fa(x.active_customers)}
                               </td>
-                              <td className="py-3 px-3 text-[11px] text-slate-400">
+                              <td className="py-3 px-3 text-xs text-slate-400">
                                 {x.compare ? x.compare.label : '—'}
                               </td>
                               <td className="py-3 px-3 font-sans tabular-nums">
                                 {g != null ? (
-                                  <span className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                                  <span className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-xs font-bold ${
                                     g >= 0
                                       ? isDark ? 'bg-emerald-500/15 text-emerald-400' : 'bg-emerald-50 text-emerald-800'
                                       : isDark ? 'bg-rose-500/15 text-rose-400' : 'bg-rose-50 text-rose-800'

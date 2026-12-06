@@ -31,8 +31,8 @@ export default function EgmAdminPanel({ core = 'kg', kind = 'visitor' }) {
     ? 'w-full bg-[#0F1412] border-white/15 text-slate-100 rounded-xl px-3 py-2 text-xs border focus:outline-none focus:ring-2 focus:ring-emerald-500/25'
     : 'w-full bg-white border-slate-200 text-slate-900 rounded-xl px-3 py-2 text-xs border focus:outline-none focus:ring-2 focus:ring-emerald-500/25'
   const sub = isDark ? 'text-slate-400' : 'text-slate-500'
-  const lbl = `block text-[11px] font-semibold mb-1 ${isDark ? 'text-slate-300' : 'text-slate-700'}`
-  const hint = `block text-[10px] mt-1 ${sub}`
+  const lbl = `block text-xs font-semibold mb-1 ${isDark ? 'text-slate-300' : 'text-slate-700'}`
+  const hint = `block text-xs mt-1 ${sub}`
 
   const createRule = async (e) => {
     e.preventDefault()
@@ -237,7 +237,7 @@ export default function EgmAdminPanel({ core = 'kg', kind = 'visitor' }) {
           <div key={r.id} className={`flex items-center justify-between gap-2 p-2.5 rounded-xl border text-xs ${isDark ? 'bg-white/[0.03] border-white/10' : 'bg-slate-50 border-slate-200'}`}>
             <div className="min-w-0">
               <span className="font-bold">{r.name}</span>
-              <span className={`mx-2 font-mono text-[11px] ${sub}`}>({r.event_type})</span>
+              <span className={`mx-2 font-mono text-xs ${sub}`}>({r.event_type})</span>
               <span className="text-violet-400 font-semibold">{fa(r.xp_delta)} XP</span> ·{' '}
               <span className="text-amber-400 font-semibold">{fa(r.coin_delta)} Coin</span> ·{' '}
               <span className={sub}>ضریب {faDigits(r.multiplier)}x {r.daily_cap != null ? `· سقف ${fa(r.daily_cap)}` : ''}</span>
@@ -309,7 +309,7 @@ export default function EgmAdminPanel({ core = 'kg', kind = 'visitor' }) {
                     <button type="button" onClick={() => handleRedemptionStatus(rd.id, 'cancelled')} className="min-h-[44px] sm:min-h-0 px-3 py-1.5 rounded-lg bg-rose-600 text-white font-bold cursor-pointer">لغو و بازگشت</button>
                   </div>
                 ) : (
-                  <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${rd.status === 'fulfilled' ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-rose-500/15 text-rose-700 dark:text-rose-300'}`}>
+                  <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${rd.status === 'fulfilled' ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-rose-500/15 text-rose-700 dark:text-rose-300'}`}>
                     {rd.status === 'fulfilled' ? 'تحویل‌شده' : 'لغوشده'}
                   </span>
                 )}
@@ -376,7 +376,7 @@ export default function EgmAdminPanel({ core = 'kg', kind = 'visitor' }) {
           <button type="submit" className="px-4 py-1.5 rounded-xl text-xs font-bold bg-sky-600 text-white cursor-pointer">ذخیره گرید و کانال</button>
           <div className="flex flex-wrap gap-1.5">
             {(overrides.data?.overrides ?? []).map((o) => (
-              <span key={o.visitor_code} className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] ${isDark ? 'bg-white/5 border-white/10' : 'bg-slate-50 border-slate-200'}`}>
+              <span key={o.visitor_code} className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs ${isDark ? 'bg-white/5 border-white/10' : 'bg-slate-50 border-slate-200'}`}>
                 {o.visitor_code}: {o.grade || '—'} / {o.channel || 'عمده'}
                 <button type="button" onClick={async () => { await send('DELETE', `/admin/club/visitor/overrides/${core}/${o.visitor_code}`); setTick((n) => n + 1) }} className="text-rose-400 cursor-pointer">×</button>
               </span>

@@ -280,7 +280,7 @@ export function OverviewHeader({
                               </span>
                             )}
                           </div>
-                          <p className={`text-[11px] mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                          <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                             روی همهٔ نمودارها، کارت‌ها و داده‌های داشبورد اعمال می‌شود
                           </p>
                         </div>
@@ -316,7 +316,7 @@ export function OverviewHeader({
 
                         return (
                           <div key={key} className="space-y-1">
-                            <label className={`text-[11px] font-bold block ${
+                            <label className={`text-xs font-bold block ${
                               hasValue
                                 ? (isDark ? 'text-emerald-400' : 'text-emerald-700')
                                 : (isDark ? 'text-slate-400' : 'text-slate-600')
@@ -377,7 +377,7 @@ export function OverviewHeader({
                           <span>پاک کردن فیلترهای پیشرفته</span>
                         </button>
                       ) : (
-                        <span className={`text-[11px] ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
+                        <span className={`text-xs ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
                           هیچ فیلتری انتخاب نشده است
                         </span>
                       )}

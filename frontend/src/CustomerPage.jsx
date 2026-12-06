@@ -153,7 +153,7 @@ export function CustomerPage({ core, code, setCode, openReturns }) {
                         {isVip ? '👑' : <Store size={28} className="text-white" />}
                       </div>
                       {isVip && (
-                        <span className="absolute -bottom-1 -right-1 px-1.5 py-0.5 rounded-full bg-amber-400 text-amber-950 font-black text-[9px] shadow-sm">
+                        <span className="absolute -bottom-1 -right-1 px-1.5 py-0.5 rounded-full bg-amber-400 text-amber-950 font-black text-xs shadow-sm">
                           VIP
                         </span>
                       )}
@@ -196,7 +196,7 @@ export function CustomerPage({ core, code, setCode, openReturns }) {
                         <CircleDollarSign size={20} />
                       </div>
                       <div>
-                        <span className={`text-[10px] block font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>مجموع خرید دوره</span>
+                        <span className={`text-xs block font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>مجموع خرید دوره</span>
                         <span className={`text-base font-black tabular-nums ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>
                           {billions(total).toFixed(1)} <span className="text-xs font-normal">میلیارد ریال</span>
                         </span>
@@ -207,7 +207,7 @@ export function CustomerPage({ core, code, setCode, openReturns }) {
                         <Calendar size={20} />
                       </div>
                       <div>
-                        <span className={`text-[10px] block font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>آخرین تاریخ خرید</span>
+                        <span className={`text-xs block font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>آخرین تاریخ خرید</span>
                         <span className={`text-base font-bold tabular-nums ${isDark ? 'text-teal-300' : 'text-teal-700'}`}>
                           {j.last_purchase ?? '—'}
                         </span>
@@ -220,7 +220,7 @@ export function CustomerPage({ core, code, setCode, openReturns }) {
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3.5 pt-5">
                   {/* نام فروشگاه / تابلو */}
                   <div className={`p-3.5 rounded-2xl border ${isDark ? 'bg-black/30 border-white/5' : 'bg-slate-50/80 border-slate-200'}`}>
-                    <span className={`text-[11px] block font-medium mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>نام فروشگاه / تابلو</span>
+                    <span className={`text-xs block font-medium mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>نام فروشگاه / تابلو</span>
                     <span className={`text-xs sm:text-sm font-bold block truncate ${isDark ? 'text-slate-100' : 'text-slate-900'}`} title={j.sales_point || j.name}>
                       {j.sales_point || j.name || '—'}
                     </span>
@@ -228,7 +228,7 @@ export function CustomerPage({ core, code, setCode, openReturns }) {
 
                   {/* کد مشتری */}
                   <div className={`p-3.5 rounded-2xl border ${isDark ? 'bg-black/30 border-white/5' : 'bg-slate-50/80 border-slate-200'}`}>
-                    <span className={`text-[11px] block font-medium mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>کد مشتری</span>
+                    <span className={`text-xs block font-medium mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>کد مشتری</span>
                     <span className={`text-xs sm:text-sm font-mono font-bold block ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`} dir="ltr">
                       {j.code}
                     </span>
@@ -236,7 +236,7 @@ export function CustomerPage({ core, code, setCode, openReturns }) {
 
                   {/* شعبه */}
                   <div className={`p-3.5 rounded-2xl border ${isDark ? 'bg-black/30 border-white/5' : 'bg-slate-50/80 border-slate-200'}`}>
-                    <span className={`text-[11px] block font-medium mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>شعبه</span>
+                    <span className={`text-xs block font-medium mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>شعبه</span>
                     <span className={`text-xs sm:text-sm font-bold block truncate ${isDark ? 'text-teal-300' : 'text-teal-700'}`}>
                       {j.branch || '—'}
                     </span>
@@ -244,7 +244,7 @@ export function CustomerPage({ core, code, setCode, openReturns }) {
 
                   {/* ویزیتور */}
                   <div className={`p-3.5 rounded-2xl border ${isDark ? 'bg-black/30 border-white/5' : 'bg-slate-50/80 border-slate-200'}`}>
-                    <span className={`text-[11px] block font-medium mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>ویزیتور فعال</span>
+                    <span className={`text-xs block font-medium mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>ویزیتور فعال</span>
                     <span className={`text-xs sm:text-sm font-semibold block truncate ${isDark ? 'text-slate-200' : 'text-slate-800'}`} title={j.visitor}>
                       {j.visitor || '—'}
                     </span>
@@ -252,7 +252,7 @@ export function CustomerPage({ core, code, setCode, openReturns }) {
 
                   {/* شهر و منطقه */}
                   <div className={`p-3.5 rounded-2xl border ${isDark ? 'bg-black/30 border-white/5' : 'bg-slate-50/80 border-slate-200'}`}>
-                    <span className={`text-[11px] block font-medium mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>شهر / منطقه</span>
+                    <span className={`text-xs block font-medium mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>شهر / منطقه</span>
                     <span className={`text-xs sm:text-sm font-medium block truncate ${isDark ? 'text-slate-300' : 'text-slate-700'}`} title={[j.city, j.region].filter(Boolean).join(' / ')}>
                       {[j.city, j.region].filter(Boolean).join(' / ') || '—'}
                     </span>
@@ -260,7 +260,7 @@ export function CustomerPage({ core, code, setCode, openReturns }) {
 
                   {/* گرید مشتری */}
                   <div className={`p-3.5 rounded-2xl border ${isDark ? 'bg-black/30 border-white/5' : 'bg-slate-50/80 border-slate-200'}`}>
-                    <span className={`text-[11px] block font-medium mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>سطح وفاداری</span>
+                    <span className={`text-xs block font-medium mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>سطح وفاداری</span>
                     <span className={`text-xs sm:text-sm font-black block ${
                       isVip ? 'text-amber-400' : isDark ? 'text-emerald-400' : 'text-emerald-700'
                     }`}>
@@ -337,7 +337,7 @@ export function CustomerPage({ core, code, setCode, openReturns }) {
                         <div>
                           <div className="flex items-center gap-2">
                             <h2 className="text-sm sm:text-base font-extrabold">کالاهای خریداری‌شده</h2>
-                            <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
+                            <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold border ${
                               isDark ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/25' : 'bg-emerald-50 text-emerald-700 border-emerald-200'
                             }`}>
                               {fa(products.length)} کالا
@@ -443,7 +443,7 @@ export function CustomerPage({ core, code, setCode, openReturns }) {
                                       <div className={`text-xs sm:text-[12.5px] font-bold leading-snug break-words ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
                                         {x.name}
                                       </div>
-                                      <div className="text-[11px] font-bold text-amber-500 tabular-nums mt-0.5">
+                                      <div className="text-xs font-bold text-amber-500 tabular-nums mt-0.5">
                                         {fa(x.qty)} <span className={`font-normal ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>عدد</span>
                                       </div>
                                     </div>
@@ -453,7 +453,7 @@ export function CustomerPage({ core, code, setCode, openReturns }) {
                                     <div className={`text-xs sm:text-sm font-black tabular-nums ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>
                                       {billions(x.sales_rial).toFixed(1)} م.ر
                                     </div>
-                                    <div className={`text-[10px] tabular-nums ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                                    <div className={`text-xs tabular-nums ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                                       {rial(x.sales_rial)} ریال
                                     </div>
                                   </div>
@@ -488,7 +488,7 @@ export function CustomerPage({ core, code, setCode, openReturns }) {
                         <div>
                           <div className="flex items-center gap-2">
                             <h2 className="text-sm sm:text-base font-extrabold">ترکیب برندها</h2>
-                            <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
+                            <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold border ${
                               isDark ? 'bg-amber-500/15 text-amber-300 border-amber-500/25' : 'bg-amber-50 text-amber-700 border-amber-200'
                             }`}>
                               {fa(brands.length)} برند
@@ -561,7 +561,7 @@ export function CustomerPage({ core, code, setCode, openReturns }) {
                                 <div className={`text-xs font-black tabular-nums ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>
                                   {billions(x.sales_rial).toFixed(1)} م.ر
                                 </div>
-                                <div className={`text-[10px] tabular-nums ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                                <div className={`text-xs tabular-nums ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                                   {rial(x.sales_rial)} ریال
                                 </div>
                               </div>

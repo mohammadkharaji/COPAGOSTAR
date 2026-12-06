@@ -115,13 +115,13 @@ function Checks({ items, value, onChange, label }) {
                 : 'bg-[#F5F5F7] border-black/[0.04] text-[#1D1D1F] hover:bg-[#E8E8ED]'
             }`}
           >
-            <span className={`w-3.5 h-3.5 rounded-md flex items-center justify-center text-[10px] ${
+            <span className={`w-3.5 h-3.5 rounded-md flex items-center justify-center text-xs ${
               checked ? 'bg-emerald-500 text-white font-bold' : isDark ? 'border border-white/20 bg-white/5' : 'border border-black/[0.2] bg-white'
             }`}>
               {checked && '✓'}
             </span>
             <span>{text}</span>
-            {hint && <small className={`text-[10px] ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>({hint})</small>}
+            {hint && <small className={`text-xs ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>({hint})</small>}
           </button>
         )
       })}
@@ -442,7 +442,7 @@ function UsersTab({ options, roles, ver, bump }) {
               isDark ? 'bg-white/[0.02] border-white/10' : 'bg-white border-black/[0.05]'
             }`}>
               <span className={`text-xs font-bold block ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`}>محدودیت سرپرست ترید (فقط منوی مشتریان VIP)</span>
-              <p className="text-[11px] text-slate-400">در صورت خالی بودن، کاربر همهٔ سرپرستان ترید مجاز در شعبه خود را می‌بیند.</p>
+              <p className="text-xs text-slate-400">در صورت خالی بودن، کاربر همهٔ سرپرستان ترید مجاز در شعبه خود را می‌بیند.</p>
               <Checks
                 items={(options.trade_supervisors ?? []).map((t) => [t, t])}
                 value={form.trade_supervisors ?? []}
@@ -496,26 +496,26 @@ function UsersTab({ options, roles, ver, bump }) {
                   <td className={`py-3 px-3 ${isDark ? 'text-slate-200' : 'text-[#1D1D1F]'}`}>{u.display_name || '—'}</td>
                   <td className="py-3 px-3">
                     <span className={`font-semibold ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`}>{u.role}</span>
-                    {u.is_admin && <span className={`mr-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold ${isDark ? 'bg-amber-500/20 text-amber-300' : 'bg-amber-500/15 text-amber-700'}`}>مدیر</span>}
-                    {!u.is_admin && u.ip_exempt && <span className={`mr-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold ${isDark ? 'bg-blue-500/20 text-blue-300' : 'bg-blue-50 text-blue-700'}`}>هر IP</span>}
+                    {u.is_admin && <span className={`mr-1.5 px-2 py-0.5 rounded-full text-xs font-bold ${isDark ? 'bg-amber-500/20 text-amber-300' : 'bg-amber-500/15 text-amber-700'}`}>مدیر</span>}
+                    {!u.is_admin && u.ip_exempt && <span className={`mr-1.5 px-2 py-0.5 rounded-full text-xs font-bold ${isDark ? 'bg-blue-500/20 text-blue-300' : 'bg-blue-50 text-blue-700'}`}>هر IP</span>}
                   </td>
                   <td className="py-3 px-3">
                     <span className={isDark ? 'text-slate-400' : 'text-[#86868B]'}>{scopeText(u)}</span>
-                    {emptyScope(u) && <span className={`mr-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold ${isDark ? 'bg-rose-500/20 text-rose-300' : 'bg-rose-500/10 text-rose-700'}`}>بدون دامنه</span>}
+                    {emptyScope(u) && <span className={`mr-1.5 px-2 py-0.5 rounded-full text-xs font-bold ${isDark ? 'bg-rose-500/20 text-rose-300' : 'bg-rose-500/10 text-rose-700'}`}>بدون دامنه</span>}
                   </td>
                   <td className="py-3 px-3">
                     {(() => {
                       const t = tokensByUser[u.username] ?? []
-                      if (!t.length) return <span className={`text-[10px] ${isDark ? 'text-slate-500' : 'text-[#86868B]'}`}>—</span>
+                      if (!t.length) return <span className={`text-xs ${isDark ? 'text-slate-500' : 'text-[#86868B]'}`}>—</span>
                       return (
                         <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${isDark ? 'bg-emerald-500/20 text-emerald-300' : 'bg-emerald-500/15 text-emerald-700'}`}>
+                          <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${isDark ? 'bg-emerald-500/20 text-emerald-300' : 'bg-emerald-500/15 text-emerald-700'}`}>
                             {fa(t.length)} دستگاه
                           </span>
-                          <span className={`text-[10px] ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>{t.map((x) => x.device).join('، ')}</span>
+                          <span className={`text-xs ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>{t.map((x) => x.device).join('، ')}</span>
                           <button
                             type="button"
-                            className={`px-2 py-0.5 rounded-lg text-[10px] font-semibold transition-colors cursor-pointer ${isDark ? 'bg-rose-500/15 hover:bg-rose-500/25 text-rose-300' : 'bg-rose-500/10 hover:bg-rose-500/20 text-rose-700'}`}
+                            className={`px-2 py-0.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${isDark ? 'bg-rose-500/15 hover:bg-rose-500/25 text-rose-300' : 'bg-rose-500/10 hover:bg-rose-500/20 text-rose-700'}`}
                             onClick={() => revokeUserTokens(u)}
                             disabled={act.busy}
                           >
@@ -620,7 +620,7 @@ function RolePermissionsTree({ form, set, options, onAdminToggle }) {
       <div className="flex items-center justify-between flex-wrap gap-2 pb-1">
         <div className="flex items-center gap-2">
           <span className={`text-xs font-bold ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`}>سطوح دسترسی به منوها و زیرمنوها</span>
-          <span className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${
+          <span className={`text-xs font-semibold px-2.5 py-0.5 rounded-full ${
             isDark ? 'text-emerald-400 bg-emerald-500/15 border border-emerald-500/25' : 'text-emerald-800 bg-emerald-50 border border-emerald-200'
           }`}>
             {fa(selectedCount)} از {fa(totalPermissions)} فعال
@@ -693,7 +693,7 @@ function RolePermissionsTree({ form, set, options, onAdminToggle }) {
                   </span>
                   <div>
                     <h4 className={`text-xs font-bold ${isDark ? 'text-[#F5F5F7]' : 'text-[#1D1D1F]'}`}>{group.title}</h4>
-                    <span className={`text-[10px] block mt-0.5 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>
+                    <span className={`text-xs block mt-0.5 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>
                       {fa(groupSelectedCount)} از {fa(groupItemCount)} انتخاب‌شده
                     </span>
                   </div>
@@ -701,7 +701,7 @@ function RolePermissionsTree({ form, set, options, onAdminToggle }) {
                 <div className="flex items-center gap-1.5 shrink-0">
                   <button
                     type="button"
-                    className="text-[11px] text-emerald-400 font-semibold hover:underline px-1.5 py-0.5 cursor-pointer"
+                    className="text-xs text-emerald-400 font-semibold hover:underline px-1.5 py-0.5 cursor-pointer"
                     onClick={selectGroup}
                   >
                     انتخاب همه
@@ -709,7 +709,7 @@ function RolePermissionsTree({ form, set, options, onAdminToggle }) {
                   <span className={`text-xs ${isDark ? 'text-white/20' : 'text-slate-300'}`}>|</span>
                   <button
                     type="button"
-                    className={`text-[11px] font-semibold hover:underline px-1.5 py-0.5 cursor-pointer ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}
+                    className={`text-xs font-semibold hover:underline px-1.5 py-0.5 cursor-pointer ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}
                     onClick={deselectGroup}
                   >
                     پاک کردن
@@ -751,7 +751,7 @@ function RolePermissionsTree({ form, set, options, onAdminToggle }) {
                     >
                       <div className="flex items-center gap-2 min-w-0">
                         <span
-                          className={`w-4 h-4 rounded-md flex items-center justify-center text-[10px] shrink-0 transition-colors ${
+                          className={`w-4 h-4 rounded-md flex items-center justify-center text-xs shrink-0 transition-colors ${
                             isChecked
                               ? 'bg-emerald-500 text-white font-bold shadow-xs'
                               : isDark
@@ -764,12 +764,12 @@ function RolePermissionsTree({ form, set, options, onAdminToggle }) {
                         <span className="truncate">{item.label}</span>
                       </div>
                       {item.isAdminFlag && (
-                        <span className={`text-[10px] px-1.5 py-0.5 rounded-md font-semibold shrink-0 ${isDark ? 'bg-amber-500/20 text-amber-300' : 'bg-amber-500/15 text-amber-800'}`}>
+                        <span className={`text-xs px-1.5 py-0.5 rounded-md font-semibold shrink-0 ${isDark ? 'bg-amber-500/20 text-amber-300' : 'bg-amber-500/15 text-amber-800'}`}>
                           سطح ارشد
                         </span>
                       )}
                       {needsAdmin && !item.isAdminFlag && (
-                        <span className={`text-[10px] px-1.5 py-0.5 rounded-md font-semibold shrink-0 ${isDark ? 'bg-amber-500/15 text-amber-300' : 'bg-amber-500/10 text-amber-700'}`}>
+                        <span className={`text-xs px-1.5 py-0.5 rounded-md font-semibold shrink-0 ${isDark ? 'bg-amber-500/15 text-amber-300' : 'bg-amber-500/10 text-amber-700'}`}>
                           فقط مدیر
                         </span>
                       )}
@@ -793,7 +793,7 @@ function RolePermissionsTree({ form, set, options, onAdminToggle }) {
                 </span>
                 <div>
                   <h4 className={`text-xs font-bold ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`}>سایر صفحات</h4>
-                  <span className={`text-[10px] block mt-0.5 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>
+                  <span className={`text-xs block mt-0.5 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>
                     {fa(otherPages.filter((p) => form.pages.includes(p.id)).length)} از {fa(otherPages.length)} انتخاب‌شده
                   </span>
                 </div>
@@ -801,7 +801,7 @@ function RolePermissionsTree({ form, set, options, onAdminToggle }) {
               <div className="flex items-center gap-1.5 shrink-0">
                 <button
                   type="button"
-                  className="text-[11px] text-emerald-400 font-semibold hover:underline px-1.5 py-0.5 cursor-pointer"
+                  className="text-xs text-emerald-400 font-semibold hover:underline px-1.5 py-0.5 cursor-pointer"
                   onClick={() => set({ pages: [...new Set([...form.pages, ...otherPages.map((p) => p.id)])] })}
                 >
                   انتخاب همه
@@ -809,7 +809,7 @@ function RolePermissionsTree({ form, set, options, onAdminToggle }) {
                 <span className={`text-xs ${isDark ? 'text-white/20' : 'text-slate-300'}`}>|</span>
                 <button
                   type="button"
-                  className={`text-[11px] font-semibold hover:underline px-1.5 py-0.5 cursor-pointer ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}
+                  className={`text-xs font-semibold hover:underline px-1.5 py-0.5 cursor-pointer ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}
                   onClick={() => set({ pages: form.pages.filter((p) => !otherPages.some((op) => op.id === p)) })}
                 >
                   پاک کردن
@@ -836,7 +836,7 @@ function RolePermissionsTree({ form, set, options, onAdminToggle }) {
                   >
                     <div className="flex items-center gap-2 min-w-0">
                       <span
-                        className={`w-4 h-4 rounded-md flex items-center justify-center text-[10px] shrink-0 transition-colors ${
+                        className={`w-4 h-4 rounded-md flex items-center justify-center text-xs shrink-0 transition-colors ${
                           isChecked ? 'bg-emerald-500 text-white font-bold shadow-xs' : isDark ? 'border border-white/20 bg-white/10' : 'border border-black/[0.2] bg-white'
                         }`}
                       >
@@ -1054,8 +1054,8 @@ function RolesTab({ options, roles, bump }) {
                 <tr key={r.id} className={`border-b transition-colors ${isDark ? 'border-white/[0.04] hover:bg-white/[0.03]' : 'border-black/[0.03] hover:bg-black/[0.015]'}`}>
                   <td className="py-3 px-3">
                     <b className={`font-bold ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`}>{r.name}</b>
-                    {r.is_admin && <span className={`mr-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold ${isDark ? 'bg-amber-500/20 text-amber-300' : 'bg-amber-500/15 text-amber-700'}`}>مدیر</span>}
-                    {r.description && <small className={`block text-[11px] mt-0.5 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>{r.description}</small>}
+                    {r.is_admin && <span className={`mr-1.5 px-2 py-0.5 rounded-full text-xs font-bold ${isDark ? 'bg-amber-500/20 text-amber-300' : 'bg-amber-500/15 text-amber-700'}`}>مدیر</span>}
+                    {r.description && <small className={`block text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>{r.description}</small>}
                   </td>
                   <td className={`py-3 px-3 ${isDark ? 'text-slate-200' : 'text-[#1D1D1F]'}`} title={r.is_admin ? 'دسترسی کامل به همهٔ صفحات' : r.pages.map((p) => PAGE_LABEL[p] ?? p).join('، ')}>
                     {fa(effectivePagesCount)} از {fa(totalPagesCount)}

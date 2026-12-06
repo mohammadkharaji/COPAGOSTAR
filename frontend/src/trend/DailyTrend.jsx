@@ -79,7 +79,7 @@ function DailyChartTooltip({ active, payload, label, isDark, activeTab = 'sales'
           <Calendar size={13} className="text-emerald-400" />
           <span>{dayLabel(label)}</span>
         </span>
-        <span className={`text-[10px] font-mono px-2 py-0.5 rounded-full ${
+        <span className={`text-xs font-mono px-2 py-0.5 rounded-full ${
           isDark ? 'bg-white/[0.06] text-slate-400' : 'bg-slate-100 text-slate-600'
         }`}>
           {label}
@@ -96,7 +96,7 @@ function DailyChartTooltip({ active, payload, label, isDark, activeTab = 'sales'
               <span>تعداد کل کالا:</span>
             </span>
             <b className={`font-sans font-black tabular-nums text-sm ${isDark ? 'text-violet-300' : 'text-violet-900'}`}>
-              {fa(row.sum_qty)} <span className="text-[10px] font-normal opacity-75">عدد</span>
+              {fa(row.sum_qty)} <span className="text-xs font-normal opacity-75">عدد</span>
             </b>
           </div>
         )}
@@ -107,7 +107,7 @@ function DailyChartTooltip({ active, payload, label, isDark, activeTab = 'sales'
             <span>فروش ناخالص:</span>
           </span>
           <b className={`font-sans font-bold tabular-nums ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>
-            {fa(row.sum_rial_vat)} <span className="text-[10px] font-normal text-slate-400">ریال</span>
+            {fa(row.sum_rial_vat)} <span className="text-xs font-normal text-slate-400">ریال</span>
           </b>
         </div>
 
@@ -118,7 +118,7 @@ function DailyChartTooltip({ active, payload, label, isDark, activeTab = 'sales'
               <span>تعداد کالا:</span>
             </span>
             <b className={`font-sans font-bold tabular-nums ${isDark ? 'text-violet-400' : 'text-violet-700'}`}>
-              {fa(row.sum_qty)} <span className="text-[10px] font-normal text-slate-400">عدد</span>
+              {fa(row.sum_qty)} <span className="text-xs font-normal text-slate-400">عدد</span>
             </b>
           </div>
         )}
@@ -129,12 +129,12 @@ function DailyChartTooltip({ active, payload, label, isDark, activeTab = 'sales'
             <span>مشتری فعال:</span>
           </span>
           <b className={`font-sans font-bold tabular-nums ${isDark ? 'text-cyan-400' : 'text-cyan-700'}`}>
-            {fa(row.customers)} <span className="text-[10px] font-normal text-slate-400">نفر</span>
+            {fa(row.customers)} <span className="text-xs font-normal text-slate-400">نفر</span>
           </b>
         </div>
 
         {row.customers > 0 && (
-          <div className={`flex items-center justify-between gap-3 pt-1.5 border-t text-[11px] ${
+          <div className={`flex items-center justify-between gap-3 pt-1.5 border-t text-xs ${
             isDark ? 'border-white/[0.06] text-slate-400' : 'border-slate-100 text-slate-500'
           }`}>
             <span>میانگین هر مشتری:</span>
@@ -168,7 +168,7 @@ function DailyShareDonut({ p, defaultBy = 'branch' }) {
             <span className={`w-2 h-2 rounded-full ${isDark ? 'bg-emerald-400 shadow-[0_0_8px_#10B981]' : 'bg-emerald-500'}`} />
             <h2 className={`text-base font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>سهم از فروش</h2>
           </div>
-          <span className={`text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>۸ مورد برتر + سایر</span>
+          <span className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>۸ مورد برتر + سایر</span>
         </div>
 
         {/* Dimension Selector Pills */}
@@ -259,11 +259,11 @@ function DailyShareDonut({ p, defaultBy = 'branch' }) {
                   </PieChart>
                 </ResponsiveContainer>
                 <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
-                  <span className={`text-[10px] font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>مجموع سهم</span>
+                  <span className={`text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>مجموع سهم</span>
                   <span className={`text-base font-extrabold tabular-nums font-sans mt-0.5 ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
                     {fa(Math.round(total / 1e9))}
                   </span>
-                  <span className={`text-[10px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>میلیارد ریال</span>
+                  <span className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>میلیارد ریال</span>
                 </div>
               </div>
 
@@ -359,13 +359,13 @@ export default function TrendPage({ p, branch = '', branches = [], onBranchChang
                 }`}>
                   {billions1(total)} <span className={`text-xs font-bold ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>م. ریال</span>
                 </div>
-                <div className={`text-[11px] font-mono font-medium tabular-nums mt-0.5 truncate ${
+                <div className={`text-xs font-mono font-medium tabular-nums mt-0.5 truncate ${
                   isDark ? 'text-slate-400' : 'text-slate-500'
                 }`}>
                   {fa(total)} ریال
                 </div>
               </div>
-              <div className="flex items-center gap-1.5 text-[11px] text-emerald-400 font-semibold pt-2 border-t border-white/[0.06]">
+              <div className="flex items-center gap-1.5 text-xs text-emerald-400 font-semibold pt-2 border-t border-white/[0.06]">
                 <ArrowUpRight size={13} />
                 <span>فروش ناخالص (Rial+Vat)</span>
               </div>
@@ -391,11 +391,11 @@ export default function TrendPage({ p, branch = '', branches = [], onBranchChang
                 }`}>
                   {fa(rows.length)} <span className="text-xs font-bold text-slate-400">روز کاری</span>
                 </div>
-                <div className={`text-[11px] font-medium mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                <div className={`text-xs font-medium mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                   میانگین {fa(avgDailyCustomers)} خریدار در هر روز
                 </div>
               </div>
-              <div className="flex items-center gap-1.5 text-[11px] text-cyan-400 font-semibold pt-2 border-t border-white/[0.06]">
+              <div className="flex items-center gap-1.5 text-xs text-cyan-400 font-semibold pt-2 border-t border-white/[0.06]">
                 <Users size={13} />
                 <span>پوشش فروش در دوره</span>
               </div>
@@ -421,13 +421,13 @@ export default function TrendPage({ p, branch = '', branches = [], onBranchChang
                 }`}>
                   {billions1(avgDailySales)} <span className={`text-xs font-bold ${isDark ? 'text-teal-400' : 'text-teal-700'}`}>م. ریال</span>
                 </div>
-                <div className={`text-[11px] font-mono font-medium tabular-nums mt-0.5 truncate ${
+                <div className={`text-xs font-mono font-medium tabular-nums mt-0.5 truncate ${
                   isDark ? 'text-slate-400' : 'text-slate-500'
                 }`}>
                   {fa(Math.round(avgDailySales))} ریال / روز
                 </div>
               </div>
-              <div className="flex items-center gap-1.5 text-[11px] text-teal-400 font-semibold pt-2 border-t border-white/[0.06]">
+              <div className="flex items-center gap-1.5 text-xs text-teal-400 font-semibold pt-2 border-t border-white/[0.06]">
                 <BarChart3 size={13} />
                 <span>نرخ جریان نقدینگی</span>
               </div>
@@ -459,7 +459,7 @@ export default function TrendPage({ p, branch = '', branches = [], onBranchChang
                   {best ? `${billions1(best.sum_rial_vat)} میلیارد ریال` : '—'}
                 </div>
               </div>
-              <div className="flex items-center gap-1.5 text-[11px] text-amber-400 font-semibold pt-2 border-t border-white/[0.06]">
+              <div className="flex items-center gap-1.5 text-xs text-amber-400 font-semibold pt-2 border-t border-white/[0.06]">
                 <Sparkles size={13} />
                 <span>{best ? `${fa(best.customers)} خریدار فعال` : '—'}</span>
               </div>
