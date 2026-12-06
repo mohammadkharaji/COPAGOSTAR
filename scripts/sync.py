@@ -20,6 +20,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "backend"))
 
 from app.config import DATA_DIR, RAW_DIR  # noqa: E402
+from app.db import sync_file_lock  # noqa: E402
 from app.ingest import ingest_all  # noqa: E402
 from app.schema import PRODUCT_FILE, RETURN_GLOB, TARGET_GLOB  # noqa: E402
 from app.sql_source import extract_recent  # noqa: E402
@@ -57,23 +58,6 @@ def write_status(**kw) -> None:
     STATUS.write_text(json.dumps({**read_status(), **kw}, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
-def acquire_lock():
-    """OS-level exclusive lock released automatically if the process dies; None if another sync holds it."""
-    f = open(DATA_DIR / "sync.lock", "a+b")
-    try:
-        if os.name == "nt":
-            import msvcrt
-            f.seek(0)
-            msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
-        else:
-            import fcntl
-            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except OSError:
-        f.close()
-        return None
-    return f
-
-
 def run_sync(dry: bool, sql: bool = False) -> bool:
     files = [row[0] for row in signature()]
     print(f"فایل‌های هدف: {files}")
@@ -82,14 +66,12 @@ def run_sync(dry: bool, sql: bool = False) -> bool:
             print("استخراج از SQL Server: ماه‌های اخیر")
         return True
     DATA_DIR.mkdir(parents=True, exist_ok=True)
-    lock = acquire_lock()
-    if lock is None:
+    try:
+        with sync_file_lock(DATA_DIR / "sync.lock", timeout=0.05):
+            return _run_locked(sql)
+    except TimeoutError:
         print("به‌روزرسانی دیگری در حال اجراست؛ این اجرا انجام نشد.", file=sys.stderr)
         return False
-    try:
-        return _run_locked(sql)
-    finally:
-        lock.close()
 
 
 def _run_locked(sql: bool) -> bool:

@@ -35,6 +35,13 @@ def test_b1b_staged_connect_uses_sync_lock_file(tmp_path: Path):
         assert lock_file.exists()
 
 
+def test_sync_file_lock_is_reentrant_in_process(tmp_path: Path):
+    lock_file = tmp_path / "sync.lock"
+    with db.sync_file_lock(lock_file, timeout=0.2):
+        with db.sync_file_lock(lock_file, timeout=0.2):
+            assert lock_file.exists()
+
+
 def test_b1b_bi_sync_stale_lock_does_not_kill_cross_process_fresh_sync(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     status_file = tmp_path / "sync_status.json"
     monkeypatch.setattr(bi_sync_service, "STATUS_FILE", status_file)

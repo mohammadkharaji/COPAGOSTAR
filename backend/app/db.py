@@ -13,6 +13,7 @@ from . import config
 
 logger = logging.getLogger("sr.db")
 _STAGED_WRITE_LOCK = threading.RLock()
+_SYNC_LOCK_DEPTH: dict[Path, int] = {}
 
 
 def connect(read_only: bool = False):
@@ -23,35 +24,49 @@ def connect(read_only: bool = False):
 @contextmanager
 def sync_file_lock(lock_path: Path | None = None, timeout: float = 30.0):
     """Cross-process advisory lock on `<data_dir>/sync.lock` so staged writers never race."""
-    path = lock_path or (config.DB_PATH.parent / "sync.lock")
+    path = (lock_path or (config.DB_PATH.parent / "sync.lock")).resolve()
     path.parent.mkdir(parents=True, exist_ok=True)
-    f = open(path, "a+b")
-    deadline = time.monotonic() + timeout
-    try:
-        while True:
+    with _STAGED_WRITE_LOCK:
+        depth = _SYNC_LOCK_DEPTH.get(path, 0)
+        if depth > 0:
+            _SYNC_LOCK_DEPTH[path] = depth + 1
             try:
-                if os.name == "nt":
+                yield None
+            finally:
+                _SYNC_LOCK_DEPTH[path] -= 1
+            return
+
+        f = open(path, "a+b")
+        deadline = time.monotonic() + timeout
+        try:
+            while True:
+                try:
+                    if os.name == "nt":
+                        import msvcrt
+                        f.seek(0)
+                        msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+                    else:
+                        import fcntl
+                        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    break
+                except OSError:
+                    if time.monotonic() >= deadline:
+                        raise TimeoutError(f"Timed out waiting for write lock on {path}")
+                    time.sleep(0.05)
+            _SYNC_LOCK_DEPTH[path] = 1
+            try:
+                yield f
+            finally:
+                _SYNC_LOCK_DEPTH[path] -= 1
+        finally:
+            if os.name == "nt":
+                try:
                     import msvcrt
                     f.seek(0)
-                    msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
-                else:
-                    import fcntl
-                    fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                break
-            except OSError:
-                if time.monotonic() >= deadline:
-                    raise TimeoutError(f"Timed out waiting for write lock on {path}")
-                time.sleep(0.05)
-        yield f
-    finally:
-        if os.name == "nt":
-            try:
-                import msvcrt
-                f.seek(0)
-                msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
-            except OSError:
-                pass
-        f.close()
+                    msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+                except OSError:
+                    pass
+            f.close()
 
 
 @contextmanager
