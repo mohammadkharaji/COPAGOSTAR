@@ -12,7 +12,7 @@ from .db import connect
 
 _CACHE_LOCK = threading.Lock()
 _READ_CACHE: OrderedDict[tuple, object] = OrderedDict()
-_MAX_CACHE = 512
+_MAX_CACHE = 4096
 _CACHE_PARAMS = frozenset({
     "core", "start", "end", "by", "limit", "offset", "month", "status", "grade",
     "sales_line", "buying_status", "target_month", "lookback", "kind",

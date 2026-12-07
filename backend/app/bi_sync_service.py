@@ -648,7 +648,10 @@ def execute_bi_sync(months: Optional[List[str]] = None) -> Dict[str, Any]:
             f"DELETE FROM fact_sales WHERE core = ? AND year_month IN ({placeholders});",
             [CORE_KG, *months],
         )
-        staging_duck_con.execute("INSERT INTO fact_sales SELECT * FROM fact_sales_staging;")
+        staging_duck_con.execute(
+            "INSERT INTO fact_sales SELECT * FROM fact_sales_staging "
+            "ORDER BY core, year_month, branch, visitor_code, customer_code, jdate_key;"
+        )
         staging_duck_con.execute("COMMIT;")
 
         duration = time.time() - start_time

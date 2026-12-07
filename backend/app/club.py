@@ -6,8 +6,11 @@ connection, so the existing ingest and reports are untouched. Access is enforced
 """
 from __future__ import annotations
 
+import copy
 import json
 import logging
+import threading
+from collections import OrderedDict
 from datetime import datetime
 from typing import Literal
 
@@ -227,6 +230,22 @@ def _compute(plan: dict, kind: str) -> list[dict]:
     return out
 
 
+_CLUB_INDEX_LOCK = threading.Lock()
+_CLUB_POINTS_INDEX: OrderedDict[tuple, tuple[dict, dict[str, dict]]] = OrderedDict()
+_CLUB_INDEX_MAX = 64
+
+
+def _index_store(ck: tuple, payload: dict) -> tuple[dict, dict[str, dict]]:
+    meta = {k: v for k, v in payload.items() if k != "rows"}
+    by_code = {r["code"]: r for r in payload.get("rows", []) if "code" in r}
+    with _CLUB_INDEX_LOCK:
+        _CLUB_POINTS_INDEX[ck] = (meta, by_code)
+        _CLUB_POINTS_INDEX.move_to_end(ck)
+        while len(_CLUB_POINTS_INDEX) > _CLUB_INDEX_MAX:
+            _CLUB_POINTS_INDEX.popitem(last=False)
+    return meta, by_code
+
+
 def _routes(kind: str) -> None:
     base = f"/{kind}"
 
@@ -322,6 +341,16 @@ def _routes(kind: str) -> None:
         if plan is None:
             raise HTTPException(404, "طرح پیدا نشد")
         ck = (db_version(), _club_version(), "club_points", kind, plan_id)
+        if own_code is not None:
+            with _CLUB_INDEX_LOCK:
+                hit = _CLUB_POINTS_INDEX.get(ck)
+                if hit is not None:
+                    _CLUB_POINTS_INDEX.move_to_end(ck)
+            if hit is not None:
+                meta, by_code = hit
+                row = by_code.get(own_code)
+                return {**copy.deepcopy(meta), "rows": [copy.deepcopy(row)] if row is not None else []}
+
         cached = cache_get(ck)
         if cached is None:
             if plan.get("plan_type") == "ladder":
@@ -333,7 +362,9 @@ def _routes(kind: str) -> None:
                 cached = {"plan": plan, "rows": _compute(plan, kind)}
             cache_set(ck, cached)
         if own_code is not None:
-            return {**cached, "rows": [r for r in cached["rows"] if r["code"] == own_code]}
+            meta, by_code = _index_store(ck, cached)
+            row = by_code.get(own_code)
+            return {**copy.deepcopy(meta), "rows": [copy.deepcopy(row)] if row is not None else []}
         return cached
 
 

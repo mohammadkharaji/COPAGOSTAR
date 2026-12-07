@@ -5,8 +5,10 @@ protects every route, and Admin-only mutations enforce `principal.is_admin`.
 """
 from __future__ import annotations
 
+from collections import OrderedDict
 from datetime import datetime
 import json
+import threading
 from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException
@@ -22,7 +24,25 @@ router = APIRouter(prefix="/api/club/visitor/egm")
 b2b_router = APIRouter(prefix="/api/club/b2b/egm")
 admin_router = APIRouter(prefix="/api/admin/club/visitor")
 admin_shared_router = APIRouter(prefix="/api/admin/club")
-_EGM_SYNC_CACHE: set[tuple] = set()
+_EGM_SYNC_MAX = 50_000
+_EGM_CACHE_LOCK = threading.Lock()
+_EGM_SYNC_CACHE: OrderedDict[tuple, bool] = OrderedDict()
+_MEMBER_LOCKS_GUARD = threading.Lock()
+_MEMBER_LOCKS: OrderedDict[tuple, threading.Lock] = OrderedDict()
+
+
+def _member_sync_lock(core_name: str, kind: str, mcode: str) -> threading.Lock:
+    key = (core_name, kind, mcode)
+    with _MEMBER_LOCKS_GUARD:
+        lk = _MEMBER_LOCKS.get(key)
+        if lk is None:
+            lk = threading.Lock()
+            _MEMBER_LOCKS[key] = lk
+            while len(_MEMBER_LOCKS) > 10_000:
+                _MEMBER_LOCKS.popitem(last=False)
+        else:
+            _MEMBER_LOCKS.move_to_end(key)
+        return lk
 
 
 def _today_jdate() -> int:
@@ -93,95 +113,107 @@ def _register_egm_routes(rtr: APIRouter, kind: str) -> None:
         mcode = _resolve_member_code(code, kind)
         core_name = CORES.get(core, core)
         decay_days = 45 if kind == "b2b" else engine.DEFAULT_DECAY_DAYS
-        with club_store.write_lock:
-            ccon = club_store.connect()
-            try:
-                sync_key = (db_version(), str(club_store.path()), core_name, kind, mcode)
-                if DB_PATH.exists() and sync_key not in _EGM_SYNC_CACHE:
-                    scon = connect(read_only=True)
-                    try:
-                        engine.sync_sales_events(scon, ccon, core_name, mcode, kind=kind)
-                        if len(_EGM_SYNC_CACHE) > 2048:
-                            _EGM_SYNC_CACHE.clear()
-                        _EGM_SYNC_CACHE.add(sync_key)
-                    finally:
-                        scon.close()
+        sync_key = (db_version(), str(club_store.path()), core_name, kind, mcode)
+        with _EGM_CACHE_LOCK:
+            synced = sync_key in _EGM_SYNC_CACHE
+            if synced:
+                _EGM_SYNC_CACHE.move_to_end(sync_key)
+        if DB_PATH.exists() and not synced:
+            with _member_sync_lock(core_name, kind, mcode):
+                with _EGM_CACHE_LOCK:
+                    synced = sync_key in _EGM_SYNC_CACHE
+                if not synced:
+                    with club_store.write_lock:
+                        ccon = club_store.connect()
+                        scon = connect(read_only=True)
+                        try:
+                            engine.sync_sales_events(scon, ccon, core_name, mcode, kind=kind)
+                        finally:
+                            scon.close()
+                            ccon.close()
+                    with _EGM_CACHE_LOCK:
+                        _EGM_SYNC_CACHE[sync_key] = True
+                        _EGM_SYNC_CACHE.move_to_end(sync_key)
+                        while len(_EGM_SYNC_CACHE) > _EGM_SYNC_MAX:
+                            _EGM_SYNC_CACHE.popitem(last=False)
 
-                xp_sum, coin_sum, last_jdate = ccon.execute(
-                    "SELECT COALESCE(SUM(xp_delta), 0), COALESCE(SUM(coin_delta), 0), "
-                    "MAX(jdate_key) FILTER (WHERE COALESCE(entry_type, 'earn') <> 'redeem') "
-                    "FROM egm_ledger WHERE COALESCE(kind, 'visitor')=? AND visitor_code=?",
-                    [kind, mcode],
-                ).fetchone()
-                tiers = engine.load_tiers(ccon, kind)
-                tier_state = engine.compute_tier_and_decay(
-                    float(xp_sum or 0.0), int(last_jdate) if last_jdate else None, _today_jdate(), tiers, decay_days=decay_days
-                )
+        ccon = club_store.connect()
+        try:
+            xp_sum, coin_sum, last_jdate = ccon.execute(
+                "SELECT COALESCE(SUM(xp_delta), 0), COALESCE(SUM(coin_delta), 0), "
+                "MAX(jdate_key) FILTER (WHERE COALESCE(entry_type, 'earn') <> 'redeem') "
+                "FROM egm_ledger WHERE COALESCE(kind, 'visitor')=? AND visitor_code=?",
+                [kind, mcode],
+            ).fetchone()
+            tiers = engine.load_tiers(ccon, kind)
+            tier_state = engine.compute_tier_and_decay(
+                float(xp_sum or 0.0), int(last_jdate) if last_jdate else None, _today_jdate(), tiers, decay_days=decay_days
+            )
 
-                mrows = ccon.execute(
-                    "SELECT id, title, period_type, event_type, target_count, xp_reward, coin_reward, start_key, end_key "
-                    "FROM egm_missions WHERE COALESCE(kind, 'visitor')=? AND active=TRUE ORDER BY id",
-                    [kind],
-                ).fetchall()
-                missions = []
-                for mid, title, ptype, etype, tgt, xpr, coinr, sk, ek in mrows:
-                    done_cnt = ccon.execute(
-                        "SELECT COUNT(*) FROM egm_events WHERE COALESCE(kind, 'visitor')=? AND visitor_code=? "
-                        "AND event_type=? AND status='processed' AND jdate_key>=? AND jdate_key<=?",
-                        [kind, mcode, etype, sk, ek],
-                    ).fetchone()[0] or 0
-                    missions.append({
-                        "id": int(mid), "title": title, "period_type": ptype, "event_type": etype,
-                        "target_count": int(tgt), "current_count": int(done_cnt),
-                        "progress": min(1.0, round(done_cnt / max(1, int(tgt)), 3)),
-                        "xp_reward": float(xpr), "coin_reward": float(coinr),
-                        "completed": int(done_cnt) >= int(tgt),
-                    })
+            mrows = ccon.execute(
+                "SELECT id, title, period_type, event_type, target_count, xp_reward, coin_reward, start_key, end_key "
+                "FROM egm_missions WHERE COALESCE(kind, 'visitor')=? AND active=TRUE ORDER BY id",
+                [kind],
+            ).fetchall()
+            missions = []
+            for mid, title, ptype, etype, tgt, xpr, coinr, sk, ek in mrows:
+                done_cnt = ccon.execute(
+                    "SELECT COUNT(*) FROM egm_events WHERE COALESCE(kind, 'visitor')=? AND visitor_code=? "
+                    "AND event_type=? AND status='processed' AND jdate_key>=? AND jdate_key<=?",
+                    [kind, mcode, etype, sk, ek],
+                ).fetchone()[0] or 0
+                missions.append({
+                    "id": int(mid), "title": title, "period_type": ptype, "event_type": etype,
+                    "target_count": int(tgt), "current_count": int(done_cnt),
+                    "progress": min(1.0, round(done_cnt / max(1, int(tgt)), 3)),
+                    "xp_reward": float(xpr), "coin_reward": float(coinr),
+                    "completed": int(done_cnt) >= int(tgt),
+                })
 
-                lrows = ccon.execute(
-                    "SELECT id, entry_type, xp_delta, coin_delta, jdate_key, description, created_at "
-                    "FROM egm_ledger WHERE COALESCE(kind, 'visitor')=? AND visitor_code=? ORDER BY id DESC LIMIT 40",
-                    [kind, mcode],
-                ).fetchall()
-                ledger = [
-                    {"id": int(r[0]), "entry_type": r[1], "xp_delta": float(r[2]), "coin_delta": float(r[3]),
-                     "jdate_key": int(r[4] or 0), "description": r[5], "created_at": r[6]}
-                    for r in lrows
-                ]
+            lrows = ccon.execute(
+                "SELECT id, entry_type, xp_delta, coin_delta, jdate_key, description, created_at "
+                "FROM egm_ledger WHERE COALESCE(kind, 'visitor')=? AND visitor_code=? ORDER BY id DESC LIMIT 40",
+                [kind, mcode],
+            ).fetchall()
+            ledger = [
+                {"id": int(r[0]), "entry_type": r[1], "xp_delta": float(r[2]), "coin_delta": float(r[3]),
+                 "jdate_key": int(r[4] or 0), "description": r[5], "created_at": r[6]}
+                for r in lrows
+            ]
 
-                rrows = ccon.execute(
-                    "SELECT id, title, category, coin_cost, stock FROM egm_rewards "
-                    "WHERE COALESCE(kind, 'visitor')=? AND active=TRUE ORDER BY coin_cost",
-                    [kind],
-                ).fetchall()
-                rewards = [
-                    {"id": int(r[0]), "title": r[1], "category": r[2], "coin_cost": float(r[3]), "stock": int(r[4])}
-                    for r in rrows
-                ]
+            rrows = ccon.execute(
+                "SELECT id, title, category, coin_cost, stock FROM egm_rewards "
+                "WHERE COALESCE(kind, 'visitor')=? AND active=TRUE ORDER BY coin_cost",
+                [kind],
+            ).fetchall()
+            rewards = [
+                {"id": int(r[0]), "title": r[1], "category": r[2], "coin_cost": float(r[3]), "stock": int(r[4])}
+                for r in rrows
+            ]
 
-                red_rows = ccon.execute(
-                    "SELECT rd.id, rw.title, rd.coin_spent, rd.status, rd.created_at "
-                    "FROM egm_redemptions rd LEFT JOIN egm_rewards rw ON rw.id = rd.reward_id "
-                    "WHERE COALESCE(rd.kind, 'visitor')=? AND rd.visitor_code=? ORDER BY rd.id DESC LIMIT 20",
-                    [kind, mcode],
-                ).fetchall()
-                redemptions = [
-                    {"id": int(r[0]), "reward_title": r[1] or "جایزه", "coin_spent": float(r[2]),
-                     "status": r[3], "created_at": r[4]}
-                    for r in red_rows
-                ]
-                rules_rows = ccon.execute(
-                    "SELECT id, name, event_type, xp_delta, coin_delta, multiplier "
-                    "FROM egm_rules WHERE COALESCE(kind, 'visitor')=? AND active=TRUE ORDER BY id",
-                    [kind],
-                ).fetchall()
-                active_rules = [
-                    {"id": int(r[0]), "name": r[1], "event_type": r[2],
-                     "xp_delta": float(r[3]), "coin_delta": float(r[4]), "multiplier": float(r[5])}
-                    for r in rules_rows
-                ]
-            finally:
-                ccon.close()
+            red_rows = ccon.execute(
+                "SELECT rd.id, rw.title, rd.coin_spent, rd.status, rd.created_at "
+                "FROM egm_redemptions rd LEFT JOIN egm_rewards rw ON rw.id = rd.reward_id "
+                "WHERE COALESCE(rd.kind, 'visitor')=? AND rd.visitor_code=? ORDER BY rd.id DESC LIMIT 20",
+                [kind, mcode],
+            ).fetchall()
+            redemptions = [
+                {"id": int(r[0]), "reward_title": r[1] or "جایزه", "coin_spent": float(r[2]),
+                 "status": r[3], "created_at": r[4]}
+                for r in red_rows
+            ]
+            rules_rows = ccon.execute(
+                "SELECT id, name, event_type, xp_delta, coin_delta, multiplier "
+                "FROM egm_rules WHERE COALESCE(kind, 'visitor')=? AND active=TRUE ORDER BY id",
+                [kind],
+            ).fetchall()
+            active_rules = [
+                {"id": int(r[0]), "name": r[1], "event_type": r[2],
+                 "xp_delta": float(r[3]), "coin_delta": float(r[4]), "multiplier": float(r[5])}
+                for r in rules_rows
+            ]
+        finally:
+            ccon.close()
 
         return {
             "kind": kind,
