@@ -11,7 +11,7 @@
 این ممیزی به‌صورت ۳۶۰ درجه در چهار محور هم‌زمان (طراحی و تم، صفحات ثانویه و باشگاه‌ها، یکپارچگی داده و RBAC، و پایش زندهٔ مرورگر) انجام شده و **تمام یافته‌های گزارش‌شده بدون False Positive** در کد واقعی `D:\SR` تایید گردیدند.
 
 ### ۱.۱ خلاصه تله‌متری زندهٔ مرورگر (Live Browser Telemetry — Batch 1 & Batch 2)
-- **سلامت کنسول و شبکه (Batch 1 + Batch 2):** **`0` خطای جاوااسکریپت در Console** و **`0` پاسخ خطای 4xx/5xx** در نشست احراز هویت‌شدهٔ ادمین در تمامی ۲۸ مسیر شامل `#overview` (`kg`/`ch`)، `#trend`، `#monthly`، `#growth`، `#target`، `#meeting_report`، `#branch`، `#product`، `#profile`، `#pareto`، `#returns`، `#quantity`، `#customer_status`، `#customer_metrics`، `#vip_customers`، `#inactive`، `#potential`، `#invoice`، `#customer`، `#visitor`، `#supervisor`، `#club_b2b`، `#club_visitor`، `#knowledge_base`، `#chat`، `#tickets`، `#admin`، `#health` و حالت جمع‌شدهٔ `80px` سایدبار.
+- **سلامت کنسول و شبکه (Batch 1 + Batch 2):** **`0` خطای جاوااسکریپت در Console** و **`0` پاسخ خطای 4xx/5xx** در نشست احراز هویت‌شدهٔ ادمین در تمامی ۲۸ مسیر شامل `#overview` (`kg`/`ch`)، `#trend`، `#monthly`، `#growth`، `#target`، `#branch`، `#product`، `#profile`، `#pareto`، `#returns`، `#quantity`، `#customer_status`، `#customer_metrics`، `#vip_customers`، `#inactive`، `#potential`، `#invoice`، `#customer`، `#visitor`، `#supervisor`، `#club_b2b`، `#club_visitor`، `#knowledge_base`، `#chat`، `#tickets`، `#admin`، `#health` و حالت جمع‌شدهٔ `80px` سایدبار.
 - **گلوگاه‌های سرعت و بارگذاری (>۱ ثانیه):**
   - `GET /api/overview/bundle?core=kg&v=0`: **`7,816 ms`** (به همراه درخواست‌های تکراری `/api/auth/me` ×۲، `/api/calendar` ×۲، `/api/health` ×۲ در Reload و `/api/overview/bundle` ×۲ در تغییر هسته).
   - رندر اولیه مسیرهای سنگین (Batch 2): `#potential` **`4,559 ms`**، `#inactive` **`3,175 ms`**، `#customer_status` **`2,959 ms`**، `#returns` **`2,698 ms`**، `#quantity` **`2,380 ms`** (درخواست‌های تکی اخیر <۱۰۰۰ms به جز اندپوینت‌های سرد بدون کش مانند `/api/analytics/product-metrics`).
@@ -27,7 +27,7 @@
 |---|---:|---|
 | **P0 — بحرانی** | **۱۵** | نشت `kg` به `ch`، تناقض روزهای باقیمانده، مغایرت KPIها و شکاف `2.85B`، جمع‌زدن `reduce`، باگ `net > normal` سرپرستان، کندی `7.8s` و سردی کش `product-metrics` (KPI صفر اولیه)، فلش `—/۰٪` در `#club_b2b` و آینه ۱۰۰٪ `#club_visitor`، دکمه نامرئی/غیرقابل کلیک بازکردن سایدبار `80px`، `lg:!hidden` نامعتبر در Tailwind v4، گریدهای unlayered در `styles.css`، نمودار خالی `sumQty` و `NaN` در `MonthlyTrend`، `ناعدد` در `QuantityPage`/`ReportCard`/`VisitorPage`، شکستن سورت `VipCustomersPage` و `th-sort`، باگ `_tier`/`_monthly_points` و RBAC باشگاه، Promiseهای مدیریت‌نشده |
 | **P1 — بالا** | **۱۱** | تکرار `ریالریال` و شکستن وسط عدد (`۲۴٬۳۸۷٬۸۲/۸`) در `#invoice`/`#health`/`#inactive`/`#club_b2b`، برش `...` در `#monthly`/`#target`/`#overview`، تداخل هدر تبلت `820px` و دوخطی شدن هدر `#club_visitor`، فیلتر نامربوط فروش در `#tickets`، کنتراست `--text-muted` و نئون تم تیره در Light Mode، `itemStyle` در `GLASS_TOOLTIP_STYLE`، چرخش برعکس XAxis (`textAnchor="start"`)، باگ `monthRange` (`/31`)، خطای Fallback در `product-metrics` و موتور EGM، `<h1>` تکراری و حذف `db_editing_customers` (`47` نفر) |
-| **P2 — پولیش** | **۷** | تاریخ میلادی `2026-12-01` و ارقام انگلیسی در `#target`/`#overview`/`#pareto`/`#branch`/`#profile`/`#visitor`/`#customer_metrics`/`#club_*`، عدم تطابق متن `۱۸ ماهه` در `#returns`، حذف واحد `م.ر` در `#vip_customers`/`#health`/`#supervisor`/`#meeting_report`، برش عنوان سایدبار `272px`، از دست رفتن اعشار با `fa(.toFixed)`، فیلتر تکراری شعبه و کش اندپوینت‌های ثانویه، راهنمای نقش‌های `27` در برابر `28` در `#admin` |
+| **P2 — پولیش** | **۷** | تاریخ میلادی `2026-12-01` و ارقام انگلیسی در `#target`/`#overview`/`#pareto`/`#branch`/`#profile`/`#visitor`/`#customer_metrics`/`#club_*`، عدم تطابق متن `۱۸ ماهه` در `#returns`، حذف واحد `م.ر` در `#vip_customers`/`#health`/`#supervisor`، برش عنوان سایدبار `272px`، از دست رفتن اعشار با `fa(.toFixed)`، فیلتر تکراری شعبه و کش اندپوینت‌های ثانویه، راهنمای نقش‌های `27` در برابر `28` در `#admin` |
 
 ---
 
@@ -241,7 +241,7 @@
 ---
 
 ### P1-10 | نبود Loading/Error/Empty در `OverviewCharts`/`SalesOverview`، لغو درخواست (`AbortController`) و شکستگی ریسپانسیو ثانویه
-- **مسیر فایل‌ها:** `OverviewCharts.jsx:87-194, 255-258`, `SalesOverview.jsx:84-99`, `api.js:27-47, 85-105`, `CustomerStatusPage.jsx:329` (`lg:grid-cols-8` -> `xl:grid-cols-8`), `CohortRfmChurnPanel.jsx:29, 71`, `CustomerStatusTable.jsx:176`, `MeetingReportPage.jsx:256`, `BranchRegionPage.jsx:854`.
+- **مسیر فایل‌ها:** `OverviewCharts.jsx:87-194, 255-258`, `SalesOverview.jsx:84-99`, `api.js:27-47, 85-105`, `CustomerStatusPage.jsx:329` (`lg:grid-cols-8` -> `xl:grid-cols-8`), `CohortRfmChurnPanel.jsx:29, 71`, `CustomerStatusTable.jsx:176`, `BranchRegionPage.jsx:854`.
 
 ---
 
@@ -263,8 +263,8 @@
    - سایر صفحات: `DailyTrend.jsx:78, 764`، `CustomerStatusPage.jsx:366..886, 638, 751`، `CustomerStatusTable.jsx:107, 111, 138`، `pages.jsx:299-300, 388`، `ReturnsPage.jsx:577`، `CustomerMetricsPage.jsx:777`، `InactiveCustomersPage.jsx:8, 101..300`، `CustomerPage.jsx:260`، `EgmAdminPanel.jsx:109..376`، `EgmClubPanel.jsx:213`، `TicketsPage.jsx:144, 209`، `HealthPage.jsx:63..690`، `MobileWidgetView.jsx:421, 672`.
 2. **ناهماهنگی متن `#returns` و حذف واحد `م.ر`:**
    - `ReturnsPage.jsx:480` عبارت ثابت `'از کل دوره ۱۸ ماهه'` را در کنار مقدار پویا `fa(chartData.length)` (`۱۹ ماه ثبت‌شده` در خط `501`) نمایش می‌دهد -> `از کل دوره ${fa(chartData.length)} ماهه`.
-   - `VipCustomersPage.jsx:404, 414, 426` (و `455-456, 485-486`)، `MeetingReportPage.jsx:148, 158`، `SupervisorPage.jsx:91, 116` و `HealthPage.jsx:370, 375, 380` خروجی `billions1(...)` را بدون واحد `م.ر` نمایش می‌دهند.
-3. **برش عنوان سایدبار در `272px`:** `ExecutiveDashboard.jsx:150` (`آنالیز شاخص‌های خرید مشتریان` با `truncate` در خط `411` به `آنالیز شاخصهای خرید مشتری...` کوتاه می‌شود؛ و خط `128`). راهکار: برچسب خلاصه `'شاخص‌های خرید مشتریان'` و `'گزارش جلسات مدیریت'`.
+   - `VipCustomersPage.jsx:404, 414, 426` (و `455-456, 485-486`)، `SupervisorPage.jsx:91, 116` و `HealthPage.jsx:370, 375, 380` خروجی `billions1(...)` را بدون واحد `م.ر` نمایش می‌دهند.
+3. **برش عنوان سایدبار در `272px`:** `ExecutiveDashboard.jsx:150` (`آنالیز شاخص‌های خرید مشتریان` با `truncate` در خط `411` به `آنالیز شاخصهای خرید مشتری...` کوتاه می‌شود؛ و خط `128`). راهکار: برچسب خلاصه `'شاخص‌های خرید مشتریان'`.
 4. **حذف اعشار توسط `fa(...toFixed(...))`:** `DailyTrend.jsx:543`, `MonthlyTrend.jsx:590`, `GrowthAnalysis.jsx:368`, `OverviewCharts.jsx:73, 324`, `TargetPage.jsx:157, 167`, `pages.jsx:27`, `HealthPage.jsx:67, 544`, `LadderLeaderboard.jsx:23, 27, 28`, `ReportCard.jsx:91, 111` -> جایگزینی با `fa1(...)` / `fa2(...)`.
 5. **شفاف‌سازی `27` صفحه نقش در `#admin` در برابر `28` دکمه سایدبار:** `rbac.PAGES` (`rbac.py:35-37`) ۲۷ صفحه قابل تخصیص دارد و `+1` مسیر `admin` (`ExecutiveDashboard.jsx:194`) منحصراً با `is_admin=1` باز می‌شود (`widget` در خط `253` فیلتر شده است). پیشنهاد: درج توضیح روشن در `AdminPage.jsx` (`۲۷ صفحه نقش + صفحه مدیریت ادمین`).
 6. **فیلتر تکراری شعبه، جداول خام و بهداشت CSS/درخواست:**
@@ -282,4 +282,4 @@
 - **معماری تم، نمودارها و `GlassTable`:** همگام‌سازی `.dark`/`data-resolved-theme`، گرادیانت `0.35 -> 0.0`، ضخامت `2.5px`، گرید `rgba(148, 163, 184, 0.12)`، کانتینر `dir="ltr"` با `reversed` و `orientation="right"`، و طراحی بدون خط عمودی `GlassTable`.
 - **ضریب کارتن (`unit_multiplier`) و جداسازی هسته‌ها:** اعمال یک‌باره در `ingest.py:278` و `bi_sync_service.py:603` روی `fact_sales.qty` و جداسازی دقیق `kg`/`ch`.
 - **امنیت و حریم خصوصی (PII):** نبود `password_hash` یا PII مشتری در خروجی APIها، کوئری‌های پارامتری‌شده، هش `scrypt` با تایید constant-time و نشست‌های امضاشده قابل ابطال.
-- **صفحات تاییدشده ثانویه:** `ChatPage.jsx`، `JalaliDatePicker.jsx`، `MeetingReportPage.jsx`، `returns/ReturnsTable.jsx`، `KnowledgeBasePage.jsx`، و وجود `frontend/public/CopaSalesWidget.apk`.
+- **صفحات تاییدشده ثانویه:** `ChatPage.jsx`، `JalaliDatePicker.jsx`، `returns/ReturnsTable.jsx`، `KnowledgeBasePage.jsx`، و وجود `frontend/public/CopaSalesWidget.apk`.

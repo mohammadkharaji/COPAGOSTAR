@@ -77,7 +77,7 @@
   - `/api/customer_status/list` (`:1476-1524`): CTE تجمیع هر مشتری دوبار در هر صفحه (شمارش + صفحه)؛ `summary` (`:1139-1305`) چهار بار CTE + یک پرس‌وجوی flow (این یکی cache دارد).
   - `/api/growth` (`:874-889`): دو کوئری برای هر دوره.
   - `/api/visitors` سه پیمایش؛ `/api/visitor/{code}` حدود 13 کوئری؛ `/api/profile/*` حدود 11 کوئری.
-- cache موجود (`query_helpers.py:13-54`) فقط برای overview، monthly، breakdown، customer_status/summary، customer-metrics، meetings و سه endpoint در vip.py استفاده شده است. کلید شامل `db_version()` (mtime+size) است، پس پس از هر sync باطل می‌شود.
+- cache موجود (`query_helpers.py:13-54`) فقط برای overview، monthly، breakdown، customer_status/summary، customer-metrics و سه endpoint در vip.py استفاده شده است. کلید شامل `db_version()` (mtime+size) است، پس پس از هر sync باطل می‌شود.
 - راه‌حل: همان `cache_key/cache_get/cache_set` را به endpointهای بالا بسط دهید؛ جدول خلاصه‌ی `customer_month` (مشتری×ماه) هنگام sync بسازید تا CTEها روی آن اجرا شوند؛ در لحظه‌ی swap داده را بر اساس `(core, year_month)` مرتب کنید تا zonemap مؤثر باشد (استنباط).
 - فاز: 2
 
@@ -117,7 +117,7 @@
 
 ### سنجش ساختار `api.py`
 - 37 دکوراتور route مستقیماً در `api.py` است (شامل `auth/*`، `health`، `sync*`، `bi-sync*`، `meta`، `overview`، `monthly`، `trend`، `filters`، `breakdown`، `branch-offices`، `quantity*`، `pareto`، `visitors`، `visitor/{code}`، `growth`، `profile`، `customer`، `customer_status/*`، `inactive*`، `potential`، `invoice-*`، `calendar`، `pace`، `data-health`، `chat`)، به‌علاوه‌ی دو مسیر static.
-- 15 فراخوانی `include_router` (`api.py:2052-2077`): target، returns، admin، tickets، knowledge_base، club، club_egm×3، widget، analytics_metrics، meetings، vip×2، supervisor.
+- 14 فراخوانی `include_router` (`api.py:2052-2077`): target، returns، admin، tickets، knowledge_base، club، club_egm×3، widget، analytics_metrics، vip×2، supervisor.
 - فقط `customer_status` و `inactive` خود حدود 570 خط (`api.py:1037-1662`) هستند.
 
 ### B-1 **[Medium]** — `api.py` نیمی از سطح API را inline نگه داشته (2128 خط)
@@ -251,7 +251,7 @@
 - RBAC fail-closed: `access_for` برای مسیر ناشناخته `admin` برمی‌گرداند (`rbac.py:614-627`)؛ `scope_clause` برای دامنه‌ی خالی `1=0` می‌دهد (`:524-550`)؛ `customer_scope_clause` هم؛ کلید cache شامل `scope_sig` است (`query_helpers.py:35`)؛ `/api/sync` غیر GET فقط ادمین.
 - محدودکننده‌ی ورود: کلید IP و `IP|user` پایدار در SQLite؛ `--proxy-headers` در `deploy/sr-api.service:11`.
 - اتصال DuckDB: هر درخواست خوانشی `connect(read_only=True)` و `finally: close()`؛ قفل فایل مشترک بین `sync.py` و `bi_sync_service` (`bi_sync_service.py:317-332`، `sync.py:60-74`).
-- کلید cache برای `overview/monthly/breakdown/customer_status_summary/meetings/customer_metrics/vip`: همه‌ی پارامترهای خوانده‌شده در `_CACHE_PARAMS` یا `extra` هستند.
+- کلید cache برای `overview/monthly/breakdown/customer_status_summary/customer_metrics/vip`: همه‌ی پارامترهای خوانده‌شده در `_CACHE_PARAMS` یا `extra` هستند.
 - لدر: `ladder_score` در صعودی `>=` و در نزولی `<=`؛ `basket_groups` (`>=`) و `near_threshold_groups` (`< threshold`) مکمل هم‌اند؛ آستانه‌ها اکیداً صعودی؛ تقسیم بر صفر در `kpi_value` (`not target`)، `compute_tier_and_decay` (`span>=1`)، `evaluate_event` (`remaining>0`) محافظت شده؛ `_completed` با مشخصات §7.3.2 هم‌خوان است.
 - بازه‌ی inactive: `r[10] < cutoff_key` و `cutoff_key` از `days-1` سازگار است.
 - تقویم جلالی: `jalali_to_gregorian` روز ماه را اعتبارسنجی می‌کند؛ `days_in_jalali_month` کبیسه را لحاظ می‌کند.

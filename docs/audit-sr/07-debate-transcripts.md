@@ -18,10 +18,10 @@
   - *کمبود/اضافی:* نبود تست happy-path برای `execute_bi_sync`؛ نگهداری ۲ پایپ‌لاین موازی.
 - **`T1-Backend` (معمار بک‌اند، محاسبات و ایجنت):**
   - *درست:* خاموش‌بودن پیش‌فرض ایجنت (`ENABLE_EXPERIMENTAL_AGENT=False`) و ابزارهای پارامتریزه بدون SQL آزاد در `sales_tool.py`.
-  - *غلط:* `meetings.py:67,94-95,410-411` اقلام `is_promo` را در `sum_qty_net` می‌شمارد و در پارتو/ترند `promo_kala` و `per-SUM COALESCE` را جا می‌اندازد؛ دو فرمول متضاد `churn` و ۳ واریانت `net_rial`؛ `api.py` هنوز ۱٬۴۲۸ خط است؛ `chat` در سایدبار ادمین با وجود خاموشی ایجنت نمایش داده می‌شود؛ تست‌های بک‌اند ۲۶ دقیقه و ۲۰ ثانیه طول می‌کشند (`SCRYPT_N`).
+  - *غلط:* دو فرمول متضاد `churn` و ۳ واریانت `net_rial`؛ `api.py` هنوز ۱٬۴۲۸ خط است؛ `chat` در سایدبار ادمین با وجود خاموشی ایجنت نمایش داده می‌شود؛ تست‌های بک‌اند ۲۶ دقیقه و ۲۰ ثانیه طول می‌کشند (`SCRYPT_N`).
 - **`T1-SecOps` (مهندس امنیت، RBAC و DevOps):**
   - *درست:* گیت ۱۰۰٪ تمام ۱۳۴ مسیر `/api/*` با `rbac.py` و کاهش دبانس نوشتن سشن به ۶۰ ثانیه.
-  - *غلط (P0/P1):* `rbac._migrate()` در دیتابیس‌های v1 پروداکشن `meeting_report` را تزریق نمی‌کند (`F-06`)؛ دیتابیس لوکال `dim_customer` (`2026-11-25`) و `customer.tsv` (`2026-11-28`) هنوز ۲۱ ستون شامل PII کامل دارند (`F-03`)؛ اسکریپت `deploy.ps1:113,123,132` فایل `.bak` (`admin.py.bak-1792516178`) و `.pyc`های مرده (`carton_units`, `club_scorecard_v4`) را روی سرور می‌ریزد و پرچم‌های امن SSH (`-o ConnectTimeout=8 -o BatchMode=yes`, `-n`) را ندارد (`F-07`).
+  - *غلط (P0/P1):* دیتابیس لوکال `dim_customer` (`2026-11-25`) و `customer.tsv` (`2026-11-28`) هنوز ۲۱ ستون شامل PII کامل دارند (`F-03`)؛ اسکریپت `deploy.ps1:113,123,132` فایل `.bak` (`admin.py.bak-1792516178`) و `.pyc`های مرده (`carton_units`, `club_scorecard_v4`) را روی سرور می‌ریزد و پرچم‌های امن SSH (`-o ConnectTimeout=8 -o BatchMode=yes`, `-n`) را ندارد (`F-07`).
 
 #### کارگروه ۰۲ (`Dashboard Architecture & BI`)
 - **`T2-UX` (معمار ناوبری و داشبورد):**
@@ -86,7 +86,7 @@
 ### ۳.۱ اجماع قاطع ۵ کارگروه (`Unanimous`)
 1. **توقف بی‌سروصدا ممنوع (`F-01` & `F-02`):** رفع فوری `CatalogException` در `bi_sync_service.py`، بازگرداندن `dim_sales_unit` و پوشش `unique_product_code` و پایان دادن به دوگانگی `کارتن vs قلم کالا` در UI (`CartonForecastCard`, `HealthPage:786`) و KB و Agent.
 2. **ایمن‌سازی فوری باشگاه پیش از هرگونه پرداخت نقدی:** بستن حفره آربیتراژ مرجوعی، اصلاح `strategic_product` و `ANY_VALUE`، حذف `LIMIT 200` و پردازش صعودی `ASC`، واریز واقعی پاداش مأموریت به `egm_ledger`، اعمال `dedupe_key`، حذف مرجوعی از تایمر Decay، استفاده یکدست از `next_id()`، حذف «خرید پرسنلی» و رفع باگ عدد `0` در `ClubPage`.
-3. **اصلاح باگ‌های زنده UI و قراردادهای داده (`P0`):** رفع باگ رنگ همیشه-قرمز تارگت (`ahead/near/behind` در برابر `on_track/watch`)، رفع `CalendarStatusBar`، اصلاح عنوان `کوپا گستر + زنجیره‌ای`، رفع باگ `sum_qty_net` و `COALESCE` در `meetings.py`، رفع فایل ۷رقمی `gen_queries.py` (`1405010`).
+3. **اصلاح باگ‌های زنده UI و قراردادهای داده (`P0`):** رفع باگ رنگ همیشه-قرمز تارگت (`ahead/near/behind` در برابر `on_track/watch`)، رفع `CalendarStatusBar`، اصلاح عنوان `کوپا گستر + زنجیره‌ای`، رفع فایل ۷رقمی `gen_queries.py` (`1405010`).
 4. **ترمیم حاکمیت RBAC و ایمنی استقرار:** اضافه کردن نقش‌های `Holding Owner`, `Marketing Director` (`club_admin` بدون `is_admin`), `B2B Advocate`؛ رفع تله ۴۰۴/۴۰۳ مدیرعامل و معاون فروش در باشگاه‌ها، رفع `AND 1=0` سرپرست، رفع ۴۰۳ دریل‌داون VIP، نسخه ۳ مهاجرت `rbac._migrate()`، پنهان‌سازی `chat` خاموش، و پاکسازی `.bak`/`.pyc` و افزودن پرچم SSH در `deploy.ps1`.
 5. **پایبندی به حدود دامنه‌های مسدود:** عدم طراحی ویجت یا وعده KPI برای `COGS`, `DSO`, `Strike Rate`, `fact_inventory`, `1404 YoY` و `SKU fact_returns` تا زمان تامین داده مبدا.
 

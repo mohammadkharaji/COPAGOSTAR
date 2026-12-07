@@ -337,13 +337,7 @@ Env superadmin cannot create tickets. Closed tickets are purged after 7 days via
 **Architecture:** LangGraph `StateGraph` with `AgentState` TypedDict (`question`, `memories`, `db_result`, `used_memory`, `used_db`, `answer`). Routes between memory recall, DB query, and direct answer nodes.
 **Production Guard (Goldfish Resolved):** Disabled by default in production via `ENABLE_EXPERIMENTAL_AGENT=false` to protect the operational core and eliminate external model dependency risks.
 
-### 4.9 Meetings Router (`meetings.py` — `/api/meetings`)
-
-| Method | Path | Description |
-|---|---|---|
-| GET | `/api/meetings/report` | Aggregated meeting/executive report data |
-
-### 4.10 Knowledge Base Router (`knowledge_base.py` — `/api/knowledge-base`)
+### 4.9 Knowledge Base Router (`knowledge_base.py` — `/api/knowledge-base`)
 
 | Method | Path | Description |
 |---|---|---|
@@ -353,25 +347,25 @@ Env superadmin cannot create tickets. Closed tickets are purged after 7 days via
 | PUT | `/api/knowledge-base/{article_id}` | Update article (admin) |
 | DELETE | `/api/knowledge-base/{article_id}` | Delete article (admin) |
 
-### 4.11 Club EGM Gamification Router (`club_egm.py`)
+### 4.10 Club EGM Gamification Router (`club_egm.py`)
 
 Mounted under `/api/club/visitor/egm`, `/api/club/b2b/egm`, and `/api/admin/club/visitor`:
 - Member profile (`GET /profile`), missions, ledger, rewards catalog, and redemptions.
 - Admin snapshot freeze/unfreeze and visitor/member overrides (`POST /snapshots/freeze`, `POST /snapshots/unfreeze`, `GET|PUT|DELETE /overrides`).
 
-### 4.12 Club Scorecard v4 Router (`club_scorecard_v4_api.py`)
+### 4.11 Club Scorecard v4 Router (`club_scorecard_v4_api.py`)
 
 Mounted under `/api/club/visitor/v4` and `/api/admin/club/visitor/v4`:
 - Member views: `GET /plans`, `GET /leaderboard`, `GET /scorecard`, `GET /nudge`.
 - Admin configuration: `POST /plans`, `POST /rules`, `POST /sprints`, `PUT /grades`, `POST /snapshots/freeze`, `POST /targets/upload`.
 
-### 4.13 VIP Customers Router (`vip.py`)
+### 4.12 VIP Customers Router (`vip.py`)
 
 Mounted under `/api/vip` and `/api/admin/vip`:
 - Member views: `GET /api/vip/filters`, `GET /api/vip/summary`, `GET /api/vip/customers`.
 - Admin management: `GET /api/admin/vip/template`, `POST /api/admin/vip/upload`.
 
-### 4.14 Mobile Widget Router (`widget.py` — `/api/mobile`)
+### 4.13 Mobile Widget Router (`widget.py` — `/api/mobile`)
 
 | Method | Path | Description |
 |---|---|---|
@@ -379,7 +373,7 @@ Mounted under `/api/vip` and `/api/admin/vip`:
 | DELETE | `/api/mobile/widget-token` | Revoke widget token |
 | GET | `/api/mobile/widget-pulse` | Fetch mobile pulse summary |
 
-### 4.15 Diagnostics Module (`diagnostics.py`)
+### 4.14 Diagnostics Module (`diagnostics.py`)
 
 System diagnostics and systemd journal/log inspection helper module powering `GET /api/data-health` in `api.py` (admin-only).
 

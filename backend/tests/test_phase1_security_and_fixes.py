@@ -1,4 +1,4 @@
-"""Phase 1 TDD regression tests for RBAC scoping, returns/meetings/supervisor fixes, VIP upload ACLs, and Jalali cycle math."""
+"""Phase 1 TDD regression tests for RBAC scoping, returns/supervisor fixes, VIP upload ACLs, and Jalali cycle math."""
 from __future__ import annotations
 
 import io

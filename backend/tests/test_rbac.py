@@ -108,6 +108,19 @@ def test_scope_assignment_is_validated_against_real_data(client):
     assert r.status_code == 400
 
 
+def test_retired_page_in_stored_role_does_not_block_save(client):
+    role = _mkrole(client, "نقش با صفحهٔ قدیمی", "all")
+    with closing(rbac.connect()) as con:
+        con.execute("UPDATE roles SET pages=? WHERE id=?", (json.dumps(["overview", "retired_page"]), role))
+        con.commit()
+    listed = next(r for r in client.get("/api/admin/roles").json() if r["id"] == role)
+    assert "retired_page" not in listed["pages"]
+    r = client.patch(f"/api/admin/roles/{role}", json={"name": "مدیرعامل قدیمی ۲", "pages": listed["pages"]})
+    assert r.status_code == 200, r.text
+    r = client.patch(f"/api/admin/roles/{role}", json={"name": "مدیرعامل قدیمی ۳"})
+    assert r.status_code == 200, r.text
+
+
 def test_role_scope_mode_locked_while_assigned(client):
     role = _mkrole(client, "مدیر شعبه ۴", "branch")
     _mkuser(client, "manager.locked", role, branches=["شعبه تهران"])

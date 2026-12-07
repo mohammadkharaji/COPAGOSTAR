@@ -1915,28 +1915,6 @@ html:not(.dark) .exec-hover-scrollbar:hover::-webkit-scrollbar-thumb:hover {
 
 
 
-/* Meeting Report Light-Paper Print Stylesheet */
-@media print {
-  aside, header, nav, .no-print {
-    display: none !important;
-  }
-  body, .meeting-report-root {
-    background: #ffffff !important;
-    color: #111827 !important;
-  }
-  .meeting-report-root * {
-    color: #111827 !important;
-    border-color: #d1d5db !important;
-    box-shadow: none !important;
-  }
-  .meeting-report-root table {
-    page-break-inside: auto;
-  }
-  .meeting-report-root tr {
-    page-break-inside: avoid;
-  }
-}
-
 @media (max-width: 767px) {
   .exec-main button:not([data-compact-mobile]),
   .exec-main [role="tab"],

@@ -8,7 +8,7 @@
 
 1. خواندن `CLAUDE.md` و `NOTEBOOK_MEMORY.md` (قانون ۱: هماهنگی سه‌گانه RBAC) و بخش‌های §5 و §9 از `EGM_TECHNICAL_DESIGN_SPEC.md`.
 2. خواندن کامل `backend/app/rbac.py`، `auth.py`، `widget_tokens.py`، `tickets.py`، middleware در `api.py:61-101` و مسیرهای login/logout در `api.py:118-159`.
-3. فهرست‌کردن تمام decoratorهای route در `club.py`، `club_egm.py`، `vip.py`، `supervisor.py`، `returns.py`، `knowledge_base.py`، `meetings.py`، `tickets.py`، `analytics_metrics.py`، `target.py`، `widget.py` و `admin.py` و تطبیق هر مسیر با `rbac.access_for()`.
+3. فهرست‌کردن تمام decoratorهای route در `club.py`، `club_egm.py`، `vip.py`، `supervisor.py`، `returns.py`، `knowledge_base.py`، `tickets.py`، `analytics_metrics.py`، `target.py`، `widget.py` و `admin.py` و تطبیق هر مسیر با `rbac.access_for()`.
 4. ردیابی اعمال scope در هر handler (`scope_clause`، `customer_scope_clause`، `_vip_scope_clause`، `_dims`، `check_core`) و بررسی SQLهایی که با f-string ساخته می‌شوند (آیا مقدار کاربر بدون allow-list وارد SQL می‌شود یا نه).
 5. خواندن `deploy/sr-api.service`، `deploy/sr-sync.service`، `deploy/nginx/*.conf` و `scripts/deploy.ps1` به‌صورت متن.
 6. grep برای `skip`، `xfail`، `.only`، `TODO` و `FIXME` در `backend/tests` و `frontend/src`.
@@ -95,7 +95,6 @@
 |---|---|---|---|
 | `target.py` | `GET /api/target` | `target` (تطابق دقیق با کلید PREFIX) | `check_core` و `_target_scope_clause` |
 | `returns.py` | `GET /summary`، `GET /list` | `returns` | `scope_clause` در `_filters`، `summary` و `_profile` |
-| `meetings.py` | `GET /api/meetings/report` | `meeting_report` | `_dims`، که شامل `scope_clause` است، به‌علاوه‌ی `scope_clause` |
 | `analytics_metrics.py` | `customer-metrics`، `product-metrics` | `customer_metrics/overview` و `product/overview` | `_dims`، که شامل scope است، و `customer_scope_clause` |
 | `tickets.py` | `GET/POST ""`، `GET /{id}`، `POST /{id}/messages`، `POST /{id}/status` | `tickets` (در EXACT و PREFIX) | `_check_owner` با پاسخ 404 برای غیرمالک؛ `status` فقط ادمین |
 | `knowledge_base.py` | `GET ""`، `GET /{id}`، `POST`، `PUT`، `DELETE` | `knowledge_base` | نوشتن فقط با `_is_admin` |

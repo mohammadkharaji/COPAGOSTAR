@@ -210,11 +210,6 @@
 
 ## د) @Elon_Musk — حذف گام‌های بدون اقدام، سرعت، شاخص‌های اقدام‌پذیر
 
-**M1 [Severity: High]** — صفحهٔ «گزارش تحلیلی جلسات مدیریت» با ReferenceError می‌شکند
-- محل: `App.jsx:349-358` از `<MeetingReportPage>` استفاده می‌کند ولی در `App.jsx` هیچ `import/lazy` برای آن نیست (grep: فقط `MeetingReportPage.jsx:74 export default`). آیتم در `NAV` (`ExecutiveDashboard.jsx:62`) و منو (`:94`) هست.
-- شواهد: بازکردن `#meeting_report` باید به `ErrorBoundary` («خطا در بارگذاری بخش») برسد. (از روی کد؛ در مرورگر اجرا نشد.)
-- راه‌حل: `const MeetingReportPage = lazy(() => import('./MeetingReportPage'))` + تست رندر. | فاز: 1
-
 **M2 [Severity: High]** — فونت دو بار و با CSS مسدودکنندهٔ خارجی
 - محل: `index.html:9-11` (preconnect + stylesheet گوگل با 7 وزن، render-blocking) **و** `main.jsx:3-9` (همان 7 وزن از `@fontsource/vazirmatn`).
 - شواهد: هر دو بار می‌آید؛ اگر `fonts.googleapis.com` از شبکهٔ کاربر کند/فیلتر باشد، اولین رندر منتظر می‌ماند (استنباط؛ تست نشد). 300 و 900 در UI عملاً کم‌کاربردند (`font-black` در `OverviewKPICards.jsx:136`, `font-light` کم).
@@ -298,7 +293,7 @@
 | **جمع** | **0** | **14** | **20** | **7** | **41** |
 
 ### تقسیم به فازها
-- **فاز 1 (باگ):** M1 (import گمشدهٔ `MeetingReportPage`)، T1 (اسپارک‌لاین جعلی).
+- **فاز 1 (باگ):** T1 (اسپارک‌لاین جعلی).
 - **فاز 2 (سرعت):** M2, M3, M4, M5, M6, F8, S10.
 - **فاز 3 (بصری/UX):** بقیهٔ T، F1–F7/F9، S1–S9, S11–S12.
 - **فاز 4 (BI و باشگاه):** M7, M8, M9.

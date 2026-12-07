@@ -214,7 +214,6 @@
 | `backend/app/knowledge_base.py` | پایگاه دانش (مقالات) و اندپوینت‌های `/api/knowledge-base` |
 | `backend/app/widget.py` | اندپوینت‌های ویجت موبایل (`WIDGET_ENABLED` فعلاً خاموش است) |
 | `backend/app/widget_tokens.py` | مدیریت توکن‌های ویجت موبایل |
-| `backend/app/meetings.py` | گزارش جلسات فروش و تحلیل‌های همراه آن |
 | `backend/app/vip.py` | پنل مشتریان VIP (`/api/vip`) |
 | `backend/app/tickets.py` | سیستم تیکت پشتیبانی و پاک‌سازی دوره‌ای |
 | `backend/app/diagnostics.py` | سنجش سلامت داده و تشخیص مشکلات همگام‌سازی |

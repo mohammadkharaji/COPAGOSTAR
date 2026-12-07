@@ -319,7 +319,10 @@ def audit(actor: str, action: str, target_type: str = "", target: str = "", deta
 
 
 def role_dict(row: sqlite3.Row) -> dict:
-    return {"id": row["id"], "name": row["name"], "description": row["description"], "pages": json.loads(row["pages"]),
+    # Pages retired from PAGES can still sit in old rows. Drop them here so the
+    # editor never sends them back and a save is not rejected as "صفحه ناشناخته"; access already ignores them.
+    stored_pages = [p for p in json.loads(row["pages"]) if p in PAGES]
+    return {"id": row["id"], "name": row["name"], "description": row["description"], "pages": stored_pages,
             "cores": json.loads(row["cores"]), "scope_mode": row["scope_mode"], "is_admin": bool(row["is_admin"]),
             "created_at": row["created_at"], "updated_at": row["updated_at"]}
 
