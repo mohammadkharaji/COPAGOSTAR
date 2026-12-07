@@ -4,6 +4,7 @@ import {
   Activity,
   AlertTriangle,
   BarChart3,
+  Bot,
   Calendar,
   Check,
   CheckCircle2,
@@ -24,6 +25,7 @@ import { useAppearance } from './AppearanceContext'
 import { get, postJson } from './api'
 import { billions1, fa } from './format'
 import { AppleKpiCard, rial } from './ui'
+import { AgentHealthSection } from './AgentHealthSection'
 
 function HealthCard({ title, subtitle, badge, accent = 'emerald', children, className = '' }) {
   const { isDark } = useAppearance()
@@ -87,6 +89,7 @@ const HEALTH_TABS = [
   { id: 'all', label: 'نمای جامع', icon: LayoutGrid },
   { id: 'bi', label: 'پایپ‌لاین BI و سوابق', icon: Server },
   { id: 'uploads', label: 'فایل‌های دستی', icon: FileSpreadsheet },
+  { id: 'agent', label: 'سرویس ایجنت', icon: Bot },
   { id: 'diag', label: 'عیب‌یابی و لاگ‌ها', icon: Terminal },
 ]
 
@@ -238,7 +241,7 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
             isDark ? 'bg-white/[0.04] border-white/[0.08]' : 'bg-slate-100/90 border-slate-200/80'
           }`}
         >
-          {HEALTH_TABS.filter((t) => isAdmin || (t.id !== 'uploads' && t.id !== 'diag')).map((tab) => {
+          {HEALTH_TABS.filter((t) => isAdmin || (t.id !== 'uploads' && t.id !== 'diag' && t.id !== 'agent')).map((tab) => {
             const Icon = tab.icon
             const active = activeTab === tab.id
             return (
@@ -671,6 +674,9 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
           </div>
         </HealthCard>
       )}
+
+      {/* Agent Service Status & Model Configuration (Admin Only) */}
+      {showSection('agent') && isAdmin && <AgentHealthSection />}
 
       {/* Diagnostics & Log Export (Admin Only) */}
       {showSection('diag') && isAdmin && (

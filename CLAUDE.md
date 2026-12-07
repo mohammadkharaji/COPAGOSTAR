@@ -10,7 +10,7 @@ Persian, right-to-left sales dashboard. Amounts are in Rial, dates are Jalali (1
 
 | Path | What it is |
 |---|---|
-| `backend/` | FastAPI + DuckDB (`sr.duckdb` read-only in API) + PostgreSQL 16 (`sr_club` via `SR_CLUB_PG_DSN` in prod; `club.duckdb` fallback in tests) + SQLite (`accounts.sqlite`). Python >=3.11, deps via `uv`. `ENABLE_EXPERIMENTAL_AGENT` flag in `config.py`. |
+| `backend/` | FastAPI + DuckDB (`sr.duckdb` read-only in API) + PostgreSQL 16 (`sr_club` via `SR_CLUB_PG_DSN` in prod; `club.duckdb` fallback in tests) + SQLite (`accounts.sqlite`). Python >=3.11, deps via `uv`. `ENABLE_EXPERIMENTAL_AGENT` flag in `config.py`; runtime agent LLM settings (`APIKEY`, `BASEURL`, `default_model`, `models`) stored in `data/agent_config.json` and manageable from Data Health (`AgentHealthSection.jsx`). |
 | `frontend/` | React 19 + Vite + Tailwind 4 + Recharts, font Vazirmatn. Entry `src/App.jsx`, pages in `src/pages.jsx`, `src/ExecutiveDashboard.jsx`, modular overview in `src/overview/`, styles in `src/styles.css`. |
 | `scripts/` | `sync.py` (loads new TSVs into DuckDB), `deploy.ps1` (canonical deploy to production), `publish_to_server.ps1`, `run_dax.ps1`, `gen_queries.py`. |
 | `data/` | DuckDB + exported TSVs + `.dax` queries. Gitignored. |
@@ -57,7 +57,10 @@ checkout moves to another user or machine.
 - Keep the UI RTL (`lang="fa" dir="rtl"`). Chart containers stay `direction: ltr`.
 - Financial numbers must stay consistent between pages and with the overview; add or update a test in `backend/tests/` when changing a query.
 - Reading downloaded spreadsheets with `python -I`: on Windows the console codec is cp1252; put `sys.stdout.reconfigure(encoding="utf-8")` at the top of the script.
-- Update the knowledge graph (`graphify update .`) after every code change.
+- **Mandatory Post-Task Updates (ALL AGENTS):** After EVERY task (code change, feature, bugfix, or structural/config update), **every agent working on this repository** (Claude, Gemini, Antigravity, Cursor, Codex, etc.) MUST update all three of the following before finishing:
+  1. **Knowledge graph (`graphify`):** Run `graphify update .` to keep `graphify-out/` current.
+  2. **`CLAUDE.md`:** Review and update relevant sections (layout, commands, rules, or project state) to reflect the changes.
+  3. **`GEMINI.md`:** Review and update relevant rules, architecture, or instructions in sync with `CLAUDE.md`.
 - Use NotebookLM (via the `notebooklm` MCP server) for project memory.
 
 ## Existing design language

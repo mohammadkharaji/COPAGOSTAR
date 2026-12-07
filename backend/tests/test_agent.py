@@ -188,3 +188,80 @@ def test_dispatch_routes_supervisor_target_and_ranking(tmp_path: Path, monkeypat
         assert any(r.get("tool") == "get_target_and_pace" for r in res_m)
     finally:
         rbac.CURRENT.reset(tok)
+
+
+def test_agent_config_crud_models_and_test_endpoint(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(llm_mod, "CONFIG_FILE", tmp_path / "agent_config.json")
+    monkeypatch.setattr(llm_mod, "ENV_FILE", tmp_path / "absent.env")
+    for k in ("AGENT_LLM_API_KEY", "AGENT_LLM_BASE_URL", "AGENT_LLM_MODEL"):
+        monkeypatch.delenv(k, raising=False)
+
+    client = TestClient(api.app, base_url="https://testserver")
+    assert client.get("/api/admin/agent/config").status_code == 401
+
+    non_admin = rbac.Principal(user="user1", role="sales", is_admin=False, pages=("health", "chat"), cores=("kg",))
+    monkeypatch.setattr(rbac, "principal_from_token", lambda tok: non_admin)
+    monkeypatch.setattr(rbac, "allowed", lambda p, m, path: False)
+    assert client.get("/api/admin/agent/config").status_code == 403
+
+    mock_admin = rbac.Principal(user="admin", role="admin", is_admin=True, pages=("health", "chat"), cores=("kg",))
+    monkeypatch.setattr(rbac, "principal_from_token", lambda tok: mock_admin)
+    monkeypatch.setattr(rbac, "allowed", lambda p, m, path: True)
+    monkeypatch.setattr(rbac, "audit", lambda *a, **kw: None)
+    monkeypatch.setattr(config, "ENABLE_EXPERIMENTAL_AGENT", True)
+
+    initial = client.get("/api/admin/agent/config")
+    assert initial.status_code == 200
+    assert initial.json()["has_api_key"] is False
+    assert initial.json()["status"] == "unconfigured"
+
+    # Update API key, base URL, default model, and add a custom model
+    upd = client.put(
+        "/api/admin/agent/config",
+        json={
+            "api_key": "sk-secret-test-9999",
+            "base_url": "https://llm.example.test/v1",
+            "default_model": "gpt-4o-mini",
+            "models": [
+                {"id": "deepseek-v4-pro", "label": "DeepSeek V4 Pro"},
+                {"id": "gpt-4o-mini", "label": "GPT-4o Mini"},
+            ],
+        },
+    )
+    assert upd.status_code == 200
+    body = upd.json()
+    assert body["has_api_key"] is True
+    assert body["api_key_masked"] == "sk-s••••9999"
+    assert "sk-secret-test-9999" not in upd.text
+    assert body["base_url"] == "https://llm.example.test/v1"
+    assert body["default_model"] == "gpt-4o-mini"
+    assert body["status"] == "ready"
+    assert [m["id"] for m in body["models"]] == ["deepseek-v4-pro", "gpt-4o-mini"]
+
+    # Chat models endpoint reflects updated list and default
+    cm = client.get("/api/chat/models")
+    assert cm.status_code == 200
+    assert cm.json()["default_model"] == "gpt-4o-mini"
+    assert [m["id"] for m in cm.json()["models"]] == ["deepseek-v4-pro", "gpt-4o-mini"]
+
+    # Removing down to 1 model works, removing the last model is rejected
+    rem_ok = client.put(
+        "/api/admin/agent/config",
+        json={"models": [{"id": "gpt-4o-mini", "label": "GPT-4o Mini"}]},
+    )
+    assert rem_ok.status_code == 200
+    rem_empty = client.put("/api/admin/agent/config", json={"models": []})
+    assert rem_empty.status_code == 400
+
+    # Test connection endpoint with mocked ChatOpenAI
+    class FakeClient:
+        model_name = "gpt-4o-mini"
+
+        def invoke(self, msgs):
+            return "OK"
+
+    monkeypatch.setattr(llm_mod, "get_llm", lambda model=None: FakeClient())
+    probe = client.post("/api/admin/agent/test", json={"model": "gpt-4o-mini"})
+    assert probe.status_code == 200
+    assert probe.json()["ok"] is True
+    assert probe.json()["model"] == "gpt-4o-mini"

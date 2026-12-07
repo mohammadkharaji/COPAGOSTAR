@@ -80,4 +80,12 @@ describe('historical reconciliation', () => {
     expect(screen.getByText(quality.service_alert.message)).toBeInTheDocument()
     expect(screen.getByText('ریستارت سرویس‌ها')).toBeInTheDocument()
   })
+
+  it('renders agent service status and model management section for admin users', () => {
+    render(<AppearanceProvider><HealthPage health={health} isAdmin /></AppearanceProvider>)
+    expect(screen.getByText('وضعیت سرویس ایجنت و مدیریت مدل‌ها')).toBeInTheDocument()
+    expect(screen.getByText('بررسی زنده اتصال ایجنت')).toBeInTheDocument()
+    expect(screen.getByText('ذخیره و اعمال تنظیمات')).toBeInTheDocument()
+    expect(screen.getByText('افزودن مدل')).toBeInTheDocument()
+  })
 })

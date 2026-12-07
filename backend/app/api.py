@@ -1393,6 +1393,15 @@ class ChatBody(BaseModel):
     model: str | None = None
 
 
+@app.get("/api/chat/models")
+def chat_models():
+    """Return configured agent models and default model for the Chat UI."""
+    rbac.require()
+    from .agent import llm as agent_llm
+    status = agent_llm.get_agent_status()
+    return {"models": status["models"], "default_model": status["default_model"]}
+
+
 @app.post("/api/chat")
 def chat(body: ChatBody):
     """Runs the LangGraph sales agent. Requires Superadmin/admin + ENABLE_EXPERIMENTAL_AGENT (ADR-04)."""

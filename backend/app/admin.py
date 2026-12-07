@@ -205,7 +205,7 @@ def _unique(fn):
     """Run a write and turn a UNIQUE violation into 409."""
     try:
         return fn()
-    except sqlite3.IntegrityError as e:
+    except rbac.INTEGRITY_ERRORS as e:
         raise HTTPException(409, "این مقدار تکراری است") from e
 
 
@@ -757,3 +757,72 @@ def diagnostics_logs_download(
         media_type=media_type,
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
+
+
+# ---------- experimental AI agent config & health ----------
+
+class AgentModelItem(BaseModel):
+    id: str = Field(min_length=1, max_length=120)
+    label: str = Field(default="", max_length=120)
+
+
+class AgentConfigBody(BaseModel):
+    api_key: str | None = None
+    base_url: str | None = None
+    default_model: str | None = None
+    models: list[AgentModelItem] | None = None
+    clear_api_key: bool = False
+
+
+class AgentTestBody(BaseModel):
+    model: str | None = None
+
+
+@router.get("/agent/config")
+def admin_get_agent_config():
+    """Return agent service status, masked API key, base URL, default model, and models list."""
+    from .agent import llm as agent_llm
+    return agent_llm.get_agent_status()
+
+
+@router.put("/agent/config")
+def admin_update_agent_config(request: Request, body: AgentConfigBody):
+    """Update agent API key, base URL, default model, and/or allowed models list."""
+    from .agent import llm as agent_llm
+    try:
+        updated = agent_llm.update_agent_config(
+            api_key=body.api_key,
+            base_url=body.base_url,
+            default_model=body.default_model,
+            models=[m.model_dump() for m in body.models] if body.models is not None else None,
+            clear_api_key=body.clear_api_key,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    rbac.audit(
+        _actor(),
+        "agent.config.update",
+        detail={
+            "base_url": updated.get("base_url"),
+            "default_model": updated.get("default_model"),
+            "models_count": len(updated.get("models") or []),
+            "api_key_updated": bool(body.api_key and body.api_key.strip()) or body.clear_api_key,
+        },
+        ip=_ip(request),
+    )
+    return updated
+
+
+@router.post("/agent/test")
+def admin_test_agent_connection(request: Request, body: AgentTestBody | None = None):
+    """Run a live connectivity check against the configured agent LLM endpoint."""
+    from .agent import llm as agent_llm
+    model = body.model if body else None
+    result = agent_llm.test_agent_connection(model=model)
+    rbac.audit(
+        _actor(),
+        "agent.test",
+        detail={"ok": result.get("ok"), "model": result.get("model"), "latency_ms": result.get("latency_ms")},
+        ip=_ip(request),
+    )
+    return result

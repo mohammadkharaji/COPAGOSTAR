@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowUp, Database, Eraser, Loader2, Sparkles, TriangleAlert } from 'lucide-react'
 import { motion } from 'motion/react'
-import { postJson } from './api'
+import { get, postJson } from './api'
 import { useAppearance } from './AppearanceContext'
 
 // Starter questions: short on purpose, so they read as suggestions rather than documentation.
@@ -11,7 +11,7 @@ const SAMPLES = [
   'فروش این ماه را با ماه قبل مقایسه کن',
 ]
 
-const MODELS = [
+const DEFAULT_MODELS = [
   { id: 'deepseek-v4-pro', label: 'DeepSeek V4 Pro' },
   { id: 'claude-haiku-5-5', label: 'Haiku 5.5' },
 ]
@@ -50,11 +50,31 @@ export default function ChatPage() {
   const { isDark, isSolid } = useAppearance()
   const [messages, setMessages] = useState([])
   const [question, setQuestion] = useState('')
-  const [model, setModel] = useState(MODELS[0].id)
+  const [models, setModels] = useState(DEFAULT_MODELS)
+  const [model, setModel] = useState(DEFAULT_MODELS[0].id)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const scroller = useRef(null)
   const input = useRef(null)
+
+  useEffect(() => {
+    let cancelled = false
+    get('/chat/models')
+      .then((res) => {
+        if (cancelled) return
+        if (Array.isArray(res?.models) && res.models.length > 0) {
+          setModels(res.models)
+          const def = res.default_model
+          if (def && res.models.some((m) => m.id === def)) {
+            setModel(def)
+          } else {
+            setModel(res.models[0].id)
+          }
+        }
+      })
+      .catch(() => {})
+    return () => { cancelled = true }
+  }, [])
 
   useEffect(() => {
     const el = scroller.current
@@ -133,7 +153,7 @@ export default function ChatPage() {
                 isDark ? 'bg-[#0F1412] border-emerald-500/20' : 'bg-black/[0.04] border-black/[0.05]'
               }`}
             >
-              {MODELS.map((m) => {
+              {models.map((m) => {
                 const active = model === m.id
                 return (
                   <button
