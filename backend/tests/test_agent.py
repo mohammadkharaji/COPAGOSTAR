@@ -179,5 +179,8 @@ def test_dispatch_routes_supervisor_target_and_ranking(tmp_path: Path, monkeypat
         rnk = [r for r in res if r.get("tool") == "get_dimension_ranking"]
         assert tgt and tgt[0]["by"] == "supervisor"
         assert rnk and rnk[0]["by"] == "supervisor"
+        bd = sales_tool.get_entity_breakdown(core="kg", month="140508", entity_by="branch", entity_value="شعبه تهران")
+        assert bd["available"] is True
+        assert len(bd["lowest_visitors"]) >= 1
     finally:
         rbac.CURRENT.reset(tok)

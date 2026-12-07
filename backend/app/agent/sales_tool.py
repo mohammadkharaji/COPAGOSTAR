@@ -205,6 +205,57 @@ def get_target_and_pace(
     }
 
 
+def get_entity_breakdown(
+    core: Literal["kg", "ch"] = DEFAULT_CORE,
+    month: str | None = None,
+    entity_by: Literal["supervisor", "branch"] = "supervisor",
+    entity_value: str = "",
+) -> dict:
+    """Return RBAC-scoped brand, main_group, and visitor breakdown for a matched supervisor or branch."""
+    p = rbac.require()
+    if core not in p.cores or core not in CORES or not entity_value:
+        return {"tool": "get_entity_breakdown", "available": False}
+    scope, sargs = rbac.scope_clause()
+    core_name = CORES[core]
+    col = "supervisor" if entity_by == "supervisor" else "branch"
+    con = connect(read_only=True)
+    try:
+        chosen_month = month
+        if not chosen_month or chosen_month == "all":
+            months = distinct_months(con, core_name, scope, sargs)
+            chosen_month = months[-1] if months else None
+        where = f"core=? AND {col}=?{scope}"
+        base_args: list = [core_name, entity_value, *sargs]
+        if chosen_month:
+            where += " AND year_month=?"
+            base_args.append(chosen_month)
+
+        def _top(dim_col: str, limit: int = 5, asc: bool = False) -> list[dict]:
+            order = "ASC" if asc else "DESC"
+            rows = con.execute(
+                f"SELECT {dim_col}, {METRICS_SQL} FROM fact_sales WHERE {where} AND {dim_col} IS NOT NULL GROUP BY 1 ORDER BY 2 {order} LIMIT ?",
+                [*PROMO_KALA_SOURCES, *base_args, limit],
+            ).fetchall()
+            return [{"name": r[0], "net_rial": metrics_dict(r[1:])["net_rial"], "returns_rial": metrics_dict(r[1:])["returns_rial"], "active_customers": metrics_dict(r[1:])["active_customers"]} for r in rows]
+
+        brands = _top("brand", 5)
+        groups = _top("main_group", 5)
+        visitors = _top("visitor", 5, asc=True) if (p.is_admin or "visitor" in p.pages) else []
+    finally:
+        con.close()
+    return {
+        "tool": "get_entity_breakdown",
+        "available": True,
+        "core": core,
+        "month": chosen_month,
+        "entity_by": entity_by,
+        "entity_value": entity_value,
+        "top_brands": brands,
+        "top_groups": groups,
+        "lowest_visitors": visitors,
+    }
+
+
 def get_customer_health_and_alerts(core: Literal["kg", "ch"] = DEFAULT_CORE, month: str | None = None) -> dict:
     """Return RBAC-scoped active/churn alerts and risk summary."""
     p = rbac.require()
@@ -261,6 +312,14 @@ def dispatch_question(question: str) -> tuple[list[dict], str]:
                     results.append(mgr_res)
                 else:
                     results.append(get_target_and_pace(core=single_core, month=monthly_ym, by="branch", query=q))
+        last_tgt = results[-1] if results and results[-1].get("tool") == "get_target_and_pace" else None
+        if last_tgt and last_tgt.get("matched_rows") and last_tgt.get("by") in ("supervisor", "branch"):
+            results.append(get_entity_breakdown(
+                core=single_core,
+                month=last_tgt.get("month"),
+                entity_by=last_tgt["by"],
+                entity_value=last_tgt["matched_rows"][0]["label"],
+            ))
     if any(k in q for k in ("شعبه", "شعب", "برند", "گروه", "محصول", "کالا", "برتر", "سرپرست", "ویزیتور")):
         dim: Literal["branch", "brand", "main_group", "supervisor", "visitor", "product"] = (
             "brand" if "برند" in q else
