@@ -171,25 +171,15 @@ export const MODULAR_PILLARS = [
     ],
   },
   {
-    id: 'club_b2b',
-    label: 'Customer Club',
-    badge: 'طلایی',
+    id: 'club',
+    label: 'Club',
+    badge: 'باشگاه‌ها',
     accentColor: '#F59E0B',
     activeClass: 'active-club',
     icon: Store,
     items: [
-      { id: 'club_b2b', arg: 'dashboard', label: 'داشبورد Customer Club', icon: Store },
-    ],
-  },
-  {
-    id: 'club_visitor',
-    label: 'Sales Power Club',
-    badge: 'تیم فروش',
-    accentColor: '#14B8A6',
-    activeClass: 'active-visitor',
-    icon: Medal,
-    items: [
-      { id: 'club_visitor', arg: 'dashboard', label: 'داشبورد Sales Power Club', icon: Medal },
+      { id: 'club_b2b', arg: 'dashboard', label: 'Customer Club', icon: Store },
+      { id: 'club_visitor', arg: 'dashboard', label: 'Sales Power Club', icon: Medal },
     ],
   },
 ]
@@ -267,13 +257,9 @@ export function ExecShell({
           .filter((sg) => sg.items.length > 0)
         return { ...pillar, subgroups }
       }
-      if (pillar.id === 'club_b2b') {
-        const allowed = !allowedPages || allowedPages.includes('club_b2b')
-        return allowed ? pillar : null
-      }
-      if (pillar.id === 'club_visitor') {
-        const allowed = !allowedPages || allowedPages.includes('club_visitor')
-        return allowed ? pillar : null
+      if (pillar.id === 'club') {
+        const items = pillar.items.filter((item) => !allowedPages || allowedPages.includes(item.id))
+        return items.length > 0 ? { ...pillar, items } : null
       }
       return pillar
     }).filter(Boolean)
@@ -289,11 +275,10 @@ export function ExecShell({
     return { ...UTILITY_PILLAR, items }
   }, [allowedPages, isAdmin])
 
-  // Accordion state for the 3 pillars + utility section
+  // Accordion state for the pillars + utility section
   const [openPillars, setOpenPillars] = useState(() => ({
     sales: true,
-    club_b2b: page === 'club_b2b',
-    club_visitor: page === 'club_visitor',
+    club: page === 'club_b2b' || page === 'club_visitor',
     utility: ['widget', 'knowledge_base', 'chat', 'tickets', 'admin', 'health'].includes(page),
   }))
 
@@ -317,10 +302,8 @@ export function ExecShell({
     } else if (['customer_status', 'customer_metrics', 'vip_customers', 'inactive', 'potential', 'invoice', 'customer', 'visitor', 'supervisor'].includes(page)) {
       setOpenPillars((s) => ({ ...s, sales: true }))
       setOpenSubgroups((s) => ({ ...s, customers_invoices: true }))
-    } else if (page === 'club_b2b') {
-      setOpenPillars((s) => ({ ...s, club_b2b: true }))
-    } else if (page === 'club_visitor') {
-      setOpenPillars((s) => ({ ...s, club_visitor: true }))
+    } else if (page === 'club_b2b' || page === 'club_visitor') {
+      setOpenPillars((s) => ({ ...s, club: true }))
     } else if (['widget', 'knowledge_base', 'chat', 'tickets', 'admin', 'health'].includes(page)) {
       setOpenPillars((s) => ({ ...s, utility: true }))
     }
@@ -345,19 +328,12 @@ export function ExecShell({
       iconActiveDark: 'bg-emerald-500/20 text-emerald-300',
       iconActiveLight: 'bg-emerald-100 text-emerald-800',
     },
-    club_b2b: {
+    club: {
       activeClassDark: 'bg-amber-500/12 border-amber-500/20 text-amber-300 font-bold',
       activeClassLight: 'bg-amber-50/90 border-amber-200/80 text-amber-950 font-bold',
       indicator: 'bg-amber-500',
       iconActiveDark: 'bg-amber-500/20 text-amber-300',
       iconActiveLight: 'bg-amber-100 text-amber-800',
-    },
-    club_visitor: {
-      activeClassDark: 'bg-teal-500/12 border-teal-500/20 text-teal-300 font-bold',
-      activeClassLight: 'bg-teal-50/90 border-teal-200/80 text-teal-950 font-bold',
-      indicator: 'bg-teal-500',
-      iconActiveDark: 'bg-teal-500/20 text-teal-300',
-      iconActiveLight: 'bg-teal-100 text-teal-800',
     },
     utility: {
       activeClassDark: 'bg-cyan-500/12 border-cyan-500/20 text-cyan-300 font-bold',
@@ -716,7 +692,7 @@ export function ExecShell({
                           <PillarIcon size={14} />
                         </span>
                         <span className="font-extrabold text-xs whitespace-nowrap">{pillar.label}</span>
-                        {pillar.badge && pillar.id !== 'club_visitor' && (
+                        {pillar.badge && (
                           <span
                             className="text-xs px-2 py-0.5 rounded-full font-bold shrink-0 border"
                             style={{

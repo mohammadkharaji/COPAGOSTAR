@@ -14,22 +14,17 @@ describe('Appearance and Theme Logic', () => {
   })
 })
 
-describe('Modular 3-Pillar Architecture', () => {
-  it('defines 3 distinct pillars with exact accent colors', () => {
+describe('Modular Pillar Architecture', () => {
+  it('defines distinct pillars with exact accent colors', () => {
     const salesPillar = MODULAR_PILLARS.find((p) => p.id === 'sales')
-    const b2bPillar = MODULAR_PILLARS.find((p) => p.id === 'club_b2b')
-    const visitorPillar = MODULAR_PILLARS.find((p) => p.id === 'club_visitor')
+    const clubPillar = MODULAR_PILLARS.find((p) => p.id === 'club')
 
-    // These values drifted from the component while the suite had no runner; they now
-    // match MODULAR_PILLARS and the --executive-* tokens in styles.css.
     expect(salesPillar).toBeDefined()
     expect(salesPillar.accentColor).toBe('#10B981')
 
-    expect(b2bPillar).toBeDefined()
-    expect(b2bPillar.accentColor).toBe('#F59E0B')
-
-    expect(visitorPillar).toBeDefined()
-    expect(visitorPillar.accentColor).toBe('#14B8A6')
+    expect(clubPillar).toBeDefined()
+    expect(clubPillar.label).toBe('Club')
+    expect(clubPillar.accentColor).toBe('#F59E0B')
   })
 
   it('contains all required items in Sales & Analytics pillar', () => {
@@ -48,20 +43,16 @@ describe('Modular 3-Pillar Architecture', () => {
     }
   })
 
-  it('contains the primary dashboard item in Customer Club B2B pillar', () => {
-    const b2bPillar = MODULAR_PILLARS.find((p) => p.id === 'club_b2b')
-    expect(b2bPillar.items).toHaveLength(1)
+  it('contains both Customer Club and Sales Power Club items under the Club pillar', () => {
+    const clubPillar = MODULAR_PILLARS.find((p) => p.id === 'club')
+    expect(clubPillar.items).toHaveLength(2)
 
-    const labels = b2bPillar.items.map((i) => i.label)
-    expect(labels).toContain('داشبورد Customer Club')
-  })
+    const ids = clubPillar.items.map((i) => i.id)
+    expect(ids).toEqual(['club_b2b', 'club_visitor'])
 
-  it('contains the primary dashboard item in Visitor Club pillar', () => {
-    const visitorPillar = MODULAR_PILLARS.find((p) => p.id === 'club_visitor')
-    expect(visitorPillar.items).toHaveLength(1)
-
-    const labels = visitorPillar.items.map((i) => i.label)
-    expect(labels).toContain('داشبورد Sales Power Club')
+    const labels = clubPillar.items.map((i) => i.label)
+    expect(labels).toContain('Customer Club')
+    expect(labels).toContain('Sales Power Club')
   })
 
   it('contains utility items above footer', () => {
