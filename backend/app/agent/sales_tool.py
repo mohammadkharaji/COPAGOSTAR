@@ -17,6 +17,27 @@ from ..query_helpers import SALES_ONLY
 MONTH_RE = re.compile(r"\b(14\d{2})(0[1-9]|1[0-2])\b")
 
 
+def _norm_fa(text: str) -> str:
+    t = (text or "").replace("ي", "ی").replace("ك", "ک").replace("\u200c", " ")
+    return " ".join(re.sub(r"[؟?!.,،:؛()«»]", " ", t).split())
+
+
+def _match_rows(rows: list[dict], query: str | None) -> list[dict]:
+    q_norm = _norm_fa(query or "")
+    if not q_norm:
+        return []
+    words = q_norm.split()
+    bigrams = [" ".join(words[i:i + 2]) for i in range(len(words) - 1)]
+    out = []
+    for r in rows:
+        lbl = _norm_fa(str(r.get("label") or ""))
+        if not lbl:
+            continue
+        if lbl in q_norm or any(bg in lbl for bg in bigrams):
+            out.append(r)
+    return out
+
+
 def _detect_core(question: str) -> str:
     q = question or ""
     if any(k in q for k in ("هلدینگ", "تلفیق", "هر دو هسته", "کل شرکت", "kg+ch")):
@@ -189,8 +210,7 @@ def get_target_and_pace(
     if not rep.get("available"):
         return {"tool": "get_target_and_pace", **rep}
     rows = rep["rows"]
-    q_norm = " ".join((query or "").split())
-    matched = [r for r in rows if r.get("label") and " ".join(str(r["label"]).split()) in q_norm] if q_norm else []
+    matched = _match_rows(rows, query)
     return {
         "tool": "get_target_and_pace",
         "available": True,

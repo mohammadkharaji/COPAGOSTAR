@@ -182,5 +182,7 @@ def test_dispatch_routes_supervisor_target_and_ranking(tmp_path: Path, monkeypat
         bd = sales_tool.get_entity_breakdown(core="kg", month="140508", entity_by="branch", entity_value="شعبه تهران")
         assert bd["available"] is True
         assert len(bd["lowest_visitors"]) >= 1
+        matched = sales_tool._match_rows([{"label": "محسن احمدزاده ثمرین"}], "محسن احمدزاده وضعیت تارگت آذرماه ؟")
+        assert len(matched) == 1
     finally:
         rbac.CURRENT.reset(tok)
