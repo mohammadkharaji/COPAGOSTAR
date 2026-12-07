@@ -10,7 +10,7 @@ Persian, right-to-left sales dashboard. Amounts are in Rial, dates are Jalali (1
 
 | Path | What it is |
 |---|---|
-| `backend/` | FastAPI + DuckDB API (`app/api.py`), pytest tests in `tests/`. Python >=3.11, deps via `uv`. `ENABLE_EXPERIMENTAL_AGENT` flag in `config.py`. |
+| `backend/` | FastAPI + DuckDB (`sr.duckdb` read-only in API) + PostgreSQL 16 (`sr_club` via `SR_CLUB_PG_DSN` in prod; `club.duckdb` fallback in tests) + SQLite (`accounts.sqlite`). Python >=3.11, deps via `uv`. `ENABLE_EXPERIMENTAL_AGENT` flag in `config.py`. |
 | `frontend/` | React 19 + Vite + Tailwind 4 + Recharts, font Vazirmatn. Entry `src/App.jsx`, pages in `src/pages.jsx`, `src/ExecutiveDashboard.jsx`, modular overview in `src/overview/`, styles in `src/styles.css`. |
 | `scripts/` | `sync.py` (loads new TSVs into DuckDB), `deploy.ps1` (canonical deploy to production), `publish_to_server.ps1`, `run_dax.ps1`, `gen_queries.py`. |
 | `data/` | DuckDB + exported TSVs + `.dax` queries. Gitignored. |
@@ -21,7 +21,7 @@ Persian, right-to-left sales dashboard. Amounts are in Rial, dates are Jalali (1
 ## Repository and Deployment
 
 - Working directory: `D:\SR` (Single unified git repository tracking `origin/main` on `mohammadkharaji/COPAGOSTAR`).
-- Production server: `178.252.136.184` (SSH port **2222**) — `/opt/sr` on Ubuntu 24.04, nginx + `sr-api` + `sr-sync`.
+- Production server: `178.252.136.184` (SSH port **2222**) — `/opt/sr` on Ubuntu 24.04, nginx (rate-limit zones: `sr_login`, `sr_analytics`, `sr_club`) + `sr-api` (`uvicorn --workers 4`) + `sr-sync` + PostgreSQL 16 (`sr_club`).
   Public host `copadash.amadehlaziz.com` resolves here.
 
 ### Rules that keep code safe:
@@ -46,6 +46,7 @@ checkout moves to another user or machine.
 - Frontend tests: `npm --prefix frontend test` (Vitest).
 - Frontend build: `npm --prefix frontend run build`.
 - Knowledge graph: `graphify update .` to refresh the code-only AST graph.
+- Archive closed fiscal year: `backend\.venv\Scripts\python.exe -m app.ingest archive-year <YYYY>` (exports ZSTD Parquet to `data/archive/` and prunes `fact_sales`).
 
 ## Hard rules
 

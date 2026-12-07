@@ -30,8 +30,13 @@
 
 ---
 
-### ۳. دستورالعمل استقرار روی سرور پروداکشن (Deploy)
+### ۳. دستورالعمل استقرار و معماری سرور پروداکشن (Deploy & Production Stack)
 * سرور پروداکشن: `root@178.252.136.184` با پورت اختصاصی `2222` و کلید `~/.ssh/sr_deploy`.
 * دامنه عملیاتی: `https://copadash.amadehlaziz.com/`
 * پوشه سرور: `/opt/sr/`
+* **سرویس‌ها و دیتابیس پروداکشن:**
+  * `sr-api`: اجرای FastAPI با ۴ Worker (`uvicorn --workers 4`)؛ دیتابیس `sr.duckdb` در API فقط به صورت `read_only=True` باز می‌شود.
+  * **PostgreSQL 16 (`sr_club`):** دیتابیس تراکنشی باشگاه مشتریان و ویزیتورها (تنظیم‌شده از طریق `SR_CLUB_PG_DSN` در `/etc/sr/auth.env`؛ در تست‌های محلی fallback روی `club.duckdb`).
+  * **Nginx Rate Limiting:** زون‌های `sr_login` (`5r/m`)، `sr_analytics` (`15r/s`) و `sr_club` (`8r/s` روی `/api/club/`).
+  * **آرشیو سال مالی بسته‌شده:** دستور `python -m app.ingest archive-year <YYYY>` داده‌های سال بسته‌شده را به فایل Parquet فشرده (`ZSTD`) در `data/archive/` منتقل و از `sr.duckdb` عملیاتی حذف می‌کند.
 * اسکریپت رسمی استقرار: `powershell -ExecutionPolicy Bypass -File D:\SR\scripts\deploy.ps1` (روی `main` و تمیز بودن `git status` را چک کرده، تست‌ها و بیلد را اجرا و سپس به `/opt/sr/` منتقل و `sr-api` را ری‌استارت می‌کند).
