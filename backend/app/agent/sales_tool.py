@@ -11,7 +11,7 @@ from .. import rbac
 from ..config import CORES, DEFAULT_CORE, PROMO_KALA_SOURCES
 from ..db import connect
 from ..jalali import JALALI_MONTHS
-from ..queries import METRICS_SQL, distinct_months, metrics_dict
+from ..queries import METRICS_SQL, distinct_branches, distinct_months, metrics_dict
 from ..query_helpers import SALES_ONLY
 
 MONTH_RE = re.compile(r"\b(14\d{2})(0[1-9]|1[0-2])\b")
@@ -221,7 +221,7 @@ def get_target_and_pace(
         "expected_pct": rep["expected_pct"],
         "summary": rep["summary"],
         "matched_rows": matched,
-        "top_rows": rows[:15],
+        "top_rows": [] if matched else rows[:15],
     }
 
 
@@ -309,9 +309,13 @@ def dispatch_question(question: str) -> tuple[list[dict], str]:
         single_core = next(iter(p.cores))
 
     scope, sargs = rbac.scope_clause()
+    core_name = CORES.get(single_core, CORES[DEFAULT_CORE])
     con = connect(read_only=True)
     try:
-        ym = _detect_month(con, q, CORES.get(single_core, CORES[DEFAULT_CORE]), scope, sargs)
+        ym = _detect_month(con, q, core_name, scope, sargs)
+        q_norm = _norm_fa(q)
+        branches = distinct_branches(con, core_name, scope, sargs)
+        matched_branch = next((b for b in sorted(branches, key=len, reverse=True) if _norm_fa(b) in q_norm), None)
     finally:
         con.close()
 
@@ -354,8 +358,10 @@ def dispatch_question(question: str) -> tuple[list[dict], str]:
     if any(k in q for k in ("هشدار", "ریزش", "راکد", "مرجوعی", "vip", "VIP")):
         results.append(get_customer_health_and_alerts(core=single_core, month=monthly_ym))
 
-    if not results or any(k in q for k in ("فروش", "خالص", "نمای کلی", "چند", "چقدر", "مشتری")):
-        results.insert(0, get_sales_overview(core=core if core in ("kg", "ch", "all") else single_core, month=ym))
+    if not results or any(k in q for k in ("فروش", "خالص", "نمای کلی", "چند", "چقدر", "مشتری")) or matched_branch:
+        results.insert(0, get_sales_overview(core=core if core in ("kg", "ch", "all") else single_core, month=ym, branch=matched_branch))
+        if matched_branch and not any(r.get("tool") == "get_entity_breakdown" for r in results):
+            results.append(get_entity_breakdown(core=single_core, month=ym, entity_by="branch", entity_value=matched_branch))
 
     return results, json.dumps(results, ensure_ascii=False)
 
