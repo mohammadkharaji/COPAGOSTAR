@@ -11,6 +11,11 @@ const SAMPLES = [
   'فروش این ماه را با ماه قبل مقایسه کن',
 ]
 
+const MODELS = [
+  { id: 'claude-haiku-5-5', label: 'Haiku 5.5' },
+  { id: 'deepseek-v4-pro', label: 'DeepSeek V4 Pro' },
+]
+
 function Bubble({ role, text }) {
   const { isDark } = useAppearance()
   const isUser = role === 'user'
@@ -45,6 +50,7 @@ export default function ChatPage() {
   const { isDark, isSolid } = useAppearance()
   const [messages, setMessages] = useState([])
   const [question, setQuestion] = useState('')
+  const [model, setModel] = useState(MODELS[0].id)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const scroller = useRef(null)
@@ -63,7 +69,7 @@ export default function ChatPage() {
     setMessages((m) => [...m, { role: 'user', text: q }])
     setBusy(true)
     try {
-      const res = await postJson('/chat', { question: q })
+      const res = await postJson('/chat', { question: q, model })
       setMessages((m) => [...m, {
         role: 'assistant', text: res.answer, usedDb: res.used_db, usedMemory: res.used_memory,
       }])
@@ -119,18 +125,52 @@ export default function ChatPage() {
               <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>پاسخ‌ها بر پایهٔ داده‌های امن شعب و هسته‌های مجاز حساب شما خوانده می‌شوند.</p>
             </div>
           </div>
-          {messages.length > 0 && (
-            <button
-              type="button"
-              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
-                isDark ? 'bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/20' : 'bg-black/[0.04] hover:bg-black/[0.08] text-[#1D1D1F]'
+          <div className="flex items-center gap-2 flex-wrap">
+            <div
+              role="radiogroup"
+              aria-label="انتخاب مدل هوش مصنوعی"
+              className={`inline-flex items-center p-0.5 rounded-xl border text-xs ${
+                isDark ? 'bg-[#0F1412] border-emerald-500/20' : 'bg-black/[0.04] border-black/[0.05]'
               }`}
-              onClick={() => { setMessages([]); setError('') }}
             >
-              <Eraser size={14} />
-              <span>گفتگوی جدید</span>
-            </button>
-          )}
+              {MODELS.map((m) => {
+                const active = model === m.id
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    disabled={busy}
+                    onClick={() => setModel(m.id)}
+                    className={`px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer disabled:opacity-50 ${
+                      active
+                        ? isDark
+                          ? 'bg-emerald-500/20 text-emerald-300 shadow-xs'
+                          : 'bg-white text-[#1D1D1F] shadow-xs'
+                        : isDark
+                        ? 'text-slate-400 hover:text-slate-200'
+                        : 'text-[#86868B] hover:text-[#1D1D1F]'
+                    }`}
+                  >
+                    {m.label}
+                  </button>
+                )
+              })}
+            </div>
+            {messages.length > 0 && (
+              <button
+                type="button"
+                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
+                  isDark ? 'bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/20' : 'bg-black/[0.04] hover:bg-black/[0.08] text-[#1D1D1F]'
+                }`}
+                onClick={() => { setMessages([]); setError('') }}
+              >
+                <Eraser size={14} />
+                <span>گفتگوی جدید</span>
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Chat message scroll area */}

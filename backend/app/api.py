@@ -1390,6 +1390,7 @@ invoice_lines = _api_invoice.invoice_lines
 
 class ChatBody(BaseModel):
     question: str = Field(min_length=1, max_length=2000)
+    model: str | None = None
 
 
 @app.post("/api/chat")
@@ -1402,7 +1403,9 @@ def chat(body: ChatBody):
         raise HTTPException(404, "سرویس آزمایشی دستیار هوشمند در این محیط غیرفعال است.")
     from .agent.graph import run as agent_run   # local import: langgraph loads on first use, not at server start
     try:
-        result = agent_run(body.question)
+        result = agent_run(body.question, model=body.model) if body.model is not None else agent_run(body.question)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
     except RuntimeError as exc:   # LLM env vars missing
         raise HTTPException(503, str(exc))
     except TimeoutError:

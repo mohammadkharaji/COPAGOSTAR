@@ -114,3 +114,41 @@ def test_chat_auth_flag_and_timeout_handling(monkeypatch):
     import app.agent.graph as gmod
     monkeypatch.setattr(gmod, "run", lambda q: (_ for _ in ()).throw(TimeoutError("slow")))
     assert client.post("/api/chat", json={"question": "فروش"}).status_code == 504
+
+
+def test_llm_explicit_model_override_and_allowlist(monkeypatch, tmp_path):
+    env = tmp_path / ".env"
+    env.write_text("AGENT_LLM_API_KEY=k\nAGENT_LLM_BASE_URL=https://example.test/v1\nAGENT_LLM_MODEL=claude-haiku-5-5\n", encoding="utf-8")
+    monkeypatch.setattr(llm_mod, "ENV_FILE", env)
+    for k in ("AGENT_LLM_API_KEY", "AGENT_LLM_BASE_URL", "AGENT_LLM_MODEL"):
+        monkeypatch.delenv(k, raising=False)
+    built = llm_mod.get_llm(model="deepseek-v4-pro")
+    assert built.model_name == "deepseek-v4-pro"
+    with pytest.raises(ValueError):
+        llm_mod.get_llm(model="invalid-model")
+
+
+def test_chat_forwards_model_and_rejects_invalid_model(monkeypatch):
+    client = TestClient(api.app, base_url="https://testserver")
+    mock_admin = rbac.Principal(user="admin", role="admin", is_admin=True, pages=("chat",), cores=("kg",))
+    monkeypatch.setattr(rbac, "principal_from_token", lambda tok: mock_admin)
+    monkeypatch.setattr(rbac, "allowed", lambda p, m, path: True)
+    monkeypatch.setattr(config, "ENABLE_EXPERIMENTAL_AGENT", True)
+
+    seen = {}
+
+    def fake_run(q, model=None):
+        seen["model"] = model
+        if model not in llm_mod.ALLOWED_MODELS:
+            raise ValueError("bad model")
+        return {"answer": "ok", "used_db": True, "used_memory": False, "tools_used": []}
+
+    import app.agent.graph as gmod
+    monkeypatch.setattr(gmod, "run", fake_run)
+
+    r_ok = client.post("/api/chat", json={"question": "فروش", "model": "deepseek-v4-pro"})
+    assert r_ok.status_code == 200
+    assert seen["model"] == "deepseek-v4-pro"
+
+    r_bad = client.post("/api/chat", json={"question": "فروش", "model": "evil-model"})
+    assert r_bad.status_code == 400

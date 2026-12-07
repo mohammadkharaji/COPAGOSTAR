@@ -57,9 +57,9 @@ def _build_answer(llm):
     return _answer
 
 
-def build_graph(llm=None):
+def build_graph(llm=None, model: str | None = None):
     """Build deterministic StateGraph that NEVER skips DuckDB verification on memory hits."""
-    llm = llm or lllm.get_llm()
+    llm = llm or lllm.get_llm(model=model)
     g = StateGraph(AgentState)
     g.add_node("recall", _recall)
     g.add_node("tool", _tool)
@@ -71,5 +71,5 @@ def build_graph(llm=None):
     return g.compile()
 
 
-def run(question: str, llm=None) -> dict:
-    return build_graph(llm).invoke({"question": question})
+def run(question: str, llm=None, model: str | None = None) -> dict:
+    return build_graph(llm, model=model).invoke({"question": question})
