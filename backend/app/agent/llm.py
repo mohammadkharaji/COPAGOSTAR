@@ -8,7 +8,7 @@ from langchain_openai import ChatOpenAI
 
 ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
 _KEYS = ("AGENT_LLM_API_KEY", "AGENT_LLM_BASE_URL", "AGENT_LLM_MODEL")
-ALLOWED_MODELS = ("claude-haiku-5-5", "deepseek-v4-pro")
+ALLOWED_MODELS = ("deepseek-v4-pro", "claude-haiku-5-5")
 
 
 def _read_env(path: Path) -> dict[str, str]:

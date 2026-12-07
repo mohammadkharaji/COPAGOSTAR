@@ -27,16 +27,23 @@ def _detect_core(question: str) -> str:
 
 
 def _detect_month(con, question: str, core_name: str, scope: str, sargs: list) -> str | None:
-    if m := MONTH_RE.search(question or ""):
+    q = question or ""
+    if m := MONTH_RE.search(q):
         return f"{m.group(1)}{m.group(2)}"
     for idx, mname in enumerate(JALALI_MONTHS, 1):
-        if mname in (question or ""):
+        if mname in q:
             months = distinct_months(con, core_name, scope, sargs)
             matches = [ym for ym in months if ym.endswith(f"{idx:02d}")]
             if matches:
                 return matches[-1]
     months = distinct_months(con, core_name, scope, sargs)
-    return months[-1] if months else None
+    if not months:
+        return None
+    if any(k in q for k in ("این ماه", "ماه جاری", "ماه اخیر", "آخرین ماه", "امروز")):
+        return months[-1]
+    if any(k in q for k in ("فروش کل", "خلاصه فروش کل", "کل سال", "مجموع", "تا الان", "تا امروز", "تجمعی")) or q.strip():
+        return "all"
+    return months[-1]
 
 
 def get_sales_overview(
@@ -59,10 +66,11 @@ def get_sales_overview(
         args: list = [*PROMO_KALA_SOURCES, *core_names]
         where = f"core IN ({ph}){scope}"
         args.extend(sargs)
+        months = distinct_months(con, core_names[0], scope, sargs)
         chosen_month = month
         if not chosen_month:
             chosen_month = _detect_month(con, "", core_names[0], scope, sargs)
-        if chosen_month:
+        if chosen_month and chosen_month != "all":
             where += " AND year_month=?"
             args.append(chosen_month)
         if branch:
@@ -85,6 +93,7 @@ def get_sales_overview(
         "core": core,
         "cores_included": target_cores,
         "month": chosen_month,
+        "months_included": months if chosen_month == "all" else ([chosen_month] if chosen_month else []),
         "branch_filter": branch,
         "scope_mode": p.scope_mode,
         **m,
@@ -120,7 +129,7 @@ def get_dimension_ranking(
         chosen_month = month or _detect_month(con, "", core_name, scope, sargs)
         where = f"core=? AND {col} IS NOT NULL{scope}"
         params: list = [*PROMO_KALA_SOURCES, core_name, *sargs]
-        if chosen_month:
+        if chosen_month and chosen_month != "all":
             where += " AND year_month=?"
             params.append(chosen_month)
         rows = con.execute(
@@ -229,9 +238,10 @@ def dispatch_question(question: str) -> tuple[list[dict], str]:
     finally:
         con.close()
 
+    monthly_ym = None if ym == "all" else ym
     results: list[dict] = []
     if any(k in q for k in ("تارگت", "هدف", "بودجه", "پیش‌بینی", "پیش بینی", "عقب", "تحقق")):
-        results.append(get_target_and_pace(core=single_core, month=ym, by="branch"))
+        results.append(get_target_and_pace(core=single_core, month=monthly_ym, by="branch"))
     if any(k in q for k in ("شعبه", "شعب", "برند", "گروه", "محصول", "کالا", "برتر")):
         dim: Literal["branch", "brand", "main_group", "supervisor", "visitor", "product"] = (
             "brand" if "برند" in q else
@@ -241,9 +251,9 @@ def dispatch_question(question: str) -> tuple[list[dict], str]:
         )
         results.append(get_dimension_ranking(by=dim, core=single_core, month=ym, limit=8))
     if any(k in q for k in ("مقایسه", "رشد", "افت", "ماه قبل", "نسبت به")):
-        results.append(compare_periods(core=single_core, month_b=ym))
+        results.append(compare_periods(core=single_core, month_b=monthly_ym))
     if any(k in q for k in ("هشدار", "ریزش", "راکد", "مرجوعی", "vip", "VIP")):
-        results.append(get_customer_health_and_alerts(core=single_core, month=ym))
+        results.append(get_customer_health_and_alerts(core=single_core, month=monthly_ym))
 
     if not results or any(k in q for k in ("فروش", "خالص", "نمای کلی", "چند", "چقدر", "مشتری")):
         results.insert(0, get_sales_overview(core=core if core in ("kg", "ch", "all") else single_core, month=ym))

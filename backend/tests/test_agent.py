@@ -152,3 +152,17 @@ def test_chat_forwards_model_and_rejects_invalid_model(monkeypatch):
 
     r_bad = client.post("/api/chat", json={"question": "فروش", "model": "evil-model"})
     assert r_bad.status_code == 400
+
+
+def test_total_sales_question_aggregates_all_months(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """Asking for 'خلاصه فروش کل' without a month must aggregate all months, not just the latest."""
+    _setup_multi_branch_db(tmp_path, monkeypatch)
+    admin_p = rbac.Principal(user="admin", role="admin", is_admin=True, pages=("chat", "overview"), cores=("kg",))
+    tok = rbac.CURRENT.set(admin_p)
+    try:
+        res, _ = sales_tool.dispatch_question("خلاصه فروش کل چقدر است؟")
+        assert res[0]["month"] == "all"
+        cur_only = sales_tool.get_sales_overview(core="kg", month="140508")
+        assert res[0]["net_rial"] >= cur_only["net_rial"]
+    finally:
+        rbac.CURRENT.reset(tok)

@@ -12,8 +12,8 @@ const SAMPLES = [
 ]
 
 const MODELS = [
-  { id: 'claude-haiku-5-5', label: 'Haiku 5.5' },
   { id: 'deepseek-v4-pro', label: 'DeepSeek V4 Pro' },
+  { id: 'claude-haiku-5-5', label: 'Haiku 5.5' },
 ]
 
 function Bubble({ role, text }) {
