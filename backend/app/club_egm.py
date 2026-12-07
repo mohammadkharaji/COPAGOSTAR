@@ -113,7 +113,7 @@ def _register_egm_routes(rtr: APIRouter, kind: str) -> None:
         mcode = _resolve_member_code(code, kind)
         core_name = CORES.get(core, core)
         decay_days = 45 if kind == "b2b" else engine.DEFAULT_DECAY_DAYS
-        sync_key = (db_version(), str(club_store.path()), core_name, kind, mcode)
+        sync_key = (db_version(), club_store.store_key(), core_name, kind, mcode)
         with _EGM_CACHE_LOCK:
             synced = sync_key in _EGM_SYNC_CACHE
             if synced:
@@ -546,7 +546,10 @@ def upsert_override(body: OverrideBody):
         ccon = club_store.connect()
         try:
             ccon.execute(
-                "INSERT OR REPLACE INTO visitor_overrides VALUES (?,?,?,?,?,?,?)",
+                "INSERT INTO visitor_overrides (core, visitor_code, grade, channel, custom_coverage_target, updated_by, updated_at) "
+                "VALUES (?,?,?,?,?,?,?) ON CONFLICT (core, visitor_code) DO UPDATE SET "
+                "grade=EXCLUDED.grade, channel=EXCLUDED.channel, custom_coverage_target=EXCLUDED.custom_coverage_target, "
+                "updated_by=EXCLUDED.updated_by, updated_at=EXCLUDED.updated_at",
                 [body.core, body.visitor_code, body.grade, body.channel, body.custom_coverage_target, p.user, now],
             )
         finally:

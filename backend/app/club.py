@@ -216,12 +216,8 @@ def _scores(plan: dict, kind: str, member_code: str | None = None) -> dict[str, 
         con.close()
 
 
-def _club_version() -> tuple[int, int]:
-    try:
-        st = club_store.path().stat()
-        return (st.st_mtime_ns, st.st_size)
-    except OSError:
-        return (0, 0)
+def _club_version() -> tuple:
+    return club_store.version()
 
 
 def _compute(plan: dict, kind: str) -> list[dict]:

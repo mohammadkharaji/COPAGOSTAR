@@ -1,11 +1,15 @@
-"""Club (loyalty points) tables in their own DuckDB file, `<SR_DATA_DIR>/club.duckdb`.
+"""Club (loyalty points) tables in `<SR_DATA_DIR>/club.duckdb` or PostgreSQL (`SR_CLUB_PG_DSN`).
 
 Kept apart from the sales database so club writes never contend with the read-only sales connection, and so the sales
-extracts and sync never touch these tables. Single writer per process, guarded by `write_lock`.
+extracts and sync never touch these tables. When `SR_CLUB_PG_DSN` is set, uses a PostgreSQL connection pool so
+multiple `uvicorn` workers can run concurrently without DuckDB file-lock contention.
 """
 from __future__ import annotations
 
+import os
+import re
 import threading
+from pathlib import Path
 
 import duckdb
 
@@ -13,6 +17,8 @@ from . import config
 
 write_lock = threading.RLock()   # reentrant: writers hold it and connect() takes it again for schema setup
 _ready: set[str] = set()
+_pg_pools: dict[str, object] = {}
+_pg_pool_lock = threading.Lock()
 
 DDL = (
     "CREATE TABLE IF NOT EXISTS plans (id INTEGER PRIMARY KEY, kind VARCHAR, name VARCHAR, core VARCHAR, "
@@ -84,8 +90,19 @@ DDL = (
 )
 
 
-def next_id(con: duckdb.DuckDBPyConnection, name: str, table: str | None = None) -> int:
+def next_id(con, name: str, table: str | None = None) -> int:
     """Strictly monotonic ID generator backed by club_sequences so deleted plan/rule IDs are never reused."""
+    if getattr(con, "is_pg", False):
+        tbl_max = 0
+        if table:
+            tbl_max = int(con.execute(f"SELECT COALESCE(MAX(id), 0) FROM {table}").fetchone()[0] or 0)
+        row = con.execute(
+            "INSERT INTO club_sequences (name, last_id) VALUES (?, ?) "
+            "ON CONFLICT (name) DO UPDATE SET last_id = GREATEST(club_sequences.last_id, EXCLUDED.last_id - 1) + 1 "
+            "RETURNING last_id",
+            [name, tbl_max + 1],
+        ).fetchone()
+        return int(row[0])
     con.execute("CREATE TABLE IF NOT EXISTS club_sequences (name VARCHAR PRIMARY KEY, last_id INTEGER NOT NULL)")
     cur = con.execute("SELECT last_id FROM club_sequences WHERE name=?", [name]).fetchone()
     last = int(cur[0]) if cur else 0
@@ -93,33 +110,54 @@ def next_id(con: duckdb.DuckDBPyConnection, name: str, table: str | None = None)
         tbl_max = con.execute(f"SELECT COALESCE(MAX(id), 0) FROM {table}").fetchone()[0] or 0
         last = max(last, int(tbl_max))
     nxt = last + 1
-    con.execute("INSERT OR REPLACE INTO club_sequences (name, last_id) VALUES (?, ?)", [name, nxt])
+    con.execute(
+        "INSERT INTO club_sequences (name, last_id) VALUES (?, ?) "
+        "ON CONFLICT (name) DO UPDATE SET last_id = EXCLUDED.last_id",
+        [name, nxt],
+    )
     return nxt
 
 
-def _migrate(con: duckdb.DuckDBPyConnection) -> None:
-    """Additive columns for files created before a field existed; existing rows keep working. DuckDB's PRAGMA can report
-    the pre-DDL schema inside one connection, so a duplicate-column error means the column is already there."""
-    for col, typ in (("target_points", "BIGINT"), ("tier_points", "VARCHAR"), ("rules", "VARCHAR"),
-                     ("plan_type", "VARCHAR"), ("config", "VARCHAR"), ("role_level", "VARCHAR DEFAULT 'visitor'")):
-        try:
-            con.execute(f"ALTER TABLE plans ADD COLUMN {col} {typ}")
-        except duckdb.CatalogException:
-            pass
-    for col, typ in (("payout", "DOUBLE DEFAULT 0"), ("role_level", "VARCHAR DEFAULT 'visitor'")):
-        try:
-            con.execute(f"ALTER TABLE ladder_monthly_snapshots ADD COLUMN {col} {typ}")
-        except duckdb.CatalogException:
-            pass
-    try:
+def _migrate(con) -> None:
+    """Additive columns for files created before a field existed; existing rows keep working."""
+    is_pg = getattr(con, "is_pg", False)
+    if is_pg:
+        for col, typ in (("target_points", "BIGINT"), ("tier_points", "VARCHAR"), ("rules", "VARCHAR"),
+                         ("plan_type", "VARCHAR"), ("config", "VARCHAR"), ("role_level", "VARCHAR DEFAULT 'visitor'")):
+            con.execute(f"ALTER TABLE plans ADD COLUMN IF NOT EXISTS {col} {typ}")
+        for col, typ in (("payout", "DOUBLE PRECISION DEFAULT 0"), ("role_level", "VARCHAR DEFAULT 'visitor'")):
+            con.execute(f"ALTER TABLE ladder_monthly_snapshots ADD COLUMN IF NOT EXISTS {col} {typ}")
         con.execute("ALTER TABLE plans ALTER COLUMN tier_points TYPE VARCHAR")
-    except duckdb.CatalogException:
-        pass
-    for tbl in ("egm_rules", "egm_events", "egm_ledger", "egm_tiers", "egm_missions", "egm_rewards", "egm_redemptions"):
+        for tbl in ("egm_rules", "egm_events", "egm_ledger", "egm_tiers", "egm_missions", "egm_rewards", "egm_redemptions"):
+            con.execute(f"ALTER TABLE {tbl} ADD COLUMN IF NOT EXISTS kind VARCHAR DEFAULT 'visitor'")
+        for idx_sql in (
+            "CREATE INDEX IF NOT EXISTS idx_egm_events_member ON egm_events (kind, visitor_code, event_type, status, jdate_key)",
+            "CREATE INDEX IF NOT EXISTS idx_egm_ledger_member ON egm_ledger (kind, visitor_code, jdate_key)",
+            "CREATE INDEX IF NOT EXISTS idx_egm_redemptions_member ON egm_redemptions (kind, visitor_code)",
+            "CREATE INDEX IF NOT EXISTS idx_points_plan ON points (plan_id, kind, code)",
+        ):
+            con.execute(idx_sql)
+    else:
+        for col, typ in (("target_points", "BIGINT"), ("tier_points", "VARCHAR"), ("rules", "VARCHAR"),
+                         ("plan_type", "VARCHAR"), ("config", "VARCHAR"), ("role_level", "VARCHAR DEFAULT 'visitor'")):
+            try:
+                con.execute(f"ALTER TABLE plans ADD COLUMN {col} {typ}")
+            except duckdb.CatalogException:
+                pass
+        for col, typ in (("payout", "DOUBLE DEFAULT 0"), ("role_level", "VARCHAR DEFAULT 'visitor'")):
+            try:
+                con.execute(f"ALTER TABLE ladder_monthly_snapshots ADD COLUMN {col} {typ}")
+            except duckdb.CatalogException:
+                pass
         try:
-            con.execute(f"ALTER TABLE {tbl} ADD COLUMN kind VARCHAR DEFAULT 'visitor'")
+            con.execute("ALTER TABLE plans ALTER COLUMN tier_points TYPE VARCHAR")
         except duckdb.CatalogException:
             pass
+        for tbl in ("egm_rules", "egm_events", "egm_ledger", "egm_tiers", "egm_missions", "egm_rewards", "egm_redemptions"):
+            try:
+                con.execute(f"ALTER TABLE {tbl} ADD COLUMN kind VARCHAR DEFAULT 'visitor'")
+            except duckdb.CatalogException:
+                pass
     _seed_egm_defaults(con)
     _seed_b2b_defaults(con)
 
@@ -200,11 +238,126 @@ def _seed_b2b_defaults(con: duckdb.DuckDBPyConnection) -> None:
         con.executemany("INSERT INTO egm_rewards (id, title, category, coin_cost, stock, active, created_at, kind) VALUES (?,?,?,?,?,?,?,?)", rewards)
 
 
+def pg_dsn() -> str:
+    return os.environ.get("SR_CLUB_PG_DSN", "").strip()
+
+
+def _translate_sql(sql: str) -> str:
+    """Convert DuckDB `?` placeholders outside single-quoted string literals to psycopg `%s`."""
+    if "?" not in sql:
+        return sql
+    out: list[str] = []
+    in_quote = False
+    i = 0
+    n = len(sql)
+    while i < n:
+        ch = sql[i]
+        if ch == "'":
+            out.append(ch)
+            if in_quote and i + 1 < n and sql[i + 1] == "'":
+                out.append("'")
+                i += 2
+                continue
+            in_quote = not in_quote
+        elif ch == "?" and not in_quote:
+            out.append("%s")
+        else:
+            out.append(ch)
+        i += 1
+    return "".join(out)
+
+
+class _PGConnection:
+    """Minimal DuckDB-compatible wrapper over a pooled psycopg connection."""
+    is_pg = True
+
+    def __init__(self, pool, con):
+        self._pool = pool
+        self._con = con
+
+    def execute(self, sql: str, params=None):
+        pg_sql = _translate_sql(sql)
+        if params is None:
+            return self._con.execute(pg_sql)
+        return self._con.execute(pg_sql, tuple(params))
+
+    def executemany(self, sql: str, seq) -> None:
+        pg_sql = _translate_sql(sql)
+        with self._con.cursor() as cur:
+            cur.executemany(pg_sql, [tuple(r) for r in seq])
+
+    def close(self) -> None:
+        if self._con is not None:
+            self._pool.putconn(self._con)
+            self._con = None
+
+
+def _get_pg_pool(dsn: str):
+    with _pg_pool_lock:
+        pool = _pg_pools.get(dsn)
+        if pool is None:
+            from psycopg_pool import ConnectionPool
+            pool = ConnectionPool(dsn, min_size=1, max_size=12, kwargs={"autocommit": True})
+            _pg_pools[dsn] = pool
+        return pool
+
+
 def path():
     return config.DATA_DIR / "club.duckdb"
 
 
-def connect() -> duckdb.DuckDBPyConnection:
+def store_key() -> str:
+    """Stable identifier for the active club store (path for DuckDB, DSN tag for PostgreSQL)."""
+    dsn = pg_dsn()
+    return f"pg:{dsn}" if dsn else str(path())
+
+
+def version() -> tuple:
+    """Cache-buster token for club store (file stat for DuckDB, revision tuple for PostgreSQL)."""
+    dsn = pg_dsn()
+    if dsn:
+        try:
+            con = connect()
+            try:
+                row = con.execute(
+                    "SELECT (SELECT COALESCE(SUM(last_id), 0) FROM club_sequences), "
+                    "(SELECT COUNT(*) FROM plans), "
+                    "(SELECT COUNT(*) FROM egm_rules), "
+                    "(SELECT COUNT(*) FROM visitor_overrides), "
+                    "(SELECT COUNT(*) FROM ladder_monthly_snapshots)"
+                ).fetchone()
+                return ("pg", *(int(x or 0) for x in row))
+            finally:
+                con.close()
+        except Exception:
+            return ("pg", 0)
+    try:
+        st = path().stat()
+        return (st.st_mtime_ns, st.st_size)
+    except OSError:
+        return (0, 0)
+
+
+def connect():
+    dsn = pg_dsn()
+    if dsn:
+        pool = _get_pg_pool(dsn)
+        pg_key = f"pg:{dsn}"
+        con = _PGConnection(pool, pool.getconn())
+        if pg_key not in _ready:
+            with write_lock:
+                if pg_key not in _ready:
+                    try:
+                        for stmt in DDL:
+                            pg_stmt = re.sub(r"\bDOUBLE\b(?!\s+PRECISION)", "DOUBLE PRECISION", stmt)
+                            con.execute(pg_stmt)
+                        _migrate(con)
+                        _ready.add(pg_key)
+                    except Exception:
+                        con.close()
+                        raise
+        return con
+
     db_path = path()
     db_path.parent.mkdir(parents=True, exist_ok=True)
     key = str(db_path)
@@ -220,3 +373,47 @@ def connect() -> duckdb.DuckDBPyConnection:
             _migrate(con)
             _ready.add(key)
     return con
+
+
+def migrate_duckdb_to_pg(duck_path: Path | None = None, dsn: str | None = None) -> dict[str, int]:
+    """Copy all club tables from local club.duckdb into PostgreSQL idempotently."""
+    src_path = duck_path or path()
+    target_dsn = (dsn or pg_dsn()).strip()
+    if not target_dsn:
+        raise ValueError("SR_CLUB_PG_DSN is not configured")
+    if not src_path.exists():
+        raise FileNotFoundError(f"DuckDB file not found: {src_path}")
+
+    os.environ["SR_CLUB_PG_DSN"] = target_dsn
+    pg_con = connect()
+    duck_con = duckdb.connect(str(src_path), read_only=True)
+    counts: dict[str, int] = {}
+    tables = (
+        "plans", "member_links", "points",
+        "egm_rules", "egm_events", "egm_ledger", "egm_tiers", "egm_missions", "egm_rewards", "egm_redemptions",
+        "ladder_monthly_snapshots", "visitor_overrides",
+        "club_plans", "club_rules", "club_ledger", "club_monthly_snapshots", "club_flash_sprints", "club_grades",
+        "club_sequences",
+    )
+    try:
+        for tbl in tables:
+            cols = [r[0] for r in duck_con.execute(f"DESCRIBE {tbl}").fetchall()]
+            rows = duck_con.execute(f"SELECT {', '.join(cols)} FROM {tbl}").fetchall()
+            pg_con.execute(f"TRUNCATE TABLE {tbl}")
+            if rows:
+                placeholders = ", ".join(["?"] * len(cols))
+                pg_con.executemany(f"INSERT INTO {tbl} ({', '.join(cols)}) VALUES ({placeholders})", rows)
+            pg_cnt = int(pg_con.execute(f"SELECT COUNT(*) FROM {tbl}").fetchone()[0] or 0)
+            if pg_cnt != len(rows):
+                raise RuntimeError(f"Migration count mismatch on {tbl}: duck={len(rows)} pg={pg_cnt}")
+            counts[tbl] = pg_cnt
+    finally:
+        duck_con.close()
+        pg_con.close()
+    return counts
+
+
+if __name__ == "__main__":
+    import sys
+    if len(sys.argv) >= 2 and sys.argv[1] == "migrate-to-pg":
+        print(migrate_duckdb_to_pg())
