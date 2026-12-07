@@ -166,3 +166,18 @@ def test_total_sales_question_aggregates_all_months(tmp_path: Path, monkeypatch:
         assert res[0]["net_rial"] >= cur_only["net_rial"]
     finally:
         rbac.CURRENT.reset(tok)
+
+
+def test_dispatch_routes_supervisor_target_and_ranking(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """Supervisor target/ranking questions must query by='supervisor' and match named supervisors."""
+    _setup_multi_branch_db(tmp_path, monkeypatch)
+    admin_p = rbac.Principal(user="admin", role="admin", is_admin=True, pages=("chat", "overview", "target"), cores=("kg",))
+    tok = rbac.CURRENT.set(admin_p)
+    try:
+        res, _ = sales_tool.dispatch_question("عملکرد و تارگت سرپرست")
+        tgt = [r for r in res if r.get("tool") == "get_target_and_pace"]
+        rnk = [r for r in res if r.get("tool") == "get_dimension_ranking"]
+        assert tgt and tgt[0]["by"] == "supervisor"
+        assert rnk and rnk[0]["by"] == "supervisor"
+    finally:
+        rbac.CURRENT.reset(tok)

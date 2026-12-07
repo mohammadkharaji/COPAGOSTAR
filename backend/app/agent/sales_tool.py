@@ -176,6 +176,7 @@ def get_target_and_pace(
     core: Literal["kg", "ch"] = DEFAULT_CORE,
     month: str | None = None,
     by: Literal["branch", "supervisor", "manager", "group"] = "branch",
+    query: str | None = None,
 ) -> dict:
     """Return RBAC-scoped target achievement, weighted EOM forecast, and remaining daily quota."""
     p = rbac.require()
@@ -187,15 +188,20 @@ def get_target_and_pace(
     rep = _target.build_report(core, month=month, by=by)
     if not rep.get("available"):
         return {"tool": "get_target_and_pace", **rep}
+    rows = rep["rows"]
+    q_norm = " ".join((query or "").split())
+    matched = [r for r in rows if r.get("label") and " ".join(str(r["label"]).split()) in q_norm] if q_norm else []
     return {
         "tool": "get_target_and_pace",
         "available": True,
         "core": core,
+        "by": by,
         "month": rep["month"],
         "as_of": rep["as_of"],
         "expected_pct": rep["expected_pct"],
         "summary": rep["summary"],
-        "top_rows": rep["rows"][:10],
+        "matched_rows": matched,
+        "top_rows": rows[:15],
     }
 
 
@@ -240,13 +246,27 @@ def dispatch_question(question: str) -> tuple[list[dict], str]:
 
     monthly_ym = None if ym == "all" else ym
     results: list[dict] = []
-    if any(k in q for k in ("تارگت", "هدف", "بودجه", "پیش‌بینی", "پیش بینی", "عقب", "تحقق")):
-        results.append(get_target_and_pace(core=single_core, month=monthly_ym, by="branch"))
-    if any(k in q for k in ("شعبه", "شعب", "برند", "گروه", "محصول", "کالا", "برتر")):
+    if any(k in q for k in ("تارگت", "هدف", "بودجه", "پیش‌بینی", "پیش بینی", "عقب", "تحقق", "عملکرد")):
+        if "سرپرست" in q:
+            results.append(get_target_and_pace(core=single_core, month=monthly_ym, by="supervisor", query=q))
+        elif "مدیر" in q:
+            results.append(get_target_and_pace(core=single_core, month=monthly_ym, by="manager", query=q))
+        else:
+            sup_res = get_target_and_pace(core=single_core, month=monthly_ym, by="supervisor", query=q)
+            if sup_res.get("matched_rows"):
+                results.append(sup_res)
+            else:
+                mgr_res = get_target_and_pace(core=single_core, month=monthly_ym, by="manager", query=q)
+                if mgr_res.get("matched_rows"):
+                    results.append(mgr_res)
+                else:
+                    results.append(get_target_and_pace(core=single_core, month=monthly_ym, by="branch", query=q))
+    if any(k in q for k in ("شعبه", "شعب", "برند", "گروه", "محصول", "کالا", "برتر", "سرپرست", "ویزیتور")):
         dim: Literal["branch", "brand", "main_group", "supervisor", "visitor", "product"] = (
             "brand" if "برند" in q else
             "product" if any(k in q for k in ("کالا", "محصول")) else
             "supervisor" if "سرپرست" in q else
+            "visitor" if "ویزیتور" in q else
             "main_group" if "گروه" in q else "branch"
         )
         results.append(get_dimension_ranking(by=dim, core=single_core, month=ym, limit=8))
