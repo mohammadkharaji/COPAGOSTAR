@@ -321,7 +321,7 @@ def dispatch_question(question: str) -> tuple[list[dict], str]:
 
     monthly_ym = None if ym == "all" else ym
     results: list[dict] = []
-    if any(k in q for k in ("تارگت", "هدف", "بودجه", "پیش‌بینی", "پیش بینی", "عقب", "تحقق", "عملکرد")):
+    if any(k in q for k in ("تارگت", "هدف", "بودجه", "پیش‌بینی", "پیش بینی", "عقب", "تحقق", "محقق", "عملکرد", "وضعیت", "چند درصد")):
         if "سرپرست" in q:
             results.append(get_target_and_pace(core=single_core, month=monthly_ym, by="supervisor", query=q))
         elif "مدیر" in q:
@@ -358,7 +358,8 @@ def dispatch_question(question: str) -> tuple[list[dict], str]:
     if any(k in q for k in ("هشدار", "ریزش", "راکد", "مرجوعی", "vip", "VIP")):
         results.append(get_customer_health_and_alerts(core=single_core, month=monthly_ym))
 
-    if not results or any(k in q for k in ("فروش", "خالص", "نمای کلی", "چند", "چقدر", "مشتری")) or matched_branch:
+    matched_person = any(r.get("tool") == "get_target_and_pace" and r.get("matched_rows") for r in results)
+    if not results or (not matched_person and (any(k in q for k in ("فروش", "خالص", "نمای کلی", "چند", "چقدر", "مشتری")) or matched_branch)):
         results.insert(0, get_sales_overview(core=core if core in ("kg", "ch", "all") else single_core, month=ym, branch=matched_branch))
         if matched_branch and not any(r.get("tool") == "get_entity_breakdown" for r in results):
             results.append(get_entity_breakdown(core=single_core, month=ym, entity_by="branch", entity_value=matched_branch))

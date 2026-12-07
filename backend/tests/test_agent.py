@@ -184,5 +184,7 @@ def test_dispatch_routes_supervisor_target_and_ranking(tmp_path: Path, monkeypat
         assert len(bd["lowest_visitors"]) >= 1
         matched = sales_tool._match_rows([{"label": "محسن احمدزاده ثمرین"}], "محسن احمدزاده وضعیت تارگت آذرماه ؟")
         assert len(matched) == 1
+        res_m, _ = sales_tool.dispatch_question("سرپرست ۱ چند درصد محقق شده ؟")
+        assert any(r.get("tool") == "get_target_and_pace" for r in res_m)
     finally:
         rbac.CURRENT.reset(tok)
