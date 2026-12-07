@@ -156,19 +156,25 @@ def _register_egm_routes(rtr: APIRouter, kind: str) -> None:
                 [kind],
             ).fetchall()
             missions = []
-            for mid, title, ptype, etype, tgt, xpr, coinr, sk, ek in mrows:
-                done_cnt = ccon.execute(
-                    "SELECT COUNT(*) FROM egm_events WHERE COALESCE(kind, 'visitor')=? AND visitor_code=? "
-                    "AND event_type=? AND status='processed' AND jdate_key>=? AND jdate_key<=?",
-                    [kind, mcode, etype, sk, ek],
-                ).fetchone()[0] or 0
-                missions.append({
-                    "id": int(mid), "title": title, "period_type": ptype, "event_type": etype,
-                    "target_count": int(tgt), "current_count": int(done_cnt),
-                    "progress": min(1.0, round(done_cnt / max(1, int(tgt)), 3)),
-                    "xp_reward": float(xpr), "coin_reward": float(coinr),
-                    "completed": int(done_cnt) >= int(tgt),
-                })
+            if mrows:
+                min_sk = min(int(r[7]) for r in mrows)
+                max_ek = max(int(r[8]) for r in mrows)
+                ev_rows = ccon.execute(
+                    "SELECT event_type, jdate_key FROM egm_events "
+                    "WHERE COALESCE(kind, 'visitor')=? AND visitor_code=? "
+                    "AND status='processed' AND jdate_key>=? AND jdate_key<=?",
+                    [kind, mcode, min_sk, max_ek],
+                ).fetchall()
+                for mid, title, ptype, etype, tgt, xpr, coinr, sk, ek in mrows:
+                    sk_i, ek_i = int(sk), int(ek)
+                    done_cnt = sum(1 for et, jk in ev_rows if et == etype and sk_i <= int(jk) <= ek_i)
+                    missions.append({
+                        "id": int(mid), "title": title, "period_type": ptype, "event_type": etype,
+                        "target_count": int(tgt), "current_count": int(done_cnt),
+                        "progress": min(1.0, round(done_cnt / max(1, int(tgt)), 3)),
+                        "xp_reward": float(xpr), "coin_reward": float(coinr),
+                        "completed": int(done_cnt) >= int(tgt),
+                    })
 
             lrows = ccon.execute(
                 "SELECT id, entry_type, xp_delta, coin_delta, jdate_key, description, created_at "

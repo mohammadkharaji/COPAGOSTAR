@@ -136,7 +136,8 @@ def ingest_file(con, path: Path) -> dict:
             "INSERT INTO fact_sales SELECT chunk_id, TRY_CAST(jdate_key AS INTEGER), is_promo::BOOLEAN, is_return::BOOLEAN, "
             + ", ".join(f"NULLIF({c},'')" for c in TEXT) + ", " + ", ".join(f"TRY_CAST(NULLIF({c},'') AS DOUBLE)" for c in NUMERIC)
             + ", NULL::VARCHAR, NULL::VARCHAR, 1.0::DOUBLE FROM read_csv(?, header=false, all_varchar=true, columns={"
-            + ", ".join(f"'{c}': 'VARCHAR'" for c in out_cols) + "})",
+            + ", ".join(f"'{c}': 'VARCHAR'" for c in out_cols)
+            + "}) ORDER BY core, year_month, branch, visitor_code, customer_code, TRY_CAST(jdate_key AS INTEGER)",
             [tmp_name],
         )
         con.execute("INSERT OR REPLACE INTO ingest_manifest VALUES (?,?,?,?)",
@@ -494,6 +495,38 @@ def ingest_all(raw_dir: Path = RAW_DIR) -> list[dict]:
         return results
 
 
+def archive_year(year: str, archive_dir: Path | None = None, db_path: Path | None = None) -> dict:
+    """Export a closed Jalali year from fact_sales to ZSTD Parquet and remove it from hot sr.duckdb."""
+    if not year.isdigit() or len(year) != 4:
+        raise ValueError(f"Invalid Jalali year {year!r} (expected 4 digits)")
+    target_db = db_path or config.DB_PATH
+    out_dir = archive_dir or (target_db.parent / "archive")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out_file = out_dir / f"fact_sales_{year}.parquet"
+    like_pat = f"{year}%"
+    with staged_connect(target_db) as con:
+        cnt = int(con.execute("SELECT COUNT(*) FROM fact_sales WHERE year_month LIKE ?", [like_pat]).fetchone()[0] or 0)
+        if cnt == 0:
+            return {"year": year, "status": "empty", "rows": 0, "file": str(out_file)}
+        escaped_path = str(out_file).replace("'", "''")
+        con.execute(
+            f"COPY (SELECT * FROM fact_sales WHERE year_month LIKE ? "
+            f"ORDER BY core, year_month, branch, visitor_code, customer_code, jdate_key) "
+            f"TO '{escaped_path}' (FORMAT PARQUET, COMPRESSION ZSTD)",
+            [like_pat],
+        )
+        exported = int(con.execute(f"SELECT COUNT(*) FROM read_parquet('{escaped_path}')").fetchone()[0] or 0)
+        if exported != cnt:
+            raise RuntimeError(f"Archive verification failed for {year}: expected {cnt}, got {exported}")
+        con.execute("DELETE FROM fact_sales WHERE year_month LIKE ?", [like_pat])
+        con.execute("CHECKPOINT")
+    return {"year": year, "status": "archived", "rows": cnt, "file": str(out_file)}
+
+
 if __name__ == "__main__":
-    for r in ingest_all():
-        print(r)
+    import sys
+    if len(sys.argv) >= 3 and sys.argv[1] == "archive-year":
+        print(archive_year(sys.argv[2]))
+    else:
+        for r in ingest_all():
+            print(r)

@@ -298,6 +298,12 @@ def sync_sales_events(sales_con, club_con, core_name: str, member_code: str, lim
         [core_name, member_code],
     ).fetchall()
 
+    existing_ids = {
+        r[0] for r in club_con.execute(
+            "SELECT event_id FROM egm_events WHERE COALESCE(kind, 'visitor')=? AND visitor_code=?",
+            [kind, member_code],
+        ).fetchall()
+    }
     written = 0
     for inv, jkey, is_ret, rial, cartons, grp_cnt, brand, mgrp, copa_cartons in rows:
         if is_ret:
@@ -314,11 +320,14 @@ def sync_sales_events(sales_con, club_con, core_name: str, member_code: str, lim
                 etypes.append("strategic_product")
         for etype in etypes:
             ev_id = f"{kind}:{etype}:{core_name}:{member_code}:{inv}:{jkey}"
+            if ev_id in existing_ids:
+                continue
             row_brand = "کوپا" if etype == "strategic_brand" else brand
             row_cartons = float(copa_cartons or 0) if etype == "strategic_brand" else float(cartons or 0)
             payload = {"invoice_code": inv, "rial_vat": float(rial or 0), "cartons": row_cartons,
                        "group_count": int(grp_cnt or 0), "brand": row_brand, "main_group": mgrp}
             res = record_event(club_con, ev_id, member_code, etype, int(jkey), payload, rules, coin_mult, kind=kind)
+            existing_ids.add(ev_id)
             if res["status"] == "processed":
                 written += 1
     return written
