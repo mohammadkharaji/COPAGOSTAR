@@ -68,6 +68,8 @@ def test_tickets_and_chat_are_gated_pages_not_shell():
     assert rbac.access_for("GET", "/api/tickets/7") == ("pages", ("tickets",))
     assert rbac.access_for("POST", "/api/tickets/7/messages") == ("pages", ("tickets",))
     assert rbac.access_for("POST", "/api/chat") == ("pages", ("chat",))
+    assert rbac.access_for("GET", "/api/chat/models") == ("pages", ("chat",))
+    assert "chat" not in rbac.ADMIN_ONLY_PAGES
 
 
 def test_every_page_is_reachable_through_some_route():

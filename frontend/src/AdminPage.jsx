@@ -81,7 +81,7 @@ const PERMISSION_GROUPS = [
     icon: ShieldCheck,
     items: [
       { id: 'health', label: 'سلامت داده', requiresAdmin: true },
-      { id: 'admin', label: 'مدیریت کاربران و نقش‌ها', isAdminFlag: true },
+      { id: 'admin', label: 'مدیریت کاربران و نقش‌ها', requiresAdmin: true, isAdminFlag: true },
     ],
   },
 ]
@@ -604,7 +604,9 @@ function RolePermissionsTree({ form, set, options, onAdminToggle }) {
   )
 
   const selectAllAll = () => {
-    onAdminToggle(true, allAvailablePages)
+    if (form.is_admin) return
+    const nonAdminPages = allAvailablePages.filter((p) => !adminOnlyPages.has(p) && p !== 'health')
+    set({ pages: nonAdminPages })
   }
 
   const deselectAllAll = () => {
@@ -657,24 +659,17 @@ function RolePermissionsTree({ form, set, options, onAdminToggle }) {
 
           const selectGroup = () => {
             if (form.is_admin) return
-            const hasAdmin = group.items.some((it) => it.isAdminFlag)
-            if (hasAdmin) {
-              onAdminToggle(true)
-              return
-            }
-            const pageIdsToAdd = group.items.filter((it) => !it.isAdminFlag && !adminOnlyPages.has(it.id)).map((it) => it.id)
+            const pageIdsToAdd = group.items
+              .filter((it) => !it.isAdminFlag && !it.requiresAdmin && !adminOnlyPages.has(it.id))
+              .map((it) => it.id)
+            if (!pageIdsToAdd.length) return
             set({ pages: [...new Set([...form.pages, ...pageIdsToAdd])] })
           }
 
           const deselectGroup = () => {
+            if (form.is_admin) return
             const pageIdsToRemove = new Set(group.items.filter((it) => !it.isAdminFlag).map((it) => it.id))
             const nextPages = form.pages.filter((p) => !pageIdsToRemove.has(p))
-            const hasAdmin = group.items.some((it) => it.isAdminFlag)
-            if (hasAdmin && form.is_admin) {
-              onAdminToggle(false, nextPages)
-              return
-            }
-            if (form.is_admin) return
             set({ pages: nextPages })
           }
 
@@ -722,11 +717,9 @@ function RolePermissionsTree({ form, set, options, onAdminToggle }) {
                 {group.items.map((item) => {
                   const needsAdmin = Boolean(item.requiresAdmin || adminOnlyPages.has(item.id))
                   const isChecked = item.isAdminFlag ? Boolean(form.is_admin) : (Boolean(form.is_admin) || form.pages.includes(item.id))
-                  const disabled = (!item.isAdminFlag && Boolean(form.is_admin)) || (needsAdmin && !form.is_admin)
+                  const disabled = Boolean(form.is_admin) || (needsAdmin && !form.is_admin)
                   const toggle = () => {
-                    if (item.isAdminFlag) {
-                      onAdminToggle(!form.is_admin)
-                    } else if (!disabled) {
+                    if (!disabled) {
                       set({ pages: toggleIn(form.pages, item.id) })
                     }
                   }
@@ -763,12 +756,7 @@ function RolePermissionsTree({ form, set, options, onAdminToggle }) {
                         </span>
                         <span className="truncate">{item.label}</span>
                       </div>
-                      {item.isAdminFlag && (
-                        <span className={`text-xs px-1.5 py-0.5 rounded-md font-semibold shrink-0 ${isDark ? 'bg-amber-500/20 text-amber-300' : 'bg-amber-500/15 text-amber-800'}`}>
-                          سطح ارشد
-                        </span>
-                      )}
-                      {needsAdmin && !item.isAdminFlag && (
+                      {needsAdmin && (
                         <span className={`text-xs px-1.5 py-0.5 rounded-md font-semibold shrink-0 ${isDark ? 'bg-amber-500/15 text-amber-300' : 'bg-amber-500/10 text-amber-700'}`}>
                           فقط مدیر
                         </span>

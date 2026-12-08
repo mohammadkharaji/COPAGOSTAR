@@ -923,7 +923,7 @@ SHELL = {"/api/auth/me", "/api/auth/logout", "/api/admin/me/password", "/api/hea
          "/api/mobile/widget-token"}
 # Pages only an admin role may hold. `health` reads /api/data-health, which exposes data-quality and row counts across
 # the whole dataset; it is not a per-core report, so it cannot be narrowed by scope and is admin-only instead.
-ADMIN_ONLY_PAGES = frozenset({"health", "chat"})
+ADMIN_ONLY_PAGES = frozenset({"health"})
 # Endpoint -> pages that may use it (several pages share some endpoints, e.g. /overview is also on the visitor page).
 EXACT = {
     "/api/overview": ("overview", "visitor"), "/api/overview/bundle": ("overview",), "/api/holding/summary": ("overview",), "/api/alerts/center": ("overview",), "/api/monthly": ("monthly", "overview"), "/api/growth": ("growth", "overview"),
@@ -932,7 +932,7 @@ EXACT = {
     "/api/branch-offices": ("branch", "overview"),
     "/api/invoice-bands": ("invoice",), "/api/invoice-lines": ("invoice",), "/api/invoice-compare": ("invoice",),
     "/api/quantity": ("quantity",), "/api/quantity-monthly": ("quantity",), "/api/quantity-split": ("quantity",),
-    "/api/tickets": ("tickets",), "/api/chat": ("chat",), "/api/knowledge-base": ("knowledge_base",), "/api/data-health": ("health",),
+    "/api/tickets": ("tickets",), "/api/chat": ("chat",), "/api/chat/models": ("chat",), "/api/knowledge-base": ("knowledge_base",), "/api/data-health": ("health",),
     "/api/supervisor/list": ("supervisor",), "/api/supervisor/vip-list": ("vip_customers",),
 }
 PREFIX = (("/api/visitor", ("visitor",)), ("/api/supervisor/vip", ("vip_customers",)), ("/api/supervisor", ("supervisor",)), ("/api/customer", ("customer",)), ("/api/profile", ("profile",)),

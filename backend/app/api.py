@@ -1404,10 +1404,8 @@ def chat_models():
 
 @app.post("/api/chat")
 def chat(body: ChatBody):
-    """Runs the LangGraph sales agent. Requires Superadmin/admin + ENABLE_EXPERIMENTAL_AGENT (ADR-04)."""
-    p = rbac.require()
-    if not p.is_admin:
-        raise HTTPException(403, "دسترسی دستیار هوشمند فقط برای مدیر سیستم مجاز است.")
+    """Runs the LangGraph sales agent. Requires `chat` page permission (or admin) + ENABLE_EXPERIMENTAL_AGENT (ADR-04)."""
+    rbac.require()
     if not config.ENABLE_EXPERIMENTAL_AGENT:
         raise HTTPException(404, "سرویس آزمایشی دستیار هوشمند در این محیط غیرفعال است.")
     from .agent.graph import run as agent_run   # local import: langgraph loads on first use, not at server start

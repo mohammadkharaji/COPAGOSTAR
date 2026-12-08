@@ -193,7 +193,7 @@ export const UTILITY_PILLAR = {
   items: [
     { id: 'widget', label: 'ویجت و نصب روی گوشی', icon: Smartphone },
     { id: 'knowledge_base', label: 'پایگاه دانش', icon: BookOpen },
-    { id: 'chat', label: 'دستیار هوشمند', icon: Sparkles, adminOnly: true },
+    { id: 'chat', label: 'دستیار هوشمند', icon: Sparkles },
     { id: 'tickets', label: 'تیکت‌ها', icon: MessageSquare },
     { id: 'admin', label: 'مدیریت کاربران و نقش‌ها', icon: ShieldCheck, adminOnly: true },
     { id: 'health', label: 'سلامت داده', icon: HeartPulse, adminOnly: true },

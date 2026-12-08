@@ -116,6 +116,25 @@ def test_chat_auth_flag_and_timeout_handling(monkeypatch):
     assert client.post("/api/chat", json={"question": "فروش"}).status_code == 504
 
 
+def test_chat_allows_non_admin_with_chat_page_and_denies_without(monkeypatch):
+    client = TestClient(api.app, base_url="https://testserver")
+    monkeypatch.setattr(config, "ENABLE_EXPERIMENTAL_AGENT", True)
+    import app.agent.graph as gmod
+    monkeypatch.setattr(gmod, "run", lambda q, model=None: {"answer": "ok", "used_memory": False, "used_db": False, "tools_used": []})
+
+    no_chat = rbac.Principal(user="u1", role="sales", is_admin=False, pages=("overview",), cores=("kg",))
+    monkeypatch.setattr(rbac, "principal_from_token", lambda tok: no_chat)
+    assert client.get("/api/chat/models").status_code == 403
+    assert client.post("/api/chat", json={"question": "فروش"}).status_code == 403
+
+    with_chat = rbac.Principal(user="u2", role="sales", is_admin=False, pages=("overview", "chat"), cores=("kg",))
+    monkeypatch.setattr(rbac, "principal_from_token", lambda tok: with_chat)
+    assert client.get("/api/chat/models").status_code == 200
+    r = client.post("/api/chat", json={"question": "فروش"})
+    assert r.status_code == 200
+    assert r.json()["answer"] == "ok"
+
+
 def test_llm_explicit_model_override_and_allowlist(monkeypatch, tmp_path):
     env = tmp_path / ".env"
     env.write_text("AGENT_LLM_API_KEY=k\nAGENT_LLM_BASE_URL=https://example.test/v1\nAGENT_LLM_MODEL=claude-haiku-5-5\n", encoding="utf-8")

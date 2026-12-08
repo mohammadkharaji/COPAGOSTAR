@@ -351,7 +351,7 @@ export default function App({ onLogout }) {
       <ErrorBoundary key={page}>
         <Suspense fallback={pageLoading}>
         {page === 'admin' && isAdmin && <AdminPage />}
-        {page === 'chat' && isAdmin && <ChatPage />}
+        {page === 'chat' && <ChatPage />}
         {page === 'knowledge_base' && <KnowledgeBasePage isAdmin={isAdmin} />}
         {page in CLUB_KIND && reports && (principal.is_admin
           ? <ClubPage kind={CLUB_KIND[page]} core={core} arg={arg} />
