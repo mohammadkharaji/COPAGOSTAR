@@ -59,7 +59,8 @@ _BI_ENV_KEYS = tuple(f"{prefix}_{name}" for prefix in ("BI_DB", CHAIN_PREFIX)
 
 STATUS_FILE = config.DATA_DIR / "bi_sync_status.json"
 STAGING_DB_PATH = config.DATA_DIR / "sr_staging.duckdb"
-STALE_LOCK_TIMEOUT_SECONDS = 300  # 5 minutes
+STALE_LOCK_TIMEOUT_SECONDS = int(os.environ.get("SR_SYNC_STALE_TIMEOUT_SECONDS", "1800"))
+HEARTBEAT_INTERVAL_SECONDS = int(os.environ.get("SR_SYNC_HEARTBEAT_SECONDS", "30"))
 
 _sync_lock = threading.Lock()
 _trigger_lock = threading.Lock()
@@ -280,6 +281,22 @@ def write_status(state: str, **kwargs) -> None:
         logger.warning("Could not write sync status: %s", e)
 
 
+def _touch_heartbeat() -> None:
+    """Update heartbeat_at in STATUS_FILE while a long sync is active."""
+    try:
+        if not STATUS_FILE.is_file():
+            return
+        data = json.loads(STATUS_FILE.read_text(encoding="utf-8"))
+        if data.get("state") not in ("running", "staging"):
+            return
+        now_iso = datetime.now().isoformat(timespec="seconds")
+        data["heartbeat_at"] = now_iso
+        data["updated_at"] = now_iso
+        STATUS_FILE.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    except Exception:
+        pass
+
+
 def _check_and_recover_stale_lock() -> bool:
     """If sync has been 'running' or 'staging' and the worker thread died, auto-recover."""
     global _is_running
@@ -288,12 +305,13 @@ def _check_and_recover_stale_lock() -> bool:
     if state not in ("running", "staging"):
         return False
 
-    started_at_str = st.get("started_at") or st.get("updated_at")
+    last_activity_str = st.get("heartbeat_at") or st.get("updated_at") or st.get("started_at")
+    started_at_str = st.get("started_at") or last_activity_str
     is_timed_out = False
-    if started_at_str:
+    if last_activity_str:
         try:
-            started_dt = datetime.fromisoformat(started_at_str)
-            elapsed = (datetime.now() - started_dt).total_seconds()
+            last_dt = datetime.fromisoformat(last_activity_str)
+            elapsed = (datetime.now() - last_dt).total_seconds()
             if elapsed > STALE_LOCK_TIMEOUT_SECONDS:
                 is_timed_out = True
         except Exception:
@@ -305,8 +323,8 @@ def _check_and_recover_stale_lock() -> bool:
 
     if not has_active_worker and is_timed_out:
         logger.warning(
-            "Auto-recovering stale BI sync lock (timed_out=%s, active_thread=%s, started_at=%s)",
-            is_timed_out, has_active_worker, started_at_str
+            "Auto-recovering stale BI sync lock (timed_out=%s, active_thread=%s, last_activity=%s)",
+            is_timed_out, has_active_worker, last_activity_str
         )
         _is_running = False
         try:
@@ -318,7 +336,7 @@ def _check_and_recover_stale_lock() -> bool:
         write_status(
             "failed",
             started_at=started_at_str,
-            error="عملیات همگام‌سازی بیش از ۵ دقیقه طول کشید یا متوقف شد (تایم‌اوت خودکار و آزادسازی قفل).",
+            error="عملیات همگام‌سازی بیش از حد مجاز بدون heartbeat متوقف ماند (تایم‌اوت خودکار و آزادسازی قفل).",
             stale_recovered=True,
         )
         return True
@@ -348,10 +366,10 @@ def read_status(skip_stale_check: bool = True) -> Dict[str, Any]:
 _safe_replace = db.safe_replace
 
 
-def _acquire_file_lock():
-    """Shared OS-level lock with scripts/sync.py so both sync pipelines never mutate sr.duckdb concurrently."""
+def acquire_file_lock(lock_name: str = "sync.lock"):
+    """Acquire a non-blocking OS-level file lock under DATA_DIR (returns open handle or None)."""
     config.DATA_DIR.mkdir(parents=True, exist_ok=True)
-    f = open(config.DATA_DIR / "sync.lock", "a+b")
+    f = open(config.DATA_DIR / lock_name, "a+b")
     try:
         if os.name == "nt":
             import msvcrt
@@ -364,6 +382,11 @@ def _acquire_file_lock():
         f.close()
         return None
     return f
+
+
+def _acquire_file_lock():
+    """Shared OS-level lock with scripts/sync.py so both sync pipelines never mutate sr.duckdb concurrently."""
+    return acquire_file_lock("sync.lock")
 
 
 def execute_bi_sync(months: Optional[List[str]] = None, only: Optional[str] = None) -> Dict[str, Any]:
@@ -403,6 +426,15 @@ def execute_bi_sync(months: Optional[List[str]] = None, only: Optional[str] = No
         promo_table: (PROMO_SPEC, True, False),
         returns_table: (RETURNS_SPEC, False, True),
     }
+
+    stop_hb = threading.Event()
+
+    def _heartbeat_loop():
+        while not stop_hb.wait(HEARTBEAT_INTERVAL_SECONDS):
+            _touch_heartbeat()
+
+    hb_thread = threading.Thread(target=_heartbeat_loop, daemon=True, name="bi-sync-heartbeat")
+    hb_thread.start()
 
     try:
         write_status(
@@ -742,7 +774,7 @@ def execute_bi_sync(months: Optional[List[str]] = None, only: Optional[str] = No
             "max_invoice_date": max_date,
             "reconciliation_diff_rial": round(float(stg_net_rial or 0) - float(net_combined_rial), 2),
             "reconciliation_verified": abs(float(stg_net_rial or 0) - float(net_combined_rial)) <= 1.0,
-            "formula": "SRSalesProcedure1405 (+) + SRPromotionsProcedure1405 (+) - SRDatedSalesReturnProcedurewithVAT1405 (-)",
+            "formula": f"{sales_table} (+) + {promo_table} (+) - {returns_table} (-)",
         }
 
         write_status(
@@ -787,6 +819,7 @@ def execute_bi_sync(months: Optional[List[str]] = None, only: Optional[str] = No
         raise
 
     finally:
+        stop_hb.set()
         _is_running = False
         try:
             file_lock.close()
