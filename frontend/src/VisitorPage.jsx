@@ -147,6 +147,8 @@ export function VisitorList({ p, openVisitor }) {
                 { label: 'ریال خالص', render: (x) => <span className={`tabular-nums font-medium ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>{rial(x.net_rial)}</span>, value: (x) => x.net_rial },
                 { label: 'تعداد قلم کالا', render: (x) => <span className={`tabular-nums font-bold ${isDark ? 'text-violet-400' : 'text-violet-700'}`}>{fa(Math.round(x.sum_qty || 0))}</span>, value: (x) => x.sum_qty || 0 },
                 { label: 'تعداد فاکتور', render: (x) => fa(x.invoice_count), value: (x) => x.invoice_count },
+                { label: 'میانگین سطر فاکتور', render: (x) => <span className="tabular-nums font-semibold text-teal-500">{fa2(x.avg_lines_per_invoice)}</span>, value: (x) => x.avg_lines_per_invoice ?? -1 },
+                { label: 'میانگین فاکتور روزانه', render: (x) => <span className="tabular-nums font-semibold text-sky-500">{fa2(x.avg_daily_invoices)}</span>, value: (x) => x.avg_daily_invoices ?? -1 },
                 { label: 'مشتری فعال', render: (x) => fa(x.active_customers), value: (x) => x.active_customers },
                 { label: 'سهم فروش', render: (x) => pct(x.share, 2), value: (x) => x.share * 100, unit: '٪' },
                 { label: 'درصد مرجوعی', render: (x) => pct(x.return_percent, 2), value: (x) => x.return_percent * 100, unit: '٪' },
@@ -526,7 +528,8 @@ export function VisitorProfile({ p, code, back, openCustomer, openReturns }) {
               <AppleKpiCard label="میانگین هر فاکتور" value={dash(j.avg_invoice_rial)} unit="ریال به ازای هر فاکتور" icon={TrendingUp} tone="blue" />
               <AppleKpiCard label="میانگین هر مشتری" value={dash(j.avg_customer_rial)} unit="ریال به ازای هر خریدار" icon={UserCheck} tone="green" />
               <AppleKpiCard label="سطرهای فاکتور" value={fa(j.sales_lines)} unit="سطر کالای سفارش‌داده‌شده" icon={Layers} tone="amber" />
-              <AppleKpiCard label="تنوع اقلام فاکتور" value={fa2(j.avg_lines_per_invoice)} unit="میانگین سطر در هر فاکتور" icon={Package} tone="teal" />
+              <AppleKpiCard label="میانگین سطر فاکتور" value={fa2(j.avg_lines_per_invoice)} unit="سطر کالا در هر فاکتور" icon={Package} tone="teal" />
+              <AppleKpiCard label="میانگین فاکتور روزانه" value={fa2(j.avg_daily_invoices)} unit="فاکتور در هر روز فعال" icon={Calendar} tone="blue" />
               <AppleKpiCard label="درصد مرجوعی" value={pct(j.return_percent, 2)} unit="نسبت به فروش عادی" icon={RotateCcw} tone="red" />
             </div>
 

@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   BarChart3,
   Bot,
+  Briefcase,
   Calendar,
   Check,
   CheckCircle2,
@@ -80,6 +81,7 @@ const formatSize = (bytes) => {
 const UPLOAD_CATEGORIES = [
   { id: 'all', label: 'همه' },
   { id: 'personnel', label: 'پرسنل' },
+  { id: 'business_managers', label: 'مدیران بیزینس' },
   { id: 'customers', label: 'مشتریان' },
   { id: 'products', label: 'کالاها' },
   { id: 'salesunit', label: 'واحد فروش' },
@@ -94,6 +96,12 @@ const EXCEL_UPLOAD_SLOTS = [
     title: 'پرسنل و ساختار فروش',
     fileHint: 'پرسنل *.xlsx',
     desc: 'مدیر ناحیه، مدیر شعبه، سرپرست و ویزیتورها',
+  },
+  {
+    kind: 'business_managers',
+    title: 'مدیران بیزینس',
+    fileHint: 'مدیر بیزینس.xlsx',
+    desc: 'نگاشت مدیران بیزینس به گروه‌های کالایی تحت مدیریت',
   },
   {
     kind: 'returns',
@@ -590,7 +598,7 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
           badge="تبدیل مستقیم روی سرور"
           accent="sky"
         >
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3 mt-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mt-2">
             {EXCEL_UPLOAD_SLOTS.map((slot) => {
               const busy = uploadBusy === slot.kind
               const disabled = Boolean(uploadBusy)
@@ -689,6 +697,95 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
               )
             })}
           </div>
+        </HealthCard>
+      )}
+
+      {/* Business Managers Mapping Health */}
+      {showSection('uploads') && isAdmin && effectiveQuality?.business_managers_health && (
+        <HealthCard
+          title="گزارش سلامت نگاشت مدیران بیزینس"
+          subtitle="پایش تطابق فایل مدیران بیزینس با گروه‌های کالایی ثبت‌شده در داده‌های فروش"
+          badge={effectiveQuality.business_managers_health.loaded ? `${fa(effectiveQuality.business_managers_health.managers_count)} مدیر` : 'بارگزاری‌نشده'}
+          accent={effectiveQuality.business_managers_health.unmapped_sales_groups?.length ? 'amber' : 'emerald'}
+        >
+          {!effectiveQuality.business_managers_health.loaded ? (
+            <div className={`text-xs py-4 text-center ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+              فایل مدیران بیزینس هنوز در پایگاه داده بارگزاری نشده است؛ از بخش «بارگزاری مستقیم» فایل «مدیر بیزینس.xlsx» را بارگزاری کنید.
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <AppleKpiCard
+                  label="مدیران بیزینس"
+                  value={fa(effectiveQuality.business_managers_health.managers_count)}
+                  unit="مدیر ثبت‌شده"
+                  icon={Briefcase}
+                  tone="teal"
+                />
+                <AppleKpiCard
+                  label="گروه‌های کالایی نگاشت‌شده"
+                  value={fa(effectiveQuality.business_managers_health.product_groups_count)}
+                  unit={`${fa(effectiveQuality.business_managers_health.total_rows)} ردیف`}
+                  icon={Package}
+                  tone="green"
+                />
+                <AppleKpiCard
+                  label="گروه‌های فروش بدون مدیر"
+                  value={fa(effectiveQuality.business_managers_health.unmapped_sales_groups?.length ?? 0)}
+                  unit={effectiveQuality.business_managers_health.ad_group_unmapped ? 'به جز گروه تبلیغاتی' : 'در داده‌های فروش'}
+                  icon={AlertTriangle}
+                  tone={effectiveQuality.business_managers_health.unmapped_sales_groups?.length ? 'amber' : 'green'}
+                />
+                <AppleKpiCard
+                  label="گروه‌های بدون تراکنش فروش"
+                  value={fa(effectiveQuality.business_managers_health.mapped_without_sales?.length ?? 0)}
+                  unit="در هسته‌های فروش"
+                  icon={Activity}
+                  tone={effectiveQuality.business_managers_health.mapped_without_sales?.length ? 'amber' : 'teal'}
+                />
+              </div>
+              {(effectiveQuality.business_managers_health.unmapped_sales_groups?.length > 0 || effectiveQuality.business_managers_health.mapped_without_sales?.length > 0) && (
+                <div className={`p-3.5 rounded-2xl border text-xs space-y-1.5 ${
+                  isDark ? 'bg-amber-500/10 border-amber-500/25 text-amber-200' : 'bg-amber-50 border-amber-200 text-amber-900'
+                }`}>
+                  {effectiveQuality.business_managers_health.unmapped_sales_groups?.length > 0 && (
+                    <div>
+                      <span className="font-bold">گروه‌های فروش بدون مدیر بیزینس: </span>
+                      <span>{effectiveQuality.business_managers_health.unmapped_sales_groups.join('، ')}</span>
+                    </div>
+                  )}
+                  {effectiveQuality.business_managers_health.mapped_without_sales?.length > 0 && (
+                    <div>
+                      <span className="font-bold">گروه‌های تعریف‌شده بدون فروش: </span>
+                      <span>{effectiveQuality.business_managers_health.mapped_without_sales.join('، ')}</span>
+                    </div>
+                  )}
+                </div>
+              )}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                {(effectiveQuality.business_managers_health.managers ?? []).map((m) => (
+                  <div
+                    key={m.name}
+                    className={`p-3 rounded-2xl border ${isDark ? 'bg-white/[0.02] border-white/[0.07]' : 'bg-slate-50 border-slate-200/80'}`}
+                  >
+                    <div className={`text-xs font-extrabold mb-1.5 ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>{m.name}</div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {m.product_groups.map((pg) => (
+                        <span
+                          key={pg}
+                          className={`px-2 py-0.5 rounded-lg text-[11px] font-semibold ${
+                            isDark ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/25' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                          }`}
+                        >
+                          {pg}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </HealthCard>
       )}
 

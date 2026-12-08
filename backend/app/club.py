@@ -628,6 +628,39 @@ def _team(plan: dict, visitor_code: str) -> list[dict]:
     return out
 
 
+def _visitor_activity_kpis(core_name: str, visitor_code: str, start_key: int | None = None, end_key: int | None = None) -> dict:
+    """Compute average invoice line items and average daily invoices for one visitor."""
+    where = (
+        "core = ? AND visitor_code = ? AND NOT is_promo AND NOT is_return "
+        "AND (guild IS NULL OR guild <> 'خرید پرسنلی') AND invoice_code IS NOT NULL"
+    )
+    args: list = [core_name, visitor_code]
+    if start_key is not None and end_key is not None:
+        where += " AND jdate_key >= ? AND jdate_key <= ?"
+        args.extend([start_key, end_key])
+    con = _con()
+    try:
+        row = con.execute(
+            f"""SELECT COUNT(*),
+                       COUNT(DISTINCT invoice_code),
+                       COUNT(DISTINCT jdate_key) FILTER (WHERE jdate_key IS NOT NULL)
+                FROM fact_sales WHERE {where}""",
+            args,
+        ).fetchone()
+    finally:
+        con.close()
+    lines = int(row[0] or 0) if row else 0
+    invoices = int(row[1] or 0) if row else 0
+    active_days = int(row[2] or 0) if row else 0
+    return {
+        "sales_lines": lines,
+        "sales_invoices": invoices,
+        "active_days": active_days,
+        "avg_lines_per_invoice": (lines / invoices) if invoices else None,
+        "avg_daily_invoices": (invoices / active_days) if active_days else None,
+    }
+
+
 def _resolve_sales_self(p: rbac.Principal) -> tuple[str, str]:
     """Return (role_level, member_code) for visitor link, supervisor scope, or branch_manager scope."""
     link = _link_for(p.user)
@@ -655,23 +688,35 @@ def my_team(plan_id: int | None = None, month: str | None = None):
     if plan_id is not None and plan is None:
         raise HTTPException(404, "طرح پیدا نشد")
     if plan is None:
+        act = _visitor_activity_kpis(_core_name("kg"), code) if self_role == "visitor" else None
         empty_summary = {"code": code, "name": code, "points": 0, "sales_rial": 0.0, "breakdown": [],
-                         "tier": None, "history": [], "customers_count": 0}
+                         "tier": None, "history": [], "customers_count": 0, "activity_kpis": act}
         return {"code": code, "plan": None, "visitor_summary": empty_summary, "portfolio_customers": [],
-                "team": [], "points": 0, "sales_rial": 0.0, "tier": None, "customers": 0, "history": []}
+                "team": [], "points": 0, "sales_rial": 0.0, "tier": None, "customers": 0, "history": [],
+                "activity_kpis": act}
 
     if plan.get("plan_type") == "ladder":
         if month is not None and month not in club_ladder_report.plan_months(plan):
             raise HTTPException(400, "ماه انتخاب‌شده خارج از بازه طرح است")
         v = _ladder_member_view(plan, code, month)
         sc = v["scorecard"]
+        sc_month = sc.get("month") if sc else month
+        if self_role == "visitor":
+            if sc_month and str(sc_month).isdigit() and len(str(sc_month)) == 6:
+                s_key, e_key = int(sc_month) * 100 + 1, int(sc_month) * 100 + 31
+            else:
+                s_key, e_key = plan["start_key"], plan["end_key"]
+            act = _visitor_activity_kpis(_core_name(plan["core"]), code, s_key, e_key)
+        else:
+            act = None
         summary = {"code": code, "name": sc["name"] if sc else code, "points": v["points"], "sales_rial": sc["sales_rial"] if sc else None,
-                   "breakdown": v["breakdown"], "tier": v["tier"], "history": v["history"], "customers_count": sc["customers_count"] if sc else None}
+                   "breakdown": v["breakdown"], "tier": v["tier"], "history": v["history"], "customers_count": sc["customers_count"] if sc else None,
+                   "activity_kpis": act}
         months_list = [{"month": m} for m in club_ladder_report.plan_months(plan)]
         return {"visitor_summary": summary, "portfolio_customers": [], "code": code, "plan": plan,
                 "points": v["points"], "sales_rial": summary["sales_rial"], "breakdown": v["breakdown"], "tier": v["tier"],
                 "team": [], "customers": summary["customers_count"], "history": v["history"], "scorecard": sc, "months": months_list,
-                "plans": plans, "unavailable_reason": v.get("unavailable_reason")}
+                "plans": plans, "unavailable_reason": v.get("unavailable_reason"), "activity_kpis": act}
 
     # Unified Visitor Summary (aggregated across visitor_code directly with gamification rules)
     v_score = _scores(plan, "visitor", member_code=code).get(code, {})
@@ -684,6 +729,7 @@ def my_team(plan_id: int | None = None, month: str | None = None):
 
     # Customer Portfolio under this visitor
     portfolio = _team(plan, code)
+    act = _visitor_activity_kpis(_core_name(plan["core"]), code, plan["start_key"], plan["end_key"]) if self_role == "visitor" else None
 
     visitor_summary = {
         "code": code,
@@ -695,12 +741,14 @@ def my_team(plan_id: int | None = None, month: str | None = None):
         "history": v_history,
         "customers_count": len(portfolio),
         "prev_customers_count": _prev_customers(plan, code),
+        "activity_kpis": act,
     }
 
     return {
         "plans": plans,
         "visitor_summary": visitor_summary,
         "portfolio_customers": portfolio,
+        "activity_kpis": act,
         # Backwards-compatible top-level keys
         "code": code,
         "plan": plan,

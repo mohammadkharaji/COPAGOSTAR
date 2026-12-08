@@ -58,6 +58,10 @@ PERSONNEL_COLS = (
     "supervisor", "sales_chief", "branch_manager", "regional_manager",
 )
 
+# Business managers -> product groups (business_managers.tsv, converted from 'مدیر بیزینس.xlsx') -> dim_business_manager.
+BUSINESS_MANAGER_FILE = "business_managers.tsv"
+BUSINESS_MANAGER_COLS = ("manager_name", "product_group", "main_group")
+
 # Distribution-order returns (one row per dispatch order, written by tools/returns/convert_returns.py):
 #   ret_<core>_<YYYYMMDD>_<HHMM>.tsv, \x1f/\x1e delimited. Each file holds only the new or changed orders since the
 #   last publish; rows are upserted by (core, branch, dispatch_no). Names sort in publish order, which is the load order.

@@ -61,6 +61,8 @@ export function SupervisorList({ p, openSupervisor }) {
                 { label: 'فروش خالص (ریال)', render: (x) => <span className="tabular-nums font-medium">{rial(x.net_rial)}</span>, value: (x) => x.net_rial },
                 { label: 'تعداد قلم کالا', render: (x) => <span className="tabular-nums font-bold text-violet-400">{fa(Math.round(x.sum_qty || 0))}</span>, value: (x) => x.sum_qty || 0 },
                 { label: 'تعداد فاکتور', render: (x) => fa(x.invoices), value: (x) => x.invoices },
+                { label: 'میانگین سطر فاکتور', render: (x) => <span className="tabular-nums font-semibold text-teal-500">{fa2(x.avg_lines_per_invoice)}</span>, value: (x) => x.avg_lines_per_invoice ?? -1 },
+                { label: 'میانگین فاکتور روزانه ویزیتور', render: (x) => <span className="tabular-nums font-semibold text-sky-500">{fa2(x.avg_daily_invoices)}</span>, value: (x) => x.avg_daily_invoices ?? -1 },
                 { label: 'مشتری فعال', render: (x) => fa(x.buying_customers), value: (x) => x.buying_customers },
                 { label: 'سهم فروش', render: (x) => pct(x.share, 2), value: (x) => x.share * 100, unit: '٪' },
                 { label: 'درصد مرجوعی', render: (x) => pct(x.return_percent, 2), value: (x) => x.return_percent * 100, unit: '٪' },
@@ -379,6 +381,8 @@ export function SupervisorProfile({ p, kind, code, back, openCustomer, openRetur
               <AppleKpiCard label="مشتری خریدار" value={fa(j.buying_customers)} unit="مشتری یکتا" icon={Users} tone="green" />
               <AppleKpiCard label="میانگین هر فاکتور" value={dash(j.avg_invoice_rial)} unit="ریال" icon={TrendingUp} tone="blue" />
               <AppleKpiCard label="میانگین هر مشتری" value={dash(j.avg_customer_rial)} unit="ریال" icon={UserRound} tone="green" />
+              <AppleKpiCard label="میانگین سطر فاکتور" value={fa2(j.avg_lines_per_invoice)} unit="سطر کالا در هر فاکتور" icon={Package} tone="teal" />
+              <AppleKpiCard label="میانگین فاکتور روزانه ویزیتور" value={fa2(j.avg_daily_invoices)} unit="فاکتور در هر روز فعال" icon={Calendar} tone="blue" />
               <AppleKpiCard label="درصد مرجوعی" value={pct(j.return_percent, 2)} unit="نسبت به فروش عادی" icon={RotateCcw} tone="red" />
             </div>
 
@@ -442,8 +446,21 @@ export function SupervisorProfile({ p, kind, code, back, openCustomer, openRetur
                   <RankList rows={j.sales_supervisors} empty="سرپرست فروشی برای این سرپرست ترید ثبت نشده است." sub={(x) => `${fa(x.buying_vips)} از ${fa(x.total_vips)} مشتری خریدار`} />
                 </AppleCard>
               ) : (
-                <AppleCard title="ویزیتورهای تحت سرپرستی" subtitle="بر اساس فروش عادی" badge={`${fa(visitors.length)} ویزیتور`}>
-                  <RankList rows={visitors} empty="ویزیتوری در این بازه فروش ندارد." />
+                <AppleCard title="ویزیتورهای تحت سرپرستی" subtitle="شاخص‌های عملکرد، میانگین سطر فاکتور و فاکتور روزانه به تفکیک ویزیتور" badge={`${fa(visitors.length)} ویزیتور`}>
+                  <MiniTable
+                    rows={visitors}
+                    empty="ویزیتوری در این بازه فروش ندارد."
+                    columns={[
+                      { label: 'رتبه', render: (x) => <RankBadge rank={x.rank} />, value: (x) => x.rank },
+                      { label: 'نام ویزیتور', render: (x) => <span className="font-bold">{x.name ?? x.code}</span>, value: (x) => String(x.name ?? x.code ?? '') },
+                      { label: 'کد', render: (x) => <span className="font-mono text-xs" dir="ltr">{x.code}</span>, value: (x) => String(x.code ?? '') },
+                      { label: 'فروش عادی', render: (x) => <MoneyCell value={x.sales_rial} />, value: (x) => x.sales_rial },
+                      { label: 'فاکتور', render: (x) => fa(x.invoices), value: (x) => x.invoices },
+                      { label: 'روز فعال', render: (x) => fa(x.active_days), value: (x) => x.active_days },
+                      { label: 'میانگین سطر فاکتور', render: (x) => <span className="tabular-nums font-bold text-teal-500">{fa2(x.avg_lines_per_invoice)}</span>, value: (x) => x.avg_lines_per_invoice ?? -1 },
+                      { label: 'میانگین فاکتور روزانه', render: (x) => <span className="tabular-nums font-bold text-sky-500">{fa2(x.avg_daily_invoices)}</span>, value: (x) => x.avg_daily_invoices ?? -1 },
+                    ]}
+                  />
                 </AppleCard>
               )}
               <AppleCard title="مشتریان برتر" subtitle="۳۰ مشتری پرخرید؛ با کلیک روی هر ردیف پروفایل مشتری باز می‌شود" badge={`${fa(customers.length)} مشتری`}>

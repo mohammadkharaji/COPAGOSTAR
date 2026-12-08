@@ -122,7 +122,7 @@ def _collect_db_summary() -> dict[str, Any]:
             except Exception:
                 summary[key] = []
 
-        for tbl in ("dim_customer", "dim_product", "dim_sales_unit"):
+        for tbl in ("dim_customer", "dim_product", "dim_sales_unit", "dim_personnel", "dim_business_manager"):
             try:
                 cnt = con.execute(f"SELECT COUNT(*) FROM {tbl}").fetchone()[0]
                 summary["dim_counts"][tbl] = int(cnt)

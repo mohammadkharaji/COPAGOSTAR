@@ -888,7 +888,10 @@ def visitors(request: Request, core: str = DEFAULT_CORE, start: str | None = Non
                        COALESCE(SUM(rial_vat) FILTER (WHERE {VISITOR_SALES}), 0), MAX(jdate_key),
                        COALESCE(SUM(rial_vat) FILTER (WHERE guild = '{PERSONNEL_GUILD}'), 0),
                        COUNT(*) FILTER (WHERE {VISITOR_SALES}),
-                       COALESCE(SUM(rial_vat), 0)
+                       COALESCE(SUM(rial_vat), 0),
+                       COUNT(*) FILTER (WHERE {VISITOR_SALES} AND invoice_code IS NOT NULL),
+                       COUNT(DISTINCT invoice_code) FILTER (WHERE {VISITOR_SALES} AND invoice_code IS NOT NULL),
+                       COUNT(DISTINCT jdate_key) FILTER (WHERE {VISITOR_SALES} AND invoice_code IS NOT NULL AND jdate_key IS NOT NULL)
                 FROM fact_sales WHERE core=? AND visitor_code IS NOT NULL{rng}{dim}
                 GROUP BY 1 ORDER BY SUM(rial_vat) DESC""",
             [*PROMO_KALA_SOURCES, name, *args, *dargs]).fetchall()
@@ -906,7 +909,11 @@ def visitors(request: Request, core: str = DEFAULT_CORE, start: str | None = Non
             continue
         m = _metrics(r[3:12])
         sales_only = r[12]
+        v_lines, v_invoices, v_active_days = int(r[17] or 0), int(r[18] or 0), int(r[19] or 0)
         m.update(rank=len(out) + 1, code=r[0], name=r[1], branch_count=r[2], sales_rial=sales_only,
+                 sales_lines=v_lines, sales_invoices=v_invoices, active_days=v_active_days,
+                 avg_lines_per_invoice=(v_lines / v_invoices) if v_invoices else None,
+                 avg_daily_invoices=(v_invoices / v_active_days) if v_active_days else None,
                  share=(sales_only / total_sales) if total_sales and sales_only > 0 else 0,
                  return_percent=(-m["returns_rial"] / sales_only) if sales_only and m["returns_rial"] else 0,
                  discount_percent=(m["promison_rial"] / sales_only) if sales_only else 0,
@@ -1030,6 +1037,7 @@ def visitor_profile(code: str, request: Request, core: str = DEFAULT_CORE, start
         sales_rial=sales, sales_invoices=invoices, buying_customers=buyers, active_days=active_days,
         total_subscriptions=total_subscriptions, new_subscriptions=new_subscriptions,
         sales_lines=lines, avg_lines_per_invoice=(lines / invoices) if invoices else None,
+        avg_daily_invoices=(invoices / active_days) if active_days else None,
         first_sale=_jdate(first), last_sale=_jdate(last),
         avg_invoice_rial=(sales / invoices) if invoices else None,
         avg_customer_rial=(sales / buyers) if buyers else None,
@@ -1392,12 +1400,14 @@ def data_health(core: str | None = Query(None, max_length=8)):
             }
             cache_set(ck, counts)
         manual_uploads = _manual_uploads_status(con)
+        from . import business_managers as _business_managers
         from . import diagnostics as _diagnostics
         return {
             **counts,
             "limitations": LIMITATIONS,
             "consolidation": CONSOLIDATION_STATUS,
             "manual_uploads": manual_uploads,
+            "business_managers_health": _business_managers.bm_health_summary(con),
             "service_alert": _diagnostics.get_data_health_service_alert(manual_uploads),
             **({"bi_core": bi_sync_service.read_status().get("cores", {}).get(core, {})} if core else {}),
         }
@@ -1431,6 +1441,8 @@ app.include_router(_vip.router)
 app.include_router(_vip.admin_router)
 from . import supervisor as _supervisor  # noqa: E402  (supervisor profiles: sales & trade/VIP; rbac.PREFIX gates them)
 app.include_router(_supervisor.router)
+from . import business_managers as _business_managers  # noqa: E402  (business manager product-group reports; rbac.PREFIX gates them)
+app.include_router(_business_managers.router)
 from . import api_customer_status as _api_customer_status  # noqa: E402
 app.include_router(_api_customer_status.router)
 from . import api_inactive as _api_inactive  # noqa: E402

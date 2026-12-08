@@ -47,6 +47,7 @@ _CACHE_PARAMS = frozenset({
     "compare", "top_n",
     "sales_type", "region", "state", "city", "branch", "office", "regional_manager", "manager", "supervisor",
     "brand", "group", "visitor", "main_group", "sub_group", "product",
+    "mode", "product_group", "business_manager",
 })
 
 
@@ -70,6 +71,7 @@ def scope_signature(principal=None) -> tuple:
         tuple(getattr(p, "supervisors", ()) or ()),
         tuple(getattr(p, "offices", ()) or ()),
         tuple(getattr(p, "trade_supervisors", ()) or ()),
+        tuple(getattr(p, "business_managers", ()) or ()),
         tuple(getattr(p, "cores", ()) or ()),
         getattr(p, "role", ""),
         bool(getattr(p, "is_admin", False)),

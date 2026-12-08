@@ -34,6 +34,7 @@ const PERMISSION_GROUPS = [
     items: [
       { id: 'branch', label: 'شعب و مناطق' },
       { id: 'product', label: 'کالا و برند' },
+      { id: 'business_managers', label: 'گزارش مدیران بیزینس' },
       { id: 'profile', label: 'تحلیل شعبه و برند' },
       { id: 'pareto', label: 'تحلیل پارتو' },
       { id: 'returns', label: 'برگشتی حواله' },
@@ -237,7 +238,7 @@ function ScopePicker({ mode, options, branches, supervisors, offices, onBranches
 }
 
 /* ---------- کاربران ---------- */
-const NEW_USER = { id: null, username: '', display_name: '', password: '', role_id: '', is_active: true, ip_exempt: false, branches: [], supervisors: [], offices: [], trade_supervisors: [] }
+const NEW_USER = { id: null, username: '', display_name: '', password: '', role_id: '', is_active: true, ip_exempt: false, branches: [], supervisors: [], offices: [], trade_supervisors: [], business_managers: [] }
 
 function UsersTab({ options, roles, ver, bump }) {
   const { isDark } = useAppearance()
@@ -269,7 +270,7 @@ function UsersTab({ options, roles, ver, bump }) {
   }
   const open = (u) => {
     act.setMsg(null)
-    setForm(u ? { id: u.id, username: u.username, display_name: u.display_name ?? '', password: '', role_id: String(u.role_id), is_active: u.is_active, ip_exempt: Boolean(u.ip_exempt), branches: u.branches ?? [], supervisors: u.supervisors ?? [], offices: u.offices ?? [], trade_supervisors: u.trade_supervisors ?? [] } : { ...NEW_USER })
+    setForm(u ? { id: u.id, username: u.username, display_name: u.display_name ?? '', password: '', role_id: String(u.role_id), is_active: u.is_active, ip_exempt: Boolean(u.ip_exempt), branches: u.branches ?? [], supervisors: u.supervisors ?? [], offices: u.offices ?? [], trade_supervisors: u.trade_supervisors ?? [], business_managers: u.business_managers ?? [] } : { ...NEW_USER })
   }
   const submit = async (e) => {
     e.preventDefault()
@@ -279,6 +280,7 @@ function UsersTab({ options, roles, ver, bump }) {
       branches: mode === 'branch' ? f.branches : [], supervisors: mode === 'supervisor' ? f.supervisors : [],
       offices: mode === 'office' ? f.offices : [],
       trade_supervisors: f.trade_supervisors ?? [],
+      business_managers: f.business_managers ?? [],
     }
     const ok = await act.run(async () => {
       if (f.id == null) {
@@ -452,6 +454,28 @@ function UsersTab({ options, roles, ver, bump }) {
             </div>
           )}
 
+          <div className={`p-4 rounded-xl border space-y-2 ${
+            isDark ? 'bg-white/[0.02] border-white/10' : 'bg-white border-black/[0.05]'
+          }`}>
+            <span className={`text-xs font-bold block ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`}>مدیر بیزینس / گروه کالایی تحت مدیریت (منوی گزارش مدیران بیزینس)</span>
+            <p className="text-xs text-slate-400">نام مدیر بیزینس متناظر با این حساب کاربری را انتخاب کنید تا فقط گزارش گروه‌های کالایی خودش را ببیند.</p>
+            {(options.business_managers ?? []).length > 0 ? (
+              <Checks
+                items={(options.business_managers ?? []).map((bm) => [bm.name, bm.name, (bm.product_groups ?? []).join('، ')])}
+                value={form.business_managers ?? []}
+                onChange={(v) => set({ business_managers: v })}
+                label="مدیران بیزینس"
+              />
+            ) : (
+              <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>فایل مدیران بیزینس هنوز در صفحه سلامت داده بارگزاری نشده است.</p>
+            )}
+            {roleOf(form.role_id)?.name === 'مدیر بیزینس' && !(form.business_managers ?? []).length && (
+              <div className="text-xs text-amber-700 bg-amber-500/10 p-3 rounded-xl" role="status">
+                هیچ مدیر بیزینسی انتخاب نشده است؛ این کاربر به هیچ گروه کالایی دسترسی نخواهد داشت.
+              </div>
+            )}
+          </div>
+
           <div className="flex items-center gap-2 pt-2">
             <button
               type="submit"
@@ -502,6 +526,11 @@ function UsersTab({ options, roles, ver, bump }) {
                   <td className="py-3 px-3">
                     <span className={isDark ? 'text-slate-400' : 'text-[#86868B]'}>{scopeText(u)}</span>
                     {emptyScope(u) && <span className={`mr-1.5 px-2 py-0.5 rounded-full text-xs font-bold ${isDark ? 'bg-rose-500/20 text-rose-300' : 'bg-rose-500/10 text-rose-700'}`}>بدون دامنه</span>}
+                    {(u.business_managers ?? []).length > 0 && (
+                      <span className={`mr-1.5 px-2 py-0.5 rounded-full text-xs font-bold ${isDark ? 'bg-teal-500/20 text-teal-300' : 'bg-teal-50 text-teal-700'}`}>
+                        {u.business_managers.join('، ')}
+                      </span>
+                    )}
                   </td>
                   <td className="py-3 px-3">
                     {(() => {

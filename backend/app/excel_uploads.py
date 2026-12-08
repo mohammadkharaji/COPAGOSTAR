@@ -21,6 +21,8 @@ from .jalali import days_in_jalali_month, format_jdate, gregorian_to_jalali
 from .normalize import normalize_text
 from .query_helpers import _CACHE_LOCK, _READ_CACHE
 from .schema import (
+    BUSINESS_MANAGER_COLS,
+    BUSINESS_MANAGER_FILE,
     CUSTOMER_COLS,
     CUSTOMER_FILE,
     PERSONNEL_COLS,
@@ -39,7 +41,7 @@ RELNS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 FS = "\x1f"
 RS = "\x1e"
 
-UPLOAD_KINDS = frozenset({"returns", "customers", "targets", "products", "personnel"})
+UPLOAD_KINDS = frozenset({"returns", "customers", "targets", "products", "personnel", "business_managers"})
 
 
 class UploadError(ValueError):
@@ -213,6 +215,85 @@ def convert_personnel_xlsx(xlsx_path: Path, raw_dir: Path) -> dict:
         "rows": len(records),
         "regional_managers": len({r["regional_manager"] for r in records.values() if r["regional_manager"]}),
         "branch_managers": len({r["branch_manager"] for r in records.values() if r["branch_manager"]}),
+    }
+
+
+# ---------------------------------------------------------------------------
+# 1b. Business Managers (مدیر بیزینس.xlsx -> business_managers.tsv)
+# ---------------------------------------------------------------------------
+
+_BM_MANAGER_HEADERS = {
+    normalize_text(h).lower()
+    for h in ("مدیر بیزینس", "نام مدیر بیزینس", "مدیر گروه", "مدیر گروه کالایی")
+}
+_BM_PRODUCT_HEADERS = {
+    normalize_text(h).lower()
+    for h in ("نام محصول", "گروه محصول", "گروه کالایی", "گروه کالای اصلی")
+}
+
+
+def convert_business_managers_xlsx(xlsx_path: Path, raw_dir: Path) -> dict:
+    with zipfile.ZipFile(xlsx_path, "r") as zf:
+        shared = _load_shared_strings(zf)
+        sheets = _resolve_sheets(zf)
+        sheet_path = next(
+            (p for _, (st, p) in sheets.items() if st in (None, "visible", "") and p in zf.namelist()),
+            next((p for _, (_, p) in sheets.items() if p in zf.namelist()), "xl/worksheets/sheet1.xml"),
+        )
+        rows_iter = _iter_sheet_rows(zf, sheet_path, shared)
+        header_map: dict[int, str] = {}
+        records: dict[tuple[str, str], dict[str, str]] = {}
+        for row_idx, cells in rows_iter:
+            if not header_map:
+                candidate: dict[int, str] = {}
+                for ci, raw_h in cells.items():
+                    key = normalize_text(raw_h).lower()
+                    if key in _BM_MANAGER_HEADERS:
+                        candidate[ci] = "manager_name"
+                    elif key in _BM_PRODUCT_HEADERS:
+                        candidate[ci] = "product_group"
+                if "manager_name" in candidate.values() and "product_group" in candidate.values():
+                    header_map = candidate
+                    continue
+                if row_idx > 10:
+                    break
+                continue
+
+            mgr_ci = next(ci for ci, name in header_map.items() if name == "manager_name")
+            pg_ci = next(ci for ci, name in header_map.items() if name == "product_group")
+            manager_name = _clean_cell(cells.get(mgr_ci, ""))
+            raw_pg = _clean_cell(cells.get(pg_ci, ""))
+            if not manager_name and not raw_pg:
+                continue
+            if not manager_name or not raw_pg:
+                raise UploadError(f"ردیف {row_idx}: نام مدیر بیزینس و نام محصول هر دو الزامی هستند")
+            if raw_pg.startswith("گروه "):
+                main_group = raw_pg
+                product_group = raw_pg[len("گروه "):].strip()
+            else:
+                product_group = raw_pg
+                main_group = f"گروه {raw_pg}"
+            if not product_group:
+                raise UploadError(f"ردیف {row_idx}: نام محصول معتبر نیست")
+            records[(manager_name, product_group)] = {
+                "manager_name": manager_name,
+                "product_group": product_group,
+                "main_group": main_group,
+            }
+
+    if not header_map or not records:
+        raise UploadError("ساختار فایل مدیران بیزینس معتبر نیست؛ ستون‌های «مدیر بیزینس» و «نام محصول» باید وجود داشته باشند")
+
+    lines = [FS.join(BUSINESS_MANAGER_COLS)]
+    for rec in records.values():
+        lines.append(FS.join(rec[c] for c in BUSINESS_MANAGER_COLS))
+    out_path = raw_dir / BUSINESS_MANAGER_FILE
+    _atomic_write_text(out_path, RS.join(lines) + RS)
+    return {
+        "file_name": BUSINESS_MANAGER_FILE,
+        "rows": len(records),
+        "managers": len({r["manager_name"] for r in records.values()}),
+        "product_groups": len({r["product_group"] for r in records.values()}),
     }
 
 
@@ -727,6 +808,8 @@ async def handle_excel_upload(
         try:
             if kind == "personnel":
                 conv = convert_personnel_xlsx(tmp_path, raw_dir)
+            elif kind == "business_managers":
+                conv = convert_business_managers_xlsx(tmp_path, raw_dir)
             elif kind == "customers":
                 conv = convert_customers_xlsx(tmp_path, raw_dir)
             elif kind == "products":

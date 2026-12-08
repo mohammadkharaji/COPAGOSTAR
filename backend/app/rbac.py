@@ -43,7 +43,7 @@ except ImportError:
     INTEGRITY_ERRORS = (sqlite3.IntegrityError,)
 DB_AND_OS_ERRORS: tuple[type[BaseException], ...] = (*DB_ERRORS, OSError)
 
-PAGES = ("overview", "trend", "monthly", "growth", "target", "branch", "product", "profile", "pareto", "invoice",
+PAGES = ("overview", "trend", "monthly", "growth", "target", "branch", "product", "business_managers", "profile", "pareto", "invoice",
          "customer", "visitor", "supervisor", "returns", "inactive", "health", "quantity", "potential", "customer_status", "customer_metrics", "vip_customers", "club_b2b", "club_visitor",
          "tickets", "chat", "knowledge_base")
 USERNAME_RE = re.compile(r"^[A-Za-z0-9_.@-]{3,64}$")
@@ -74,6 +74,7 @@ CREATE TABLE IF NOT EXISTS users(
     branches TEXT NOT NULL DEFAULT '[]',
     supervisors TEXT NOT NULL DEFAULT '[]',
     trade_supervisors TEXT NOT NULL DEFAULT '[]',
+    business_managers TEXT NOT NULL DEFAULT '[]',
     ip_exempt INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
@@ -351,7 +352,7 @@ def _migrate(con: sqlite3.Connection) -> None:
         legacy = False
     if "closed_at" not in _columns(con, "tickets") and _columns(con, "tickets"):
         con.execute("ALTER TABLE tickets ADD COLUMN closed_at TEXT")
-    for col in ("branches", "supervisors", "offices", "trade_supervisors"):
+    for col in ("branches", "supervisors", "offices", "trade_supervisors", "business_managers"):
         if col not in _columns(con, "users"):
             con.execute(f"ALTER TABLE users ADD COLUMN {col} TEXT NOT NULL DEFAULT '[]'")
     if "ip_exempt" not in _columns(con, "users"):
@@ -420,6 +421,30 @@ def _migrate(con: sqlite3.Connection) -> None:
                 if filtered != p_list:
                     con.execute("UPDATE roles SET pages=?, updated_at=? WHERE id=?", (json.dumps(filtered), now_iso(), rid))
             con.execute("INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (2, ?)", (now_iso(),))
+        if not con.execute("SELECT 1 FROM schema_migrations WHERE version=3").fetchone():
+            exec_roles = ("مدیرعامل", "معاونت فروش")
+            rows = con.execute("SELECT id, name, pages FROM roles").fetchall()
+            for rid, rname, p_json in rows:
+                p_list = json.loads(p_json or "[]")
+                if rname in exec_roles and "business_managers" not in p_list:
+                    p_list.append("business_managers")
+                    con.execute("UPDATE roles SET pages=?, updated_at=? WHERE id=?", (json.dumps(p_list), now_iso(), rid))
+            if rows and not con.execute("SELECT 1 FROM roles WHERE name=?", ("مدیر بیزینس",)).fetchone():
+                now = now_iso()
+                con.execute(
+                    "INSERT INTO roles(name, description, pages, cores, scope_mode, is_admin, created_at, updated_at) "
+                    "VALUES (?,?,?,?,?,0,?,?)",
+                    (
+                        "مدیر بیزینس",
+                        "گزارش اختصاصی مدیران بیزینس و گروه‌های کالایی تحت مدیریت",
+                        json.dumps(["business_managers"]),
+                        json.dumps(list(CORES)),
+                        "all",
+                        now,
+                        now,
+                    ),
+                )
+            con.execute("INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (3, ?)", (now_iso(),))
     except Exception:
         # a silent failure here leaves roles without new pages or skips scope backfill,
         # and ensure_store still marks the store ready — surface it, never swallow
@@ -567,6 +592,7 @@ class Principal:
     supervisors: tuple[str, ...] = ()     # assigned supervisors (used when scope_mode == "supervisor")
     offices: tuple[str, ...] = ()         # assigned offices as "branch|office" (used when scope_mode == "office")
     trade_supervisors: tuple[str, ...] = ()  # assigned trade supervisors (applied ONLY in VIP menu)
+    business_managers: tuple[str, ...] = ()  # assigned business manager identities (applied ONLY in business_managers menu)
     superadmin: bool = False
     display_name: str = ""
     token_version: int | None = None      # None for the environment superadmin
@@ -577,6 +603,7 @@ class Principal:
                 "superadmin": self.superadmin, "ip_exempt": self.ip_exempt, "pages": list(self.pages), "cores": list(self.cores),
                 "scope_mode": self.scope_mode, "branches": list(self.branches), "supervisors": list(self.supervisors),
                 "offices": list(self.offices), "trade_supervisors": list(self.trade_supervisors),
+                "business_managers": list(self.business_managers),
                 "all_branches": self.scope_mode == "all"}
 
 
@@ -597,6 +624,7 @@ def _principal(user: sqlite3.Row, role: sqlite3.Row) -> Principal:
                      display_name=user["display_name"], token_version=user["token_version"],
                      offices=tuple(json.loads(user["offices"])) if "offices" in user.keys() else (),
                      trade_supervisors=tuple(json.loads(user["trade_supervisors"])) if "trade_supervisors" in user.keys() else (),
+                     business_managers=tuple(json.loads(user["business_managers"])) if "business_managers" in user.keys() else (),
                      ip_exempt=bool(user["ip_exempt"]) if "ip_exempt" in user.keys() else False)
 
 
@@ -936,6 +964,7 @@ EXACT = {
     "/api/supervisor/list": ("supervisor",), "/api/supervisor/vip-list": ("vip_customers",),
 }
 PREFIX = (("/api/visitor", ("visitor",)), ("/api/supervisor/vip", ("vip_customers",)), ("/api/supervisor", ("supervisor",)), ("/api/customer", ("customer",)), ("/api/profile", ("profile",)),
+          ("/api/business-managers", ("business_managers",)),
           ("/api/returns", ("returns",)), ("/api/target", ("target",)), ("/api/inactive-customers", ("inactive",)),
           ("/api/potential-customers", ("potential",)), ("/api/customer_status", ("customer_status", "overview")),
           ("/api/analytics/customer-metrics", ("customer_metrics", "overview")),

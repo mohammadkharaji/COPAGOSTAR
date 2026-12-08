@@ -15,6 +15,7 @@ const QuantityPage = lazy(() => import('./pages').then((m) => ({ default: m.Quan
 const TicketsPage = lazy(() => import('./TicketsPage').then((m) => ({ default: m.TicketsPage })))
 const ParetoPage = lazy(() => import('./ParetoPage').then((m) => ({ default: m.ParetoPage })))
 const ProductBrandPage = lazy(() => import('./ProductBrandPage'))
+const BusinessManagersPage = lazy(() => import('./BusinessManagersPage'))
 const ProfilePage = lazy(() => import('./ProfilePage').then((m) => ({ default: m.ProfilePage })))
 const ReturnsPage = lazy(() => import('./ReturnsPage').then((m) => ({ default: m.ReturnsPage })))
 const TrendPage = lazy(() => import('./trend/DailyTrend'))
@@ -66,6 +67,9 @@ export function getDefaultLandingPage(allowedPages = [], isAdmin = false, scopeM
   if (scopeMode === 'supervisor' && allowedPages.includes('supervisor')) return 'supervisor'
   if (allowedPages.includes('vip_customers') && !allowedPages.includes('club_visitor') && !allowedPages.includes('club_b2b')) {
     return 'vip_customers'
+  }
+  if (allowedPages.includes('business_managers')) {
+    return 'business_managers'
   }
   const clubPage = NAV.find(([k]) => CLUB_KIND[k] && allowedPages.includes(k))?.[0]
   const firstAllowedNav = NAV.find(([k]) => allowedPages.includes(k))?.[0]
@@ -190,21 +194,21 @@ export default function App({ onLogout }) {
   const options = useApi('/filters', {
     core,
     v: ver,
-    ...(dims.branch && { branch: dims.branch }),
-    ...(dims.office && { office: dims.office }),
-    ...(dims.regional_manager && { regional_manager: dims.regional_manager }),
-    ...(dims.manager && { manager: dims.manager }),
-    ...(dims.supervisor && { supervisor: dims.supervisor }),
-    ...(dims.region && { region: dims.region }),
-    ...(dims.state && { state: dims.state }),
-    ...(dims.city && { city: dims.city }),
-    ...(dims.brand && { brand: dims.brand }),
-    ...(dims.main_group && { main_group: dims.main_group }),
-    ...(dims.sub_group && { sub_group: dims.sub_group }),
-    ...(dims.product && { product: dims.product }),
-    ...(dims.group && { group: dims.group }),
-    ...(dims.grade && { grade: dims.grade }),
-    ...(dims.sales_type && { sales_type: dims.sales_type }),
+    ...(coreDims.branch && { branch: coreDims.branch }),
+    ...(coreDims.office && { office: coreDims.office }),
+    ...(coreDims.regional_manager && { regional_manager: coreDims.regional_manager }),
+    ...(coreDims.manager && { manager: coreDims.manager }),
+    ...(coreDims.supervisor && { supervisor: coreDims.supervisor }),
+    ...(coreDims.region && { region: coreDims.region }),
+    ...(coreDims.state && { state: coreDims.state }),
+    ...(coreDims.city && { city: coreDims.city }),
+    ...(coreDims.brand && { brand: coreDims.brand }),
+    ...(coreDims.main_group && { main_group: coreDims.main_group }),
+    ...(coreDims.sub_group && { sub_group: coreDims.sub_group }),
+    ...(coreDims.product && { product: coreDims.product }),
+    ...(coreDims.group && { group: coreDims.group }),
+    ...(coreDims.grade && { grade: coreDims.grade }),
+    ...(coreDims.sales_type && { sales_type: coreDims.sales_type }),
   }, reports)
   const [tick, setTick] = useState(0)
   const [tabVisible, setTabVisible] = useState(() => (typeof document === 'undefined' ? true : !document.hidden))
@@ -380,6 +384,8 @@ export default function App({ onLogout }) {
     ? 'سنجش شاخص‌های خرید، ریزش، بازگشت، ارزش طول عمر (CLV) و رفتار سبد فاکتورها'
     : page === 'vip_customers'
     ? 'پوشش، فروش خالص، تعداد کالا و مرجوعی مشتریان VIP و VIP+ به تفکیک سرپرست ترید، شعبه و گروه کالا'
+    : page === 'business_managers'
+    ? 'گزارش اختصاصی مدیران بیزینس · میانگین سطر فاکتور و میانگین فاکتور روزانه ویزیتور در مقایسه با کل سبد کالایی'
     : page === 'returns'
       ? `دوره: ${month ? monthLabel(month) : 'همه ماه‌ها'} · حواله‌های پخش، مبالغ به ریال · جدا از ردیف‌های مرجوعی فروش (SR)`
       : `دوره: ${month ? monthLabel(month) : 'همه ماه‌ها'} · مبالغ به ریال و شامل مالیات و عوارض`
@@ -388,7 +394,7 @@ export default function App({ onLogout }) {
     <ExecShell
       page={page} arg={arg} onNavigate={go} core={core} cores={visibleCores} setCore={setCore} title={title} subtitle={subtitle}
       month={month} setMonth={setMonth} filters={options.data ?? {}} dims={coreDims} onFilterChange={setDim}
-      onReset={() => { setMonth(''); setDims({}) }} showFilters={reports && !['health', 'customer', 'target', 'chat', 'knowledge_base', 'club_b2b', 'club_visitor', 'customer_metrics', 'vip_customers'].includes(page)} hideMonth={['inactive', 'potential', 'customer_metrics', 'vip_customers', 'chat', 'knowledge_base', 'club_b2b', 'club_visitor', 'target'].includes(page)}
+      onReset={() => { setMonth(''); setDims({}) }} showFilters={reports && !['health', 'customer', 'target', 'chat', 'knowledge_base', 'club_b2b', 'club_visitor', 'customer_metrics', 'vip_customers', 'business_managers'].includes(page)} hideMonth={['inactive', 'potential', 'customer_metrics', 'vip_customers', 'business_managers', 'chat', 'knowledge_base', 'club_b2b', 'club_visitor', 'target'].includes(page)}
       error={error} partial={partial} lastDataDate={lastDataDate} syncState={syncState} syncNotice={syncNotice} syncMessage={biData?.message} syncProgress={biData?.progress} onDismissNotice={() => setSyncNotice('')} onRefresh={startSync} onLogout={onLogout} user={principal.user}
       allowedPages={allowedPages} isAdmin={isAdmin} scopeMode={principal?.scope_mode || 'all'} canSync={isAdmin}
     >
@@ -423,6 +429,7 @@ export default function App({ onLogout }) {
         {page === 'growth' && <GrowthPage p={p} branch={dims.branch} branches={options.data?.branch ?? []} onBranchChange={(b) => setDim('branch', b)} />}
         {page === 'branch' && <BranchRegionPage p={p} openProfile={openProfile} openVisitor={(c) => go('visitor', c)} />}
         {page === 'product' && <ProductBrandPage p={p} openProfile={openProfile} />}
+        {page === 'business_managers' && <BusinessManagersPage core={core} principal={principal} isAdmin={isAdmin} openVisitor={canOpen('visitor') ? (c) => go('visitor', c) : undefined} />}
         {page === 'profile' && <ProfilePage p={p} arg={arg} openProfile={openProfile} back={() => go('profile')} openCustomer={(c) => go('customer', c)} openVisitor={(c) => go('visitor', c)} />}
         {page === 'pareto' && <ParetoPage p={p} openCustomer={(c) => go('customer', c)} openVisitor={(c) => go('visitor', c)} openProfile={openProfile} />}
         {page === 'visitor' && <VisitorPage p={p} code={arg} setCode={(c) => go('visitor', c)} openCustomer={(c) => go('customer', c)} openReturns={(a) => go('returns', a)} />}

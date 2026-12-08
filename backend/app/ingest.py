@@ -19,7 +19,7 @@ from .db import _STAGED_WRITE_LOCK, connect, safe_replace, sync_file_lock
 from .normalize import normalize_text
 
 logger = logging.getLogger("sr.ingest")
-from .schema import (COLUMN_MAP, CUSTOMER_COLS, CUSTOMER_FILE, NUMERIC, PERSONNEL_COLS, PERSONNEL_FILE, PRODUCT_DIM_COLS, PRODUCT_DIMS, PRODUCT_FILE, PRODUCT_MAP, PRODUCT_OPTIONAL,
+from .schema import (BUSINESS_MANAGER_COLS, BUSINESS_MANAGER_FILE, COLUMN_MAP, CUSTOMER_COLS, CUSTOMER_FILE, NUMERIC, PERSONNEL_COLS, PERSONNEL_FILE, PRODUCT_DIM_COLS, PRODUCT_DIMS, PRODUCT_FILE, PRODUCT_MAP, PRODUCT_OPTIONAL,
                      RETURN_COLS, RETURN_GLOB, RETURN_NUMERIC, RETURN_TEXT,
                      SALESUNIT_COLS, SALESUNIT_FILE, SALESUNIT_MAP, TARGET_COLS, TARGET_GLOB, TEXT)
 
@@ -41,6 +41,11 @@ PERSONNEL_DDL = (
     "CREATE TABLE IF NOT EXISTS dim_personnel ("
     + ", ".join(f"{c} VARCHAR" for c in PERSONNEL_COLS)
     + ", PRIMARY KEY (visitor_code))"
+)
+BUSINESS_MANAGER_DDL = (
+    "CREATE TABLE IF NOT EXISTS dim_business_manager ("
+    + ", ".join(f"{c} VARCHAR" for c in BUSINESS_MANAGER_COLS)
+    + ", PRIMARY KEY (manager_name, product_group))"
 )
 # One row per visitor x target category for a core and month; chunk_id is the file stem (target_kg_140507).
 # target_coverage is NULL for files written before the coverage target existed.
@@ -105,6 +110,7 @@ def initialize(con) -> None:
         con.execute("DELETE FROM ingest_manifest WHERE file_name=?", [CUSTOMER_FILE])
     con.execute(CUSTOMER_DDL)
     con.execute(PERSONNEL_DDL)
+    con.execute(BUSINESS_MANAGER_DDL)
     have_fs = {r[0] for r in con.execute(
         "SELECT column_name FROM information_schema.columns WHERE table_name='fact_sales'").fetchall()}
     if have_fs and "unit_multiplier" not in have_fs:
@@ -429,6 +435,7 @@ def ingest_customer(con, path: Path) -> dict:
 
     con.execute(CUSTOMER_DDL)
     con.execute(PERSONNEL_DDL)
+    con.execute(BUSINESS_MANAGER_DDL)
     con.execute("BEGIN")
     try:
         con.execute("DELETE FROM dim_customer")
@@ -496,6 +503,55 @@ def ingest_personnel(con, path: Path) -> dict:
         raise
 
 
+def ingest_business_managers(con, path: Path) -> dict:
+    """Load business manager -> product group mapping (business_managers.tsv); reloading replaces dim_business_manager."""
+    sha = _sha256(path)
+    prev = con.execute("SELECT sha256 FROM ingest_manifest WHERE file_name=?", [path.name]).fetchone()
+    if prev and prev[0] == sha:
+        return {"file": path.name, "status": "skipped", "rows": 0}
+
+    header, sep, body = path.read_text(encoding="utf-8").partition("\x1e")
+    if not sep:
+        raise ValueError(f"{path.name}: missing header terminator")
+    cols = header.split("\x1f")
+    missing = [c for c in BUSINESS_MANAGER_COLS if c not in cols]
+    if missing:
+        raise ValueError(f"{path.name}: missing expected columns {missing}")
+    idx = [cols.index(c) for c in BUSINESS_MANAGER_COLS]
+    rows: list[tuple[str, ...]] = []
+    seen: set[tuple[str, str]] = set()
+    for line in body.split("\x1e"):
+        if not line:
+            continue
+        vals = line.split("\x1f")
+        if len(vals) != len(cols):
+            raise ValueError(f"{path.name}: row has {len(vals)} fields, expected {len(cols)}")
+        row = tuple(normalize_text(vals[i]) for i in idx)
+        mgr = row[BUSINESS_MANAGER_COLS.index("manager_name")]
+        pg = row[BUSINESS_MANAGER_COLS.index("product_group")]
+        if not mgr or not pg or (mgr, pg) in seen:
+            continue
+        seen.add((mgr, pg))
+        rows.append(row)
+
+    con.execute(BUSINESS_MANAGER_DDL)
+    con.execute("BEGIN")
+    try:
+        con.execute("DELETE FROM dim_business_manager")
+        if rows:
+            placeholders = ", ".join("?" * len(BUSINESS_MANAGER_COLS))
+            cols_sql = ", ".join(BUSINESS_MANAGER_COLS)
+            con.executemany(f"INSERT INTO dim_business_manager ({cols_sql}) VALUES ({placeholders})", rows)
+        count = con.execute("SELECT COUNT(*) FROM dim_business_manager").fetchone()[0]
+        con.execute("INSERT OR REPLACE INTO ingest_manifest VALUES (?,?,?,?)",
+                    [path.name, sha, count, time.strftime("%Y-%m-%d %H:%M:%S")])
+        con.execute("COMMIT")
+        return {"file": path.name, "status": "loaded", "rows": count}
+    except Exception:
+        con.execute("ROLLBACK")
+        raise
+
+
 def ingest_all(raw_dir: Path = RAW_DIR) -> list[dict]:
     active_db = config.DB_PATH
     active_db.parent.mkdir(parents=True, exist_ok=True)
@@ -519,6 +575,10 @@ def ingest_all(raw_dir: Path = RAW_DIR) -> list[dict]:
             if personnel.exists():
                 pers_res = ingest_personnel(con, personnel)
                 results.append(pers_res)
+            bm_file = raw_dir / BUSINESS_MANAGER_FILE
+            if bm_file.exists():
+                bm_res = ingest_business_managers(con, bm_file)
+                results.append(bm_res)
             salesunit = raw_dir / SALESUNIT_FILE
             salesunit_changed = False
             if salesunit.exists():

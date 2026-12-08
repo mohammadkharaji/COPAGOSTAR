@@ -3,7 +3,7 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 import { Award, CircleDollarSign, Users, Sparkles, Store, TrendingUp, Calendar, Plus, Trash2, Crown, Medal, LayoutDashboard, Layers, X } from 'lucide-react'
 import { postJson, useApi } from './api'
 import { useAppearance } from './AppearanceContext'
-import { billions1, fa, faDigits, monthLabel } from './format'
+import { billions1, fa, fa2, faDigits, monthLabel } from './format'
 import { AppleCard, AppleKpiCard, Table } from './ui'
 import ActivityRingsWidget from './ActivityRingsWidget'
 import LadderPlanForm from './club/LadderPlanForm'
@@ -1014,6 +1014,39 @@ export function MyVisitorClub({ arg }) {
         />
         <AppleKpiCard label={isLadder ? 'مشتریان خریدار ماه کارنامه' : 'مشتریان خریدار در دوره'} value={isLadder ? (!sc.loading && !sc.error && sc.data?.customers_count != null ? fa(sc.data.customers_count) : '—') : fa(summary.customers_count)} unit="مشتری یکتای فعال" icon={Users} tone="violet" />
       </div>
+
+      {summary.activity_kpis && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 w-full">
+          <AppleKpiCard
+            label="میانگین سطر فاکتور"
+            value={summary.activity_kpis.avg_lines_per_invoice != null ? fa2(summary.activity_kpis.avg_lines_per_invoice) : '—'}
+            unit={`${fa(summary.activity_kpis.sales_lines ?? 0)} سطر در ${fa(summary.activity_kpis.sales_invoices ?? 0)} فاکتور`}
+            icon={Layers}
+            tone="teal"
+          />
+          <AppleKpiCard
+            label="میانگین فاکتور روزانه"
+            value={summary.activity_kpis.avg_daily_invoices != null ? fa2(summary.activity_kpis.avg_daily_invoices) : '—'}
+            unit={`${fa(summary.activity_kpis.sales_invoices ?? 0)} فاکتور در ${fa(summary.activity_kpis.active_days ?? 0)} روز فعال`}
+            icon={Calendar}
+            tone="blue"
+          />
+          <AppleKpiCard
+            label="روزهای فعال فروش"
+            value={fa(summary.activity_kpis.active_days ?? 0)}
+            unit="روز دارای حداقل یک فاکتور"
+            icon={Calendar}
+            tone="green"
+          />
+          <AppleKpiCard
+            label="تعداد فاکتورهای ثبت‌شده"
+            value={fa(summary.activity_kpis.sales_invoices ?? 0)}
+            unit="فقره فاکتور در بازه طرح"
+            icon={TrendingUp}
+            tone="amber"
+          />
+        </div>
+      )}
 
       {/* Activity Rings for Visitor Club */}
       {(!arg || arg === 'dashboard') && (!isLadder || (!sc.loading && !sc.error && sc.data?.kpis?.length > 0)) && <ActivityRingsWidget

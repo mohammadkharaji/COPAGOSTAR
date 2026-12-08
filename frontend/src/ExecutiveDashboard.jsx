@@ -4,6 +4,7 @@ import {
   ArrowDownLeft,
   BarChart3,
   BookOpen,
+  Briefcase,
   Building2,
   ChevronDown,
   ChevronLeft,
@@ -59,7 +60,7 @@ import DynamicIslandHeader from './DynamicIslandHeader'
 export const NAV = [
   ['overview', 'نمای کلی', LayoutDashboard], ['trend', 'روند روزانه', Activity], ['monthly', 'روند ماهانه', BarChart3],
   ['growth', 'آنالیز رشد و افت', Percent], ['target', 'تارگت', Target],
-  ['branch', 'شعب و مناطق', MapPin], ['product', 'کالا و برند', ShoppingBag], ['profile', 'تحلیل شعبه و برند', Building2],
+  ['branch', 'شعب و مناطق', MapPin], ['product', 'کالا و برند', ShoppingBag], ['business_managers', 'گزارش مدیران بیزینس', Briefcase], ['profile', 'تحلیل شعبه و برند', Building2],
   ['pareto', 'تحلیل پارتو', TrendingUp], ['customer_status', 'وضعیت مشتریان دیتابیس', UserCheck], ['customer_metrics', 'آنالیز شاخصهای خرید مشتریان', Users], ['vip_customers', 'مشتریان VIP', Crown], ['inactive', 'مشتریان غیرفعال', UserX], ['potential', 'مشتریان بالقوه', UserPlus], ['returns', 'برگشتی حواله', Undo2],
   ['quantity', 'تحلیل تعداد کالا', PackageSearch],
   ['invoice', 'تحلیل فاکتور', FileText], ['customer', 'پروفایل مشتری', UserRound], ['visitor', 'پروفایل ویزیتور', UserCheck],
@@ -73,7 +74,7 @@ export const WORKSPACES = [
   { id: 'sales_ws', alias: 'sales', label: 'تحلیل فروش و روندها', tabs: ['trend', 'monthly', 'growth', 'invoice'] },
   { id: 'target_ws', label: 'بودجه و تارگت', tabs: ['target'] },
   { id: 'org_ws', alias: 'organization', label: 'شعب، مناطق و کادر فروش', tabs: ['branch', 'supervisor', 'visitor', 'profile'] },
-  { id: 'products_ws', alias: 'products', label: 'کالا، برند و حجم', tabs: ['product', 'quantity', 'pareto'] },
+  { id: 'products_ws', alias: 'products', label: 'کالا، برند و حجم', tabs: ['product', 'business_managers', 'quantity', 'pareto'] },
   { id: 'customers_ws', alias: 'customers', label: 'مرکز مشتریان و رشد', tabs: ['customer_status', 'customer_metrics', 'inactive', 'potential', 'vip_customers', 'customer'] },
   { id: 'returns_ws', label: 'عملیات توزیع و مرجوعی', tabs: ['returns'] },
   { id: 'clubs_ws', alias: 'clubs', label: 'باشگاه مشتریان و فروش', tabs: ['club_b2b', 'club_visitor'] },
@@ -95,6 +96,12 @@ export function getDockTabs(allowedPages = [], isAdmin = false, scopeMode = 'all
       { id: 'club_b2b', label: 'امتیاز من', icon: Store },
       { id: 'tickets', label: 'پشتیبانی', icon: MessageSquare },
       { id: 'knowledge_base', label: 'راهنما', icon: BookOpen },
+    ]
+  } else if (!hasOv && can('business_managers')) {
+    candidates = [
+      { id: 'business_managers', label: 'گزارش من', icon: Briefcase },
+      { id: 'knowledge_base', label: 'راهنما', icon: BookOpen },
+      { id: 'tickets', label: 'تیکت‌ها', icon: MessageSquare },
     ]
   } else if (scopeMode === 'supervisor') {
     candidates = [
@@ -146,6 +153,7 @@ export const MODULAR_PILLARS = [
         items: [
           { id: 'branch', label: 'شعب و مناطق', icon: MapPin },
           { id: 'product', label: 'کالا و برند', icon: ShoppingBag },
+          { id: 'business_managers', label: 'گزارش مدیران بیزینس', icon: Briefcase },
           { id: 'profile', label: 'تحلیل شعبه و برند', icon: Building2 },
           { id: 'pareto', label: 'تحلیل پارتو', icon: TrendingUp },
           { id: 'returns', label: 'برگشتی حواله', icon: Undo2 },

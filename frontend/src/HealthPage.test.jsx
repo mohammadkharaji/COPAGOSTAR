@@ -88,4 +88,28 @@ describe('historical reconciliation', () => {
     expect(screen.getByText('ذخیره و اعمال تنظیمات')).toBeInTheDocument()
     expect(screen.getByText('افزودن مدل')).toBeInTheDocument()
   })
+
+  it('renders business managers upload slot and mapping health summary', () => {
+    const quality = {
+      rows: 100,
+      null_customer_code: 0,
+      null_invoice_date: 0,
+      negative_rows_non_return: 0,
+      manual_uploads: [],
+      business_managers_health: {
+        loaded: true,
+        total_rows: 18,
+        managers_count: 9,
+        product_groups_count: 18,
+        unmapped_sales_groups: [],
+        ad_group_unmapped: true,
+        mapped_without_sales: [],
+        managers: [{ name: 'امیرحسین شایسته', product_groups: ['بیسکوییت', 'دسر'] }],
+      },
+    }
+    render(<AppearanceProvider><HealthPage health={health} quality={quality} isAdmin /></AppearanceProvider>)
+    expect(screen.getByText('مدیر بیزینس.xlsx')).toBeInTheDocument()
+    expect(screen.getByText('گزارش سلامت نگاشت مدیران بیزینس')).toBeInTheDocument()
+    expect(screen.getByText('امیرحسین شایسته')).toBeInTheDocument()
+  })
 })

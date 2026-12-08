@@ -68,19 +68,41 @@ def supervisors(request: Request, core: str = DEFAULT_CORE, start: str | None = 
                        COUNT(DISTINCT customer_code) FILTER (WHERE {VIS}),
                        COALESCE(SUM(qty) FILTER (WHERE {VIS}), 0),
                        MAX(jdate_key) FILTER (WHERE {VIS}), MIN(jdate_key) FILTER (WHERE {VIS}),
-                       COALESCE(SUM(rial_vat) FILTER (WHERE {VIS}), 0)
+                       COALESCE(SUM(rial_vat) FILTER (WHERE {VIS}), 0),
+                       COUNT(*) FILTER (WHERE {VIS} AND invoice_code IS NOT NULL)
                 FROM fact_sales WHERE core=? AND supervisor IS NOT NULL{rng}{dim}{scope}
                 GROUP BY 1""",
             [*PROMO_KALA_SOURCES, name, *args, *dargs, *sargs]).fetchall()
+        pv_rows = con.execute(
+            f"""WITH pv AS (
+                    SELECT supervisor, visitor_code,
+                           COUNT(DISTINCT invoice_code) AS inv_cnt,
+                           COUNT(DISTINCT jdate_key) AS active_days
+                    FROM fact_sales
+                    WHERE core=? AND supervisor IS NOT NULL AND {VIS}
+                      AND invoice_code IS NOT NULL AND visitor_code IS NOT NULL AND jdate_key IS NOT NULL{rng}{dim}{scope}
+                    GROUP BY 1, 2
+                )
+                SELECT supervisor, COALESCE(SUM(inv_cnt), 0), COALESCE(SUM(active_days), 0)
+                FROM pv GROUP BY 1""",
+            [name, *args, *dargs, *sargs],
+        ).fetchall()
     finally:
         con.close()
+    pv_map = {r[0]: (int(r[1] or 0), int(r[2] or 0)) for r in pv_rows}
     total = sum(r[18] for r in rows if r[18] > 0)
     out = []
     for r in rows:
         m = metrics_dict(r[4:13])
         sales = r[18]
+        invoices = int(r[13] or 0)
+        sales_lines = int(r[19] or 0)
+        pv_inv, pv_days = pv_map.get(r[0], (0, 0))
         m.update(name=r[0], visitor_name=r[1], visitor_count=r[2], branch_count=r[3],
-                 sales_rial=sales, invoices=r[13], buying_customers=r[14], sum_qty=r[15],
+                 sales_rial=sales, invoices=invoices, buying_customers=r[14], sum_qty=r[15],
+                 sales_lines=sales_lines,
+                 avg_lines_per_invoice=(sales_lines / invoices) if invoices else None,
+                 avg_daily_invoices=(pv_inv / pv_days) if pv_days else None,
                  last_sale=_jdate(r[16]), first_sale=_jdate(r[17]),
                  share=(sales / total) if total and sales > 0 else 0,
                  return_percent=(-m["returns_rial"] / sales) if sales and m["returns_rial"] else 0)
@@ -156,7 +178,8 @@ def supervisor_profile(kind: str, name: str, request: Request, core: str = DEFAU
                        COUNT(DISTINCT jdate_key) FILTER (WHERE {VIS}),
                        MIN(jdate_key) FILTER (WHERE {VIS}), MAX(jdate_key) FILTER (WHERE {VIS}),
                        COUNT(DISTINCT visitor_code) FILTER (WHERE {VIS}),
-                       COALESCE(SUM(qty) FILTER (WHERE {VIS}), 0)
+                       COALESCE(SUM(qty) FILTER (WHERE {VIS}), 0),
+                       COUNT(*) FILTER (WHERE {VIS} AND invoice_code IS NOT NULL)
                 FROM fact_sales WHERE {base}""", [*PROMO_KALA_SOURCES, *bargs]).fetchone()
         months = con.execute(
             f"""SELECT year_month, SUM(rial_vat), COUNT(DISTINCT invoice_code), COUNT(DISTINCT customer_code),
@@ -168,11 +191,14 @@ def supervisor_profile(kind: str, name: str, request: Request, core: str = DEFAU
                 FROM fact_sales WHERE {base} AND {VIS} AND jdate_key IS NOT NULL
                 GROUP BY 1 ORDER BY 1""", bargs).fetchall()
         visitors = con.execute(
-            f"""SELECT visitor_code, ANY_VALUE(visitor), COUNT(DISTINCT invoice_code),
+            f"""SELECT visitor_code, ANY_VALUE(visitor),
+                       COUNT(DISTINCT invoice_code) FILTER (WHERE invoice_code IS NOT NULL),
                        COUNT(DISTINCT customer_code), SUM(rial_vat), COALESCE(SUM(qty), 0),
-                       MAX(jdate_key)
+                       MAX(jdate_key),
+                       COUNT(*) FILTER (WHERE invoice_code IS NOT NULL),
+                       COUNT(DISTINCT jdate_key) FILTER (WHERE invoice_code IS NOT NULL AND jdate_key IS NOT NULL)
                 FROM fact_sales WHERE {base} AND {VIS} AND visitor_code IS NOT NULL
-                GROUP BY 1 HAVING SUM(rial_vat) > 0 ORDER BY 5 DESC LIMIT 60""", bargs).fetchall()
+                GROUP BY 1 HAVING SUM(rial_vat) > 0 ORDER BY 5 DESC""", bargs).fetchall()
 
         def split(col: str):
             return [{"name": n, "sales_rial": v} for n, v in con.execute(
@@ -226,11 +252,30 @@ def supervisor_profile(kind: str, name: str, request: Request, core: str = DEFAU
         con.close()
 
     m = metrics_dict(row[:9])
-    sales, invoices, buyers, active_days, first, last, visitor_count, qty = row[9:]
+    sales, invoices, buyers, active_days, first, last, visitor_count, qty, sales_lines = row[9:]
+    visitor_items = []
+    tot_vis_inv = 0
+    tot_vis_days = 0
+    for c, n, i, cu, s, q, lk, v_lines, v_days in visitors:
+        inv_i = int(i or 0)
+        lines_i = int(v_lines or 0)
+        days_i = int(v_days or 0)
+        tot_vis_inv += inv_i
+        tot_vis_days += days_i
+        visitor_items.append({
+            "code": c, "name": n, "invoices": inv_i, "customers": cu, "sales_rial": s or 0, "qty": q or 0,
+            "lines": lines_i, "active_days": days_i,
+            "avg_lines_per_invoice": (lines_i / inv_i) if inv_i else None,
+            "avg_daily_invoices": (inv_i / days_i) if days_i else None,
+            "last_sale": _jdate(lk),
+        })
     m.update(
         kind=kind, name=name, sales_rial=sales, invoices=invoices, buying_customers=buyers,
         active_days=active_days, first_sale=_jdate(first), last_sale=_jdate(last),
         visitor_count=visitor_count, sum_qty=qty,
+        sales_lines=int(sales_lines or 0),
+        avg_lines_per_invoice=(int(sales_lines or 0) / invoices) if invoices else None,
+        avg_daily_invoices=(tot_vis_inv / tot_vis_days) if tot_vis_days else None,
         avg_invoice_rial=(sales / invoices) if invoices else None,
         avg_customer_rial=(sales / buyers) if buyers else None,
         return_percent=(-m["returns_rial"] / sales) if sales and m["returns_rial"] else 0,
@@ -238,8 +283,7 @@ def supervisor_profile(kind: str, name: str, request: Request, core: str = DEFAU
                 for ym, s, i, c, q in months],
         days=[{"date": _jdate(k), "sales_rial": s or 0, "customers": c, "sum_qty": q or 0}
               for k, s, c, q in days],
-        visitors=[{"code": c, "name": n, "invoices": i, "customers": cu, "sales_rial": s or 0, "qty": q or 0,
-                   "last_sale": _jdate(lk)} for c, n, i, cu, s, q, lk in visitors] if kind == "sales" else [],
+        visitors=visitor_items if kind == "sales" else [],
         branches=branches, brands=brands, grades=grades,
         products=[{"name": n, "sales_rial": s, "qty": q} for n, s, q in products],
         customers=[{"code": c, "name": n, "sales_rial": s, "invoices": i, "last_sale": _jdate(lk)}

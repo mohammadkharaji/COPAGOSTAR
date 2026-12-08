@@ -16,6 +16,8 @@ def _classify_manual_file(name: str) -> tuple[str, str]:
         return ("salesunit", "واحدهای فروش")
     if name == "personnel.tsv":
         return ("personnel", "پرسنل فروش")
+    if name == "business_managers.tsv":
+        return ("business_managers", "مدیران بیزینس")
     if name.startswith("ret_") and name.endswith(".tsv"):
         return ("returns", "فایل مرجوعی")
     if name.startswith("target_") and name.endswith(".tsv"):
@@ -80,7 +82,7 @@ def _manual_uploads_status(con) -> list[dict]:
         }
 
     if config.RAW_DIR.is_dir():
-        patterns = ("customer.tsv", "product.tsv", "salesunit.tsv", "personnel.tsv", "ret_*.tsv", "target_*.tsv")
+        patterns = ("customer.tsv", "product.tsv", "salesunit.tsv", "personnel.tsv", "business_managers.tsv", "ret_*.tsv", "target_*.tsv")
         for pat in patterns:
             for p in config.RAW_DIR.glob(pat):
                 if not p.is_file() or p.name in items:
