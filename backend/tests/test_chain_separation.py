@@ -104,3 +104,17 @@ def test_data_health_per_core_counts(api_client):
     assert "manual_uploads" in ch
     bad = api_client.get("/api/data-health?core=xx")
     assert bad.status_code == 400 and bad.json()["detail"] == "هسته نامعتبر است"
+
+
+def test_health_date_by_core_and_bi_configured_flag(api_client, monkeypatch):
+    h = api_client.get("/api/health").json()
+    assert h["last_data_date_by_core"] == {"kg": "1405/07/18", "ch": None}
+
+    monkeypatch.setenv("CHAIN_BI_DB_HOST", "10.0.0.5")
+    s_ch = api_client.get("/api/bi-sync/status?core=ch").json()
+    assert s_ch["configured"] is True
+
+    monkeypatch.delenv("CHAIN_BI_DB_HOST", raising=False)
+    s_ch_off = api_client.get("/api/bi-sync/status?core=ch").json()
+    assert s_ch_off["configured"] is False
+    assert api_client.get("/api/bi-sync/status?core=kg").json()["configured"] is True

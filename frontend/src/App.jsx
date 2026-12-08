@@ -222,10 +222,16 @@ export default function App({ onLogout }) {
   const biData = biSync.data
   const coreStats = biData?.core_stats
   const running = biData?.state === 'running' || biData?.state === 'staging'
-  const syncState = running ? 'running' : ((coreStats?.last_successful_sync || biData?.last_successful_sync) ? 'ok' : 'never')
-  // Header date comes from the active core's own BI block; the global /health date is only a kg fallback.
+  // Header date comes from the active core's own BI block; fall back to that core's DuckDB max date (never kg's date for ch).
   const coreMaxDate = coreStats?.max_invoice_date || biData?.max_invoice_date
-  const lastDataDate = String(coreMaxDate ?? '').includes('/') ? coreMaxDate : (core === 'kg' ? health?.last_data_date : undefined)
+  const lastDataDate = String(coreMaxDate ?? '').includes('/')
+    ? coreMaxDate
+    : (health?.last_data_date_by_core?.[core] ?? (core === 'kg' ? health?.last_data_date : undefined))
+  const syncState = running
+    ? 'running'
+    : (biData?.configured === false
+        ? 'never'
+        : ((coreStats?.last_successful_sync || biData?.last_successful_sync || (core === 'ch' && Boolean(lastDataDate))) ? 'ok' : 'never'))
   const prevSync = useRef(syncState)
   useEffect(() => {
     if (!tabVisible) return undefined

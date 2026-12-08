@@ -6,6 +6,7 @@ import {
   Crown,
   ChevronDown,
   Database,
+  ShieldCheck,
   Sparkles,
   CheckCircle2,
   X,
@@ -55,9 +56,9 @@ export default function DynamicIslandHeader({
   const containerRef = useRef(null)
 
   const running = syncState === 'running'
-  const isHealthy = syncState === 'ok' || Boolean(lastDataDate)
-  // Club and visitors belong to kg only; the chain core never asks those endpoints.
   const isChain = core === 'ch'
+  const isHealthy = syncState === 'ok' || (!isChain && Boolean(lastDataDate))
+  // Club and visitors belong to kg only; the chain core never asks those endpoints.
   const biText = BI_CARD_TEXT[isChain ? 'ch' : 'kg']
 
   // 1. Top visitors query (backend returns { visitors: [{ code, name, sales_rial, net_rial, ... }] })
@@ -90,18 +91,24 @@ export default function DynamicIslandHeader({
       else bronze += 1
     }
     return {
-      hasPlan: chosenPlanId != null && !clubPlans.error && !clubPoints.error,
+      hasPlan: !isChain && chosenPlanId != null && !clubPlans.error && !clubPoints.error,
       total: clubMembers.length,
       gold,
       silver,
       bronze,
       planName: planMeta?.name || '',
     }
-  }, [clubMembers, clubPoints.data, clubPoints.error, clubPlans.error, activePlan, chosenPlanId])
+  }, [isChain, clubMembers, clubPoints.data, clubPoints.error, clubPlans.error, activePlan, chosenPlanId])
 
   // 3. Overview summary (real net_rial, customer_count, invoice_count)
   const summaryApi = useApi('/overview', { core }, expanded)
   const summary = summaryApi.data || {}
+
+  // 4. Chain (ch) data health summary (admin-only endpoint; falls back gracefully for non-admin)
+  const chainHealthApi = useApi('/data-health', { core: 'ch' }, expanded && isChain && canSync)
+  const chainHealth = chainHealthApi.data
+  const chainAnomalies = (chainHealth?.null_customer_code || 0) + (chainHealth?.null_invoice_date || 0) + (chainHealth?.negative_rows_non_return || 0)
+  const chainHealthy = Boolean(chainHealth) && chainAnomalies === 0
 
   // Click outside or Escape to collapse
   useEffect(() => {
@@ -417,87 +424,187 @@ export default function DynamicIslandHeader({
 
               }
 
-              {/* Card 2: Club B2B or Live Core Customer Summary */}
-              <div
-                className={`p-4 rounded-2xl border transition-colors ${
-                  isDark
-                    ? 'bg-white/[0.025] border-white/[0.07] hover:border-sky-500/25'
-                    : 'bg-slate-50/80 border-slate-200/80 hover:border-sky-300'
-                }`}
-              >
-                <div className="flex items-center justify-between mb-3">
-                  <div className={`flex items-center gap-1.5 text-xs font-extrabold ${isDark ? 'text-sky-400' : 'text-sky-700'}`}>
-                    {clubStats.hasPlan ? <Award size={14} /> : <Users size={14} />}
-                    <span>{clubStats.hasPlan ? 'باشگاه مشتریان B2B' : 'خلاصه شبکه مشتریان'}</span>
-                  </div>
-                  <span
-                    className={`text-xs font-bold px-2 py-0.5 rounded-full border ${
-                      isDark
-                        ? 'bg-sky-500/12 border-sky-500/25 text-sky-300'
-                        : 'bg-sky-50 border-sky-200 text-sky-700'
-                    }`}
-                  >
-                    {clubStats.hasPlan ? (clubStats.planName || 'طرح فعال') : coreLabel}
-                  </span>
-                </div>
-
-                {clubPlans.loading || clubPoints.loading ? (
-                  <div className="space-y-2.5">
-                    <div className={`h-8 w-24 rounded-xl animate-pulse ${isDark ? 'bg-white/[0.05]' : 'bg-slate-200/70'}`} />
-                    <div className={`h-9 rounded-xl animate-pulse ${isDark ? 'bg-white/[0.05]' : 'bg-slate-200/70'}`} />
-                  </div>
-                ) : clubStats.hasPlan && clubStats.total > 0 ? (
-                  <div className="space-y-3">
-                    <div className="flex items-baseline justify-between">
-                      <span className="text-2xl font-black tabular-nums">
-                        {fa(clubStats.total)}
-                      </span>
-                      <span className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                        مشتریان دارای امتیاز
-                      </span>
+              {/* Card 2: Club B2B (kg) OR Chain Data Health Summary (ch) */}
+              {isChain ? (
+                <div
+                  className={`p-4 rounded-2xl border transition-colors ${
+                    isDark
+                      ? 'bg-white/[0.025] border-white/[0.07] hover:border-sky-500/25'
+                      : 'bg-slate-50/80 border-slate-200/80 hover:border-sky-300'
+                  }`}
+                >
+                  <div className="flex items-center justify-between mb-3">
+                    <div className={`flex items-center gap-1.5 text-xs font-extrabold ${isDark ? 'text-sky-400' : 'text-sky-700'}`}>
+                      <ShieldCheck size={14} />
+                      <span>خلاصه گزارش سلامت داده زنجیره‌ای</span>
                     </div>
-
-                    <div className="grid grid-cols-3 gap-1.5 text-center text-xs">
-                      <div className="p-1.5 rounded-xl bg-amber-500/12 border border-amber-500/20 text-amber-400 font-bold">
-                        طلا: {fa(clubStats.gold)}
-                      </div>
-                      <div
-                        className={`p-1.5 rounded-xl border font-bold ${
-                          isDark
-                            ? 'bg-slate-500/15 border-slate-500/25 text-slate-300'
-                            : 'bg-slate-100 border-slate-200 text-slate-700'
-                        }`}
-                      >
-                        نقره: {fa(clubStats.silver)}
-                      </div>
-                      <div className="p-1.5 rounded-xl bg-orange-500/12 border border-orange-500/20 text-orange-400 font-bold">
-                        برنز: {fa(clubStats.bronze)}
-                      </div>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="space-y-2.5 text-xs">
-                    <div className="flex items-baseline justify-between">
-                      <span className={`text-2xl font-black tabular-nums ${isDark ? 'text-sky-400' : 'text-sky-700'}`}>
-                        {summary.customer_count != null ? fa(summary.customer_count) : '—'}
-                      </span>
-                      <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>
-                        مشتریان خریدکننده
-                      </span>
-                    </div>
-                    <div
-                      className={`flex items-center justify-between p-2 rounded-xl border ${
-                        isDark ? 'bg-white/[0.03] border-white/[0.05]' : 'bg-white border-slate-200/70'
+                    <span
+                      className={`text-xs font-bold px-2 py-0.5 rounded-full border ${
+                        canSync && chainHealth
+                          ? chainHealthy
+                            ? isDark
+                              ? 'bg-emerald-500/12 border-emerald-500/25 text-emerald-300'
+                              : 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                            : isDark
+                            ? 'bg-amber-500/12 border-amber-500/25 text-amber-300'
+                            : 'bg-amber-50 border-amber-200 text-amber-700'
+                          : isDark
+                          ? 'bg-sky-500/12 border-sky-500/25 text-sky-300'
+                          : 'bg-sky-50 border-sky-200 text-sky-700'
                       }`}
                     >
-                      <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>تعداد فاکتور:</span>
-                      <b className="tabular-nums">
-                        {summary.invoice_count != null ? fa(summary.invoice_count) : '—'}
-                      </b>
-                    </div>
+                      {canSync && chainHealth ? (chainHealthy ? 'سالم' : 'نیاز به بررسی') : coreLabel}
+                    </span>
                   </div>
-                )}
-              </div>
+
+                  {canSync && chainHealthApi.loading ? (
+                    <div className="space-y-2.5">
+                      <div className={`h-8 w-28 rounded-xl animate-pulse ${isDark ? 'bg-white/[0.05]' : 'bg-slate-200/70'}`} />
+                      <div className={`h-10 rounded-xl animate-pulse ${isDark ? 'bg-white/[0.05]' : 'bg-slate-200/70'}`} />
+                    </div>
+                  ) : canSync && chainHealth ? (
+                    <div className="space-y-2.5 text-xs">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span className={`text-2xl font-black tabular-nums ${isDark ? 'text-sky-400' : 'text-sky-700'}`}>
+                          {fa(chainHealth.rows ?? 0)}
+                        </span>
+                        <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>
+                          کل ردیف‌های تحلیلی
+                          {(chainHealth.bi_core?.invoices ?? summary.invoice_count) != null && (
+                            <> · <b className="tabular-nums">{fa(chainHealth.bi_core?.invoices ?? summary.invoice_count)}</b> فاکتور</>
+                          )}
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-1.5 text-center text-[11px]">
+                        {[
+                          ['بدون مشتری', chainHealth.null_customer_code ?? 0],
+                          ['بدون تاریخ', chainHealth.null_invoice_date ?? 0],
+                          ['منفی غیرمرجوعی', chainHealth.negative_rows_non_return ?? 0],
+                        ].map(([lbl, val]) => (
+                          <div
+                            key={lbl}
+                            className={`p-1.5 rounded-xl border font-bold tabular-nums ${
+                              val === 0
+                                ? isDark
+                                  ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-300'
+                                  : 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                                : isDark
+                                ? 'bg-amber-500/12 border-amber-500/25 text-amber-300'
+                                : 'bg-amber-50 border-amber-200 text-amber-700'
+                            }`}
+                          >
+                            <div className="opacity-80 truncate">{lbl}</div>
+                            <div className="text-xs font-black mt-0.5">{fa(val)}</div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="space-y-2.5 text-xs">
+                      <div className="flex items-baseline justify-between">
+                        <span className={`text-2xl font-black tabular-nums ${isDark ? 'text-sky-400' : 'text-sky-700'}`}>
+                          {summary.active_customers != null ? fa(summary.active_customers) : '—'}
+                        </span>
+                        <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>
+                          مشتریان خریدکننده
+                        </span>
+                      </div>
+                      <div
+                        className={`flex items-center justify-between p-2 rounded-xl border ${
+                          isDark ? 'bg-white/[0.03] border-white/[0.05]' : 'bg-white border-slate-200/70'
+                        }`}
+                      >
+                        <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>تعداد فاکتور:</span>
+                        <b className="tabular-nums">
+                          {summary.invoice_count != null ? fa(summary.invoice_count) : '—'}
+                        </b>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div
+                  className={`p-4 rounded-2xl border transition-colors ${
+                    isDark
+                      ? 'bg-white/[0.025] border-white/[0.07] hover:border-sky-500/25'
+                      : 'bg-slate-50/80 border-slate-200/80 hover:border-sky-300'
+                  }`}
+                >
+                  <div className="flex items-center justify-between mb-3">
+                    <div className={`flex items-center gap-1.5 text-xs font-extrabold ${isDark ? 'text-sky-400' : 'text-sky-700'}`}>
+                      {clubStats.hasPlan ? <Award size={14} /> : <Users size={14} />}
+                      <span>{clubStats.hasPlan ? 'باشگاه مشتریان B2B' : 'خلاصه شبکه مشتریان'}</span>
+                    </div>
+                    <span
+                      className={`text-xs font-bold px-2 py-0.5 rounded-full border ${
+                        isDark
+                          ? 'bg-sky-500/12 border-sky-500/25 text-sky-300'
+                          : 'bg-sky-50 border-sky-200 text-sky-700'
+                      }`}
+                    >
+                      {clubStats.hasPlan ? (clubStats.planName || 'طرح فعال') : coreLabel}
+                    </span>
+                  </div>
+
+                  {clubPlans.loading || clubPoints.loading ? (
+                    <div className="space-y-2.5">
+                      <div className={`h-8 w-24 rounded-xl animate-pulse ${isDark ? 'bg-white/[0.05]' : 'bg-slate-200/70'}`} />
+                      <div className={`h-9 rounded-xl animate-pulse ${isDark ? 'bg-white/[0.05]' : 'bg-slate-200/70'}`} />
+                    </div>
+                  ) : clubStats.hasPlan && clubStats.total > 0 ? (
+                    <div className="space-y-3">
+                      <div className="flex items-baseline justify-between">
+                        <span className="text-2xl font-black tabular-nums">
+                          {fa(clubStats.total)}
+                        </span>
+                        <span className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                          مشتریان دارای امتیاز
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-1.5 text-center text-xs">
+                        <div className="p-1.5 rounded-xl bg-amber-500/12 border border-amber-500/20 text-amber-400 font-bold">
+                          طلا: {fa(clubStats.gold)}
+                        </div>
+                        <div
+                          className={`p-1.5 rounded-xl border font-bold ${
+                            isDark
+                              ? 'bg-slate-500/15 border-slate-500/25 text-slate-300'
+                              : 'bg-slate-100 border-slate-200 text-slate-700'
+                          }`}
+                        >
+                          نقره: {fa(clubStats.silver)}
+                        </div>
+                        <div className="p-1.5 rounded-xl bg-orange-500/12 border border-orange-500/20 text-orange-400 font-bold">
+                          برنز: {fa(clubStats.bronze)}
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="space-y-2.5 text-xs">
+                      <div className="flex items-baseline justify-between">
+                        <span className={`text-2xl font-black tabular-nums ${isDark ? 'text-sky-400' : 'text-sky-700'}`}>
+                          {summary.customer_count != null ? fa(summary.customer_count) : '—'}
+                        </span>
+                        <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>
+                          مشتریان خریدکننده
+                        </span>
+                      </div>
+                      <div
+                        className={`flex items-center justify-between p-2 rounded-xl border ${
+                          isDark ? 'bg-white/[0.03] border-white/[0.05]' : 'bg-white border-slate-200/70'
+                        }`}
+                      >
+                        <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>تعداد فاکتور:</span>
+                        <b className="tabular-nums">
+                          {summary.invoice_count != null ? fa(summary.invoice_count) : '—'}
+                        </b>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* Card 3: Live 3-Procedure BI Health & Sync */}
               <div

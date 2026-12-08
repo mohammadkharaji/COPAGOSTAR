@@ -41,11 +41,48 @@ describe('BI health card per core', () => {
     const spy = renderHeader('ch', onRefresh)
     expect(screen.getByText(CH_TITLE)).toBeInTheDocument()
     expect(screen.queryByText(KG_TITLE)).not.toBeInTheDocument()
+    expect(screen.queryByText('باشگاه مشتریان B2B')).not.toBeInTheDocument()
+    expect(screen.getByText('خلاصه گزارش سلامت داده زنجیره‌ای')).toBeInTheDocument()
     fireEvent.click(screen.getByText('همگام‌سازی فوری از سرور BI زنجیره‌ای'))
     expect(onRefresh).toHaveBeenCalled()
     const enabledPaths = spy.mock.calls.filter(([, , enabled]) => enabled !== false).map(([path]) => path)
     expect(enabledPaths).not.toContain('/visitors')
     expect(enabledPaths).not.toContain('/club/b2b/plans')
+    expect(enabledPaths).toContain('/data-health')
+  })
+
+  it('shows chain data health summary numbers and hides B2B club even when switching from kg to ch', () => {
+    vi.spyOn(apiMod, 'useApi').mockImplementation((path, params, enabled) => {
+      if (enabled === false) return { loading: false, error: null, data: null }
+      if (path === '/club/b2b/plans') return { loading: false, error: null, data: { plans: [{ id: 1, name: 'طرح آذر', tier_points: [200, 500, 1000] }] } }
+      if (path === '/club/b2b/points') return { loading: false, error: null, data: [{ points: 1200 }, { points: 300 }] }
+      if (path === '/data-health' && params?.core === 'ch') {
+        return {
+          loading: false,
+          error: null,
+          data: { rows: 527480, null_customer_code: 0, null_invoice_date: 0, negative_rows_non_return: 0, bi_core: { invoices: 1234 } },
+        }
+      }
+      return { loading: false, error: null, data: {} }
+    })
+
+    const { rerender } = render(
+      <AppearanceProvider>
+        <DynamicIslandHeader core="kg" cores={CORES} setCore={vi.fn()} lastDataDate="1405/09/16" syncState="ok" onRefresh={vi.fn()} canSync />
+      </AppearanceProvider>,
+    )
+    fireEvent.click(screen.getByLabelText('باز کردن دیده‌بان'))
+    expect(screen.getByText('باشگاه مشتریان B2B')).toBeInTheDocument()
+
+    rerender(
+      <AppearanceProvider>
+        <DynamicIslandHeader core="ch" cores={CORES} setCore={vi.fn()} lastDataDate="1405/09/16" syncState="ok" onRefresh={vi.fn()} canSync />
+      </AppearanceProvider>,
+    )
+    expect(screen.queryByText('باشگاه مشتریان B2B')).not.toBeInTheDocument()
+    expect(screen.getByText('خلاصه گزارش سلامت داده زنجیره‌ای')).toBeInTheDocument()
+    expect(screen.getByText('۵۲۷,۴۸۰')).toBeInTheDocument()
+    expect(screen.getByText('سالم')).toBeInTheDocument()
   })
 })
 

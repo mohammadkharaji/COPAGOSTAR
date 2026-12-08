@@ -252,11 +252,20 @@ def health():
     try:
         loaded = {r[0] for r in con.execute("SELECT DISTINCT chunk_id FROM fact_sales").fetchall()}
         last = con.execute("SELECT MAX(jdate_key) FROM fact_sales").fetchone()[0]
+        core_max_rows = con.execute(
+            "SELECT core, MAX(jdate_key) FROM fact_sales WHERE core IS NOT NULL GROUP BY core"
+        ).fetchall()
     finally:
         con.close()
+    core_max_map = {r[0]: r[1] for r in core_max_rows if r[1]}
+    last_data_date_by_core = {
+        k: (f"{d // 10000}/{d // 100 % 100:02d}/{d % 100:02d}" if (d := core_max_map.get(cname)) else None)
+        for k, cname in CORES.items()
+    }
     missing = [c for c in expected if c not in loaded]
     out = {"status": "ready" if not missing else "partial", "chunks_loaded": len(loaded),
-           "last_data_date": f"{last // 10000}/{last // 100 % 100:02d}/{last % 100:02d}" if last else None}
+           "last_data_date": f"{last // 10000}/{last // 100 % 100:02d}/{last % 100:02d}" if last else None,
+           "last_data_date_by_core": last_data_date_by_core}
     if is_admin:   # company-wide verified totals and chunk names are not scoped to a core or branch
         out.update(missing_kg_chunks=missing, consolidation=CONSOLIDATION_STATUS)
     return out
@@ -347,12 +356,13 @@ def bi_sync_status(core: str | None = Query(None, max_length=8)):
             raise HTTPException(400, "هسته نامعتبر است")
         rbac.check_core(core)
         block = (status.get("cores") or {}).get(core, {})
-        status = {**status, "core": core, "core_stats": block,
+        configured = bi_sync_service.chain_configured() if core == "ch" else True
+        status = {**status, "core": core, "core_stats": block, "configured": configured,
                   "last_successful_sync": block.get("last_successful_sync"),
                   "max_invoice_date": block.get("max_invoice_date")}
     if not rbac.require().is_admin:   # company-wide totals, history and raw errors are admin-only
         keep = ("state", "progress", "step", "total_steps", "message", "last_successful_sync", "max_invoice_date",
-                "core", "core_stats")
+                "core", "core_stats", "configured")
         return {k: status.get(k) for k in keep if k in status}
     logs = bi_sync_service.get_sync_history(limit=5)
     return {**status, "recent_logs": logs}
