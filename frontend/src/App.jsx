@@ -243,9 +243,10 @@ export default function App({ onLogout }) {
   }, [ver, isAdmin])
   const startSync = () => {
     if (!isAdmin) return
-    postJson('/admin/bi-sync/trigger', {})
+    postJson('/admin/bi-sync/trigger', { core })
       .then(() => setTick((n) => n + 1))
       .catch(() => {
+        if (core === 'ch') { setError('همگام‌سازی سرور BI زنجیره‌ای ممکن نشد.'); return }
         post('/sync')
           .then(() => setTick((n) => n + 1))
           .catch(() => setError('شروع به‌روزرسانی ممکن نشد.'))

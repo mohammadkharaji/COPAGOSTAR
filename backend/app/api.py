@@ -12,7 +12,7 @@ from datetime import date, datetime, timedelta, timezone
 
 import os
 
-from fastapi import FastAPI, HTTPException, Query, Request, Response
+from fastapi import Body, FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
@@ -320,15 +320,21 @@ def start_sync():
 
 
 @app.post("/api/admin/bi-sync/trigger", status_code=202)
-def trigger_bi_sync():
-    """Admin RBAC protected: triggers an immediate live sync from the BI Server."""
+def trigger_bi_sync(payload: dict = Body(default_factory=dict)):
+    """Admin RBAC protected: triggers an immediate live sync from the BI Server. Body {"core": "kg" | "ch"} limits it to one core."""
     p = rbac.require()
     if not p.is_admin:
         raise HTTPException(403, "دسترسی به همگام‌سازی مستقیم فقط برای مدیر مجاز است")
-    started = bi_sync_service.trigger_sync_background()
+    only = payload.get("core") or None
+    if only not in (None, "kg", "ch"):
+        raise HTTPException(400, "core must be 'kg' or 'ch'")
+    if only == "ch" and not bi_sync_service.chain_configured():
+        raise HTTPException(409, "سرور BI زنجیره‌ای تنظیم نشده است (CHAIN_BI_DB_HOST در /etc/sr/bi_chain.env)")
+    started = bi_sync_service.trigger_sync_background(only=only)
     if not started:
         raise HTTPException(409, "همگام‌سازی مستقیم از سرور BI در حال حاضر در حال اجراست")
-    return {"status": "started", "message": "همگام‌سازی مستقیم و تجمیع ۳گانه از سرور BI در پس‌زمینه آغاز شد"}
+    label = "زنجیره‌ای" if only == "ch" else "کوپا گستر" if only == "kg" else "هر دو هسته"
+    return {"status": "started", "message": f"همگام‌سازی مستقیم و تجمیع ۳گانه ({label}) از سرور BI در پس‌زمینه آغاز شد"}
 
 
 @app.get("/api/admin/bi-sync/status")

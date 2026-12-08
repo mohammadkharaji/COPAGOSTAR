@@ -52,6 +52,10 @@ PROMO_TABLE = f"SRPromotionsProcedure{BI_YEAR}"
 RETURNS_TABLE = f"SRDatedSalesReturnProcedurewithVAT{BI_YEAR}"
 PROMO_EXCLUDED_STATUS = "کل برگشتي"
 CORE_KG = "کوپا گستر"
+CORE_CH = config.CORES["ch"]
+CHAIN_PREFIX = "CHAIN_BI_DB"  # keys in /etc/sr/bi_chain.env; the chain source runs only when CHAIN_BI_DB_HOST is set
+_BI_ENV_KEYS = tuple(f"{prefix}_{name}" for prefix in ("BI_DB", CHAIN_PREFIX)
+                     for name in ("HOST", "PORT", "NAME", "USER", "PASSWORD", "PASS", "TRUST_CERT"))
 
 STATUS_FILE = config.DATA_DIR / "bi_sync_status.json"
 STAGING_DB_PATH = config.DATA_DIR / "sr_staging.duckdb"
@@ -123,6 +127,7 @@ def _read_env() -> Dict[str, str]:
     search_paths = [
         Path("/etc/sr/auth.env"),
         Path("/etc/sr/bi.env"),
+        Path("/etc/sr/bi_chain.env"),
         config.ROOT / ".env",
         config.ROOT / "backend" / ".env",
         config.ROOT / ".evn",
@@ -146,27 +151,26 @@ def _read_env() -> Dict[str, str]:
         except Exception as e:
             logger.debug("Skipping env file %s: %s", p, e)
 
-    for k in ("BI_DB_HOST", "BI_DB_PORT", "BI_DB_NAME", "BI_DB_USER", "BI_DB_PASSWORD", "BI_DB_PASS", "BI_DB_TRUST_CERT",
-              "SR_AUTH_USER", "SR_AUTH_PASS_HASH", "SR_AUTH_SECRET"):
+    for k in (*_BI_ENV_KEYS, "SR_AUTH_USER", "SR_AUTH_PASS_HASH", "SR_AUTH_SECRET"):
         if k in os.environ:
             env[k] = os.environ[k]
     return env
 
 
-def get_bi_engine():
-    """Create a SQLAlchemy engine connected to the BI SQL Server database."""
+def get_bi_engine(prefix: str = "BI_DB"):
+    """Create a SQLAlchemy engine for one BI SQL Server source: BI_DB (kg) or CHAIN_BI_DB (chain)."""
     import urllib.parse
     env = _read_env()
-    host = env.get("BI_DB_HOST", "")
-    port = env.get("BI_DB_PORT", "1433")
-    db_name = env.get("BI_DB_NAME", "")
-    user = env.get("BI_DB_USER", "")
-    password = env.get("BI_DB_PASSWORD") or env.get("BI_DB_PASS", "")
-    missing = [k for k, v in (("BI_DB_HOST", host), ("BI_DB_NAME", db_name), ("BI_DB_USER", user),
-                              ("BI_DB_PASSWORD", password)) if not v]
+    host = env.get(f"{prefix}_HOST", "")
+    port = env.get(f"{prefix}_PORT", "1433")
+    db_name = env.get(f"{prefix}_NAME", "")
+    user = env.get(f"{prefix}_USER", "")
+    password = env.get(f"{prefix}_PASSWORD") or env.get(f"{prefix}_PASS", "")
+    missing = [f"{prefix}_{name}" for name, value in (("HOST", host), ("NAME", db_name), ("USER", user),
+                                                     ("PASSWORD", password)) if not value]
     if missing:
         raise RuntimeError("BI database is not configured: set " + ", ".join(missing))
-    trust_cert = "yes" if env.get("BI_DB_TRUST_CERT", "no").strip().lower() in ("1", "yes", "true") else "no"
+    trust_cert = "yes" if env.get(f"{prefix}_TRUST_CERT", "no").strip().lower() in ("1", "yes", "true") else "no"
 
     server = f"{host},{port}" if ("," not in host and ":" not in host and port) else host
 
@@ -176,10 +180,15 @@ def get_bi_engine():
     except Exception:
         available = []
 
-    if "FreeTDS" in available:
+    safe_pwd = password.replace("}", "}}")
+    if "FreeTDS" in available and prefix == "BI_DB":
         # A DSN entry from odbc.ini sets no TLS option, so require encryption here. BI_DB_TRUST_CERT only relaxes
         # certificate validation, never the encryption itself.
         odbc_conn = f"DSN=BI_SQL;UID={user};PWD={password};Encryption=require;Connection Timeout=20;"
+    elif "FreeTDS" in available:
+        # The chain server has no odbc.ini entry: connect by host, TDS 7.4, encryption required.
+        odbc_conn = (f"DRIVER={{FreeTDS}};SERVER={host};PORT={port};DATABASE={db_name};UID={user};"
+                     f"PWD={{{safe_pwd}}};TDS_Version=7.4;Encryption=require;Connection Timeout=20;")
     else:
         preferred = [
             "ODBC Driver 18 for SQL Server",
@@ -193,13 +202,38 @@ def get_bi_engine():
                 driver = drv
                 break
 
-        safe_pwd = password.replace("}", "}}")
         odbc_conn = (
             f"DRIVER={{{driver}}};SERVER={server};DATABASE={db_name};UID={user};PWD={{{safe_pwd}}};"
             f"Encrypt=yes;TrustServerCertificate={trust_cert};ApplicationIntent=ReadOnly;Connection Timeout=20;"
         )
     url = f"mssql+pyodbc:///?odbc_connect={urllib.parse.quote_plus(odbc_conn)}"
     return create_engine(url, pool_pre_ping=True)
+
+
+def chain_configured() -> bool:
+    """The chain source is optional: it syncs only once CHAIN_BI_DB_HOST is set (/etc/sr/bi_chain.env)."""
+    return bool(_read_env().get(f"{CHAIN_PREFIX}_HOST"))
+
+
+def _chain_spec(spec: dict, is_return: bool) -> dict:
+    """The chain tables lack the grade and account-class columns (and GROUP in returns): those fields read as NULL."""
+    absent = ("grade", "account_class", "group_name") if is_return else ("grade", "account_class")
+    return {**spec, **{field: "NULL" for field in absent}}
+
+
+def _core_sources(kg_sources: dict, only: Optional[str] = None) -> list:
+    """(core name, chunk key, engine, sources) per BI source: kg and chain, or just `only` ('kg' / 'ch')."""
+    chain_on = chain_configured()
+    if only == "ch" and not chain_on:
+        raise RuntimeError("Chain BI is not configured: set CHAIN_BI_DB_HOST in /etc/sr/bi_chain.env")
+    cores = []
+    if only in (None, "kg"):
+        cores.append((CORE_KG, "kg", get_bi_engine(), kg_sources))
+    if chain_on and only in (None, "ch"):
+        chain_sources = {table: (_chain_spec(spec, is_return), is_promo, is_return)
+                         for table, (spec, is_promo, is_return) in kg_sources.items()}
+        cores.append((CORE_CH, "ch", get_bi_engine(CHAIN_PREFIX), chain_sources))
+    return cores
 
 
 def init_sync_tables(con: duckdb.DuckDBPyConnection) -> None:
@@ -332,7 +366,7 @@ def _acquire_file_lock():
     return f
 
 
-def execute_bi_sync(months: Optional[List[str]] = None) -> Dict[str, Any]:
+def execute_bi_sync(months: Optional[List[str]] = None, only: Optional[str] = None) -> Dict[str, Any]:
     """Execute direct extraction and atomic refresh from BI SQL Server to DuckDB using PyArrow staging."""
     global _is_running
     _check_and_recover_stale_lock()
@@ -423,7 +457,7 @@ def execute_bi_sync(months: Optional[List[str]] = None) -> Dict[str, Any]:
             SELECT * FROM fact_sales WHERE 1=0;
         """)
 
-        engine = get_bi_engine()
+        cores = _core_sources(sources, only)
 
         sales_vat_total = 0.0
         promo_total = 0.0
@@ -431,147 +465,148 @@ def execute_bi_sync(months: Optional[List[str]] = None) -> Dict[str, Any]:
         max_date = ""
         total_extracted_rows = 0
 
-        # Step configuration for UI feedback
-        steps_info = [
-            (sales_table, 1, f"گام ۱/۴: استخراج فروش با مالیات از {sales_table}..."),
-            (promo_table, 2, f"گام ۲/۴: استخراج پروموشن‌ها از {promo_table}..."),
-            (returns_table, 3, f"گام ۳/۴: استخراج مرجوعی‌ها از {returns_table}..."),
-        ]
+        for core_name, core_key, engine, core_sources in cores:
+            # Step configuration for UI feedback
+            steps_info = [
+                (sales_table, 1, f"گام ۱/۴: استخراج فروش با مالیات از {sales_table}..."),
+                (promo_table, 2, f"گام ۲/۴: استخراج پروموشن‌ها از {promo_table}..."),
+                (returns_table, 3, f"گام ۳/۴: استخراج مرجوعی‌ها از {returns_table}..."),
+            ]
 
-        with engine.connect() as bi_conn:
-            # Optimize ODBC fetch buffer size
-            raw_connection = bi_conn.connection
-            cursor = raw_connection.cursor()
-            cursor.arraysize = 10000
+            with engine.connect() as bi_conn:
+                # Optimize ODBC fetch buffer size
+                raw_connection = bi_conn.connection
+                cursor = raw_connection.cursor()
+                cursor.arraysize = 10000
 
-            for table, step_num, step_label in steps_info:
-                spec, is_p, is_r = sources[table]
-                progress_pct = 10 + (step_num - 1) * 25
-                write_status(
-                    "running",
-                    step=step_num,
-                    total_steps=4,
-                    progress=progress_pct,
-                    started_at=started_at,
-                    months=months,
-                    message=step_label,
-                    total_rows=total_extracted_rows,
-                )
+                for table, step_num, step_label in steps_info:
+                    spec, is_p, is_r = core_sources[table]
+                    progress_pct = 10 + (step_num - 1) * 25
+                    write_status(
+                        "running",
+                        step=step_num,
+                        total_steps=4,
+                        progress=progress_pct,
+                        started_at=started_at,
+                        months=months,
+                        message=step_label,
+                        total_rows=total_extracted_rows,
+                    )
 
-                select_exprs = [f"({expr}) AS {field}" for field, expr in spec.items()]
-                select_sql = ", ".join(select_exprs)
+                    select_exprs = [f"({expr}) AS {field}" for field, expr in spec.items()]
+                    select_sql = ", ".join(select_exprs)
 
-                for ym in months:
-                    where_clause = f"WHERE MonthOfInsert = '{ym}'"
-                    if table == promo_table:
-                        where_clause += f" AND Status <> N'{PROMO_EXCLUDED_STATUS}'"
+                    for ym in months:
+                        where_clause = f"WHERE MonthOfInsert = '{ym}'"
+                        if table == promo_table:
+                            where_clause += f" AND Status <> N'{PROMO_EXCLUDED_STATUS}'"
 
-                    query = f"SELECT {select_sql} FROM dbo.{table} {where_clause}"
-                    cursor.execute(query)
-                    col_names = [d[0] for d in cursor.description]
-                    inv_date_idx = col_names.index("invoice_date")
-                    r_vat_idx = col_names.index("rial_vat")
-                    while True:
-                        fetched_rows = cursor.fetchmany(50_000)
-                        if not fetched_rows:
-                            break
+                        query = f"SELECT {select_sql} FROM dbo.{table} {where_clause}"
+                        cursor.execute(query)
+                        col_names = [d[0] for d in cursor.description]
+                        inv_date_idx = col_names.index("invoice_date")
+                        r_vat_idx = col_names.index("rial_vat")
+                        while True:
+                            fetched_rows = cursor.fetchmany(50_000)
+                            if not fetched_rows:
+                                break
 
-                        # Transpose to columnar format for PyArrow
-                        num_rows = len(fetched_rows)
-                        total_extracted_rows += num_rows
+                            # Transpose to columnar format for PyArrow
+                            num_rows = len(fetched_rows)
+                            total_extracted_rows += num_rows
 
-                        col_dict = {col: [r[i] for r in fetched_rows] for i, col in enumerate(col_names)}
+                            col_dict = {col: [r[i] for r in fetched_rows] for i, col in enumerate(col_names)}
 
-                        # Convert dates and numbers if needed
-                        for r in fetched_rows:
-                            inv_d = str(r[inv_date_idx] or "").strip()
-                            if inv_d > max_date:
-                                max_date = inv_d
+                            # Convert dates and numbers if needed
+                            for r in fetched_rows:
+                                inv_d = str(r[inv_date_idx] or "").strip()
+                                if inv_d > max_date:
+                                    max_date = inv_d
 
-                        # Accumulate totals
-                        for r in fetched_rows:
-                            val = float(r[r_vat_idx] or 0.0)
-                            if is_p:
-                                promo_total += val
-                            elif is_r:
-                                returns_vat_total += abs(val)
-                            else:
-                                sales_vat_total += val
+                            # Accumulate totals
+                            for r in fetched_rows:
+                                val = float(r[r_vat_idx] or 0.0)
+                                if is_p:
+                                    promo_total += val
+                                elif is_r:
+                                    returns_vat_total += abs(val)
+                                else:
+                                    sales_vat_total += val
 
-                        # Build PyArrow Table for zero-copy DuckDB registration
-                        arrow_dict = {}
-                        for col, values in col_dict.items():
-                            if col in NUMERIC:
-                                arrow_dict[col] = [float(v) if v is not None else 0.0 for v in values]
-                            else:
-                                arrow_dict[col] = [str(v) if v is not None else "" for v in values]
+                            # Build PyArrow Table for zero-copy DuckDB registration
+                            arrow_dict = {}
+                            for col, values in col_dict.items():
+                                if col in NUMERIC:
+                                    arrow_dict[col] = [float(v) if v is not None else 0.0 for v in values]
+                                else:
+                                    arrow_dict[col] = [str(v) if v is not None else "" for v in values]
 
-                        arrow_tbl = pa.Table.from_pydict(arrow_dict)
-                        staging_duck_con.register("raw_step_arrow", arrow_tbl)
+                            arrow_tbl = pa.Table.from_pydict(arrow_dict)
+                            staging_duck_con.register("raw_step_arrow", arrow_tbl)
 
-                        staging_duck_con.execute(f"""
-                            INSERT INTO fact_sales_staging (
-                                chunk_id, jdate_key, is_promo, is_return, row_id,
-                                product_name, brand, main_unit, invoice_code, year_month, invoice_date,
-                                customer_code, customer_name, visitor, visitor_code, supervisor,
-                                branch, branch_code, distributor, region, city_name, state, guild,
-                                sales_point_name, group_name, grade, account_class, sales_type,
-                                is_formal, unique_product_code, product_code, status, source_table,
-                                record_kind, core,
-                                rial_vat, qty, total, tax, toll, total_discount, discount, settlement_discount,
-                                main_group, sub_group
-                            )
-                            SELECT
-                                'sr_kg_{ym}' AS chunk_id,
-                                TRY_CAST(replace(substr(invoice_date, 1, 10), '/', '') AS INTEGER) AS jdate_key,
-                                {str(is_p).lower()}::BOOLEAN AS is_promo,
-                                {str(is_r).lower()}::BOOLEAN AS is_return,
-                                row_id,
-                                fa_norm(product_name),
-                                fa_norm(brand),
-                                fa_norm(main_unit),
-                                trim(invoice_code),
-                                trim(year_month),
-                                trim(invoice_date),
-                                trim(customer_code),
-                                fa_norm(customer_name),
-                                fa_norm(visitor),
-                                trim(visitor_code),
-                                fa_norm(supervisor),
-                                fa_norm(branch),
-                                trim(branch_code),
-                                fa_norm(distributor),
-                                fa_norm(region),
-                                fa_norm(city_name),
-                                fa_norm(state),
-                                fa_norm(guild),
-                                fa_norm(sales_point_name),
-                                fa_norm(group_name),
-                                fa_norm(grade),
-                                fa_norm(account_class),
-                                fa_norm(sales_type),
-                                fa_norm(is_formal),
-                                NULL AS unique_product_code,
-                                trim(product_code),
-                                fa_norm(status),
-                                '{table}' AS source_table,
-                                fa_norm(record_kind),
-                                '{CORE_KG}' AS core,
-                                rial_vat::DOUBLE,
-                                qty::DOUBLE,
-                                total::DOUBLE,
-                                tax::DOUBLE,
-                                toll::DOUBLE,
-                                total_discount::DOUBLE,
-                                discount::DOUBLE,
-                                settlement_discount::DOUBLE,
-                                NULL AS main_group,
-                                NULL AS sub_group
-                            FROM raw_step_arrow;
-                        """)
-                        staging_duck_con.unregister("raw_step_arrow")
+                            staging_duck_con.execute(f"""
+                                INSERT INTO fact_sales_staging (
+                                    chunk_id, jdate_key, is_promo, is_return, row_id,
+                                    product_name, brand, main_unit, invoice_code, year_month, invoice_date,
+                                    customer_code, customer_name, visitor, visitor_code, supervisor,
+                                    branch, branch_code, distributor, region, city_name, state, guild,
+                                    sales_point_name, group_name, grade, account_class, sales_type,
+                                    is_formal, unique_product_code, product_code, status, source_table,
+                                    record_kind, core,
+                                    rial_vat, qty, total, tax, toll, total_discount, discount, settlement_discount,
+                                    main_group, sub_group
+                                )
+                                SELECT
+                                    'sr_{core_key}_{ym}' AS chunk_id,
+                                    TRY_CAST(replace(substr(invoice_date, 1, 10), '/', '') AS INTEGER) AS jdate_key,
+                                    {str(is_p).lower()}::BOOLEAN AS is_promo,
+                                    {str(is_r).lower()}::BOOLEAN AS is_return,
+                                    row_id,
+                                    fa_norm(product_name),
+                                    fa_norm(brand),
+                                    fa_norm(main_unit),
+                                    trim(invoice_code),
+                                    trim(year_month),
+                                    trim(invoice_date),
+                                    trim(customer_code),
+                                    fa_norm(customer_name),
+                                    fa_norm(visitor),
+                                    trim(visitor_code),
+                                    fa_norm(supervisor),
+                                    fa_norm(branch),
+                                    trim(branch_code),
+                                    fa_norm(distributor),
+                                    fa_norm(region),
+                                    fa_norm(city_name),
+                                    fa_norm(state),
+                                    fa_norm(guild),
+                                    fa_norm(sales_point_name),
+                                    fa_norm(group_name),
+                                    fa_norm(grade),
+                                    fa_norm(account_class),
+                                    fa_norm(sales_type),
+                                    fa_norm(is_formal),
+                                    NULL AS unique_product_code,
+                                    trim(product_code),
+                                    fa_norm(status),
+                                    '{table}' AS source_table,
+                                    fa_norm(record_kind),
+                                    '{core_name}' AS core,
+                                    rial_vat::DOUBLE,
+                                    qty::DOUBLE,
+                                    total::DOUBLE,
+                                    tax::DOUBLE,
+                                    toll::DOUBLE,
+                                    total_discount::DOUBLE,
+                                    discount::DOUBLE,
+                                    settlement_discount::DOUBLE,
+                                    NULL AS main_group,
+                                    NULL AS sub_group
+                                FROM raw_step_arrow;
+                            """)
+                            staging_duck_con.unregister("raw_step_arrow")
 
-            cursor.close()
+                cursor.close()
 
         if total_extracted_rows == 0:
             raise ValueError(f"No rows were returned from BI SQL Server for months: {months}")
@@ -644,10 +679,11 @@ def execute_bi_sync(months: Optional[List[str]] = None) -> Dict[str, Any]:
         # Atomic swap inside staging database
         staging_duck_con.execute("BEGIN TRANSACTION;")
         placeholders = ", ".join("?" for _ in months)
-        staging_duck_con.execute(
-            f"DELETE FROM fact_sales WHERE core = ? AND year_month IN ({placeholders});",
-            [CORE_KG, *months],
-        )
+        for core_name, _core_key, _engine, _sources in cores:
+            staging_duck_con.execute(
+                f"DELETE FROM fact_sales WHERE core = ? AND year_month IN ({placeholders});",
+                [core_name, *months],
+            )
         staging_duck_con.execute(
             "INSERT INTO fact_sales SELECT * FROM fact_sales_staging "
             "ORDER BY core, year_month, branch, visitor_code, customer_code, jdate_key;"
@@ -763,7 +799,7 @@ def execute_bi_sync(months: Optional[List[str]] = None) -> Dict[str, Any]:
             pass
 
 
-def trigger_sync_background(months: Optional[List[str]] = None) -> bool:
+def trigger_sync_background(months: Optional[List[str]] = None, only: Optional[str] = None) -> bool:
     """Trigger the sync in a detached background daemon thread."""
     with _trigger_lock:
         _check_and_recover_stale_lock()
@@ -771,7 +807,7 @@ def trigger_sync_background(months: Optional[List[str]] = None) -> bool:
         if _is_running or _sync_lock.locked():
             return False
 
-        thread = threading.Thread(target=execute_bi_sync, args=(months,), daemon=True, name="bi-sync-worker")
+        thread = threading.Thread(target=execute_bi_sync, args=(months, only), daemon=True, name="bi-sync-worker")
         thread.start()
         return True
 
