@@ -267,6 +267,16 @@ def get_current_jalali_months() -> List[str]:
     return [f"{prev_y}{prev_m:02d}", f"{jy}{jm:02d}"]
 
 
+def _previous_cores() -> Dict[str, Any]:
+    """Per-core blocks (`kg`, `ch`) from the last status file, so intermediate writes never drop them."""
+    try:
+        if STATUS_FILE.is_file():
+            return json.loads(STATUS_FILE.read_text(encoding="utf-8")).get("cores") or {}
+    except (OSError, ValueError):
+        pass
+    return {}
+
+
 def write_status(state: str, **kwargs) -> None:
     """Persist sync status to JSON for real-time polling by the frontend."""
     try:
@@ -274,11 +284,33 @@ def write_status(state: str, **kwargs) -> None:
         payload = {
             "state": state,
             "updated_at": datetime.now().isoformat(timespec="seconds"),
+            "cores": _previous_cores(),
             **kwargs,
         }
         STATUS_FILE.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
     except Exception as e:
         logger.warning("Could not write sync status: %s", e)
+
+
+CORE_KEYS = {CORE_KG: "kg", CORE_CH: "ch"}
+
+
+def _staged_core_blocks(con, max_date_by_core: Dict[str, str]) -> Dict[str, Dict[str, Any]]:
+    """Rows, invoices, net rial and latest invoice date of the staged facts, one block per core (kg and ch never summed)."""
+    blocks: Dict[str, Dict[str, Any]] = {}
+    for core_name, n_rows, n_invs, net in con.execute(
+        "SELECT core, COUNT(*), COUNT(DISTINCT invoice_code), SUM(rial_vat) FROM fact_sales_staging GROUP BY core"
+    ).fetchall():
+        key = CORE_KEYS.get(core_name)
+        if key is None:
+            continue
+        blocks[key] = {
+            "rows": int(n_rows or 0),
+            "invoices": int(n_invs or 0),
+            "net_rial": float(net or 0.0),
+            "max_invoice_date": max_date_by_core.get(key, ""),
+        }
+    return blocks
 
 
 def _touch_heartbeat() -> None:
@@ -495,6 +527,7 @@ def execute_bi_sync(months: Optional[List[str]] = None, only: Optional[str] = No
         promo_total = 0.0
         returns_vat_total = 0.0
         max_date = ""
+        max_date_by_core: Dict[str, str] = {}
         total_extracted_rows = 0
 
         for core_name, core_key, engine, core_sources in cores:
@@ -554,6 +587,8 @@ def execute_bi_sync(months: Optional[List[str]] = None, only: Optional[str] = No
                                 inv_d = str(r[inv_date_idx] or "").strip()
                                 if inv_d > max_date:
                                     max_date = inv_d
+                                if inv_d > max_date_by_core.get(core_key, ""):
+                                    max_date_by_core[core_key] = inv_d
 
                             # Accumulate totals
                             for r in fetched_rows:
@@ -708,6 +743,9 @@ def execute_bi_sync(months: Optional[List[str]] = None, only: Optional[str] = No
         if stg_rows == 0:
             raise ValueError("Staging verification failed: 0 rows in staging table.")
 
+        # Per-core totals of what this run staged: the chain card reads only its own block.
+        by_core = _staged_core_blocks(staging_duck_con, max_date_by_core)
+
         # Atomic swap inside staging database
         staging_duck_con.execute("BEGIN TRANSACTION;")
         placeholders = ", ".join("?" for _ in months)
@@ -777,10 +815,15 @@ def execute_bi_sync(months: Optional[List[str]] = None, only: Optional[str] = No
             "formula": f"{sales_table} (+) + {promo_table} (+) - {returns_table} (-)",
         }
 
+        cores_state = dict(_previous_cores())
+        for key, block in by_core.items():
+            cores_state[key] = {**block, "last_successful_sync": completed_at}
+
         write_status(
             "idle",
             **result_data,
             last_successful_sync=completed_at,
+            cores=cores_state,
             progress=100,
             step=4,
             total_steps=4,

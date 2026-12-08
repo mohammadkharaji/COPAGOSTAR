@@ -22,7 +22,7 @@ from .club_ladder import LadderConfig
 from .config import CORES, DB_PATH, DEFAULT_CORE
 from .db import connect
 from .jalali import days_in_jalali_month, gregorian_to_jalali, jalali_to_gregorian
-from .query_helpers import cache_get, cache_set, db_version
+from .query_helpers import cache_get, cache_set, db_version, require_kg_core
 from .target import TARGET_CORES, _table_exists
 
 router = APIRouter(prefix="/api/club")
@@ -46,7 +46,9 @@ def _core_name(core: str) -> str:
 
 def _core(core: str) -> str:
     from .api import _core as sales_core
-    return sales_core(core)
+    name = sales_core(core)
+    require_kg_core(core)
+    return name
 
 
 KINDS = {"b2b": "customer_code", "visitor": "visitor_code"}

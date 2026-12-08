@@ -43,6 +43,13 @@ const LEGACY_HASH_REDIRECTS = {
 }
 const PAGE_IDS = [...NAV.map(([k]) => k), 'admin', 'widget', ...WORKSPACES.map((w) => w.alias).filter(Boolean), ...Object.keys(LEGACY_HASH_REDIRECTS)]
 const CLUB_KIND = { club_b2b: 'b2b', club_visitor: 'visitor' }
+// The chain core (ch) is a separate unit: no club, no visitor/seller pages, no personnel hierarchy filters.
+const KG_ONLY_PAGES = ['club_b2b', 'club_visitor', 'visitor']
+const KG_ONLY_DIMS = ['regional_manager', 'manager', 'visitor']
+export const pagesForCore = (pages = [], core = 'kg') => (core === 'ch' ? pages.filter((pg) => !KG_ONLY_PAGES.includes(pg)) : pages)
+export const dimsForCore = (dims = {}, core = 'kg') => (
+  core === 'ch' ? Object.fromEntries(Object.entries(dims).filter(([k]) => !KG_ONLY_DIMS.includes(k))) : dims
+)
 
 export function resolveWorkspaceRoute(rawPage, canOpenFn) {
   if (!rawPage) return null
@@ -155,12 +162,13 @@ export default function App({ onLogout }) {
   const [error, setError] = useState(null)
   const [ver, setVer] = useState(0)
   const [syncNotice, setSyncNotice] = useState('')
+  const [healthCore, setHealthCore] = useState('kg')
   // What this user may open comes from /auth/me (pages, cores, is_admin); the backend enforces the same rules.
   const me = useApi('/auth/me', {})
   const principal = me.data
   // `tickets` and `chat` are ordinary pages now: rbac.EXACT lists them, so /auth/me already carries them
   // for every role whose `pages` include them. No client-side exception is needed.
-  const allowedPages = useMemo(() => principal?.pages ?? [], [principal])
+  const allowedPages = useMemo(() => pagesForCore(principal?.pages ?? [], core), [principal, core])
   const allowedCores = useMemo(() => Object.keys(CORES).filter((k) => principal?.cores?.includes(k)), [principal])
   const visibleCores = useMemo(() => Object.fromEntries(allowedCores.map((k) => [k, CORES[k]])), [allowedCores])
   const isAdmin = Boolean(principal?.is_admin)
@@ -177,6 +185,8 @@ export default function App({ onLogout }) {
   const page = principal ? (resolvedRoutePage || home) : null
   const arg = page === route.page ? route.arg : ''
   const reports = Boolean(principal) && page !== 'admin' && allowedCores.includes(core)
+  // Filters and data requests only ever see the dims the active core supports (hash links can still carry kg-only keys).
+  const coreDims = useMemo(() => dimsForCore(dims, core), [dims, core])
   const options = useApi('/filters', {
     core,
     v: ver,
@@ -204,10 +214,14 @@ export default function App({ onLogout }) {
     document.addEventListener('visibilitychange', onVis)
     return () => document.removeEventListener('visibilitychange', onVis)
   }, [])
-  const biSync = useApi('/bi-sync/status', { t: tick }, Boolean(principal) && tabVisible)
+  const biSync = useApi('/bi-sync/status', { core, t: tick }, Boolean(principal) && tabVisible)
   const biData = biSync.data
+  const coreStats = biData?.core_stats
   const running = biData?.state === 'running' || biData?.state === 'staging'
-  const syncState = running ? 'running' : (biData?.last_successful_sync ? 'ok' : 'never')
+  const syncState = running ? 'running' : ((coreStats?.last_successful_sync || biData?.last_successful_sync) ? 'ok' : 'never')
+  // Header date comes from the active core's own BI block; the global /health date is only a kg fallback.
+  const coreMaxDate = coreStats?.max_invoice_date || biData?.max_invoice_date
+  const lastDataDate = String(coreMaxDate ?? '').includes('/') ? coreMaxDate : (core === 'kg' ? health?.last_data_date : undefined)
   const prevSync = useRef(syncState)
   useEffect(() => {
     if (!tabVisible) return undefined
@@ -243,9 +257,12 @@ export default function App({ onLogout }) {
     Promise.all([get('/health'), get('/meta')])
       .then(([h, m]) => { setHealth(h); setMeta(m); setError(null) })
       .catch(() => setError('اتصال به API برقرار نیست. بک‌اند باید روی پورت ۸۰۰۰ اجرا باشد.'))
-    if (isAdmin) get('/data-health').then(setQuality).catch(() => setQuality(null))
     get('/calendar').then(setCal).catch(() => setCal(null))
   }, [ver, isAdmin])
+  useEffect(() => {
+    if (!isAdmin) return
+    get('/data-health', healthCore === 'ch' ? { core: 'ch' } : {}).then(setQuality).catch(() => setQuality(null))
+  }, [ver, isAdmin, healthCore])
   const startSync = () => {
     if (!isAdmin) return
     postJson('/admin/bi-sync/trigger', { core })
@@ -274,7 +291,7 @@ export default function App({ onLogout }) {
     const q = new URLSearchParams()
     if (core !== 'kg') q.set('core', core)
     if (month) q.set('month', month)
-    Object.entries(dims).forEach(([k, v]) => q.set(k, v))
+    Object.entries(coreDims).forEach(([k, v]) => q.set(k, v))
     const qs = q.toString()
     return `${page}${arg ? `/${encodeURIComponent(arg)}` : ''}${qs ? `?${qs}` : ''}`
   }
@@ -286,7 +303,7 @@ export default function App({ onLogout }) {
       go('profile', `${by}~${key}`)
     }
   }
-  const p = useMemo(() => ({ core, ...(month ? monthRange(month) : {}), ...dims, v: ver }), [core, month, dims, ver])
+  const p = useMemo(() => ({ core, ...(month ? monthRange(month) : {}), ...coreDims, v: ver }), [core, month, coreDims, ver])
   const partial = Boolean(health && health.status !== 'ready')
   const setDim = (k, v) => setDims((d) => {
     const n = { ...d }
@@ -338,7 +355,7 @@ export default function App({ onLogout }) {
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [principal, core, month, dims, page, arg])
+  }, [principal, core, month, coreDims, page, arg])
   if (me.error) return <div className="exec-alert err" role="alert" dir="rtl">دریافت اطلاعات حساب ناموفق بود.</div>
   if (!principal) return <div className="banner" dir="rtl">در حال بارگذاری…</div>
 
@@ -370,9 +387,9 @@ export default function App({ onLogout }) {
   return (
     <ExecShell
       page={page} arg={arg} onNavigate={go} core={core} cores={visibleCores} setCore={setCore} title={title} subtitle={subtitle}
-      month={month} setMonth={setMonth} filters={options.data ?? {}} dims={dims} onFilterChange={setDim}
+      month={month} setMonth={setMonth} filters={options.data ?? {}} dims={coreDims} onFilterChange={setDim}
       onReset={() => { setMonth(''); setDims({}) }} showFilters={reports && !['health', 'customer', 'target', 'chat', 'knowledge_base', 'club_b2b', 'club_visitor', 'customer_metrics', 'vip_customers'].includes(page)} hideMonth={['inactive', 'potential', 'customer_metrics', 'vip_customers', 'chat', 'knowledge_base', 'club_b2b', 'club_visitor', 'target'].includes(page)}
-      error={error} partial={partial} lastDataDate={health?.last_data_date} syncState={syncState} syncNotice={syncNotice} syncMessage={biData?.message} syncProgress={biData?.progress} onDismissNotice={() => setSyncNotice('')} onRefresh={startSync} onLogout={onLogout} user={principal.user}
+      error={error} partial={partial} lastDataDate={lastDataDate} syncState={syncState} syncNotice={syncNotice} syncMessage={biData?.message} syncProgress={biData?.progress} onDismissNotice={() => setSyncNotice('')} onRefresh={startSync} onLogout={onLogout} user={principal.user}
       allowedPages={allowedPages} isAdmin={isAdmin} scopeMode={principal?.scope_mode || 'all'} canSync={isAdmin}
     >
       <ErrorBoundary key={page}>
@@ -391,7 +408,7 @@ export default function App({ onLogout }) {
             cal={cal}
             month={month}
             setMonth={setMonth}
-            dims={dims}
+            dims={coreDims}
             onFilterChange={setDim}
             filters={options.data ?? {}}
             onReset={() => { setMonth(''); setDims({}) }}
@@ -419,7 +436,7 @@ export default function App({ onLogout }) {
         {page === 'customer_metrics' && <CustomerMetricsPage p={p} core={core} setCore={setCore} openCustomer={(c) => go('customer', c)} />}
         {page === 'vip_customers' && <VipCustomersPage core={core} isAdmin={isAdmin} isVipStaff={!isAdmin} openCustomer={(c) => go('customer', c)} openSupervisor={(kind, name) => go('supervisor', `${kind}~${name}`)} />}
         {page === 'customer' && <CustomerPage key={arg} core={core} code={arg} setCode={(c) => go('customer', c)} openReturns={(a) => go('returns', a)} />}
-        {page === 'health' && <HealthPage health={health} meta={meta} quality={quality} biSync={biSync} onTriggerBiSync={startSync} isAdmin={isAdmin} />}
+        {page === 'health' && <HealthPage health={health} meta={meta} quality={quality} biSync={biSync} onTriggerBiSync={startSync} isAdmin={isAdmin} healthCore={healthCore} healthCores={visibleCores} onHealthCoreChange={setHealthCore} />}
         {page === 'tickets' && <TicketsPage isAdmin={!!me.data?.is_admin} />}
         </>}
         </Suspense>

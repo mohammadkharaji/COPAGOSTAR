@@ -539,6 +539,7 @@ export default function SalesOverview({
         onFilterChange={onFilterChange}
         onReset={onReset}
         extraActions={layoutActions}
+        core={p?.core}
       />
 
       <div className="grid grid-cols-2 md:grid-cols-6 lg:grid-cols-12 gap-4 sm:gap-5 items-stretch">

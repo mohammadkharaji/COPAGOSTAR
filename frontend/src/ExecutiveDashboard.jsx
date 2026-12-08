@@ -997,6 +997,7 @@ export function ExecShell({
               onReset={onReset}
               showFilters={showFilters}
               hideMonth={hideMonth}
+              core={core}
             />
           </div>
         )}

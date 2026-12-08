@@ -26,6 +26,10 @@ export const ADVANCED_FILTER_KEYS = [
   { key: 'sales_type', label: 'کانال فروش' },
 ]
 
+// Personnel hierarchy filters exist only for kg; the chain core (ch) is a separate unit.
+const KG_ONLY_FILTER_KEYS = ['regional_manager', 'manager']
+const filterKeysForCore = (core) => (core === 'ch' ? ADVANCED_FILTER_KEYS.filter(({ key }) => !KG_ONLY_FILTER_KEYS.includes(key)) : ADVANCED_FILTER_KEYS)
+
 export const TEHRAN_EXCLUDED_GEO = new Set([
   'استان مرکزی',
   'استان البرز',
@@ -64,7 +68,9 @@ export function OverviewHeader({
   showFilters = true,
   hideMonth = false,
   extraActions = null,
+  core = 'kg',
 }) {
+  const filterKeys = filterKeysForCore(core)
   const { isDark } = useAppearance()
   const [dropdownOpen, setDropdownOpen] = useState(false)
   const [filterOpen, setFilterOpen] = useState(false)
@@ -85,8 +91,8 @@ export function OverviewHeader({
   }, [])
 
   const activeFilterCount = useMemo(() => {
-    return ADVANCED_FILTER_KEYS.filter(({ key }) => Boolean(dims[key])).length
-  }, [dims])
+    return filterKeys.filter(({ key }) => Boolean(dims[key])).length
+  }, [dims, filterKeys])
 
   const hasAnyFilter = Boolean(month) || Boolean(branch) || activeFilterCount > 0
   const branchList = branches.length > 0 ? branches : (filters.branch ?? [])
@@ -299,7 +305,7 @@ export function OverviewHeader({
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-                      {ADVANCED_FILTER_KEYS.map(({ key, label }) => {
+                      {filterKeys.map(({ key, label }) => {
                         const rawOptions = (filters[key] ?? []).filter((c) => {
                           if ((branch === 'شعبه تهران' || dims.branch === 'شعبه تهران') && TEHRAN_EXCLUDED_GEO.has(c)) {
                             return false
@@ -368,7 +374,7 @@ export function OverviewHeader({
                         <button
                           type="button"
                           onClick={() => {
-                            ADVANCED_FILTER_KEYS.forEach(({ key }) => {
+                            filterKeys.forEach(({ key }) => {
                               if (dims[key]) onFilterChange?.(key, '')
                             })
                           }}

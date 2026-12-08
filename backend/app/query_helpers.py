@@ -158,6 +158,15 @@ def _core(core: str) -> str:
     return CORES[core]
 
 
+KG_ONLY_DETAIL = "این بخش فقط برای هسته کوپا گستر فعال است"
+
+
+def require_kg_core(core: str) -> None:
+    """Club and visitor/seller features exist only for kg; the chain core (ch) is a separate unit without them."""
+    if core == "ch":
+        raise HTTPException(400, KG_ONLY_DETAIL)
+
+
 # Query-parameter name -> fact_sales column. Only these may be used as filters (allow-list; values are bound params).
 DIMS = {
     "sales_type": "sales_type", "region": "region", "state": "state", "city": "city_name", "branch": "branch",

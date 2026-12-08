@@ -33,6 +33,12 @@ function parseTierThresholds(raw) {
   return [200, 500, 1000]
 }
 
+// One BI card per core, same slot: the chain core (ch) has its own BI source and never shows kg's card.
+const BI_CARD_TEXT = {
+  kg: { title: 'سلامت تجمیع ۳ پروسیجر BI', button: 'همگام‌سازی فوری از سرور BI' },
+  ch: { title: 'سلامت تجمیع BI زنجیره‌ای', button: 'همگام‌سازی فوری از سرور BI زنجیره‌ای' },
+}
+
 export default function DynamicIslandHeader({
   core,
   cores = {},
@@ -50,19 +56,22 @@ export default function DynamicIslandHeader({
 
   const running = syncState === 'running'
   const isHealthy = syncState === 'ok' || Boolean(lastDataDate)
+  // Club and visitors belong to kg only; the chain core never asks those endpoints.
+  const isChain = core === 'ch'
+  const biText = BI_CARD_TEXT[isChain ? 'ch' : 'kg']
 
   // 1. Top visitors query (backend returns { visitors: [{ code, name, sales_rial, net_rial, ... }] })
-  const visitorsApi = useApi('/visitors', { core }, expanded)
+  const visitorsApi = useApi('/visitors', { core }, expanded && !isChain)
   const rawVisitors = Array.isArray(visitorsApi.data?.visitors) ? visitorsApi.data.visitors : []
   const topVisitors = rawVisitors.slice(0, 3)
   const topVisitorMax = topVisitors[0]?.sales_rial || topVisitors[0]?.net_rial || 1
 
   // 2. Club B2B plans & points
-  const clubPlans = useApi('/club/b2b/plans', { core }, expanded)
+  const clubPlans = useApi('/club/b2b/plans', { core }, expanded && !isChain)
   const plansList = Array.isArray(clubPlans.data?.plans) ? clubPlans.data.plans : []
   const activePlan = plansList[0] ?? null
   const chosenPlanId = activePlan?.id ?? null
-  const clubPoints = useApi('/club/b2b/points', { plan_id: chosenPlanId }, expanded && chosenPlanId != null)
+  const clubPoints = useApi('/club/b2b/points', { plan_id: chosenPlanId }, expanded && !isChain && chosenPlanId != null)
   const clubMembers = useMemo(() => {
     const rows = Array.isArray(clubPoints.data) ? clubPoints.data : (clubPoints.data?.rows ?? [])
     return rows.filter((m) => (m.points ?? 0) > 0)
@@ -324,9 +333,9 @@ export default function DynamicIslandHeader({
             </div>
 
             {/* 3 Telemetry Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              {/* Card 1: Top 3 Visitors */}
-              <div
+            <div className={`grid grid-cols-1 ${isChain ? 'md:grid-cols-2' : 'md:grid-cols-3'} gap-3`}>
+              {/* Card 1: Top 3 Visitors (kg only) */}
+              {!isChain && <div
                 className={`p-4 rounded-2xl border transition-colors ${
                   isDark
                     ? 'bg-white/[0.025] border-white/[0.07] hover:border-amber-500/25'
@@ -405,6 +414,8 @@ export default function DynamicIslandHeader({
                   )}
                 </div>
               </div>
+
+              }
 
               {/* Card 2: Club B2B or Live Core Customer Summary */}
               <div
@@ -499,7 +510,7 @@ export default function DynamicIslandHeader({
                 <div className="flex items-center justify-between mb-3">
                   <div className={`flex items-center gap-1.5 text-xs font-extrabold ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>
                     <Database size={14} />
-                    <span>سلامت تجمیع ۳ پروسیجر BI</span>
+                    <span>{biText.title}</span>
                   </div>
                   <span
                     className={`text-xs font-bold px-2 py-0.5 rounded-full border ${
@@ -561,7 +572,7 @@ export default function DynamicIslandHeader({
                       <span>
                         {running
                           ? (syncMessage || 'در حال دریافت از سرور BI…')
-                          : 'همگام‌سازی فوری از سرور BI'}
+                          : biText.button}
                       </span>
                     </button>
                   )}

@@ -236,7 +236,7 @@ CONSOLIDATION_STATUS = {
 }
 
 from .queries import METRICS_SQL, metrics_dict as _metrics, distinct_months as _distinct_months
-from .query_helpers import _con, _core, DIMS, _dims, _jdate, _range, BREAKDOWN_BY, SALES_ONLY, cache_key, cache_get, cache_set, db_version, scope_signature
+from .query_helpers import _con, _core, DIMS, _dims, _jdate, _range, BREAKDOWN_BY, SALES_ONLY, cache_key, cache_get, cache_set, db_version, scope_signature, require_kg_core
 
 
 @app.get("/api/health")
@@ -339,11 +339,20 @@ def trigger_bi_sync(payload: dict = Body(default_factory=dict)):
 
 @app.get("/api/admin/bi-sync/status")
 @app.get("/api/bi-sync/status")
-def bi_sync_status():
-    """Returns live BI sync progress, last successful sync timestamp, max invoice date, and total synced Rials/invoices."""
+def bi_sync_status(core: str | None = Query(None, max_length=8)):
+    """Live BI sync progress. With `core`, last sync and latest invoice date come from that core's own block only."""
     status = bi_sync_service.read_status()
+    if core is not None:
+        if core not in CORES:
+            raise HTTPException(400, "هسته نامعتبر است")
+        rbac.check_core(core)
+        block = (status.get("cores") or {}).get(core, {})
+        status = {**status, "core": core, "core_stats": block,
+                  "last_successful_sync": block.get("last_successful_sync"),
+                  "max_invoice_date": block.get("max_invoice_date")}
     if not rbac.require().is_admin:   # company-wide totals, history and raw errors are admin-only
-        keep = ("state", "progress", "step", "total_steps", "message", "last_successful_sync", "max_invoice_date")
+        keep = ("state", "progress", "step", "total_steps", "message", "last_successful_sync", "max_invoice_date",
+                "core", "core_stats")
         return {k: status.get(k) for k in keep if k in status}
     logs = bi_sync_service.get_sync_history(limit=5)
     return {**status, "recent_logs": logs}
@@ -589,7 +598,9 @@ def filters(request: Request, core: str = DEFAULT_CORE):
         mgr_vals = [v for v in request.query_params.getlist("manager") if v]
         sup_vals = [v for v in request.query_params.getlist("supervisor") if v]
 
-        if has_personnel:
+        if core != "kg":   # dim_personnel / fact_target managers are kg staff; chain has no manager hierarchy
+            out["regional_manager"], out["manager"], out["manager_branches"] = [], [], {}
+        elif has_personnel:
             def _personnel_options(col_expr: str, skip_keys: tuple[str, ...]) -> list[str]:
                 p_where, p_args = "", []
                 if "branch" not in skip_keys and branches_param:
@@ -864,6 +875,7 @@ def pareto(request: Request, by: str = "customer", core: str = DEFAULT_CORE, sta
 @app.get("/api/visitors")
 def visitors(request: Request, core: str = DEFAULT_CORE, start: str | None = None, end: str | None = None):
     name = _core(core)
+    require_kg_core(core)
     ck = cache_key("visitors", request, core)
     if (cached := cache_get(ck)) is not None:
         return cached
@@ -909,6 +921,7 @@ def visitors(request: Request, core: str = DEFAULT_CORE, start: str | None = Non
 def visitor_profile(code: str, request: Request, core: str = DEFAULT_CORE, start: str | None = None,
                     end: str | None = None, day: str | None = None):
     name = _core(core)
+    require_kg_core(core)
     rng, args = _range(start, end)
     day_filter: int | tuple[int, int] | None = None
     if day:
@@ -1347,13 +1360,19 @@ def pace(request: Request, core: str = DEFAULT_CORE, month: str | None = None):
 
 
 @app.get("/api/data-health")
-def data_health():
+def data_health(core: str | None = Query(None, max_length=8)):
     p = rbac.require()
-    ck = (db_version(), "data_health_counts", scope_signature(p))
+    if core is not None:
+        if core not in CORES:
+            raise HTTPException(400, "هسته نامعتبر است")
+        rbac.check_core(core)
+    ck = (db_version(), "data_health_counts", scope_signature(p), core)
     counts = cache_get(ck)
     c_sql, c_args = rbac.core_clause()
     b_sql, b_args = rbac.scope_clause()
     scope, sargs = c_sql + b_sql, [*c_args, *b_args]    # counts cover only what the user may see
+    if core is not None:
+        scope, sargs = scope + " AND core = ?", [*sargs, CORES[core]]
     con = _con()
     try:
         if counts is None:
@@ -1380,6 +1399,7 @@ def data_health():
             "consolidation": CONSOLIDATION_STATUS,
             "manual_uploads": manual_uploads,
             "service_alert": _diagnostics.get_data_health_service_alert(manual_uploads),
+            **({"bi_core": bi_sync_service.read_status().get("cores", {}).get(core, {})} if core else {}),
         }
     finally:
         con.close()

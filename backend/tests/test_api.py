@@ -296,7 +296,7 @@ def test_visitors_are_keyed_by_code_not_name(client):
     assert abs(v11["return_percent"] - 200 / 1000) < 1e-9
     assert v12["sum_rial_vat"] == 550 and v12["sales_rial"] == 500
     assert abs(v11["share"] - 1000 / 1500) < 1e-9 and v11["branch_count"] == 1
-    assert client.get("/api/visitors", params={"core": "ch"}).json()["visitors"] == []
+    assert client.get("/api/visitors", params={"core": "ch"}).status_code == 400
     assert client.get("/api/visitors", params={"branch": "x"}).json()["visitors"] == []
     assert client.get("/api/visitors", params={"start": "bad"}).status_code == 400
 
@@ -317,7 +317,7 @@ def test_visitor_profile_metrics_filters_and_errors(client):
     assert empty["sales_rial"] == 0 and empty["rank"] is None and empty["avg_invoice_rial"] is None
     assert client.get("/api/visitor/11", params={"branch": "x"}).json()["sales_rial"] == 0
     assert client.get("/api/visitor/ZZ").status_code == 404
-    assert client.get("/api/visitor/11", params={"core": "ch"}).status_code == 404
+    assert client.get("/api/visitor/11", params={"core": "ch"}).status_code == 400
     assert client.get("/api/visitor/11' OR '1'='1").status_code == 404
     assert client.get("/api/visitor/11", params={"core": "zz"}).status_code == 400
     assert client.get("/api/visitor/11", params={"day": "18"}).json()["sales_rial"] == 1000

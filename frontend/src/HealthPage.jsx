@@ -27,6 +27,7 @@ import { get, postJson, uploadFile } from './api'
 import { billions1, fa } from './format'
 import { AppleKpiCard, rial } from './ui'
 import { AgentHealthSection } from './AgentHealthSection'
+import { ChainHealthSection, HealthCoreSwitch } from './ChainHealthSection'
 
 function HealthCard({ title, subtitle, badge, accent = 'emerald', children, className = '' }) {
   const { isDark } = useAppearance()
@@ -128,7 +129,7 @@ const HEALTH_TABS = [
   { id: 'diag', label: 'عیب‌یابی و لاگ‌ها', icon: Terminal },
 ]
 
-export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isAdmin }) {
+export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isAdmin, healthCore = 'kg', healthCores = {}, onHealthCoreChange }) {
   const { isDark } = useAppearance()
   const [activeTab, setActiveTab] = useState('all')
   const [uploadCat, setUploadCat] = useState('all')
@@ -339,6 +340,9 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
           })}
         </div>
       </div>
+
+      <HealthCoreSwitch cores={healthCores} value={healthCore} onChange={onHealthCoreChange} />
+      {healthCore === 'ch' && <ChainHealthSection quality={quality} />}
 
       {/* Service Restart Alert Banner (Admin Only) */}
       {isAdmin && (serviceAlert?.needs_restart || restartNotice || restartError) && (

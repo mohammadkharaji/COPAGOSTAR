@@ -18,7 +18,7 @@ from . import club, club_egm_engine as engine, club_ladder_report, club_store, r
 from .config import CORES, DB_PATH, DEFAULT_CORE
 from .db import connect
 from .jalali import gregorian_to_jalali
-from .query_helpers import _redis_client, db_version
+from .query_helpers import _redis_client, db_version, require_kg_core
 
 router = APIRouter(prefix="/api/club/visitor/egm")
 b2b_router = APIRouter(prefix="/api/club/b2b/egm")
@@ -171,6 +171,7 @@ def _register_egm_routes(rtr: APIRouter, kind: str) -> None:
     @rtr.get("/profile")
     def get_egm_profile(code: str | None = None, core: str = DEFAULT_CORE):
         """Member's EGM profile: XP, Coin, Tier + Decay, Active Missions, Ledger, and Rewards Catalog."""
+        require_kg_core(core)
         mcode = _resolve_member_code(code, kind)
         core_name = CORES.get(core, core)
         decay_days = 45 if kind == "b2b" else engine.DEFAULT_DECAY_DAYS
@@ -568,6 +569,7 @@ def list_overrides(core: str = DEFAULT_CORE):
         raise HTTPException(403, "فقط مدیر دسترسی دارد")
     if core not in CORES:
         raise HTTPException(400, "هسته نامعتبر است")
+    require_kg_core(core)
     ccon = club_store.connect()
     try:
         rows = ccon.execute(
@@ -593,6 +595,7 @@ def upsert_override(body: OverrideBody):
         raise HTTPException(403, "فقط مدیر دسترسی دارد")
     if body.core not in CORES:
         raise HTTPException(400, "هسته نامعتبر است")
+    require_kg_core(body.core)
     now = datetime.now().isoformat(timespec="seconds")
     with club_store.write_lock:
         ccon = club_store.connect()
@@ -617,6 +620,7 @@ def delete_override(core: str, visitor_code: str):
     p = rbac.require()
     if not p.is_admin:
         raise HTTPException(403, "فقط مدیر دسترسی دارد")
+    require_kg_core(core)
     with club_store.write_lock:
         ccon = club_store.connect()
         try:
