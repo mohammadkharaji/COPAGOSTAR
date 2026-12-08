@@ -16,6 +16,7 @@ from __future__ import annotations
 import hmac
 import json
 import logging
+import os
 import re
 import secrets
 import sqlite3
@@ -31,6 +32,16 @@ from fastapi import HTTPException
 
 from . import auth, config
 from .config import CORES
+
+try:
+    import psycopg
+    import psycopg.errors
+    DB_ERRORS: tuple[type[BaseException], ...] = (sqlite3.Error, psycopg.Error)
+    INTEGRITY_ERRORS: tuple[type[BaseException], ...] = (sqlite3.IntegrityError, psycopg.errors.IntegrityError)
+except ImportError:
+    DB_ERRORS = (sqlite3.Error,)
+    INTEGRITY_ERRORS = (sqlite3.IntegrityError,)
+DB_AND_OS_ERRORS: tuple[type[BaseException], ...] = (*DB_ERRORS, OSError)
 
 PAGES = ("overview", "trend", "monthly", "growth", "target", "branch", "product", "profile", "pareto", "invoice",
          "customer", "visitor", "supervisor", "returns", "inactive", "health", "quantity", "potential", "customer_status", "customer_metrics", "vip_customers", "club_b2b", "club_visitor",
@@ -153,12 +164,179 @@ def now_iso() -> str:
 
 # ---------- store ----------
 
+def pg_dsn() -> str:
+    return os.environ.get("SR_AUTH_PG_DSN", "").strip()
+
+
 def accounts_path() -> Path:
     return Path(config.DATA_DIR) / "accounts.sqlite"
 
 
-def _columns(con: sqlite3.Connection, table: str) -> set[str]:
+def store_key() -> str:
+    dsn = pg_dsn()
+    return f"pg:{dsn}" if dsn else str(accounts_path())
+
+
+_PG_POOLS: dict[str, object] = {}
+_PG_POOL_LOCK = threading.Lock()
+_SERIAL_TABLES = frozenset({
+    "roles", "users", "audit_log", "allowed_ip_ranges", "blocked_entries",
+    "tickets", "ticket_messages", "kb_articles",
+})
+
+
+def _get_pg_pool(dsn: str):
+    with _PG_POOL_LOCK:
+        pool = _PG_POOLS.get(dsn)
+        if pool is None:
+            from psycopg_pool import ConnectionPool
+            pool = ConnectionPool(dsn, min_size=1, max_size=12, kwargs={"autocommit": True})
+            _PG_POOLS[dsn] = pool
+        return pool
+
+
+def _translate_sql(sql: str) -> str:
+    s = sql.strip()
+    if s.upper() == "BEGIN IMMEDIATE":
+        return "BEGIN"
+    if "COLLATE NOCASE" in s:
+        s = s.replace("COLLATE NOCASE", "")
+    if "INTEGER PRIMARY KEY AUTOINCREMENT" in s:
+        s = s.replace("INTEGER PRIMARY KEY AUTOINCREMENT", "SERIAL PRIMARY KEY")
+    if "?" not in s:
+        return s
+    out: list[str] = []
+    in_quote = False
+    i = 0
+    n = len(s)
+    while i < n:
+        ch = s[i]
+        if ch == "'":
+            out.append(ch)
+            if in_quote and i + 1 < n and s[i + 1] == "'":
+                out.append("'")
+                i += 2
+                continue
+            in_quote = not in_quote
+        elif ch == "?" and not in_quote:
+            out.append("%s")
+        else:
+            out.append(ch)
+        i += 1
+    return "".join(out)
+
+
+class _DualRow(tuple):
+    """Row compatible with sqlite3.Row: supports row[0], unpacking, row['col'], and row.keys()."""
+
+    def __new__(cls, values, cols: tuple[str, ...]):
+        obj = super().__new__(cls, values)
+        obj._cols = cols
+        return obj
+
+    def __getitem__(self, key):
+        if isinstance(key, str):
+            try:
+                idx = self._cols.index(key)
+            except ValueError as exc:
+                raise KeyError(key) from exc
+            return super().__getitem__(idx)
+        return super().__getitem__(key)
+
+    def keys(self) -> list[str]:
+        return list(self._cols)
+
+
+class _PGCursor:
+    def __init__(self, rows: list[_DualRow] | None = None, lastrowid: int | None = None, rowcount: int = 0):
+        self._rows = rows or []
+        self._idx = 0
+        self.lastrowid = lastrowid
+        self.rowcount = rowcount
+
+    def fetchone(self):
+        if self._idx >= len(self._rows):
+            return None
+        row = self._rows[self._idx]
+        self._idx += 1
+        return row
+
+    def fetchall(self):
+        res = self._rows[self._idx:]
+        self._idx = len(self._rows)
+        return res
+
+
+class _PGAuthConnection:
+    is_pg = True
+
+    def __init__(self, pool, con):
+        self._pool = pool
+        self._con = con
+
+    def execute(self, sql: str, params=()):
+        stripped = sql.strip()
+        upper = stripped.upper()
+        if upper.startswith("PRAGMA "):
+            return _PGCursor()
+        pg_sql = _translate_sql(stripped)
+        if upper.startswith("INSERT OR IGNORE INTO SCHEMA_MIGRATIONS"):
+            pg_sql = pg_sql.replace("INSERT OR IGNORE INTO", "INSERT INTO", 1) + " ON CONFLICT (version) DO NOTHING"
+        append_returning = False
+        if upper.startswith("INSERT INTO ") and "RETURNING " not in upper and "ON CONFLICT" not in upper:
+            m = re.match(r"INSERT\s+INTO\s+([A-Za-z_][A-Za-z0-9_]*)", stripped, re.IGNORECASE)
+            if m and m.group(1).lower() in _SERIAL_TABLES:
+                pg_sql = pg_sql.rstrip(";") + " RETURNING id"
+                append_returning = True
+        cur = self._con.execute(pg_sql, tuple(params) if params else None)
+        lastrowid = None
+        rows: list[_DualRow] = []
+        if cur.description:
+            cols = tuple(d.name for d in cur.description)
+            raw_rows = cur.fetchall()
+            if append_returning:
+                lastrowid = int(raw_rows[0][0]) if raw_rows else None
+            else:
+                rows = [_DualRow(r, cols) for r in raw_rows]
+        return _PGCursor(rows=rows, lastrowid=lastrowid, rowcount=cur.rowcount or 0)
+
+    def executescript(self, script: str) -> None:
+        for stmt in script.split(";"):
+            s = stmt.strip()
+            if s:
+                self.execute(s)
+
+    def commit(self) -> None:
+        try:
+            self._con.execute("COMMIT")
+        except Exception:
+            pass
+
+    def rollback(self) -> None:
+        try:
+            self._con.execute("ROLLBACK")
+        except Exception:
+            pass
+
+    def close(self) -> None:
+        if self._con is not None:
+            self._pool.putconn(self._con)
+            self._con = None
+
+
+def table_columns(con, table: str) -> set[str]:
+    if getattr(con, "is_pg", False):
+        return {
+            r[0] for r in con.execute(
+                "SELECT column_name FROM information_schema.columns WHERE table_schema='public' AND table_name=?",
+                (table,),
+            ).fetchall()
+        }
     return {r[1] for r in con.execute(f"PRAGMA table_info({table})")}
+
+
+def _columns(con, table: str) -> set[str]:
+    return table_columns(con, table)
 
 
 def _migrate(con: sqlite3.Connection) -> None:
@@ -249,7 +427,33 @@ def _migrate(con: sqlite3.Connection) -> None:
         raise
 
 
-def ensure_store() -> Path:
+def ensure_store() -> str:
+    dsn = pg_dsn()
+    if dsn:
+        key = f"pg:{dsn}"
+        if key not in _ready:
+            pool = _get_pg_pool(dsn)
+            con = _PGAuthConnection(pool, pool.getconn())
+            try:
+                con.executescript(SCHEMA)
+                con.execute("CREATE UNIQUE INDEX IF NOT EXISTS roles_name_lower ON roles (LOWER(name))")
+                con.execute("CREATE UNIQUE INDEX IF NOT EXISTS users_username_lower ON users (LOWER(username))")
+                _migrate(con)
+                cutoff = (datetime.now() - timedelta(days=14)).isoformat(timespec="seconds")
+                con.execute("DELETE FROM audit_log WHERE ts < ?", (cutoff,))
+            finally:
+                con.close()
+            _ready.add(key)
+        return key
+
+    if pg_dsn():
+        try:
+            with write_lock, closing(connect(create=True)) as c:
+                cur = c.execute("DELETE FROM audit_log WHERE ts < ?", (cutoff,))
+                return cur.rowcount
+        except DB_AND_OS_ERRORS:
+            return 0
+
     path = accounts_path()
     if str(path) not in _ready:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -261,11 +465,25 @@ def ensure_store() -> Path:
             con.execute("DELETE FROM audit_log WHERE ts < ?", (cutoff,))
             con.commit()
         _ready.add(str(path))
-    return path
+    return str(path)
 
 
-def connect(create: bool = False) -> sqlite3.Connection | None:
+def connect(create: bool = False):
     """A connection with autocommit off-by-default disabled (explicit transactions), or None when reading and no store."""
+    dsn = pg_dsn()
+    if dsn:
+        ensure_store()
+        pool = _get_pg_pool(dsn)
+        return _PGAuthConnection(pool, pool.getconn())
+
+    if pg_dsn():
+        try:
+            with write_lock, closing(connect(create=True)) as c:
+                cur = c.execute("DELETE FROM audit_log WHERE ts < ?", (cutoff,))
+                return cur.rowcount
+        except DB_AND_OS_ERRORS:
+            return 0
+
     path = accounts_path()
     if not create and not path.exists():
         return None
@@ -283,7 +501,15 @@ def cleanup_audit_logs(days: int = 14, con: sqlite3.Connection | None = None) ->
         try:
             cur = con.execute("DELETE FROM audit_log WHERE ts < ?", (cutoff,))
             return cur.rowcount
-        except (sqlite3.Error, OSError):
+        except DB_AND_OS_ERRORS:
+            return 0
+
+    if pg_dsn():
+        try:
+            with write_lock, closing(connect(create=True)) as c:
+                cur = c.execute("DELETE FROM audit_log WHERE ts < ?", (cutoff,))
+                return cur.rowcount
+        except DB_AND_OS_ERRORS:
             return 0
 
     path = accounts_path()
@@ -294,7 +520,7 @@ def cleanup_audit_logs(days: int = 14, con: sqlite3.Connection | None = None) ->
             cur = c.execute("DELETE FROM audit_log WHERE ts < ?", (cutoff,))
             c.commit()
             return cur.rowcount
-    except (sqlite3.Error, OSError):
+    except DB_AND_OS_ERRORS:
         return 0
 
 
@@ -314,7 +540,7 @@ def audit(actor: str, action: str, target_type: str = "", target: str = "", deta
     try:
         with write_lock, closing(connect(create=True)) as con:
             audit_row(con, actor, action, target_type, target, detail, ip)
-    except (sqlite3.Error, OSError):
+    except DB_AND_OS_ERRORS:
         pass
 
 
@@ -386,7 +612,7 @@ def _load(username: str) -> tuple[sqlite3.Row, sqlite3.Row] | None:
         with closing(con):
             user = con.execute("SELECT * FROM users WHERE username=?", (username,)).fetchone()
             role = user and con.execute("SELECT * FROM roles WHERE id=?", (user["role_id"],)).fetchone()
-    except sqlite3.Error:
+    except DB_ERRORS:
         return None
     return (user, role) if user and role else None
 
@@ -413,7 +639,7 @@ def authenticate(username: str, password: str) -> Principal | None:
             if auth.needs_rehash(found[0]["password_hash"]):   # upgrade old scrypt parameters; sessions stay valid
                 con.execute("UPDATE users SET password_hash=? WHERE id=?",
                             (auth.hash_password(password), found[0]["id"]))
-    except (sqlite3.Error, OSError):
+    except DB_AND_OS_ERRORS:
         pass
     return principal
 
@@ -425,7 +651,7 @@ def revoke_sessions(username: str) -> None:
     try:
         with write_lock, closing(connect(create=True)) as con:
             con.execute("UPDATE users SET token_version=token_version+1 WHERE username=?", (username,))
-    except (sqlite3.Error, OSError):
+    except DB_AND_OS_ERRORS:
         pass
     end_sessions(username)
 
@@ -462,7 +688,7 @@ def start_session(
                 (sid, user, device, ip, device_id, mac, domain, now_iso(), now_iso()),
             )
             con.commit()
-    except (sqlite3.Error, OSError):
+    except DB_AND_OS_ERRORS:
         pass
     return sid
 
@@ -483,7 +709,7 @@ def check_blocklist_only(ip_str: str, device_id: str = "", mac: str = "", sid: s
                     sess_dev = sess_dev or row["device_id"]
                     sess_mac = sess_mac or row["mac"]
             return network_security.check_blocklist(con, ip_str, sess_dev, sess_mac)
-    except (sqlite3.Error, OSError):
+    except DB_AND_OS_ERRORS:
         return True, ""
 
 
@@ -509,7 +735,7 @@ def check_network_access(
                     sess_dev = sess_dev or row["device_id"]
                     sess_mac = sess_mac or row["mac"]
             return network_security.check_access(con, ip_str, sess_dev, sess_mac, bypass_allowlist=bypass_allowlist)
-    except (sqlite3.Error, OSError):
+    except DB_AND_OS_ERRORS:
         return True, ""
 
 
@@ -537,7 +763,7 @@ def touch_session(sid: str) -> bool:
                 with write_lock:
                     con.execute("UPDATE sessions SET last_seen_at=? WHERE sid=?", (now_iso(), sid))
             return True
-    except (sqlite3.Error, OSError):
+    except DB_AND_OS_ERRORS:
         return False
 
 
@@ -548,7 +774,7 @@ def end_session(sid: str) -> None:
             return
         with closing(con):
             con.execute("DELETE FROM sessions WHERE sid=?", (sid,))
-    except (sqlite3.Error, OSError):
+    except DB_AND_OS_ERRORS:
         pass
 
 
@@ -559,7 +785,7 @@ def end_sessions(user: str) -> None:
             return
         with closing(con):
             con.execute("DELETE FROM sessions WHERE username=?", (user,))
-    except (sqlite3.Error, OSError):
+    except DB_AND_OS_ERRORS:
         pass
 
 
@@ -572,7 +798,7 @@ def online_sessions() -> dict:
             return {"online": 0, "rows": [], "count": 0}
         with closing(con):
             rows = con.execute("SELECT * FROM sessions ORDER BY last_seen_at DESC").fetchall()
-    except (sqlite3.Error, OSError):
+    except DB_AND_OS_ERRORS:
         return {"online": 0, "rows": [], "count": 0}
     now = datetime.now()
     out = [{**dict(r), "active": (now - datetime.fromisoformat(r["last_seen_at"])).total_seconds() < 300} for r in rows]
@@ -740,4 +966,57 @@ def allowed(p: Principal, method: str, path: str) -> bool:
     if kind == "shell":
         return True
     return p.is_admin or (kind == "pages" and any(pg in p.pages for pg in pages))
+
+
+def migrate_sqlite_to_pg(sqlite_path: Path | None = None, dsn: str | None = None) -> dict[str, int]:
+    """Copy all accounts/RBAC/tickets/KB/widget tables from accounts.sqlite into PostgreSQL idempotently."""
+    src_path = sqlite_path or accounts_path()
+    target_dsn = (dsn or pg_dsn()).strip()
+    if not target_dsn:
+        raise ValueError("SR_AUTH_PG_DSN is not configured")
+    if not src_path.exists():
+        raise FileNotFoundError(f"SQLite file not found: {src_path}")
+
+    os.environ["SR_AUTH_PG_DSN"] = target_dsn
+    from . import widget_tokens
+    pg_con = connect(create=True)
+    widget_tokens._migrate(pg_con)
+    sq_con = sqlite3.connect(src_path, timeout=10)
+    counts: dict[str, int] = {}
+    tables = (
+        "roles", "users", "audit_log", "sessions",
+        "allowed_ip_ranges", "blocked_entries", "tickets", "ticket_messages",
+        "login_failures", "schema_migrations", "kb_articles",
+        "widget_tokens", "widget_token_block",
+    )
+    try:
+        pg_con.execute("TRUNCATE TABLE " + ", ".join(tables) + " RESTART IDENTITY CASCADE")
+        for tbl in tables:
+            has_sq = sq_con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (tbl,)).fetchone()
+            if not has_sq:
+                counts[tbl] = 0
+                continue
+            cols = [r[1] for r in sq_con.execute(f"PRAGMA table_info({tbl})").fetchall()]
+            rows = sq_con.execute(f"SELECT {', '.join(cols)} FROM {tbl}").fetchall()
+            if rows:
+                placeholders = ", ".join(["?"] * len(cols))
+                sql = f"INSERT INTO {tbl} ({', '.join(cols)}) VALUES ({placeholders}) ON CONFLICT DO NOTHING"
+                for row in rows:
+                    pg_con._con.execute(_translate_sql(sql), tuple(row))
+            if tbl in _SERIAL_TABLES:
+                pg_con._con.execute(
+                    f"SELECT setval(pg_get_serial_sequence('{tbl}', 'id'), GREATEST(COALESCE((SELECT MAX(id) FROM {tbl}), 0), 1), true)"
+                )
+            pg_cnt = int(pg_con.execute(f"SELECT COUNT(*) FROM {tbl}").fetchone()[0] or 0)
+            counts[tbl] = pg_cnt
+    finally:
+        sq_con.close()
+        pg_con.close()
+    return counts
+
+
+if __name__ == "__main__":
+    import sys
+    if len(sys.argv) >= 2 and sys.argv[1] == "migrate-to-pg":
+        print(migrate_sqlite_to_pg())
 

@@ -1,8 +1,13 @@
 from __future__ import annotations
 
 import copy
+import hashlib
+import logging
+import os
+import pickle
 import sys
 import threading
+import zlib
 from collections import OrderedDict
 from fastapi import HTTPException, Request
 
@@ -10,9 +15,31 @@ from . import config, rbac
 from .config import CORES, DEFAULT_CORE
 from .db import connect
 
+logger = logging.getLogger("sr.cache")
 _CACHE_LOCK = threading.Lock()
 _READ_CACHE: OrderedDict[tuple, object] = OrderedDict()
 _MAX_CACHE = 4096
+_REDIS_TTL_SECONDS = 6 * 3600
+_redis_lock = threading.Lock()
+_redis_clients: dict[str, object] = {}
+
+
+def _redis_client():
+    url = os.environ.get("SR_REDIS_URL", "").strip()
+    if not url:
+        return None
+    with _redis_lock:
+        client = _redis_clients.get(url)
+        if client is None:
+            import redis
+            client = redis.Redis.from_url(url, decode_responses=False, socket_connect_timeout=1.0, socket_timeout=1.0)
+            _redis_clients[url] = client
+        return client
+
+
+def _redis_key(key: tuple) -> str:
+    digest = hashlib.sha256(repr(key).encode("utf-8", errors="replace")).hexdigest()
+    return f"sr:cache:{digest}"
 _CACHE_PARAMS = frozenset({
     "core", "start", "end", "by", "limit", "offset", "month", "status", "grade",
     "sales_line", "buying_status", "target_month", "lookback", "kind",
@@ -77,15 +104,37 @@ def cache_get(key: tuple):
         if val is not None:
             _READ_CACHE.move_to_end(key)
             return copy.deepcopy(val)
-        return None
+    r = _redis_client()
+    if r is not None:
+        try:
+            raw = r.get(_redis_key(key))
+            if raw is not None:
+                val = pickle.loads(zlib.decompress(raw))
+                with _CACHE_LOCK:
+                    _READ_CACHE[key] = val
+                    _READ_CACHE.move_to_end(key)
+                    while len(_READ_CACHE) > _MAX_CACHE:
+                        _READ_CACHE.popitem(last=False)
+                return copy.deepcopy(val)
+        except Exception as exc:
+            logger.debug("Redis cache_get fallback: %s", exc)
+    return None
 
 
 def cache_set(key: tuple, value: object) -> None:
+    snapshot = copy.deepcopy(value)
     with _CACHE_LOCK:
-        _READ_CACHE[key] = copy.deepcopy(value)
+        _READ_CACHE[key] = snapshot
         _READ_CACHE.move_to_end(key)
         while len(_READ_CACHE) > _MAX_CACHE:
             _READ_CACHE.popitem(last=False)
+    r = _redis_client()
+    if r is not None:
+        try:
+            payload = zlib.compress(pickle.dumps(snapshot, protocol=pickle.HIGHEST_PROTOCOL), level=1)
+            r.set(_redis_key(key), payload, ex=_REDIS_TTL_SECONDS)
+        except Exception as exc:
+            logger.debug("Redis cache_set skipped: %s", exc)
 
 
 def _con():

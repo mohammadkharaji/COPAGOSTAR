@@ -18,7 +18,7 @@ from . import club, club_egm_engine as engine, club_ladder_report, club_store, r
 from .config import CORES, DB_PATH, DEFAULT_CORE
 from .db import connect
 from .jalali import gregorian_to_jalali
-from .query_helpers import db_version
+from .query_helpers import _redis_client, db_version
 
 router = APIRouter(prefix="/api/club/visitor/egm")
 b2b_router = APIRouter(prefix="/api/club/b2b/egm")
@@ -29,6 +29,67 @@ _EGM_CACHE_LOCK = threading.Lock()
 _EGM_SYNC_CACHE: OrderedDict[tuple, bool] = OrderedDict()
 _MEMBER_LOCKS_GUARD = threading.Lock()
 _MEMBER_LOCKS: OrderedDict[tuple, threading.Lock] = OrderedDict()
+
+
+def _egm_redis_key(sync_key: tuple) -> str | None:
+    r = _redis_client()
+    if r is None:
+        return None
+    try:
+        ver = r.get("sr:egm_cache_ver")
+        ver_s = ver.decode() if isinstance(ver, bytes) else (ver or "0")
+        import hashlib
+        digest = hashlib.sha256(repr(sync_key).encode("utf-8", errors="replace")).hexdigest()
+        return f"sr:egm_sync:{ver_s}:{digest}"
+    except Exception:
+        return None
+
+
+def _egm_is_synced(sync_key: tuple) -> bool:
+    with _EGM_CACHE_LOCK:
+        if sync_key in _EGM_SYNC_CACHE:
+            _EGM_SYNC_CACHE.move_to_end(sync_key)
+            return True
+    r = _redis_client()
+    if r is not None:
+        rk = _egm_redis_key(sync_key)
+        if rk:
+            try:
+                if r.exists(rk):
+                    with _EGM_CACHE_LOCK:
+                        _EGM_SYNC_CACHE[sync_key] = True
+                        _EGM_SYNC_CACHE.move_to_end(sync_key)
+                    return True
+            except Exception:
+                pass
+    return False
+
+
+def _egm_mark_synced(sync_key: tuple) -> None:
+    with _EGM_CACHE_LOCK:
+        _EGM_SYNC_CACHE[sync_key] = True
+        _EGM_SYNC_CACHE.move_to_end(sync_key)
+        while len(_EGM_SYNC_CACHE) > _EGM_SYNC_MAX:
+            _EGM_SYNC_CACHE.popitem(last=False)
+    r = _redis_client()
+    if r is not None:
+        rk = _egm_redis_key(sync_key)
+        if rk:
+            try:
+                r.set(rk, b"1", ex=43200)
+            except Exception:
+                pass
+
+
+def _egm_clear_sync_cache() -> None:
+    with _EGM_CACHE_LOCK:
+        _egm_clear_sync_cache()
+    r = _redis_client()
+    if r is not None:
+        try:
+            r.incr("sr:egm_cache_ver")
+        except Exception:
+            pass
 
 
 def _member_sync_lock(core_name: str, kind: str, mcode: str) -> threading.Lock:
@@ -114,15 +175,10 @@ def _register_egm_routes(rtr: APIRouter, kind: str) -> None:
         core_name = CORES.get(core, core)
         decay_days = 45 if kind == "b2b" else engine.DEFAULT_DECAY_DAYS
         sync_key = (db_version(), club_store.store_key(), core_name, kind, mcode)
-        with _EGM_CACHE_LOCK:
-            synced = sync_key in _EGM_SYNC_CACHE
-            if synced:
-                _EGM_SYNC_CACHE.move_to_end(sync_key)
+        synced = _egm_is_synced(sync_key)
         if DB_PATH.exists() and not synced:
             with _member_sync_lock(core_name, kind, mcode):
-                with _EGM_CACHE_LOCK:
-                    synced = sync_key in _EGM_SYNC_CACHE
-                if not synced:
+                if not _egm_is_synced(sync_key):
                     with club_store.write_lock:
                         ccon = club_store.connect()
                         scon = connect(read_only=True)
@@ -131,11 +187,7 @@ def _register_egm_routes(rtr: APIRouter, kind: str) -> None:
                         finally:
                             scon.close()
                             ccon.close()
-                    with _EGM_CACHE_LOCK:
-                        _EGM_SYNC_CACHE[sync_key] = True
-                        _EGM_SYNC_CACHE.move_to_end(sync_key)
-                        while len(_EGM_SYNC_CACHE) > _EGM_SYNC_MAX:
-                            _EGM_SYNC_CACHE.popitem(last=False)
+                    _egm_mark_synced(sync_key)
 
         ccon = club_store.connect()
         try:
@@ -336,7 +388,7 @@ def _register_egm_routes(rtr: APIRouter, kind: str) -> None:
                 )
             finally:
                 ccon.close()
-        _EGM_SYNC_CACHE.clear()
+        _egm_clear_sync_cache()
         return {"id": int(nid)}
 
     @rtr.delete("/rules/{rule_id}")
@@ -350,7 +402,7 @@ def _register_egm_routes(rtr: APIRouter, kind: str) -> None:
                 ccon.execute("DELETE FROM egm_rules WHERE id=? AND COALESCE(kind, 'visitor')=?", [rule_id, kind])
             finally:
                 ccon.close()
-        _EGM_SYNC_CACHE.clear()
+        _egm_clear_sync_cache()
         return {"ok": True}
 
     @rtr.get("/missions")

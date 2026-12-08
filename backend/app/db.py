@@ -18,6 +18,28 @@ _SYNC_LOCK_DEPTH: dict[Path, int] = {}
 
 def connect(read_only: bool = False):
     config.DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+    if read_only and config.DB_PATH.exists():
+        archive_dir = config.DB_PATH.parent / "archive"
+        parquets = sorted(archive_dir.glob("fact_sales_*.parquet")) if archive_dir.is_dir() else []
+        if parquets:
+            con = duckdb.connect(":memory:")
+            db_esc = str(config.DB_PATH).replace("'", "''")
+            con.execute(f"ATTACH '{db_esc}' AS sr_hot (READ_ONLY)")
+            tables = [
+                r[0] for r in con.execute(
+                    "SELECT table_name FROM information_schema.tables WHERE table_catalog='sr_hot' AND table_schema='main'"
+                ).fetchall()
+            ]
+            for tbl in tables:
+                if tbl == "fact_sales":
+                    pq_list = ", ".join(f"'{str(p).replace(chr(39), chr(39)*2)}'" for p in parquets)
+                    con.execute(
+                        f"CREATE VIEW fact_sales AS SELECT * FROM sr_hot.fact_sales "
+                        f"UNION ALL SELECT * FROM read_parquet([{pq_list}])"
+                    )
+                else:
+                    con.execute(f'CREATE VIEW "{tbl}" AS SELECT * FROM sr_hot."{tbl}"')
+            return con
     return duckdb.connect(str(config.DB_PATH), read_only=read_only)
 
 

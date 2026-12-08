@@ -230,8 +230,8 @@ def ensure_seeded(con) -> None:
     now = rbac.now_iso()
     for item in SEED_ARTICLES:
         con.execute(
-            "INSERT OR IGNORE INTO kb_articles(slug, title, category, summary, content, tags, is_pinned, sort_order, author, created_at, updated_at) "
-            "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+            "INSERT INTO kb_articles(slug, title, category, summary, content, tags, is_pinned, sort_order, author, created_at, updated_at) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT (slug) DO NOTHING",
             (
                 item["slug"],
                 item["title"],

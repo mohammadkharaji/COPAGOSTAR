@@ -193,8 +193,11 @@ class LoginLimiter:
                     row = con.execute("SELECT attempts FROM login_failures WHERE key=?", (key,)).fetchone()
                     recent = [t for t in (json.loads(row["attempts"]) if row else []) if now - t < self.lock]
                     recent.append(now)
-                    con.execute("INSERT OR REPLACE INTO login_failures(key, attempts, updated_at) VALUES (?,?,?)",
-                                (key, json.dumps(recent), now))
+                    con.execute(
+                        "INSERT INTO login_failures(key, attempts, updated_at) VALUES (?,?,?) "
+                        "ON CONFLICT (key) DO UPDATE SET attempts=EXCLUDED.attempts, updated_at=EXCLUDED.updated_at",
+                        (key, json.dumps(recent), now),
+                    )
                     self._prune(now, con=con)
                     con.execute("COMMIT")
                 except Exception:

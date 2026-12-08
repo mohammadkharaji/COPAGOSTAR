@@ -31,12 +31,12 @@ _migrated: set[str] = set()
 
 
 def _migrate(con):
-    key = str(rbac.accounts_path())
+    key = rbac.store_key()
     if key in _migrated:
         return
     con.execute(DDL)
     con.execute(BLOCK_DDL)
-    have = {row[1] for row in con.execute("PRAGMA table_info(widget_tokens)").fetchall()}
+    have = rbac.table_columns(con, "widget_tokens")
     for name, ddl in EXTRA:
         if name not in have:
             con.execute(f"ALTER TABLE widget_tokens ADD COLUMN {name} {ddl}")
@@ -105,7 +105,11 @@ def set_blocked(username: str, blocked_flag: bool, actor: str, con=None):
     """Admin switch: stop (or resume) issuing widget tokens for an account."""
     def run(c):
         if blocked_flag:
-            c.execute("INSERT OR REPLACE INTO widget_token_block VALUES(?,?,?)", (username, actor, time.time()))
+            c.execute(
+                "INSERT INTO widget_token_block (username, blocked_by, blocked_at) VALUES (?,?,?) "
+                "ON CONFLICT (username) DO UPDATE SET blocked_by=EXCLUDED.blocked_by, blocked_at=EXCLUDED.blocked_at",
+                (username, actor, time.time()),
+            )
         else:
             c.execute("DELETE FROM widget_token_block WHERE username=?", (username,))
 
@@ -148,7 +152,7 @@ def resolve(token):
         return None
     now = time.time()
     digest = hashlib.sha256(token.encode()).hexdigest()
-    key = str(rbac.accounts_path())
+    key = rbac.store_key()
     if key not in _migrated:
         with rbac.write_lock, closing(rbac.connect(create=True)) as con:
             _migrate(con)
