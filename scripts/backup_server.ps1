@@ -31,6 +31,15 @@ if [ "$STOP_SERVICES" = 1 ]; then
   trap 'systemctl start sr-sync sr-api' EXIT
   systemctl stop sr-api sr-sync
 fi
+if command -v pg_dump >/dev/null 2>&1 && systemctl is-active --quiet postgresql; then
+  install -d -m 700 /opt/sr/backups/pg
+  for pgdb in sr_club sr_auth; do
+    if su - postgres -c "psql -tAc \"SELECT 1 FROM pg_database WHERE datname='$pgdb'\"" | grep -q 1; then
+      su - postgres -c "pg_dump $pgdb" | gzip -c > "/opt/sr/backups/pg/${pgdb}_latest.sql.gz"
+      chmod 600 "/opt/sr/backups/pg/${pgdb}_latest.sql.gz"
+    fi
+  done
+fi
 tar -czf "$ARCHIVE" -C / \
   --exclude='opt/sr/backend/.venv' \
   --exclude='opt/sr/frontend/node_modules' \

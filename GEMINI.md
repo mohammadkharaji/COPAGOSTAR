@@ -39,8 +39,9 @@
 * دامنه عملیاتی: `https://copadash.amadehlaziz.com/`
 * پوشه سرور: `/opt/sr/`
 * **سرویس‌ها و دیتابیس پروداکشن:**
-  * `sr-api`: اجرای FastAPI با ۴ Worker (`uvicorn --workers 4`)؛ دیتابیس `sr.duckdb` در API فقط به صورت `read_only=True` باز می‌شود.
-  * **PostgreSQL 16 (`sr_club`):** دیتابیس تراکنشی باشگاه مشتریان و ویزیتورها (تنظیم‌شده از طریق `SR_CLUB_PG_DSN` در `/etc/sr/auth.env`؛ در تست‌های محلی fallback روی `club.duckdb`).
+  * `sr-api`: اجرای FastAPI با ۴ Worker (`uvicorn --workers 4`)؛ دیتابیس `sr.duckdb` در API فقط به صورت `read_only=True` باز می‌شود (و در صورت وجود `data/archive/fact_sales_*.parquet` به‌صورت خودکار با `UNION ALL` خوانده می‌شود).
+  * **PostgreSQL 16 (`sr_club` و `sr_auth`):** دیتابیس باشگاه (`SR_CLUB_PG_DSN`) و احراز هویت/RBAC (`SR_AUTH_PG_DSN`) در `/etc/sr/auth.env`؛ در تست‌های محلی fallback روی `club.duckdb` و `accounts.sqlite`. بکاپ خودکار روزانه در `/opt/sr/backups/pg/` ذخیره می‌شود.
+  * **Redis (`SR_REDIS_URL`):** کش اشتراکی L2 گزارش‌ها و وضعیت همگام‌سازی باشگاه بین هر ۴ Worker.
   * **Nginx Rate Limiting:** زون‌های `sr_login` (`5r/m`)، `sr_analytics` (`15r/s`) و `sr_club` (`8r/s` روی `/api/club/`).
   * **آرشیو سال مالی بسته‌شده:** دستور `python -m app.ingest archive-year <YYYY>` داده‌های سال بسته‌شده را به فایل Parquet فشرده (`ZSTD`) در `data/archive/` منتقل و از `sr.duckdb` عملیاتی حذف می‌کند.
 * **سرویس ایجنت هوشمند (`backend/app/agent/`):** تنظیمات اتصال (`API_KEY`، `BASE_URL`، `MODEL`) و فهرست مدل‌های مجاز/پیش‌فرض از طریق بخش «سرویس ایجنت» در صفحه سلامت داده (`AgentHealthSection.jsx`) و اندپوینت‌های `/api/admin/agent/config` و `/api/admin/agent/test` قابل مدیریت بوده و در `data/agent_config.json` ذخیره می‌شوند (صفحه `ChatPage.jsx` نیز مدل‌ها را از `/api/chat/models` می‌خواند).
