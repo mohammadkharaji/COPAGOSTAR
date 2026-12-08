@@ -236,7 +236,7 @@ CONSOLIDATION_STATUS = {
 }
 
 from .queries import METRICS_SQL, metrics_dict as _metrics, distinct_months as _distinct_months
-from .query_helpers import _con, _core, DIMS, _dims, _jdate, _range, BREAKDOWN_BY, SALES_ONLY, cache_key, cache_get, cache_set, db_version
+from .query_helpers import _con, _core, DIMS, _dims, _jdate, _range, BREAKDOWN_BY, SALES_ONLY, cache_key, cache_get, cache_set, db_version, scope_signature
 
 
 @app.get("/api/health")
@@ -513,16 +513,9 @@ TEHRAN_EXCLUDED_GEO = {
     "city": ("استان البرز", "شهرستان ساوه", "کرج", "یاسوج", "نظر آباد"),
     "state": ("استان البرز", "شهرستان ساوه", "کرج", "یاسوج", "نظر آباد"),
 }
-# Option lists narrowed by other selected filters: geography by branch and each other; sub group only by its main group.
-NARROWED_BY = {**{k: ("branch", *(g for g in GEO_KEYS if g != k)) for k in GEO_KEYS},
-               "office": ("branch",), "supervisor": ("branch",),
-               "main_group": ("brand",), "sub_group": ("brand", "main_group"), "product": ("brand", "main_group", "sub_group")}
-
-
 @app.get("/api/filters")
 def filters(request: Request, core: str = DEFAULT_CORE):
-    """Option lists. region/state/city are narrowed by the selected branch and by each other, and sub_group by the
-    selected main_group (never by themselves)."""
+    """Cascading option lists: every filter is narrowed by all other currently selected filters."""
     name = _core(core)
     today = gregorian_to_jalali(date.today())
     current = f"{today[0]}{today[1]:02d}"
@@ -532,27 +525,20 @@ def filters(request: Request, core: str = DEFAULT_CORE):
     scope, sargs = rbac.scope_clause()
     con = _con()
     try:
-        branches_param = request.query_params.getlist("branch")
+        branches_param = [v for v in request.query_params.getlist("branch") if v]
         principal = rbac.require()
         tehran_active = "شعبه تهران" in branches_param or (principal.scope_mode == "branch" and "شعبه تهران" in principal.branches)
         out = {}
         for key, col in DIMS.items():
             if key == "visitor":
                 continue
-            where, args = "", []
-            # Personal purchases (خرید پرسنلی) are excluded from filter options
-            where += f" AND (guild IS NULL OR guild <> '{PERSONNEL_GUILD}')"
+            dim_where, dim_args = _dims(request, skip=(key,))
+            where = f" AND (guild IS NULL OR guild <> '{PERSONNEL_GUILD}')"
+            args: list = []
             if tehran_active and key in TEHRAN_EXCLUDED_GEO:
                 ex = TEHRAN_EXCLUDED_GEO[key]
                 where += f" AND {col} NOT IN ({','.join('?' * len(ex))})"
                 args += list(ex)
-            if key in NARROWED_BY:
-                for dep in NARROWED_BY[key]:
-                    vals = [v for v in request.query_params.getlist(dep) if v]
-                    if vals:
-                        where += f" AND {DIMS[dep]} IN ({','.join('?' * len(vals))})"
-                        args += vals
-            # Districts sort by their numeric suffix (منطقه چهار تهران-4 -> 4), cities alphabetically, rest by usage.
             if key == "state":
                 order = r"CAST(NULLIF(regexp_extract(" + col + r", '-(\d+)$', 1), '') AS INTEGER) NULLS LAST, " + col
             elif key == "region":
@@ -567,53 +553,119 @@ def filters(request: Request, core: str = DEFAULT_CORE):
                 where += f" AND {col} NOT IN ({','.join('?' * len(HIDDEN_BRANDS))})"
                 args += list(HIDDEN_BRANDS)
             out[key] = [r[0] for r in con.execute(
-                f"SELECT {col} FROM fact_sales WHERE core=? AND {col} IS NOT NULL{where}{scope} GROUP BY 1 ORDER BY {order} LIMIT 300",
-                [name, *args, *sargs]).fetchall()]
+                f"SELECT {col} FROM fact_sales WHERE core=? AND {col} IS NOT NULL{where}{dim_where} GROUP BY 1 ORDER BY {order} LIMIT 300",
+                [name, *args, *dim_args]).fetchall()]
+
         # Ensure municipal districts from region (if any) are also available in state options
         # while keeping city strictly free of districts
         if not out.get("state") or not any("منطقه" in str(x) for x in out.get("state", [])):
+            state_dim_where, state_dim_args = _dims(request, skip=("state", "region"))
             districts = [r[0] for r in con.execute(
-                f"SELECT region FROM fact_sales WHERE core=? AND region IS NOT NULL AND region LIKE '%منطقه%'{scope} GROUP BY 1 ORDER BY 1 LIMIT 300",
-                [name, *sargs]).fetchall()]
+                f"SELECT region FROM fact_sales WHERE core=? AND region IS NOT NULL AND region LIKE '%منطقه%'{state_dim_where} GROUP BY 1 ORDER BY 1 LIMIT 300",
+                [name, *state_dim_args]).fetchall()]
             if districts:
                 out["state"] = sorted(set(out.get("state", []) + districts), key=lambda x: str(x))
         if tehran_active and out.get("state"):
             ex_set = set(TEHRAN_EXCLUDED_GEO.get("state", ()))
             out["state"] = [s for s in out["state"] if s not in ex_set]
+
         months = [r[0] for r in con.execute(
             f"SELECT DISTINCT year_month FROM fact_sales WHERE core=? AND year_month IS NOT NULL{scope} ORDER BY 1",
             [name, *sargs]).fetchall()]
-        # The current Jalali month is offered even before BI has any rows for it, so the month filter rolls over on its
-        # own at the start of a month instead of waiting for the first sale to arrive.
-        today = gregorian_to_jalali(date.today())
-        current = f"{today[0]}{today[1]:02d}"
         if current not in months:
             months = sorted([*months, current])
         out["month"] = months
-        mgr_vals = [v for v in request.query_params.getlist("manager") if v]
-        mgr_where, mgr_args = "", []
-        b_vals = [v for v in branches_param if v]
-        if b_vals:
-            mgr_where += f" AND branch IN ({','.join('?' * len(b_vals))})"
-            mgr_args += b_vals
+
+        # Personnel hierarchy (regional_manager -> manager -> supervisor) from dim_personnel when loaded
+        has_personnel = False
         try:
-            out["manager"] = [r[0] for r in con.execute(
-                f"SELECT DISTINCT manager FROM fact_target WHERE core=? AND manager IS NOT NULL AND manager <> ''{mgr_where}{scope} ORDER BY 1",
-                [name, *mgr_args, *sargs]).fetchall()]
-            mgr_branch_rows = con.execute(
-                f"SELECT DISTINCT manager, branch FROM fact_target WHERE core=? AND manager IS NOT NULL AND manager <> '' AND branch IS NOT NULL{scope} ORDER BY 1",
-                [name, *sargs]).fetchall()
-            out["manager_branches"] = {m: b for m, b in mgr_branch_rows}
-            if mgr_vals:
-                sup_rows = con.execute(
-                    f"SELECT DISTINCT supervisor FROM fact_target WHERE core=? AND manager IN ({','.join('?' * len(mgr_vals))}) AND supervisor IS NOT NULL AND supervisor <> ''{mgr_where}{scope} ORDER BY 1",
-                    [name, *mgr_vals, *mgr_args, *sargs]).fetchall()
-                allowed_sups = {r[0] for r in sup_rows}
-                if allowed_sups:
-                    out["supervisor"] = [s for s in out.get("supervisor", []) if s in allowed_sups]
+            has_personnel = bool(con.execute(
+                "SELECT 1 FROM information_schema.tables WHERE table_name='dim_personnel'"
+            ).fetchone()) and con.execute("SELECT COUNT(*) FROM dim_personnel").fetchone()[0] > 0
         except Exception:
-            out["manager"] = []
-            out["manager_branches"] = {}
+            has_personnel = False
+
+        reg_vals = [v for v in request.query_params.getlist("regional_manager") if v]
+        mgr_vals = [v for v in request.query_params.getlist("manager") if v]
+        sup_vals = [v for v in request.query_params.getlist("supervisor") if v]
+
+        if has_personnel:
+            def _personnel_options(col_expr: str, skip_keys: tuple[str, ...]) -> list[str]:
+                p_where, p_args = "", []
+                if "branch" not in skip_keys and branches_param:
+                    p_where += f" AND dp.branch IN ({','.join('?' * len(branches_param))})"
+                    p_args += branches_param
+                if "regional_manager" not in skip_keys and reg_vals:
+                    p_where += f" AND dp.regional_manager IN ({','.join('?' * len(reg_vals))})"
+                    p_args += reg_vals
+                if "manager" not in skip_keys and mgr_vals:
+                    p_where += f" AND COALESCE(NULLIF(dp.sales_chief, ''), dp.branch_manager) IN ({','.join('?' * len(mgr_vals))})"
+                    p_args += mgr_vals
+                if "supervisor" not in skip_keys and sup_vals:
+                    p_where += f" AND dp.supervisor IN ({','.join('?' * len(sup_vals))})"
+                    p_args += sup_vals
+                # Also narrow by any active sales/product/geo filters via fact_sales
+                fs_where, fs_args = _dims(request, skip=(*skip_keys, "regional_manager", "manager"))
+                has_extra_fs = any(
+                    request.query_params.getlist(k)
+                    for k in DIMS
+                    if k not in ("branch", "supervisor", "visitor") and k not in skip_keys
+                )
+                if has_extra_fs:
+                    p_where += (
+                        f" AND EXISTS (SELECT 1 FROM fact_sales WHERE core=?"
+                        f" AND (dp.visitor_code = fact_sales.visitor_code"
+                        f" OR (dp.branch = fact_sales.branch AND dp.supervisor = fact_sales.supervisor)){fs_where})"
+                    )
+                    p_args += [name, *fs_args]
+                else:
+                    # Still enforce RBAC scope on branch/supervisor when no extra fact_sales filter is active
+                    if principal.scope_mode == "branch" and principal.branches:
+                        p_where += f" AND dp.branch IN ({','.join('?' * len(principal.branches))})"
+                        p_args += list(principal.branches)
+                    elif principal.scope_mode == "supervisor" and principal.supervisors:
+                        p_where += f" AND dp.supervisor IN ({','.join('?' * len(principal.supervisors))})"
+                        p_args += list(principal.supervisors)
+                return [r[0] for r in con.execute(
+                    f"SELECT DISTINCT {col_expr} FROM dim_personnel dp"
+                    f" WHERE {col_expr} IS NOT NULL AND {col_expr} <> ''{p_where} ORDER BY 1",
+                    p_args,
+                ).fetchall()]
+
+            mgr_expr = "COALESCE(NULLIF(dp.sales_chief, ''), dp.branch_manager)"
+            out["regional_manager"] = _personnel_options("dp.regional_manager", ("regional_manager",))
+            out["manager"] = _personnel_options(mgr_expr, ("manager",))
+            mgr_branch_rows = con.execute(
+                "SELECT DISTINCT COALESCE(NULLIF(sales_chief, ''), branch_manager), branch FROM dim_personnel"
+                " WHERE COALESCE(NULLIF(sales_chief, ''), branch_manager) IS NOT NULL"
+                " AND COALESCE(NULLIF(sales_chief, ''), branch_manager) <> '' AND branch IS NOT NULL ORDER BY 1"
+            ).fetchall()
+            out["manager_branches"] = {m: b for m, b in mgr_branch_rows}
+        else:
+            out["regional_manager"] = []
+            mgr_where, mgr_args = "", []
+            if branches_param:
+                mgr_where += f" AND branch IN ({','.join('?' * len(branches_param))})"
+                mgr_args += branches_param
+            try:
+                out["manager"] = [r[0] for r in con.execute(
+                    f"SELECT DISTINCT manager FROM fact_target WHERE core=? AND manager IS NOT NULL AND manager <> ''{mgr_where}{scope} ORDER BY 1",
+                    [name, *mgr_args, *sargs]).fetchall()]
+                mgr_branch_rows = con.execute(
+                    f"SELECT DISTINCT manager, branch FROM fact_target WHERE core=? AND manager IS NOT NULL AND manager <> '' AND branch IS NOT NULL{scope} ORDER BY 1",
+                    [name, *sargs]).fetchall()
+                out["manager_branches"] = {m: b for m, b in mgr_branch_rows}
+                if mgr_vals:
+                    sup_rows = con.execute(
+                        f"SELECT DISTINCT supervisor FROM fact_target WHERE core=? AND manager IN ({','.join('?' * len(mgr_vals))}) AND supervisor IS NOT NULL AND supervisor <> ''{mgr_where}{scope} ORDER BY 1",
+                        [name, *mgr_vals, *mgr_args, *sargs]).fetchall()
+                    allowed_sups = {r[0] for r in sup_rows}
+                    if allowed_sups:
+                        out["supervisor"] = [s for s in out.get("supervisor", []) if s in allowed_sups]
+            except Exception:
+                out["manager"] = []
+                out["manager_branches"] = {}
+
         sup_branch_rows = con.execute(
             f"SELECT DISTINCT supervisor, branch FROM fact_sales WHERE core=? AND supervisor IS NOT NULL AND supervisor <> '' AND branch IS NOT NULL{scope} ORDER BY 1, 2",
             [name, *sargs]).fetchall()
@@ -1297,14 +1349,7 @@ def pace(request: Request, core: str = DEFAULT_CORE, month: str | None = None):
 @app.get("/api/data-health")
 def data_health():
     p = rbac.require()
-    scope_sig = (
-        getattr(p, "scope_mode", "all"),
-        tuple(getattr(p, "branches", ()) or ()),
-        tuple(getattr(p, "supervisors", ()) or ()),
-        tuple(getattr(p, "offices", ()) or ()),
-        tuple(getattr(p, "trade_supervisors", ()) or ()),
-    )
-    ck = (db_version(), "data_health_counts", scope_sig)
+    ck = (db_version(), "data_health_counts", scope_signature(p))
     counts = cache_get(ck)
     c_sql, c_args = rbac.core_clause()
     b_sql, b_args = rbac.scope_clause()
@@ -1427,6 +1472,19 @@ def chat(body: ChatBody):
         raise HTTPException(502, "خطا در ارتباط با سرویس مدل هوشمند")
     return {"answer": result["answer"], "used_memory": result.get("used_memory", False),
             "used_db": result.get("used_db", False), "tools_used": result.get("tools_used", [])}
+
+
+@app.post("/api/admin/uploads/{kind}")
+async def upload_excel_file(
+    kind: str,
+    request: Request,
+    filename: str = Query("upload.xlsx", max_length=200),
+    month: str | None = Query(None, max_length=10),
+    overwrite: bool = Query(False),
+):
+    """Upload an Excel (.xlsx) workbook directly to the server, convert to TSV, and ingest into DuckDB."""
+    from . import excel_uploads
+    return await excel_uploads.handle_excel_upload(kind, request, filename=filename, month=month, overwrite=overwrite)
 
 
 DIST = ROOT / "frontend" / "dist"

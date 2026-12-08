@@ -87,6 +87,23 @@ export const post = (path) => send('POST', path, undefined, { tolerate409: true 
 
 export const postJson = (path, body) => send('POST', path, body)
 
+export async function uploadFile(path, file, params = {}) {
+  const url = buildUrl(path, params)
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: {
+      ...deviceHeaders(),
+      'Content-Type': 'application/octet-stream',
+    },
+    body: file,
+  })
+  if (res.ok) {
+    GET_CACHE.clear()
+    return res.json().catch(() => ({}))
+  }
+  return reject(res)
+}
+
 export async function login(username, password) {
   const device_id = getDeviceId()
   const res = await fetch('/api/auth/login', {

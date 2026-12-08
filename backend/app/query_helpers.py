@@ -45,7 +45,7 @@ _CACHE_PARAMS = frozenset({
     "sales_line", "buying_status", "target_month", "lookback", "kind",
     "days", "lapse_days", "max_invoices", "include_visitor_items",
     "compare", "top_n",
-    "sales_type", "region", "state", "city", "branch", "office", "manager", "supervisor",
+    "sales_type", "region", "state", "city", "branch", "office", "regional_manager", "manager", "supervisor",
     "brand", "group", "visitor", "main_group", "sub_group", "product",
 })
 
@@ -61,17 +61,25 @@ def db_version() -> tuple[int, int, int, int]:
         return (0, 0, 0, 0)
 
 
-def cache_key(endpoint: str, request: Request, core: str, extra: tuple = ()) -> tuple:
-    p = rbac.require()
-    scope_sig = (
+def scope_signature(principal=None) -> tuple:
+    """Return a hashable tuple representing the effective data-scope and role of `principal`."""
+    p = principal if principal is not None else rbac.require()
+    return (
         getattr(p, "scope_mode", "all"),
         tuple(getattr(p, "branches", ()) or ()),
         tuple(getattr(p, "supervisors", ()) or ()),
         tuple(getattr(p, "offices", ()) or ()),
         tuple(getattr(p, "trade_supervisors", ()) or ()),
+        tuple(getattr(p, "cores", ()) or ()),
+        getattr(p, "role", ""),
+        bool(getattr(p, "is_admin", False)),
     )
+
+
+def cache_key(endpoint: str, request: Request, core: str, extra: tuple = ()) -> tuple:
+    p = rbac.require()
     params = tuple(sorted((k, v) for k, v in request.query_params.multi_items() if k in _CACHE_PARAMS))
-    return (db_version(), endpoint, core, scope_sig, params, extra)
+    return (db_version(), endpoint, core, scope_signature(p), params, extra)
 
 
 def api_con():
@@ -173,16 +181,30 @@ def _dims(request: Request, skip: tuple[str, ...] = ()) -> tuple[str, list]:
             else:
                 sql += f" AND {col} IN ({','.join('?' * len(vals))})"
                 args += vals
+    reg_vals = [v for v in request.query_params.getlist("regional_manager") if v]
+    if "regional_manager" not in skip and reg_vals:
+        placeholders = ",".join("?" * len(reg_vals))
+        sql += (
+            f" AND EXISTS (SELECT 1 FROM dim_personnel dp"
+            f" WHERE dp.regional_manager IN ({placeholders})"
+            f" AND (dp.visitor_code = fact_sales.visitor_code"
+            f" OR (dp.branch = fact_sales.branch AND dp.supervisor = fact_sales.supervisor)))"
+        )
+        args += reg_vals
     mgr_vals = [v for v in request.query_params.getlist("manager") if v]
     if "manager" not in skip and mgr_vals:
         placeholders = ",".join("?" * len(mgr_vals))
         sql += (
-            f" AND EXISTS (SELECT 1 FROM fact_target ft WHERE ft.core = fact_sales.core"
+            f" AND (EXISTS (SELECT 1 FROM dim_personnel dp"
+            f" WHERE COALESCE(NULLIF(dp.sales_chief, ''), dp.branch_manager) IN ({placeholders})"
+            f" AND (dp.visitor_code = fact_sales.visitor_code"
+            f" OR (dp.branch = fact_sales.branch AND dp.supervisor = fact_sales.supervisor)))"
+            f" OR EXISTS (SELECT 1 FROM fact_target ft WHERE ft.core = fact_sales.core"
             f" AND ft.manager IN ({placeholders})"
             f" AND ft.branch = fact_sales.branch"
-            f" AND (ft.supervisor = fact_sales.supervisor OR ft.visitor_code = fact_sales.visitor_code))"
+            f" AND (ft.supervisor = fact_sales.supervisor OR ft.visitor_code = fact_sales.visitor_code)))"
         )
-        args += mgr_vals
+        args += mgr_vals + mgr_vals
     scope, sargs = rbac.scope_clause()  # the user's branch scope, applied even when `branch` is skipped
     return sql + scope, args + sargs
 

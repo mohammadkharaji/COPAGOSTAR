@@ -19,10 +19,11 @@ import {
   Server,
   ShieldCheck,
   Terminal,
+  Upload,
   Users,
 } from 'lucide-react'
 import { useAppearance } from './AppearanceContext'
-import { get, postJson } from './api'
+import { get, postJson, uploadFile } from './api'
 import { billions1, fa } from './format'
 import { AppleKpiCard, rial } from './ui'
 import { AgentHealthSection } from './AgentHealthSection'
@@ -77,12 +78,46 @@ const formatSize = (bytes) => {
 
 const UPLOAD_CATEGORIES = [
   { id: 'all', label: 'همه' },
+  { id: 'personnel', label: 'پرسنل' },
   { id: 'customers', label: 'مشتریان' },
   { id: 'products', label: 'کالاها' },
   { id: 'salesunit', label: 'واحد فروش' },
   { id: 'returns', label: 'مرجوعی' },
   { id: 'targets', label: 'تارگت ماهانه' },
   { id: 'vip', label: 'مشتریان VIP' },
+]
+
+const EXCEL_UPLOAD_SLOTS = [
+  {
+    kind: 'personnel',
+    title: 'پرسنل و ساختار فروش',
+    fileHint: 'پرسنل *.xlsx',
+    desc: 'مدیر ناحیه، مدیر شعبه، سرپرست و ویزیتورها',
+  },
+  {
+    kind: 'returns',
+    title: 'مرجوعی روزانه',
+    fileHint: '40614*.xlsx',
+    desc: 'گزارش جامع توزیع (ثبت خودکار تغییرات جدید)',
+  },
+  {
+    kind: 'customers',
+    title: 'پایگاه مشتریان',
+    fileHint: 'اطلاعات کامل مشتریان.xlsx',
+    desc: 'به‌روزرسانی کامل اطلاعات مشتریان',
+  },
+  {
+    kind: 'targets',
+    title: 'تارگت ماهانه',
+    fileHint: 'Target.MM.xlsx',
+    desc: 'بودجه و هدف فروش ماهانه (انتخاب ماه اختیاری)',
+  },
+  {
+    kind: 'products',
+    title: 'کالاها و ضرایب',
+    fileHint: 'Product.xlsx',
+    desc: 'دسته‌بندی کالاها و ضرایب کارتن',
+  },
 ]
 
 const HEALTH_TABS = [
@@ -106,6 +141,46 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
   const [restarting, setRestarting] = useState(false)
   const [restartNotice, setRestartNotice] = useState('')
   const [restartError, setRestartError] = useState('')
+  const [uploadBusy, setUploadBusy] = useState('')
+  const [uploadFeedback, setUploadFeedback] = useState({})
+  const [targetMonth, setTargetMonth] = useState('')
+
+  const handleExcelUpload = async (kind, file, overwrite = false) => {
+    if (!file) return
+    setUploadBusy(kind)
+    setUploadFeedback((prev) => ({
+      ...prev,
+      [kind]: { type: 'info', text: `در حال بارگزاری و تبدیل «${file.name}» روی سرور...` },
+    }))
+    try {
+      const params = { filename: file.name }
+      if (kind === 'targets' && targetMonth) params.month = targetMonth
+      if (overwrite) params.overwrite = true
+      const res = await uploadFile(`/admin/uploads/${kind}`, file, params)
+      setUploadFeedback((prev) => ({
+        ...prev,
+        [kind]: { type: 'ok', text: res?.message || 'بارگزاری با موفقیت انجام شد.' },
+      }))
+      await refreshHealthAndDiag(false)
+    } catch (e) {
+      if (kind === 'targets' && e?.status === 409 && !overwrite) {
+        if (window.confirm(`${e.message}\nآیا فایل تارگت این ماه جایگزین شود؟`)) {
+          return handleExcelUpload(kind, file, true)
+        }
+        setUploadFeedback((prev) => ({
+          ...prev,
+          [kind]: { type: 'warn', text: 'جایگزینی فایل تارگت لغو شد.' },
+        }))
+        return
+      }
+      setUploadFeedback((prev) => ({
+        ...prev,
+        [kind]: { type: 'err', text: e?.message || 'خطا در بارگزاری یا تبدیل فایل اکسل' },
+      }))
+    } finally {
+      setUploadBusy((cur) => (cur === kind ? '' : cur))
+    }
+  }
 
   const effectiveQuality = liveQuality || quality
   const serviceAlert = effectiveQuality?.service_alert || diag?.restart_alert || null
@@ -503,6 +578,116 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
         </div>
       )}
 
+      {/* Direct Excel Upload to Server */}
+      {showSection('uploads') && isAdmin && (
+        <HealthCard
+          title="بارگزاری مستقیم فایل‌های اکسل روی سرور"
+          subtitle="انتخاب مستقیم فایل اکسل (.xlsx) برای تبدیل خودکار و اعمال فوری در پایگاه داده بدون نیاز به اجرای sr.bat"
+          badge="تبدیل مستقیم روی سرور"
+          accent="sky"
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3 mt-2">
+            {EXCEL_UPLOAD_SLOTS.map((slot) => {
+              const busy = uploadBusy === slot.kind
+              const disabled = Boolean(uploadBusy)
+              const fb = uploadFeedback[slot.kind]
+              const matchedItem = manualUploads.find((u) => u.category === slot.kind)
+              return (
+                <div
+                  key={slot.kind}
+                  className={`flex flex-col justify-between p-3.5 rounded-2xl border transition-colors ${
+                    isDark
+                      ? 'bg-white/[0.025] border-white/[0.08] hover:border-sky-500/35'
+                      : 'bg-slate-50/90 border-slate-200/90 hover:border-sky-300'
+                  }`}
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <span className={`text-xs font-extrabold ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                        {slot.title}
+                      </span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                          matchedItem
+                            ? matchedItem.status === 'pending'
+                              ? isDark ? 'bg-amber-500/15 text-amber-300' : 'bg-amber-50 text-amber-700'
+                              : isDark ? 'bg-emerald-500/15 text-emerald-300' : 'bg-emerald-50 text-emerald-700'
+                            : isDark ? 'bg-white/[0.06] text-slate-400' : 'bg-slate-200/70 text-slate-600'
+                        }`}
+                      >
+                        {matchedItem ? (matchedItem.status === 'pending' ? 'در انتظار' : 'بارگزاری‌شده') : 'ثبت‌نشده'}
+                      </span>
+                    </div>
+                    <div className={`text-[11px] font-mono truncate ${isDark ? 'text-sky-300/80' : 'text-sky-700'}`}>
+                      {slot.fileHint}
+                    </div>
+                    <p className={`text-[11px] mt-1 leading-relaxed ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                      {slot.desc}
+                    </p>
+                    {slot.kind === 'targets' && (
+                      <select
+                        value={targetMonth}
+                        onChange={(e) => setTargetMonth(e.target.value)}
+                        disabled={disabled}
+                        className={`mt-2 w-full text-[11px] font-semibold px-2 py-1.5 rounded-xl border outline-none ${
+                          isDark
+                            ? 'bg-[#090C0B] border-white/[0.1] text-slate-200'
+                            : 'bg-white border-slate-200 text-slate-800'
+                        }`}
+                      >
+                        <option value="">تشخیص خودکار ماه از نام فایل</option>
+                        {Array.from({ length: 12 }, (_, i) => `1405/${String(i + 1).padStart(2, '0')}`).map((m) => (
+                          <option key={m} value={m}>{m}</option>
+                        ))}
+                      </select>
+                    )}
+                  </div>
+
+                  <div className="mt-3 space-y-2">
+                    <label
+                      className={`flex items-center justify-center gap-1.5 w-full py-2 px-3 rounded-xl text-xs font-extrabold transition-colors ${
+                        disabled
+                          ? 'opacity-55 cursor-not-allowed bg-slate-500/20 text-slate-400'
+                          : 'cursor-pointer bg-sky-600 hover:bg-sky-500 text-white shadow-xs'
+                      }`}
+                    >
+                      {busy ? <RefreshCw size={13} className="animate-spin" /> : <Upload size={13} />}
+                      <span>{busy ? 'در حال پردازش...' : 'انتخاب و بارگزاری اکسل'}</span>
+                      <input
+                        type="file"
+                        accept=".xlsx"
+                        disabled={disabled}
+                        className="hidden"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0]
+                          e.target.value = ''
+                          if (f) handleExcelUpload(slot.kind, f)
+                        }}
+                      />
+                    </label>
+                    {fb && (
+                      <div
+                        className={`text-[11px] font-medium px-2.5 py-1.5 rounded-xl border leading-relaxed ${
+                          fb.type === 'ok'
+                            ? isDark ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300' : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                            : fb.type === 'err'
+                            ? isDark ? 'bg-rose-500/10 border-rose-500/30 text-rose-300' : 'bg-rose-50 border-rose-200 text-rose-800'
+                            : fb.type === 'warn'
+                            ? isDark ? 'bg-amber-500/10 border-amber-500/30 text-amber-300' : 'bg-amber-50 border-amber-200 text-amber-800'
+                            : isDark ? 'bg-sky-500/10 border-sky-500/30 text-sky-300' : 'bg-sky-50 border-sky-200 text-sky-800'
+                        }`}
+                      >
+                        {fb.text}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </HealthCard>
+      )}
+
       {/* Manual Uploaded Files Status */}
       {showSection('uploads') && isAdmin && quality && (
         <HealthCard
@@ -516,7 +701,7 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
             </div>
           ) : (
             <div className="space-y-4 mt-2">
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5">
                 {latestByCategory.map(({ id, label, item }) => (
                   <div
                     key={id}

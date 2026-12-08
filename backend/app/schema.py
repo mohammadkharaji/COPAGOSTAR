@@ -51,6 +51,13 @@ CUSTOMER_COLS = (
     "guild", "exceptional", "introducer"
 )
 
+# Personnel hierarchy (personnel.tsv, converted from 'پرسنل *.xlsx') -> dim_personnel.
+PERSONNEL_FILE = "personnel.tsv"
+PERSONNEL_COLS = (
+    "branch", "sales_line", "visitor_code", "visitor_name",
+    "supervisor", "sales_chief", "branch_manager", "regional_manager",
+)
+
 # Distribution-order returns (one row per dispatch order, written by tools/returns/convert_returns.py):
 #   ret_<core>_<YYYYMMDD>_<HHMM>.tsv, \x1f/\x1e delimited. Each file holds only the new or changed orders since the
 #   last publish; rows are upserted by (core, branch, dispatch_no). Names sort in publish order, which is the load order.

@@ -34,7 +34,7 @@ const MyVisitorClub = lazy(() => import('./ClubPages').then((m) => ({ default: m
 const pageLoading = <div className="banner" dir="rtl" role="status">در حال بارگذاری صفحه…</div>
 
 const CORES = { kg: 'کوپا گستر', ch: 'زنجیره‌ای' }
-const SHARED_KEYS = ['month', 'branch', 'office', 'manager', 'supervisor', 'region', 'state', 'city', 'brand', 'group', 'grade', 'sales_type', 'main_group', 'sub_group', 'product', 'reason']
+const SHARED_KEYS = ['month', 'branch', 'office', 'regional_manager', 'manager', 'supervisor', 'region', 'state', 'city', 'brand', 'group', 'grade', 'sales_type', 'main_group', 'sub_group', 'product', 'reason']
 const LEGACY_HASH_REDIRECTS = {
   'pareto-prod': 'pareto',
   'pareto-cust': 'pareto',
@@ -182,6 +182,7 @@ export default function App({ onLogout }) {
     v: ver,
     ...(dims.branch && { branch: dims.branch }),
     ...(dims.office && { office: dims.office }),
+    ...(dims.regional_manager && { regional_manager: dims.regional_manager }),
     ...(dims.manager && { manager: dims.manager }),
     ...(dims.supervisor && { supervisor: dims.supervisor }),
     ...(dims.region && { region: dims.region }),
@@ -189,7 +190,11 @@ export default function App({ onLogout }) {
     ...(dims.city && { city: dims.city }),
     ...(dims.brand && { brand: dims.brand }),
     ...(dims.main_group && { main_group: dims.main_group }),
+    ...(dims.sub_group && { sub_group: dims.sub_group }),
     ...(dims.product && { product: dims.product }),
+    ...(dims.group && { group: dims.group }),
+    ...(dims.grade && { grade: dims.grade }),
+    ...(dims.sales_type && { sales_type: dims.sales_type }),
   }, reports)
   const [tick, setTick] = useState(0)
   const [tabVisible, setTabVisible] = useState(() => (typeof document === 'undefined' ? true : !document.hidden))
@@ -287,6 +292,10 @@ export default function App({ onLogout }) {
     const n = { ...d }
     if (v) n[k] = v; else delete n[k]
     if (k === 'branch' && d.branch !== v) { delete n.region; delete n.state; delete n.city; delete n.office; delete n.manager; delete n.supervisor }
+    if (k === 'regional_manager' && d.regional_manager !== v) {
+      delete n.manager
+      delete n.supervisor
+    }
     if (k === 'manager' && d.manager !== v) {
       delete n.supervisor
       const mb = options.data?.manager_branches?.[v]
@@ -301,6 +310,23 @@ export default function App({ onLogout }) {
     if (k === 'main_group' && d.main_group !== v) { delete n.product; delete n.sub_group }
     return n
   })
+  useEffect(() => {
+    const data = options.data
+    if (!data) return
+    setDims((prev) => {
+      let changed = false
+      const next = { ...prev }
+      for (const [k, val] of Object.entries(prev)) {
+        if (!val || k === 'state' || k === 'reason') continue
+        const opts = data[k]
+        if (Array.isArray(opts) && !opts.includes(val)) {
+          delete next[k]
+          changed = true
+        }
+      }
+      return changed ? next : prev
+    })
+  }, [options.data])
   useEffect(() => {
     if (!principal) return
     const next = `#${buildHash(page ?? '', arg)}`

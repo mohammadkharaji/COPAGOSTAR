@@ -1,0 +1,791 @@
+"""Server-side Excel (.xlsx) upload, validation, TSV conversion, and DuckDB ingest."""
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+import re
+import tempfile
+import zipfile
+from collections import Counter, defaultdict
+from datetime import date, datetime, timedelta
+from decimal import Decimal, InvalidOperation
+from pathlib import Path
+from xml.etree import ElementTree as ET
+
+from fastapi import HTTPException, Request
+
+from . import config, ingest, rbac
+from .config import DEFAULT_CORE
+from .jalali import days_in_jalali_month, format_jdate, gregorian_to_jalali
+from .normalize import normalize_text
+from .query_helpers import _CACHE_LOCK, _READ_CACHE
+from .schema import (
+    CUSTOMER_COLS,
+    CUSTOMER_FILE,
+    PERSONNEL_COLS,
+    PERSONNEL_FILE,
+    PRODUCT_FILE,
+    RETURN_COLS,
+    SALESUNIT_FILE,
+    TARGET_COLS,
+)
+
+logger = logging.getLogger("sr.excel_uploads")
+
+MAX_UPLOAD_BYTES = 100 * 1024 * 1024  # 100 MB cap for Excel workbooks
+NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+RELNS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+FS = "\x1f"
+RS = "\x1e"
+
+UPLOAD_KINDS = frozenset({"returns", "customers", "targets", "products", "personnel"})
+
+
+class UploadError(ValueError):
+    """Validation or conversion error surfaced to the admin UI as HTTP 400."""
+
+
+class UploadConflictError(UploadError):
+    """Existing target month file requires explicit overwrite confirmation (HTTP 409)."""
+
+
+# ---------------------------------------------------------------------------
+# Shared XLSX / XML helpers
+# ---------------------------------------------------------------------------
+
+def _load_shared_strings(zf: zipfile.ZipFile) -> list[str]:
+    if "xl/sharedStrings.xml" not in zf.namelist():
+        return []
+    strings: list[str] = []
+    with zf.open("xl/sharedStrings.xml") as ss_xml:
+        for _, elem in ET.iterparse(ss_xml, events=("end",)):
+            if elem.tag == f"{{{NS}}}si":
+                parts = [t.text for t in elem.iter(f"{{{NS}}}t") if t.text]
+                strings.append("".join(parts))
+                elem.clear()
+    return strings
+
+
+def _col_index(ref: str) -> int:
+    idx = 0
+    for ch in ref:
+        if "A" <= ch <= "Z":
+            idx = idx * 26 + (ord(ch) - ord("A") + 1)
+        elif "a" <= ch <= "z":
+            idx = idx * 26 + (ord(ch) - ord("a") + 1)
+        else:
+            break
+    return idx - 1
+
+
+def _cell_value(cell: ET.Element, shared: list[str]) -> str:
+    c_type = cell.attrib.get("t", "")
+    if c_type == "inlineStr":
+        is_tag = cell.find(f"{{{NS}}}is")
+        return "".join(t.text for t in is_tag.iter(f"{{{NS}}}t") if t.text) if is_tag is not None else ""
+    if c_type == "s":
+        v_tag = cell.find(f"{{{NS}}}v")
+        idx_str = v_tag.text if v_tag is not None and v_tag.text else ""
+        return shared[int(idx_str)] if idx_str.isdigit() and int(idx_str) < len(shared) else ""
+    is_tag = cell.find(f"{{{NS}}}is")
+    if is_tag is not None:
+        return "".join(t.text for t in is_tag.iter(f"{{{NS}}}t") if t.text)
+    v_tag = cell.find(f"{{{NS}}}v")
+    return v_tag.text if v_tag is not None and v_tag.text else ""
+
+
+def _resolve_sheets(zf: zipfile.ZipFile) -> dict[str, tuple[str, str]]:
+    """Return {sheet_name: (state, zip_member_path)}."""
+    wb = ET.fromstring(zf.read("xl/workbook.xml"))
+    rels = ET.fromstring(zf.read("xl/_rels/workbook.xml.rels"))
+    rid_to_target: dict[str, str] = {}
+    for rel in rels:
+        rid_to_target[rel.attrib.get("Id", "")] = rel.attrib.get("Target", "")
+    out: dict[str, tuple[str, str]] = {}
+    for s in wb.findall(f".//{{{NS}}}sheet"):
+        name = s.attrib.get("name", "")
+        state = s.attrib.get("state", "visible")
+        rid = s.attrib.get(f"{{{RELNS}}}id") or s.attrib.get("r:id", "")
+        target = rid_to_target.get(rid, "").lstrip("/")
+        if target and not target.startswith("xl/"):
+            target = f"xl/{target}"
+        out[name] = (state, target)
+    return out
+
+
+def _iter_sheet_rows(zf: zipfile.ZipFile, member_path: str, shared: list[str]):
+    """Yield (row_idx_1based, {col_idx_0based: raw_str}) streamingly."""
+    if member_path not in zf.namelist():
+        raise UploadError(f"شیت مورد نظر ({member_path}) در فایل اکسل یافت نشد")
+    with zf.open(member_path) as sheet_xml:
+        for _, elem in ET.iterparse(sheet_xml, events=("end",)):
+            if elem.tag == f"{{{NS}}}row":
+                row_idx = int(elem.attrib.get("r", 0) or 0)
+                cells: dict[int, str] = {}
+                for c in elem.findall(f"{{{NS}}}c"):
+                    ref = c.attrib.get("r", "")
+                    if not ref:
+                        continue
+                    col_i = _col_index(ref)
+                    if col_i >= 0:
+                        val = _cell_value(c, shared)
+                        if val != "":
+                            cells[col_i] = val
+                yield row_idx, cells
+                elem.clear()
+
+
+def _clean_cell(val: str | None) -> str:
+    if not val:
+        return ""
+    s = re.sub(r"[\t\r\n\x1f\x1e]+", " ", str(val))
+    return normalize_text(s)
+
+
+def _atomic_write_text(dest: Path, text: str) -> None:
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    part = dest.with_name(f"{dest.name}.part")
+    part.write_text(text, encoding="utf-8", newline="\n")
+    part.replace(dest)
+
+
+# ---------------------------------------------------------------------------
+# 1. Personnel (پرسنل *.xlsx -> personnel.tsv)
+# ---------------------------------------------------------------------------
+
+_PERSONNEL_HEADERS = {
+    "شعبه": "branch",
+    "line": "sales_line",
+    "کد ویزیتوری": "visitor_code",
+    "vis.vis": "visitor_name",
+    "نام سرپرست": "supervisor",
+    "رئیس فروش": "sales_chief",
+    "مدیر شعبه": "branch_manager",
+    "مدیر ناحیه": "regional_manager",
+}
+
+
+def convert_personnel_xlsx(xlsx_path: Path, raw_dir: Path) -> dict:
+    with zipfile.ZipFile(xlsx_path, "r") as zf:
+        shared = _load_shared_strings(zf)
+        sheets = _resolve_sheets(zf)
+        sheet_path = next((p for _, (_, p) in sheets.items() if p in zf.namelist()), "xl/worksheets/sheet1.xml")
+        rows_iter = _iter_sheet_rows(zf, sheet_path, shared)
+        header_map: dict[int, str] = {}
+        records: dict[str, dict[str, str]] = {}
+        for row_idx, cells in rows_iter:
+            if not header_map:
+                candidate = {}
+                for ci, raw_h in cells.items():
+                    key = normalize_text(raw_h).lower()
+                    if key in _PERSONNEL_HEADERS:
+                        candidate[ci] = _PERSONNEL_HEADERS[key]
+                if "visitor_code" in candidate.values() and "regional_manager" in candidate.values():
+                    header_map = candidate
+                    continue
+                if row_idx > 10:
+                    break
+                continue
+
+            rec = {col: "" for col in PERSONNEL_COLS}
+            for ci, col_name in header_map.items():
+                val = _clean_cell(cells.get(ci, ""))
+                if col_name == "visitor_code" and val.endswith(".0") and val[:-2].isdigit():
+                    val = val[:-2]
+                if val == "-" and col_name in ("supervisor", "sales_chief", "branch_manager", "regional_manager"):
+                    val = ""
+                rec[col_name] = val
+            if not rec["visitor_code"]:
+                continue
+            records[rec["visitor_code"]] = rec
+
+    if not header_map or not records:
+        raise UploadError("ساختار فایل پرسنل معتبر نیست؛ ستون‌های شعبه، کد ویزیتوری، سرپرست، مدیر شعبه و مدیر ناحیه باید وجود داشته باشند")
+
+    lines = [FS.join(PERSONNEL_COLS)]
+    for rec in records.values():
+        lines.append(FS.join(rec[c] for c in PERSONNEL_COLS))
+    out_path = raw_dir / PERSONNEL_FILE
+    _atomic_write_text(out_path, RS.join(lines) + RS)
+    return {
+        "file_name": PERSONNEL_FILE,
+        "rows": len(records),
+        "regional_managers": len({r["regional_manager"] for r in records.values() if r["regional_manager"]}),
+        "branch_managers": len({r["branch_manager"] for r in records.values() if r["branch_manager"]}),
+    }
+
+
+# ---------------------------------------------------------------------------
+# 2. Customers (اطلاعات کامل مشتریان.xlsx -> customer.tsv)
+# ---------------------------------------------------------------------------
+
+_CUSTOMER_COL_LETTERS = {
+    "B": "sales_line",
+    "C": "exceptional",
+    "D": "grade",
+    "E": "account_class",
+    "F": "introducer",
+    "G": "status",
+    "H": "branch",
+    "I": "route_step",
+    "J": "route_no",
+    "K": "region",
+    "R": "guild",
+    "T": "customer_name",
+    "U": "customer_code",
+    "V": "customer_id",
+}
+_CUSTOMER_IDX_MAP = {_col_index(k): v for k, v in _CUSTOMER_COL_LETTERS.items()}
+
+
+def convert_customers_xlsx(xlsx_path: Path, raw_dir: Path) -> dict:
+    customers_map: dict[str, dict[str, str]] = {}
+    total_raw = 0
+    with zipfile.ZipFile(xlsx_path, "r") as zf:
+        shared = _load_shared_strings(zf)
+        for row_idx, cells in _iter_sheet_rows(zf, "xl/worksheets/sheet1.xml", shared):
+            if row_idx <= 1:
+                continue
+            row_dict = {col_name: _clean_cell(cells.get(ci, "")) for ci, col_name in _CUSTOMER_IDX_MAP.items() if ci in cells}
+            code = row_dict.get("customer_code", "")
+            if not code:
+                continue
+            total_raw += 1
+            existing = customers_map.get(code)
+            if not existing:
+                customers_map[code] = row_dict
+            else:
+                if row_dict.get("status") == "فعال" and existing.get("status") != "فعال":
+                    existing["status"] = "فعال"
+                curr_line = existing.get("sales_line", "")
+                new_line = row_dict.get("sales_line", "")
+                if new_line and new_line not in curr_line:
+                    existing["sales_line"] = f"{curr_line} / {new_line}" if curr_line else new_line
+                for col in CUSTOMER_COLS:
+                    if not existing.get(col) and row_dict.get(col):
+                        existing[col] = row_dict[col]
+
+    if not customers_map:
+        raise UploadError("هیچ رکورد معتبری در فایل مشتریان یافت نشد")
+
+    out_path = raw_dir / CUSTOMER_FILE
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    part = out_path.with_name(f"{out_path.name}.part")
+    with part.open("w", encoding="utf-8", newline="\n") as f:
+        f.write("\t".join(CUSTOMER_COLS) + "\n")
+        for c in customers_map.values():
+            f.write("\t".join(c.get(col, "") for col in CUSTOMER_COLS) + "\n")
+    part.replace(out_path)
+    return {"file_name": CUSTOMER_FILE, "rows": len(customers_map), "total_raw": total_raw}
+
+
+# ---------------------------------------------------------------------------
+# 3. Products & SalesUnit (Product.xlsx -> product.tsv + salesunit.tsv)
+# ---------------------------------------------------------------------------
+
+_DASHBOARD_GROUPS = frozenset({
+    "گروه ویفر", "گروه آرایشی و بهداشتی", "گروه بیسکوییت", "گروه نودالیت",
+    "گروه آدامس", "گروه توت سوییت", "گروه قهوه", "گروه عصاره", "گروه سوپ",
+    "گروه دراژه", "گروه شکلات صبحانه", "گروه ادویه و چاشنی", "گروه غلات صبحانه",
+    "گروه دسر", "گروه تبلیغاتی", "گروه پاستا", "گروه قهوه دان",
+    "گروه پرک و بلغور", "گروه پوره سیب زمینی",
+})
+
+_PRODUCT_OUTPUT_COLS = [
+    ("Product[UniqueProductCode]", "UniqueProductCode"),
+    ("Product[ProductCode]", "ProductCode"),
+    ("Product[گروه کالای اصلی]", "گروه کالای اصلی"),
+    ("Product[ProductCategory]", "ProductCategory"),
+    ("Product[TargetCategory]", "TargetCategory"),
+    ("Product[Brand]", "Brand"),
+    ("Product[ProductType]", "ProductType"),
+    ("Product[SalesUnit]", "SalesUnit"),
+    ("Product[SalesUnitMultiplyer]", "SalesUnitMultiplyer"),
+    ("Product[تعداد در کارتن]", "تعداد در کارتن"),
+    ("Product[تعداد در کارتن مادر]", "تعداد در کارتن مادر"),
+    ("Product[Packaging]", "Packaging"),
+    ("Product[SupplyPackageMultiplier]", "SupplyPackageMultiplier"),
+    ("Product[SalesQTY]", "SalesQTY"),
+    ("Product[ProductName]", "ProductName"),
+    ("Product[SystemName]", "SystemName"),
+]
+
+
+def convert_products_xlsx(xlsx_path: Path, raw_dir: Path) -> dict:
+    with zipfile.ZipFile(xlsx_path, "r") as zf:
+        shared = _load_shared_strings(zf)
+        sheets = _resolve_sheets(zf)
+        if "Product" not in sheets:
+            raise UploadError("شیت Product در فایل کالاها یافت نشد")
+        _, prod_path = sheets["Product"]
+        prod_rows = list(_iter_sheet_rows(zf, prod_path, shared))
+        if not prod_rows:
+            raise UploadError("شیت Product خالی است")
+
+        header_cells = prod_rows[0][1]
+        header_to_idx = {v.strip(): k for k, v in header_cells.items()}
+        col_idx_map = {out_col: header_to_idx.get(xl_hdr) for out_col, xl_hdr in _PRODUCT_OUTPUT_COLS}
+        if col_idx_map["Product[UniqueProductCode]"] is None or col_idx_map["Product[ProductCode]"] is None:
+            raise UploadError("ستون‌های کلیدی UniqueProductCode یا ProductCode در شیت Product یافت نشد")
+
+        mg_idx = col_idx_map.get("Product[گروه کالای اصلی]")
+        out_lines = [FS.join(out_col for out_col, _ in _PRODUCT_OUTPUT_COLS)]
+        count = 0
+        for _, cells in prod_rows[1:]:
+            if mg_idx is not None:
+                mg_val = _clean_cell(cells.get(mg_idx, ""))
+                if mg_val and mg_val not in _DASHBOARD_GROUPS:
+                    continue
+            vals = [
+                _clean_cell(cells.get(col_idx_map[out_col], "")) if col_idx_map[out_col] is not None else ""
+                for out_col, _ in _PRODUCT_OUTPUT_COLS
+            ]
+            if not any(vals):
+                continue
+            out_lines.append(FS.join(vals))
+            count += 1
+
+        if count == 0:
+            raise UploadError("هیچ کالای معتبری در شیت Product یافت نشد")
+        _atomic_write_text(raw_dir / PRODUCT_FILE, RS.join(out_lines) + RS)
+
+        su_count = 0
+        if "SalesUnit" in sheets:
+            _, su_path = sheets["SalesUnit"]
+            su_rows = list(_iter_sheet_rows(zf, su_path, shared))
+            if len(su_rows) > 1:
+                su_hdrs = [
+                    "SalesUnit[SalesUnit]", "SalesUnit[SalesUnitCode]", "SalesUnit[Column3]",
+                    "SalesUnit[ضریب]", "SalesUnit[Column5]", "SalesUnit[353]",
+                ]
+                su_lines = [FS.join(su_hdrs)]
+                for _, cells in su_rows[1:]:
+                    name = _clean_cell(cells.get(0, ""))
+                    if not name or name == "SalesUnit":
+                        continue
+                    su_lines.append(FS.join(_clean_cell(cells.get(i, "")) for i in range(6)))
+                    su_count += 1
+                if su_count > 0:
+                    _atomic_write_text(raw_dir / SALESUNIT_FILE, RS.join(su_lines) + RS)
+
+    return {"file_name": PRODUCT_FILE, "rows": count, "salesunit_rows": su_count}
+
+
+# ---------------------------------------------------------------------------
+# 4. Monthly Targets (Target.MM.xlsx -> target_kg_<YYYYMM>.tsv)
+# ---------------------------------------------------------------------------
+
+_TARGET_MONTH_FILE = re.compile(r"Target\.(0[1-9]|1[0-2])\.xlsx", re.IGNORECASE)
+_TARGET_YEAR = "1405"
+_TARGET_REQUIRED_HEADERS = (
+    "شعبه", "Line", "TargetCategory", "گروه", "کد ویزیتوری", "VIS.VIS",
+    "هدف ریالی تارگت کتگوری", "نام سرپرست", "نام مدیر",
+)
+
+
+def _resolve_target_month(filename: str, month: str | None) -> str:
+    m = _TARGET_MONTH_FILE.fullmatch(Path(filename).name)
+    from_name = f"{_TARGET_YEAR}/{m.group(1)}" if m else None
+    if not month:
+        if not from_name:
+            raise UploadError("نام فایل باید به فرمت Target.MM.xlsx (مثلاً Target.09.xlsx) باشد یا ماه را انتخاب کنید")
+        return from_name
+    cleaned = month.strip()
+    if not re.fullmatch(r"14\d{2}/(0[1-9]|1[0-2])", cleaned):
+        raise UploadError("فرمت ماه باید 1405/09 باشد")
+    if from_name and cleaned != from_name:
+        raise UploadError(f"ماه انتخابی ({cleaned}) با نام فایل ({from_name}) مطابقت ندارد")
+    return cleaned
+
+
+def convert_target_xlsx(xlsx_path: Path, raw_dir: Path, filename: str, month: str | None = None, overwrite: bool = False) -> dict:
+    ym_slash = _resolve_target_month(filename, month)
+    ym_compact = ym_slash.replace("/", "")
+    dest = raw_dir / f"target_{DEFAULT_CORE}_{ym_compact}.tsv"
+    if dest.exists() and not overwrite:
+        raise UploadConflictError(f"فایل تارگت ماه {ym_slash} روی سرور موجود است؛ برای جایگزینی تایید کنید")
+
+    with zipfile.ZipFile(xlsx_path, "r") as zf:
+        shared = _load_shared_strings(zf)
+        sheets = _resolve_sheets(zf)
+        sheet_info = sheets.get("هدف نهایی")
+        if not sheet_info or sheet_info[0] != "visible":
+            raise UploadError("شیت قابل مشاهده «هدف نهایی» در فایل تارگت یافت نشد")
+        rows_iter = list(_iter_sheet_rows(zf, sheet_info[1], shared))
+
+    if len(rows_iter) < 2:
+        raise UploadError("شیت «هدف نهایی» خالی است")
+
+    hdr_cells = rows_iter[0][1]
+    hdr_to_idx = {normalize_text(v): k for k, v in hdr_cells.items()}
+    missing = [h for h in _TARGET_REQUIRED_HEADERS if normalize_text(h) not in hdr_to_idx]
+    if missing:
+        raise UploadError(f"ستون‌های الزامی در شیت «هدف نهایی» یافت نشد: {', '.join(missing)}")
+
+    col_idx = {h: hdr_to_idx[normalize_text(h)] for h in _TARGET_REQUIRED_HEADERS}
+    cov_idx = hdr_to_idx.get(normalize_text("هدف پوشش"))
+
+    grouped: dict[tuple[str, str, str, str], dict] = {}
+    coverage: dict[tuple[str, str], str] = {}
+    for row_idx, cells in rows_iter[1:]:
+        branch = _clean_cell(cells.get(col_idx["شعبه"], ""))
+        line = _clean_cell(cells.get(col_idx["Line"], ""))
+        category = _clean_cell(cells.get(col_idx["TargetCategory"], ""))
+        group = _clean_cell(cells.get(col_idx["گروه"], ""))
+        code = _clean_cell(cells.get(col_idx["کد ویزیتوری"], ""))
+        if code.endswith(".0") and code[:-2].isdigit():
+            code = code[:-2]
+        name = _clean_cell(cells.get(col_idx["VIS.VIS"], ""))
+        supervisor = _clean_cell(cells.get(col_idx["نام سرپرست"], ""))
+        manager = _clean_cell(cells.get(col_idx["نام مدیر"], ""))
+        rial_raw = cells.get(col_idx["هدف ریالی تارگت کتگوری"], "")
+        if not any([branch, line, category, group, name, rial_raw]):
+            continue
+        if not (branch and category and name):
+            raise UploadError(f"ردیف {row_idx}: شعبه، TargetCategory و نام ویزیتور الزامی هستند")
+        try:
+            rial_val = float(str(rial_raw or "0").replace(",", ""))
+        except ValueError as exc:
+            raise UploadError(f"ردیف {row_idx}: مقدار هدف ریالی نامعتبر است ({rial_raw})") from exc
+
+        if cov_idx is not None and cov_idx in cells:
+            cov_raw = str(cells.get(cov_idx, "")).replace(",", "").strip()
+            if cov_raw:
+                try:
+                    coverage[(branch, name)] = f"{float(cov_raw):.0f}"
+                except ValueError:
+                    pass
+
+        key = (branch, line, category, name)
+        if key not in grouped:
+            grouped[key] = {
+                "branch": branch, "line": line, "category": category, "group": group,
+                "code": code, "name": name, "supervisor": supervisor, "manager": manager, "rial": rial_val,
+            }
+        else:
+            grouped[key]["rial"] += rial_val
+
+    if not grouped:
+        raise UploadError("هیچ ردیف معتبری در فایل تارگت یافت نشد")
+
+    out_lines = [FS.join(TARGET_COLS)]
+    for item in grouped.values():
+        cov = coverage.get((item["branch"], item["name"]), "")
+        row = [
+            ym_compact, item["branch"], item["line"], item["category"], item["group"],
+            item["code"], item["name"], item["supervisor"], item["manager"],
+            f"{item['rial']:.2f}", cov,
+        ]
+        out_lines.append(FS.join(row))
+    _atomic_write_text(dest, RS.join(out_lines) + RS)
+    return {"file_name": dest.name, "rows": len(grouped), "month": ym_slash}
+
+
+# ---------------------------------------------------------------------------
+# 5. Daily Returns (40614*.xlsx -> ret_kg_<YYYYMMDD>_<HHMM>.tsv + state)
+# ---------------------------------------------------------------------------
+
+_RETURNS_HEADERS = [
+    "مرکز فروش", "شماره حواله پخش", "شماره تور", "تاریخ تور", "کد مشتری",
+    "نام مشتری", "سوپروایزر", "ویزیتور", "موزع", "راننده",
+    "زمان تایید درخواست", "شماره حواله", "تاریخ حواله", "مبلغ حواله", "شماره فاکتور",
+    "زمان ثبت فاکتور", "مبلغ فاکتور", "روش تسویه", "ريال کل برگشتی", "ريال جز برگشتی", "دلیل برگشتی",
+]
+_RETURNS_STATE_VERSION = 1
+_DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
+_DATE_RE = re.compile(r"(\d{4})[/\-.](\d{1,2})[/\-.](\d{1,2})(?!\d)")
+_COMPACT_DATE_RE = re.compile(r"(\d{4})(\d{2})(\d{2})")
+
+
+def _ascii_digits(s: str) -> str:
+    return s.translate(_DIGITS)
+
+
+def _number_text(raw: str) -> str:
+    try:
+        d = Decimal(raw)
+    except InvalidOperation:
+        return raw
+    if d == d.to_integral_value():
+        return str(int(d))
+    return format(d.normalize(), "f")
+
+
+def _parse_jalali_date(raw: str) -> str | None:
+    s = _ascii_digits(_clean_cell(raw)).strip()
+    if not s:
+        return None
+    if re.fullmatch(r"\d+(\.\d+)?", s) and 20000 <= float(s) <= 90000:
+        return format_jdate(*gregorian_to_jalali(date(1899, 12, 30) + timedelta(days=int(float(s)))))
+    m = _DATE_RE.match(s) or (_COMPACT_DATE_RE.fullmatch(s) if s.isdigit() else None)
+    if not m:
+        return None
+    y, mo, d = (int(g) for g in m.groups())
+    try:
+        if 1300 <= y <= 1499:
+            if not 1 <= mo <= 12 or not 1 <= d <= days_in_jalali_month(y, mo):
+                return None
+            return format_jdate(y, mo, d)
+        if 1900 <= y <= 2100:
+            return format_jdate(*gregorian_to_jalali(date(y, mo, d)))
+    except ValueError:
+        return None
+    return None
+
+
+def _parse_decimal_str(val: str) -> str:
+    s = _ascii_digits(str(val or "0")).replace(",", "").replace("٬", "").replace("٫", ".").replace(" ", "").strip()
+    if not s:
+        return "0"
+    try:
+        d = Decimal(s)
+    except InvalidOperation as exc:
+        raise UploadError(f"مقدار عددی نامعتبر در فایل مرجوعی: {val}") from exc
+    if not d.is_finite():
+        raise UploadError(f"مقدار عددی نامعتبر در فایل مرجوعی: {val}")
+    return str(int(d)) if d == d.to_integral_value() else format(d.normalize(), "f")
+
+
+def convert_returns_xlsx(xlsx_path: Path, raw_dir: Path, state_path: Path) -> dict:
+    with zipfile.ZipFile(xlsx_path, "r") as zf:
+        shared = _load_shared_strings(zf)
+        sheets = _resolve_sheets(zf)
+        sheet_path = next((p for _, (st, p) in sheets.items() if st in (None, "visible", "") and p in zf.namelist()), "xl/worksheets/sheet1.xml")
+        rows_iter = list(_iter_sheet_rows(zf, sheet_path, shared))
+
+    if len(rows_iter) < 2:
+        raise UploadError("فایل مرجوعی خالی است")
+
+    hdr_cells = rows_iter[0][1]
+    hdr_list = [_clean_cell(hdr_cells.get(i, "")) for i in range(len(_RETURNS_HEADERS))]
+    expected = [normalize_text(h) for h in _RETURNS_HEADERS]
+    if hdr_list != expected:
+        raise UploadError("ساختار ستون‌های A تا U در فایل مرجوعی با فرمت استاندارد (گزارش جامع توزیع) مطابقت ندارد")
+
+    records: list[dict] = []
+    seen_keys: set[tuple[str, str, str, str, str]] = set()
+    for row_idx, cells in rows_iter[1:]:
+        raw_vals = [cells.get(i, "") for i in range(len(_RETURNS_HEADERS))]
+        if not any(str(v).strip() for v in raw_vals):
+            continue
+        branch = _clean_cell(raw_vals[0])
+        dispatch_no = _ascii_digits(_clean_cell(_number_text(raw_vals[11])))
+        tour_no = _ascii_digits(_clean_cell(_number_text(raw_vals[2])))
+        tour_date = _parse_jalali_date(raw_vals[3]) or ""
+        cust_code = _ascii_digits(_clean_cell(_number_text(raw_vals[4])))
+        cust_name = _clean_cell(raw_vals[5])
+        supervisor = _clean_cell(raw_vals[6])
+        visitor = _clean_cell(raw_vals[7])
+        distributor = _clean_cell(raw_vals[8])
+        driver = _clean_cell(raw_vals[9])
+        order_date = _parse_jalali_date(raw_vals[12])
+        invoice_no = _ascii_digits(_clean_cell(_number_text(raw_vals[14])))
+        settle_method = _clean_cell(raw_vals[17])
+        return_reason = _clean_cell(raw_vals[20])
+
+        order_rial = _parse_decimal_str(raw_vals[13])
+        invoice_rial = _parse_decimal_str(raw_vals[16])
+        full_ret = _parse_decimal_str(raw_vals[18])
+        part_ret = _parse_decimal_str(raw_vals[19])
+
+        if not branch or not dispatch_no or not order_date:
+            raise UploadError(f"ردیف {row_idx}: مرکز فروش، شماره حواله (ستون L) یا تاریخ حواله (ستون M) نامعتبر است")
+        if Decimal(order_rial) <= 0:
+            raise UploadError(f"ردیف {row_idx}: مبلغ حواله باید بزرگ‌تر از صفر باشد")
+
+        dup_key = (branch, dispatch_no, tour_date, cust_code, order_date)
+        if dup_key in seen_keys:
+            continue
+        seen_keys.add(dup_key)
+
+        values = [
+            branch, dispatch_no, tour_no, tour_date, cust_code, cust_name,
+            supervisor, visitor, distributor, driver, order_date, invoice_no,
+            settle_method, return_reason, order_rial, invoice_rial, full_ret, part_ret,
+        ]
+        h = hashlib.sha256(FS.join(values).encode("utf-8")).hexdigest()
+        records.append({
+            "branch": branch,
+            "dispatch_no": dispatch_no,
+            "order_date": order_date,
+            "values": values,
+            "hash": h,
+        })
+
+    if not records:
+        raise UploadError("هیچ ردیف معتبری در فایل مرجوعی یافت نشد")
+
+    shared_counts = Counter((x["branch"], x["dispatch_no"]) for x in records)
+    for x in records:
+        x["state_key"] = (
+            x["dispatch_no"] if shared_counts[(x["branch"], x["dispatch_no"])] == 1
+            else f"{x['dispatch_no']}@{x['order_date']}"
+        )
+
+    state: dict[str, dict[str, str]] = {}
+    if state_path.exists():
+        try:
+            loaded = json.loads(state_path.read_text(encoding="utf-8"))
+            if loaded.get("version") == _RETURNS_STATE_VERSION and loaded.get("core") == DEFAULT_CORE:
+                state = loaded.get("orders", {})
+        except Exception as exc:
+            raise UploadError(f"فایل وضعیت مرجوعی روی سرور خواندنی نیست: {exc}") from exc
+
+    delta = []
+    counts = Counter()
+    for x in records:
+        prev = state.get(x["branch"], {}).get(x["state_key"])
+        kind = "new" if prev is None else "changed" if prev != x["hash"] else "unchanged"
+        counts[kind] += 1
+        if kind != "unchanged":
+            delta.append(x)
+
+    if not delta:
+        return {
+            "file_name": None,
+            "rows": 0,
+            "new": 0,
+            "changed": 0,
+            "unchanged": counts["unchanged"],
+            "new_state": None,
+        }
+
+    now = datetime.now()
+    while True:
+        d = format_jdate(*gregorian_to_jalali(now.date())).replace("/", "")
+        dest = raw_dir / f"ret_{DEFAULT_CORE}_{d}_{now:%H%M}.tsv"
+        if not dest.exists():
+            break
+        now += timedelta(minutes=1)
+
+    lines = [FS.join(RETURN_COLS)] + [FS.join(x["values"]) for x in delta]
+    _atomic_write_text(dest, RS.join(lines) + RS)
+
+    new_state = {b: dict(d) for b, d in state.items()}
+    for x in delta:
+        new_state.setdefault(x["branch"], {})[x["state_key"]] = x["hash"]
+
+    return {
+        "file_name": dest.name,
+        "rows": len(delta),
+        "new": counts["new"],
+        "changed": counts["changed"],
+        "unchanged": counts["unchanged"],
+        "new_state": new_state,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Request streaming & orchestrator
+# ---------------------------------------------------------------------------
+
+async def _save_upload_stream(request: Request) -> Path:
+    total = 0
+    tmp = tempfile.NamedTemporaryFile(suffix=".xlsx", delete=False)
+    tmp_path = Path(tmp.name)
+    try:
+        async for chunk in request.stream():
+            if not chunk:
+                continue
+            total += len(chunk)
+            if total > MAX_UPLOAD_BYTES:
+                raise HTTPException(413, "حجم فایل اکسل از حد مجاز (۱۰۰ مگابایت) بیشتر است")
+            tmp.write(chunk)
+        tmp.flush()
+    except Exception:
+        tmp.close()
+        tmp_path.unlink(missing_ok=True)
+        raise
+    tmp.close()
+    if total == 0:
+        tmp_path.unlink(missing_ok=True)
+        raise HTTPException(400, "فایل اکسل خالی است")
+    return tmp_path
+
+
+async def handle_excel_upload(
+    kind: str,
+    request: Request,
+    filename: str = "upload.xlsx",
+    month: str | None = None,
+    overwrite: bool = False,
+) -> dict:
+    if kind not in UPLOAD_KINDS:
+        raise HTTPException(400, f"نوع فایل نامعتبر است: {kind}")
+
+    p = rbac.require()
+    if not p.is_admin:
+        raise HTTPException(403, "فقط مدیر سامانه مجاز به بارگزاری فایل اکسل است")
+    ip = request.client.host if request.client else ""
+    tmp_path = await _save_upload_stream(request)
+    try:
+        raw_dir = config.RAW_DIR
+        raw_dir.mkdir(parents=True, exist_ok=True)
+        state_path = config.DATA_DIR / f"returns_state_{DEFAULT_CORE}.json"
+
+        try:
+            if kind == "personnel":
+                conv = convert_personnel_xlsx(tmp_path, raw_dir)
+            elif kind == "customers":
+                conv = convert_customers_xlsx(tmp_path, raw_dir)
+            elif kind == "products":
+                conv = convert_products_xlsx(tmp_path, raw_dir)
+            elif kind == "targets":
+                conv = convert_target_xlsx(tmp_path, raw_dir, filename, month=month, overwrite=overwrite)
+            else:
+                conv = convert_returns_xlsx(tmp_path, raw_dir, state_path)
+        except UploadConflictError as exc:
+            raise HTTPException(409, str(exc)) from exc
+        except UploadError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        except zipfile.BadZipFile as exc:
+            raise HTTPException(400, "فایل ارسالی یک فایل اکسل (.xlsx) معتبر نیست") from exc
+
+        if kind == "returns" and conv["rows"] == 0:
+            return {
+                "ok": True,
+                "kind": kind,
+                "status": "unchanged",
+                "file_name": None,
+                "rows": 0,
+                "message": f"تغییری نسبت به بارگزاری قبلی وجود ندارد ({conv['unchanged']} حواله بدون تغییر).",
+                "details": {k: v for k, v in conv.items() if k != "new_state"},
+            }
+
+        try:
+            ingest_results = ingest.ingest_all(raw_dir)
+        except Exception as exc:
+            if kind == "returns" and conv.get("file_name"):
+                (raw_dir / conv["file_name"]).unlink(missing_ok=True)
+            logger.exception("excel upload ingest failed for %s", kind)
+            raise HTTPException(400, f"خطا در اعمال فایل در پایگاه داده: {exc}") from exc
+        if kind == "returns" and conv.get("new_state") is not None:
+            state_path.parent.mkdir(parents=True, exist_ok=True)
+            part = state_path.with_name(f"{state_path.name}.part")
+            part.write_text(
+                json.dumps({"version": _RETURNS_STATE_VERSION, "core": DEFAULT_CORE, "orders": conv["new_state"]},
+                           ensure_ascii=False, indent=1, sort_keys=True),
+                encoding="utf-8",
+            )
+            part.replace(state_path)
+
+        with _CACHE_LOCK:
+            _READ_CACHE.clear()
+
+        loaded_rows = sum(r["rows"] for r in ingest_results if r.get("file") == conv["file_name"] and r.get("status") == "loaded")
+        final_rows = loaded_rows or conv["rows"]
+        clean_name = Path(filename).name[:120]
+        rbac.audit(p.user, f"upload.{kind}", conv["file_name"] or kind, "excel", {"rows": final_rows, "source": clean_name}, ip=ip)
+
+        return {
+            "ok": True,
+            "kind": kind,
+            "status": "loaded",
+            "file_name": conv["file_name"],
+            "rows": final_rows,
+            "message": f"فایل با موفقیت تبدیل و در پایگاه داده اعمال شد ({final_rows} ردیف).",
+            "details": {k: v for k, v in conv.items() if k != "new_state"},
+        }
+    finally:
+        tmp_path.unlink(missing_ok=True)

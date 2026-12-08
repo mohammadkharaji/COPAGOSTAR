@@ -19,7 +19,7 @@ from .db import _STAGED_WRITE_LOCK, connect, safe_replace, sync_file_lock
 from .normalize import normalize_text
 
 logger = logging.getLogger("sr.ingest")
-from .schema import (COLUMN_MAP, CUSTOMER_COLS, CUSTOMER_FILE, NUMERIC, PRODUCT_DIM_COLS, PRODUCT_DIMS, PRODUCT_FILE, PRODUCT_MAP, PRODUCT_OPTIONAL,
+from .schema import (COLUMN_MAP, CUSTOMER_COLS, CUSTOMER_FILE, NUMERIC, PERSONNEL_COLS, PERSONNEL_FILE, PRODUCT_DIM_COLS, PRODUCT_DIMS, PRODUCT_FILE, PRODUCT_MAP, PRODUCT_OPTIONAL,
                      RETURN_COLS, RETURN_GLOB, RETURN_NUMERIC, RETURN_TEXT,
                      SALESUNIT_COLS, SALESUNIT_FILE, SALESUNIT_MAP, TARGET_COLS, TARGET_GLOB, TEXT)
 
@@ -36,6 +36,11 @@ CUSTOMER_DDL = (
     "CREATE TABLE IF NOT EXISTS dim_customer ("
     + ", ".join(f"{c} VARCHAR" for c in CUSTOMER_COLS)
     + ", PRIMARY KEY (customer_code))"
+)
+PERSONNEL_DDL = (
+    "CREATE TABLE IF NOT EXISTS dim_personnel ("
+    + ", ".join(f"{c} VARCHAR" for c in PERSONNEL_COLS)
+    + ", PRIMARY KEY (visitor_code))"
 )
 # One row per visitor x target category for a core and month; chunk_id is the file stem (target_kg_140507).
 # target_coverage is NULL for files written before the coverage target existed.
@@ -99,6 +104,7 @@ def initialize(con) -> None:
         con.execute("DROP TABLE dim_customer")
         con.execute("DELETE FROM ingest_manifest WHERE file_name=?", [CUSTOMER_FILE])
     con.execute(CUSTOMER_DDL)
+    con.execute(PERSONNEL_DDL)
     have_fs = {r[0] for r in con.execute(
         "SELECT column_name FROM information_schema.columns WHERE table_name='fact_sales'").fetchall()}
     if have_fs and "unit_multiplier" not in have_fs:
@@ -422,6 +428,7 @@ def ingest_customer(con, path: Path) -> dict:
         return {"file": path.name, "status": "skipped", "rows": 0}
 
     con.execute(CUSTOMER_DDL)
+    con.execute(PERSONNEL_DDL)
     con.execute("BEGIN")
     try:
         con.execute("DELETE FROM dim_customer")
@@ -432,6 +439,54 @@ def ingest_customer(con, path: Path) -> dict:
             [str(path)]
         )
         count = con.execute("SELECT COUNT(*) FROM dim_customer").fetchone()[0]
+        con.execute("INSERT OR REPLACE INTO ingest_manifest VALUES (?,?,?,?)",
+                    [path.name, sha, count, time.strftime("%Y-%m-%d %H:%M:%S")])
+        con.execute("COMMIT")
+        return {"file": path.name, "status": "loaded", "rows": count}
+    except Exception:
+        con.execute("ROLLBACK")
+        raise
+
+
+def ingest_personnel(con, path: Path) -> dict:
+    """Load personnel hierarchy (personnel.tsv, \\x1f/\\x1e delimited); reloading replaces dim_personnel."""
+    sha = _sha256(path)
+    prev = con.execute("SELECT sha256 FROM ingest_manifest WHERE file_name=?", [path.name]).fetchone()
+    if prev and prev[0] == sha:
+        return {"file": path.name, "status": "skipped", "rows": 0}
+
+    header, sep, body = path.read_text(encoding="utf-8").partition("\x1e")
+    if not sep:
+        raise ValueError(f"{path.name}: missing header terminator")
+    cols = header.split("\x1f")
+    missing = [c for c in PERSONNEL_COLS if c not in cols]
+    if missing:
+        raise ValueError(f"{path.name}: missing expected columns {missing}")
+    idx = [cols.index(c) for c in PERSONNEL_COLS]
+    rows: list[tuple[str, ...]] = []
+    seen: set[str] = set()
+    for line in body.split("\x1e"):
+        if not line:
+            continue
+        vals = line.split("\x1f")
+        if len(vals) != len(cols):
+            raise ValueError(f"{path.name}: row has {len(vals)} fields, expected {len(cols)}")
+        row = tuple(normalize_text(vals[i]) for i in idx)
+        vcode = row[PERSONNEL_COLS.index("visitor_code")]
+        if not vcode or vcode in seen:
+            continue
+        seen.add(vcode)
+        rows.append(row)
+
+    con.execute(PERSONNEL_DDL)
+    con.execute("BEGIN")
+    try:
+        con.execute("DELETE FROM dim_personnel")
+        if rows:
+            placeholders = ", ".join("?" * len(PERSONNEL_COLS))
+            cols_sql = ", ".join(PERSONNEL_COLS)
+            con.executemany(f"INSERT INTO dim_personnel ({cols_sql}) VALUES ({placeholders})", rows)
+        count = con.execute("SELECT COUNT(*) FROM dim_personnel").fetchone()[0]
         con.execute("INSERT OR REPLACE INTO ingest_manifest VALUES (?,?,?,?)",
                     [path.name, sha, count, time.strftime("%Y-%m-%d %H:%M:%S")])
         con.execute("COMMIT")
@@ -460,6 +515,10 @@ def ingest_all(raw_dir: Path = RAW_DIR) -> list[dict]:
             if customer.exists():
                 cust_res = ingest_customer(con, customer)
                 results.append(cust_res)
+            personnel = raw_dir / PERSONNEL_FILE
+            if personnel.exists():
+                pers_res = ingest_personnel(con, personnel)
+                results.append(pers_res)
             salesunit = raw_dir / SALESUNIT_FILE
             salesunit_changed = False
             if salesunit.exists():
