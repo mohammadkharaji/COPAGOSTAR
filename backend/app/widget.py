@@ -31,7 +31,11 @@ def issue_widget_token(request: Request):
     p = rbac.require()
     if not _may_use_widget(p):
         raise HTTPException(403, "ویجت فقط برای مدیران و مدیران شعبه/دفتر فعال است")
-    device = auth.device_of(request.headers.get("user-agent"))
+    device = auth.device_of(
+        request.headers.get("user-agent"),
+        ch_platform=request.headers.get("sec-ch-ua-platform"),
+        ch_mobile=request.headers.get("sec-ch-ua-mobile"),
+    )
     result = widget_tokens.issue(p, device=device, ip=_client_ip(request))
     if result.get("error") == "blocked":
         raise HTTPException(403, "صدور توکن ویجت برای این حساب توسط مدیر بسته شده است")
@@ -51,7 +55,11 @@ def _may_use_widget(p) -> bool:
 @router.delete("/widget-token")
 def revoke_widget_token(request: Request):
     p = rbac.require()
-    device = auth.device_of(request.headers.get("user-agent"))
+    device = auth.device_of(
+        request.headers.get("user-agent"),
+        ch_platform=request.headers.get("sec-ch-ua-platform"),
+        ch_mobile=request.headers.get("sec-ch-ua-mobile"),
+    )
     widget_tokens.revoke(p.user, device=device)
     return {"revoked": True}
 

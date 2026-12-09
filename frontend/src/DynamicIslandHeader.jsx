@@ -50,6 +50,7 @@ export default function DynamicIslandHeader({
   syncProgress = 0,
   onRefresh,
   canSync = false,
+  rightSlot = null,
 }) {
   const { isDark, isSolid } = useAppearance()
   const [expanded, setExpanded] = useState(false)
@@ -141,7 +142,7 @@ export default function DynamicIslandHeader({
   return (
     <div
       ref={containerRef}
-      className="sticky top-2.5 z-40 w-full flex justify-center px-3 sm:px-6 pointer-events-none mb-3"
+      className="sticky top-2.5 z-40 w-full flex items-start justify-center gap-2 px-3 sm:px-6 pointer-events-none mb-3"
     >
       <motion.div
         layout="position"
@@ -689,6 +690,11 @@ export default function DynamicIslandHeader({
           </div>
         )}
       </motion.div>
+      {rightSlot && (
+        <div className="pointer-events-auto shrink-0">
+          {rightSlot}
+        </div>
+      )}
     </div>
   )
 }

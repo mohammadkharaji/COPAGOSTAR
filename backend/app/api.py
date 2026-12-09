@@ -12,11 +12,11 @@ from datetime import date, datetime, timedelta, timezone
 
 import os
 
-from fastapi import Body, FastAPI, HTTPException, Query, Request, Response
+from fastapi import BackgroundTasks, Body, FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from . import auth, network_security, rbac, config, bi_sync_service, bi_scheduler, widget_tokens
+from . import auth, login_alerts, network_security, rbac, config, bi_sync_service, bi_scheduler, widget_tokens
 from .config import CORES, DEFAULT_CORE, HOLIDAYS, PROMO_KALA_SOURCES, RAW_DIR, ROOT, DB_PATH
 from .db import connect
 from .jalali import (JALALI_MONTHS, JALALI_WEEKDAYS, days_in_jalali_month, format_jdate, format_month_label,
@@ -140,40 +140,136 @@ def _audit_name(raw: str) -> str:
 
 
 @app.post("/api/auth/login")
-def login(body: LoginBody, request: Request, response: Response):
+def login(body: LoginBody, request: Request, response: Response, background_tasks: BackgroundTasks):
     if not auth.configured():
         raise HTTPException(503, "ورود پیکربندی نشده است")
     key = _client_key(request)
+    device = auth.device_of(
+        request.headers.get("user-agent"),
+        ch_platform=request.headers.get("sec-ch-ua-platform"),
+        ch_mobile=request.headers.get("sec-ch-ua-mobile"),
+    )
     # Device identity comes only from the httpOnly cookie set on a previous successful login; a new one is minted otherwise.
     dev_id = network_security.device_id_from_request(request) or network_security.new_device_id()
     mac, domain = network_security.resolve_device_metadata(request, key, explicit_domain=body.domain)
+    cfg = login_alerts.get_config()
     blk_ok, blk_reason = rbac.check_blocklist_only(key, dev_id, mac)
     if not blk_ok:
-        rbac.audit(_audit_name(body.username), "login.blocked", ip=key,
-                   detail={"reason": blk_reason, "device_id": dev_id, "mac": mac, "domain": domain})
+        blk_actor = _audit_name(body.username)
+        sev, reasons = login_alerts.classify_event("login.blocked", blk_actor, cfg=cfg)
+        rbac.audit(
+            blk_actor,
+            "login.blocked",
+            ip=key,
+            detail={
+                "reason": blk_reason,
+                "device": device,
+                "device_id": dev_id,
+                "mac": mac,
+                "domain": domain,
+                "severity": sev,
+                "reasons": reasons,
+            },
+        )
+        background_tasks.add_task(
+            login_alerts.maybe_send_email_alert,
+            {
+                "actor": blk_actor,
+                "role": "",
+                "action": "login.blocked",
+                "severity": sev,
+                "reasons": reasons,
+                "ip": key,
+                "device": device,
+                "device_id": dev_id,
+                "ts": rbac.now_iso(),
+            },
+        )
         raise HTTPException(403, blk_reason)
     pair = f"{key}|{_audit_name(body.username.strip().casefold())}"
     if limiter.blocked(key) or limiter.blocked(pair):
         raise HTTPException(429, "تلاش ناموفق زیاد بود؛ چند دقیقه بعد دوباره امتحان کنید")
     principal = rbac.authenticate(body.username, body.password)
     if principal is None:
+        fail_actor = _audit_name(body.username)
         limiter.fail(key)
         limiter.fail(pair)
-        rbac.audit(_audit_name(body.username), "login.failed", ip=key)
+        rbac.audit(fail_actor, "login.failed", ip=key)
+        if limiter.blocked(key) or limiter.blocked(pair):
+            sev, reasons = login_alerts.classify_event("login.locked", fail_actor, cfg=cfg)
+            rbac.audit(
+                fail_actor,
+                "login.locked",
+                ip=key,
+                detail={"device": device, "device_id": dev_id, "severity": sev, "reasons": reasons},
+            )
+            background_tasks.add_task(
+                login_alerts.maybe_send_email_alert,
+                {
+                    "actor": fail_actor,
+                    "role": "",
+                    "action": "login.locked",
+                    "severity": sev,
+                    "reasons": reasons,
+                    "ip": key,
+                    "device": device,
+                    "device_id": dev_id,
+                    "ts": rbac.now_iso(),
+                },
+            )
         time.sleep(0.4)
         raise HTTPException(401, "نام کاربری یا رمز عبور درست نیست")
     net_ok, net_reason = rbac.check_network_access(
         key, dev_id, mac, bypass_allowlist=(principal.is_admin or principal.ip_exempt)
     )
     if not net_ok:
-        rbac.audit(principal.user, "login.blocked", ip=key,
-                   detail={"reason": net_reason, "device_id": dev_id, "mac": mac, "domain": domain})
+        sev, reasons = login_alerts.classify_event(
+            "login.blocked", principal.user, is_admin=principal.is_admin, role_name=principal.role, cfg=cfg
+        )
+        rbac.audit(
+            principal.user,
+            "login.blocked",
+            ip=key,
+            detail={
+                "reason": net_reason,
+                "device": device,
+                "device_id": dev_id,
+                "mac": mac,
+                "domain": domain,
+                "role": principal.role,
+                "severity": sev,
+                "reasons": reasons,
+            },
+        )
+        background_tasks.add_task(
+            login_alerts.maybe_send_email_alert,
+            {
+                "actor": principal.user,
+                "role": principal.role,
+                "action": "login.blocked",
+                "severity": sev,
+                "reasons": reasons,
+                "ip": key,
+                "device": device,
+                "device_id": dev_id,
+                "ts": rbac.now_iso(),
+            },
+        )
         raise HTTPException(403, net_reason)
     limiter.ok(pair)   # the per-address counter is never cleared by a success, so alternating with a valid login cannot reset it
+    is_new_device, is_new_ip = login_alerts.check_login_novelty(principal.user, key, dev_id)
+    sev, reasons = login_alerts.classify_event(
+        "login",
+        principal.user,
+        is_admin=principal.is_admin,
+        role_name=principal.role,
+        is_new_device=is_new_device,
+        is_new_ip=is_new_ip,
+        cfg=cfg,
+    )
     # One device per user: start_session ends the user's other sessions, so the previous device gets 401 on its next call.
-    device = auth.device_of(request.headers.get("user-agent"))
     sid = rbac.start_session(principal.user, device, key, device_id=dev_id, mac=mac, domain=domain)
-    audit_detail = {"device": device}
+    audit_detail = {"device": device, "role": principal.role, "severity": sev, "reasons": reasons}
     if dev_id:
         audit_detail["device_id"] = dev_id
     if mac:
@@ -181,6 +277,20 @@ def login(body: LoginBody, request: Request, response: Response):
     if domain:
         audit_detail["domain"] = domain
     rbac.audit(principal.user, "login", ip=key, detail=audit_detail)
+    background_tasks.add_task(
+        login_alerts.maybe_send_email_alert,
+        {
+            "actor": principal.user,
+            "role": principal.role,
+            "action": "login",
+            "severity": sev,
+            "reasons": reasons,
+            "ip": key,
+            "device": device,
+            "device_id": dev_id,
+            "ts": rbac.now_iso(),
+        },
+    )
     secure_cookie = os.environ.get("SR_COOKIE_SECURE", "1") != "0"
     response.set_cookie(
         auth.COOKIE, auth.make_token(principal.user, version=principal.token_version, sid=sid),
@@ -205,7 +315,12 @@ def logout(request: Request, response: Response):
     if sid:
         rbac.end_session(sid)
     if user:
-        rbac.audit(user, "logout", ip=_client_key(request), detail={"device": auth.device_of(request.headers.get("user-agent"))})
+        device = auth.device_of(
+            request.headers.get("user-agent"),
+            ch_platform=request.headers.get("sec-ch-ua-platform"),
+            ch_mobile=request.headers.get("sec-ch-ua-mobile"),
+        )
+        rbac.audit(user, "logout", ip=_client_key(request), detail={"device": device})
     response.delete_cookie(auth.COOKIE, path="/")
     return {"ok": True}
 

@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   Activity,
+  Bell,
   History,
   KeyRound,
   Shield,
@@ -15,6 +16,7 @@ import { fa } from './format'
 import { AppleCard } from './ui'
 import { AuditTab, Msg, OnlineTab, WidgetTokensTab, useAction } from './admin/AdminActivityTabs'
 import ChainAccessTab from './admin/ChainAccessTab'
+import LoginAlertsTab from './admin/LoginAlertsTab'
 import NetworkSecurityTab from './admin/NetworkSecurityTab'
 import {
   Checks,
@@ -687,9 +689,14 @@ function RolesTab({ options, roles, bump }) {
   )
 }
 
-export default function AdminPage() {
+const VALID_ADMIN_TABS = new Set(['users', 'online', 'security', 'widgets', 'roles', 'chain', 'audit', 'alerts'])
+
+export default function AdminPage({ initialTab = '' }) {
   const { isDark, isSolid } = useAppearance()
-  const [tab, setTab] = useState('users')
+  const [tab, setTab] = useState(VALID_ADMIN_TABS.has(initialTab) ? initialTab : 'users')
+  useEffect(() => {
+    if (VALID_ADMIN_TABS.has(initialTab)) setTab(initialTab)
+  }, [initialTab])
   const [ver, setVer] = useState(0)
   const bump = () => setVer((n) => n + 1)
   const options = useApi('/admin/options', {})
@@ -710,6 +717,7 @@ export default function AdminPage() {
             ['users', 'کاربران', Users],
             ['online', 'کاربران آنلاین', Activity],
             ['security', 'امنیت IP و دستگاه‌ها', Shield],
+            ['alerts', 'اعلان‌های ورود', Bell],
             ['widgets', 'توکن‌های ویجت', Smartphone],
             ['roles', 'نقش‌ها و دسترسی‌ها', KeyRound],
             ['chain', 'دسترسی‌های زنجیره‌ای', Store],
@@ -738,9 +746,10 @@ export default function AdminPage() {
       {failed && <div className="banner err" role="alert">دریافت اطلاعات مدیریت ناموفق بود: {failed}</div>}
       {tab === 'online' && <OnlineTab />}
       {tab === 'security' && <NetworkSecurityTab />}
+      {tab === 'alerts' && <LoginAlertsTab />}
       {tab === 'widgets' && <WidgetTokensTab />}
       {tab === 'audit' && <AuditTab />}
-      {tab !== 'audit' && tab !== 'online' && tab !== 'security' && tab !== 'widgets' && !failed && (!options.data || !roles.data) && <div className="banner">در حال بارگذاری…</div>}
+      {tab !== 'audit' && tab !== 'online' && tab !== 'security' && tab !== 'alerts' && tab !== 'widgets' && !failed && (!options.data || !roles.data) && <div className="banner">در حال بارگذاری…</div>}
       {tab === 'users' && options.data && roles.data && <UsersTab options={options.data} roles={roles.data} ver={ver} bump={bump} />}
       {tab === 'roles' && options.data && roles.data && <RolesTab options={options.data} roles={roles.data} bump={bump} />}
       {tab === 'chain' && options.data && roles.data && <ChainAccessTab options={options.data} roles={roles.data} ver={ver} bump={bump} />}

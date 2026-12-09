@@ -117,9 +117,30 @@ def verify_signed(token: str | None, now: float | None = None) -> tuple[str, int
         return None
 
 
-def device_of(user_agent: str | None) -> str:
-    """Coarse device label for the session list and the audit log, from the browser's user agent."""
+def device_of(
+    user_agent: str | None,
+    ch_platform: str | None = None,
+    ch_mobile: str | None = None,
+) -> str:
+    """Coarse device label for the session list and the audit log, from Client Hints and browser User-Agent."""
     ua = (user_agent or "").lower()
+    plat = (ch_platform or "").strip().strip('"').strip("'").lower()
+    if plat:
+        if "android" in plat:
+            return "اندروید"
+        if "ios" in plat:
+            return "آیپد" if "ipad" in ua else "آیفون"
+        if "windows" in plat:
+            return "ویندوز"
+        if "mac" in plat:
+            return "مک"
+        if "chrome os" in plat or "chromeos" in plat:
+            return "کروم‌بوک"
+        if "linux" in plat:
+            # Chrome on Android in "Desktop site" mode sends X11; Linux UA with Sec-CH-UA-Mobile: ?1
+            if (ch_mobile or "").strip() == "?1" or "android" in ua:
+                return "اندروید"
+            return "لینوکس"
     for needle, label in (("ipad", "آیپد"), ("iphone", "آیفون"), ("android", "اندروید"), ("tablet", "تبلت"),
                           ("windows", "ویندوز"), ("macintosh", "مک"), ("mac os", "مک"), ("linux", "لینوکس")):
         if needle in ua:

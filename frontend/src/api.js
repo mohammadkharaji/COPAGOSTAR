@@ -45,17 +45,20 @@ const buildUrl = (path, params = {}) => {
  * @param {Record<string, string | number | boolean | Array<string | number> | null | undefined>} [params]
  * @returns {Promise<T>}
  */
+const NO_CACHE_PATHS = new Set(['/bi-sync/status', '/sync-status', '/admin/login-alerts', '/admin/login-alerts/config'])
+
 export async function get(path, params = {}, signal) {
   const url = buildUrl(path, params)
+  const noCache = NO_CACHE_PATHS.has(path)
   const hit = GET_CACHE.get(url)
-  if (hit && Date.now() - hit.ts < GET_TTL_MS && path !== '/bi-sync/status' && path !== '/sync-status') {
+  if (hit && Date.now() - hit.ts < GET_TTL_MS && !noCache) {
     return hit.data
   }
   if (!signal && INFLIGHT.has(url)) return INFLIGHT.get(url)
   const req = fetch(url, { ...(signal ? { signal } : {}), headers: deviceHeaders() }).then(async (res) => {
     if (!res.ok) await reject(res)
     const data = await res.json()
-    if (path !== '/bi-sync/status' && path !== '/sync-status') {
+    if (!noCache) {
       if (GET_CACHE.size > 120) GET_CACHE.delete(GET_CACHE.keys().next().value)
       GET_CACHE.set(url, { data, ts: Date.now() })
     }

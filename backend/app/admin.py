@@ -15,7 +15,7 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
 
-from . import auth, diagnostics, network_security, rbac, widget_tokens
+from . import auth, diagnostics, login_alerts, network_security, rbac, widget_tokens
 from .config import CORES, DB_PATH
 from .db import connect as connect_sales
 
@@ -924,6 +924,88 @@ def admin_test_agent_connection(request: Request, body: AgentTestBody | None = N
         _actor(),
         "agent.test",
         detail={"ok": result.get("ok"), "model": result.get("model"), "latency_ms": result.get("latency_ms")},
+        ip=_ip(request),
+    )
+    return result
+
+
+# ---------- admin login alerts & SMTP notifications ----------
+
+class LoginAlertsConfigBody(BaseModel):
+    in_app_enabled: bool | None = None
+    in_app_mode: Literal["all", "sensitive"] | None = None
+    ignore_self_admin_in_app: bool | None = None
+    email_enabled: bool | None = None
+    email_mode: Literal["sensitive", "all"] | None = None
+    email_recipients: list[str] | None = None
+    smtp_host: str | None = None
+    smtp_port: int | None = None
+    smtp_security: Literal["starttls", "ssl", "none"] | None = None
+    smtp_user: str | None = None
+    smtp_password: str | None = None
+    smtp_from: str | None = None
+    clear_smtp_password: bool = False
+    notify_on_admin_login: bool | None = None
+    notify_on_new_device: bool | None = None
+    notify_on_new_ip: bool | None = None
+    notify_on_failed_lockout: bool | None = None
+    notify_on_blocked: bool | None = None
+
+
+class TestEmailBody(BaseModel):
+    recipient: str | None = None
+
+
+@router.get("/login-alerts")
+def admin_list_login_alerts(
+    since_id: int = Query(0, ge=0),
+    limit: int = Query(30, ge=1, le=100),
+):
+    """Return recent login / blocked / locked events for the global admin alert bell & toasts."""
+    return login_alerts.list_login_alerts(since_id=since_id, limit=limit)
+
+
+@router.get("/login-alerts/config")
+def admin_get_login_alerts_config():
+    """Return login notification preferences and masked SMTP config (admin-only)."""
+    return login_alerts.get_public_config()
+
+
+@router.put("/login-alerts/config")
+def admin_update_login_alerts_config(request: Request, body: LoginAlertsConfigBody):
+    """Update login notification rules and SMTP settings (never logs SMTP password)."""
+    try:
+        updated = login_alerts.update_config(body.model_dump(exclude_unset=True))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    rbac.audit(
+        _actor(),
+        "login_alerts.config.update",
+        detail={
+            "in_app_enabled": updated.get("in_app_enabled"),
+            "in_app_mode": updated.get("in_app_mode"),
+            "email_enabled": updated.get("email_enabled"),
+            "email_mode": updated.get("email_mode"),
+            "recipients_count": len(updated.get("email_recipients") or []),
+            "smtp_host": updated.get("smtp_host"),
+            "smtp_password_updated": bool(body.smtp_password) or body.clear_smtp_password,
+        },
+        ip=_ip(request),
+    )
+    return updated
+
+
+@router.post("/login-alerts/test-email")
+def admin_test_login_alert_email(request: Request, body: TestEmailBody | None = None):
+    """Send a live test email using the saved SMTP settings."""
+    try:
+        result = login_alerts.test_smtp_connection(recipient=body.recipient if body else None)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    rbac.audit(
+        _actor(),
+        "login_alerts.email.test",
+        detail={"ok": result.get("ok"), "latency_ms": result.get("latency_ms")},
         ip=_ip(request),
     )
     return result

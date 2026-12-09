@@ -56,6 +56,7 @@ import { useAppearance } from './AppearanceContext'
 import AmbientCanvas from './AmbientCanvas'
 import AppearanceSwitcher from './AppearanceSwitcher'
 import DynamicIslandHeader from './DynamicIslandHeader'
+import AdminLoginAlerts from './admin/AdminLoginAlerts'
 
 export const NAV = [
   ['overview', 'نمای کلی', LayoutDashboard], ['trend', 'روند روزانه', Activity], ['monthly', 'روند ماهانه', BarChart3],
@@ -985,6 +986,7 @@ export function ExecShell({
           onRefresh={onRefresh}
           canSync={canSync}
           page={page}
+          rightSlot={isAdmin ? <AdminLoginAlerts currentUser={user} onNavigate={onNavigate} isAdmin={isAdmin} /> : null}
         />
 
         {/* Unified Apple-style header with filters for analytical pages */}
