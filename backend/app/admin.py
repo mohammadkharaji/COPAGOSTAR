@@ -936,6 +936,7 @@ class LoginAlertsConfigBody(BaseModel):
     in_app_mode: Literal["all", "sensitive"] | None = None
     ignore_self_admin_in_app: bool | None = None
     email_enabled: bool | None = None
+    email_transport: Literal["smtp", "exchange_ews"] | None = None
     email_mode: Literal["sensitive", "all"] | None = None
     email_recipients: list[str] | None = None
     smtp_host: str | None = None
@@ -985,6 +986,7 @@ def admin_update_login_alerts_config(request: Request, body: LoginAlertsConfigBo
             "in_app_enabled": updated.get("in_app_enabled"),
             "in_app_mode": updated.get("in_app_mode"),
             "email_enabled": updated.get("email_enabled"),
+            "email_transport": updated.get("email_transport"),
             "email_mode": updated.get("email_mode"),
             "recipients_count": len(updated.get("email_recipients") or []),
             "smtp_host": updated.get("smtp_host"),

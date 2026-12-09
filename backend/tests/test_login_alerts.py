@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import smtplib
+import subprocess
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -201,3 +203,57 @@ def test_smtp_error_never_breaks_login(client, monkeypatch):
     cfg = cfg_resp.json()
     assert cfg["last_email_status"]["ok"] is False
     assert "SMTP unreachable" in cfg["last_email_status"]["error"]
+
+
+def test_ews_url_and_exchange_transport(client, monkeypatch):
+    assert login_alerts._ews_url("mail.amadehlaziz.com") == "https://mail.amadehlaziz.com/EWS/Exchange.asmx"
+    assert login_alerts._ews_url("https://mail.amadehlaziz.com/") == "https://mail.amadehlaziz.com/EWS/Exchange.asmx"
+    assert login_alerts._ews_url("https://mail.amadehlaziz.com/EWS/Exchange.asmx") == "https://mail.amadehlaziz.com/EWS/Exchange.asmx"
+    with pytest.raises(ValueError):
+        login_alerts._ews_url("http://mail.amadehlaziz.com")
+
+    captured = {}
+
+    def fake_run(cmd, input=None, capture_output=True, timeout=20):
+        captured["cmd"] = cmd
+        captured["input"] = input.decode("utf-8")
+        return SimpleNamespace(
+            returncode=0,
+            stdout=b'<?xml version="1.0"?><s:Envelope><s:Body><m:CreateItemResponse><m:ResponseMessages><m:CreateItemResponseMessage ResponseClass="Success"><m:ResponseCode>NoError</m:ResponseCode></m:CreateItemResponseMessage></m:ResponseMessages></m:CreateItemResponse></s:Body></s:Envelope>\n200',
+            stderr=b"",
+        )
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+
+    put_resp = client.put(
+        "/api/admin/login-alerts/config",
+        json={
+            "email_enabled": True,
+            "email_transport": "exchange_ews",
+            "email_mode": "sensitive",
+            "email_recipients": ["m.kharaji@amadehlaziz.com"],
+            "smtp_host": "mail.amadehlaziz.com",
+            "smtp_user": "m.kharaji@amadehlaziz.com",
+            "smtp_password": 'pw"with\\quotes',
+        },
+    )
+    assert put_resp.status_code == 200
+    assert put_resp.json()["email_transport"] == "exchange_ews"
+    assert put_resp.json()["smtp_configured"] is True
+
+    test_resp = client.post("/api/admin/login-alerts/test-email", json={})
+    assert test_resp.status_code == 200
+    assert test_resp.json()["ok"] is True
+    assert "--ntlm" in captured["cmd"]
+    assert "https://mail.amadehlaziz.com/EWS/Exchange.asmx" in captured["cmd"]
+    assert "m.kharaji@amadehlaziz.com" in captured["input"]
+
+    # Simulate 401 auth failure
+    def fake_401(cmd, input=None, capture_output=True, timeout=20):
+        return SimpleNamespace(returncode=0, stdout=b"\n401", stderr=b"")
+
+    monkeypatch.setattr(subprocess, "run", fake_401)
+    fail_resp = client.post("/api/admin/login-alerts/test-email", json={})
+    assert fail_resp.status_code == 200
+    assert fail_resp.json()["ok"] is False
+    assert "401" in fail_resp.json()["message"]

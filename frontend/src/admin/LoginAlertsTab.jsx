@@ -12,6 +12,7 @@ const DEFAULT_FORM = {
   in_app_mode: 'all',
   ignore_self_admin_in_app: false,
   email_enabled: false,
+  email_transport: 'smtp',
   email_mode: 'sensitive',
   recipientsText: '',
   smtp_host: '',
@@ -51,6 +52,7 @@ export default function LoginAlertsTab() {
       in_app_mode: d.in_app_mode || 'all',
       ignore_self_admin_in_app: Boolean(d.ignore_self_admin_in_app),
       email_enabled: Boolean(d.email_enabled),
+      email_transport: d.email_transport || 'smtp',
       email_mode: d.email_mode || 'sensitive',
       recipientsText: (d.email_recipients || []).join(', '),
       smtp_host: d.smtp_host || '',
@@ -111,6 +113,7 @@ export default function LoginAlertsTab() {
       in_app_mode: form.in_app_mode,
       ignore_self_admin_in_app: form.ignore_self_admin_in_app,
       email_enabled: form.email_enabled,
+      email_transport: form.email_transport,
       email_mode: form.email_mode,
       email_recipients: recipients,
       smtp_host: form.smtp_host.trim(),
@@ -265,12 +268,12 @@ export default function LoginAlertsTab() {
           </div>
         </div>
 
-        {/* Section 3: SMTP Email */}
+        {/* Section 3: Email Transport (Exchange EWS / SMTP) */}
         <div className={boxCls}>
           <div className="flex items-center justify-between flex-wrap gap-2">
             <div className="flex items-center gap-2 text-xs font-extrabold">
               <Mail size={15} className="text-blue-400" />
-              <span>۳. ارسال ایمیل هشدار (SMTP)</span>
+              <span>۳. ارسال ایمیل هشدار (Exchange / SMTP)</span>
             </div>
             <label className="flex items-center gap-2 cursor-pointer text-xs font-bold">
               <input
@@ -283,7 +286,18 @@ export default function LoginAlertsTab() {
             </label>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
+            <div>
+              <label className={`block text-[11px] mb-1 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>روش ارسال ایمیل</label>
+              <select
+                value={form.email_transport}
+                onChange={(e) => set({ email_transport: e.target.value })}
+                className={inputCls}
+              >
+                <option value="exchange_ews">Microsoft Exchange (HTTPS / پورت ۴۴۳ — پیشنهادی)</option>
+                <option value="smtp">SMTP استاندارد (پورت ۵۸۷ / ۴۶۵)</option>
+              </select>
+            </div>
             <div>
               <label className={`block text-[11px] mb-1 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>حالت ارسال ایمیل</label>
               <select
@@ -310,58 +324,74 @@ export default function LoginAlertsTab() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+          {form.email_transport === 'exchange_ews' && (
+            <div className={`px-3 py-2 rounded-xl text-[11px] border ${
+              isDark ? 'bg-blue-500/10 border-blue-500/20 text-blue-300' : 'bg-blue-50 border-blue-200 text-blue-800'
+            }`}>
+              اتصال از طریق HTTPS پورت ۴۴۳ (Exchange EWS / NTLM) انجام می‌شود و نیازی به باز بودن پورت ۵۸۷ نیست. در برخی سرورها به‌جای ایمیل کامل، نام کاربری دامنه (مثل <span dir="ltr" className="font-mono">DOMAIN\user</span>) لازم است.
+            </div>
+          )}
+
+          <div className={`grid grid-cols-1 ${form.email_transport === 'exchange_ews' ? 'sm:grid-cols-1' : 'sm:grid-cols-2 lg:grid-cols-4'} gap-3 text-xs`}>
             <div>
-              <label className={`block text-[11px] mb-1 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>SMTP Host</label>
+              <label className={`block text-[11px] mb-1 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+                {form.email_transport === 'exchange_ews' ? 'سرور Exchange (Host یا URL)' : 'SMTP Host'}
+              </label>
               <input
                 type="text"
                 dir="ltr"
                 value={form.smtp_host}
                 onChange={(e) => set({ smtp_host: e.target.value })}
-                placeholder="smtp.gmail.com یا mail.company.ir"
+                placeholder={form.email_transport === 'exchange_ews' ? 'mail.amadehlaziz.com' : 'smtp.gmail.com یا mail.company.ir'}
                 className={inputCls}
               />
             </div>
-            <div>
-              <label className={`block text-[11px] mb-1 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>SMTP Port</label>
-              <input
-                type="number"
-                dir="ltr"
-                min={1}
-                max={65535}
-                value={form.smtp_port}
-                onChange={(e) => set({ smtp_port: e.target.value })}
-                className={inputCls}
-              />
-            </div>
-            <div>
-              <label className={`block text-[11px] mb-1 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>رمزنگاری</label>
-              <select
-                value={form.smtp_security}
-                onChange={(e) => set({ smtp_security: e.target.value })}
-                className={inputCls}
-              >
-                <option value="starttls">STARTTLS (پورت ۵۸۷)</option>
-                <option value="ssl">SSL/TLS (پورت ۴۶۵)</option>
-                <option value="none">بدون رمزنگاری (پورت ۲۵)</option>
-              </select>
-            </div>
-            <div>
-              <label className={`block text-[11px] mb-1 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>نشانی فرستنده (From)</label>
-              <input
-                type="email"
-                dir="ltr"
-                value={form.smtp_from}
-                onChange={(e) => set({ smtp_from: e.target.value })}
-                placeholder="noreply@amadehlaziz.com"
-                className={inputCls}
-              />
-            </div>
+            {form.email_transport !== 'exchange_ews' && (
+              <>
+                <div>
+                  <label className={`block text-[11px] mb-1 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>SMTP Port</label>
+                  <input
+                    type="number"
+                    dir="ltr"
+                    min={1}
+                    max={65535}
+                    value={form.smtp_port}
+                    onChange={(e) => set({ smtp_port: e.target.value })}
+                    className={inputCls}
+                  />
+                </div>
+                <div>
+                  <label className={`block text-[11px] mb-1 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>رمزنگاری</label>
+                  <select
+                    value={form.smtp_security}
+                    onChange={(e) => set({ smtp_security: e.target.value })}
+                    className={inputCls}
+                  >
+                    <option value="starttls">STARTTLS (پورت ۵۸۷)</option>
+                    <option value="ssl">SSL/TLS (پورت ۴۶۵)</option>
+                    <option value="none">بدون رمزنگاری (پورت ۲۵)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className={`block text-[11px] mb-1 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>نشانی فرستنده (From)</label>
+                  <input
+                    type="email"
+                    dir="ltr"
+                    value={form.smtp_from}
+                    onChange={(e) => set({ smtp_from: e.target.value })}
+                    placeholder="noreply@amadehlaziz.com"
+                    className={inputCls}
+                  />
+                </div>
+              </>
+            )}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
             <div>
-              <label className={`block text-[11px] mb-1 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>نام کاربری SMTP</label>
+              <label className={`block text-[11px] mb-1 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+                {form.email_transport === 'exchange_ews' ? 'نام کاربری Exchange (ایمیل یا DOMAIN\\user)' : 'نام کاربری SMTP'}
+              </label>
               <input
                 type="text"
                 dir="ltr"
@@ -373,7 +403,7 @@ export default function LoginAlertsTab() {
             </div>
             <div>
               <label className={`block text-[11px] mb-1 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
-                رمز عبور SMTP {d?.smtp_password_configured ? `(${d.smtp_password_masked} ذخیره شده)` : ''}
+                {form.email_transport === 'exchange_ews' ? 'رمز عبور Exchange' : 'رمز عبور SMTP'} {d?.smtp_password_configured ? `(${d.smtp_password_masked} ذخیره شده)` : ''}
               </label>
               <div className="flex items-center gap-2">
                 <input

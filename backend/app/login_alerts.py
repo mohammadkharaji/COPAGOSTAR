@@ -8,12 +8,15 @@ import os
 import re
 import smtplib
 import ssl
+import subprocess
+import tempfile
 import time
 from contextlib import closing
 from datetime import datetime
 from email.message import EmailMessage
 from pathlib import Path
 from typing import Any
+from xml.sax.saxutils import escape as xml_escape
 
 from . import config as app_config
 from . import rbac
@@ -29,6 +32,7 @@ ALERT_ACTIONS = ("login", "login.blocked", "login.locked")
 _EMAIL_RE = re.compile(r"^[^@\s\r\n]+@[^@\s\r\n]+\.[^@\s\r\n]+$")
 _VALID_MODES = frozenset({"all", "sensitive"})
 _VALID_SECURITY = frozenset({"starttls", "ssl", "none"})
+_VALID_TRANSPORTS = frozenset({"smtp", "exchange_ews"})
 
 REASON_LABELS: dict[str, str] = {
     "admin_login": "ورود حساب ادمین / سطح بالا",
@@ -85,6 +89,7 @@ def _default_config() -> dict[str, Any]:
         "in_app_mode": "all",
         "ignore_self_admin_in_app": False,
         "email_enabled": False,
+        "email_transport": "smtp",
         "email_mode": "sensitive",
         "email_recipients": [],
         "smtp_host": "",
@@ -113,6 +118,10 @@ def _effective_config() -> dict[str, Any]:
         if k in stored and stored[k] is not None:
             cfg[k] = stored[k]
 
+    if not stored.get("email_transport"):
+        env_tr = _env_str("SR_EMAIL_TRANSPORT").lower()
+        if env_tr in _VALID_TRANSPORTS:
+            cfg["email_transport"] = env_tr
     if not cfg["smtp_host"]:
         cfg["smtp_host"] = _env_str("SR_SMTP_HOST")
     if not stored.get("smtp_port"):
@@ -170,16 +179,26 @@ def get_public_config() -> dict[str, Any]:
     has_pw = bool(pw)
     state = _read_json(_state_path())
     last_email = state.get("last_email_status") if isinstance(state.get("last_email_status"), dict) else None
-    smtp_configured = bool(
-        str(cfg.get("smtp_host") or "").strip()
-        and int(cfg.get("smtp_port") or 0) > 0
-        and cfg.get("email_recipients")
-    )
+    transport = cfg["email_transport"] if cfg.get("email_transport") in _VALID_TRANSPORTS else "smtp"
+    if transport == "exchange_ews":
+        smtp_configured = bool(
+            str(cfg.get("smtp_host") or "").strip()
+            and str(cfg.get("smtp_user") or "").strip()
+            and has_pw
+            and cfg.get("email_recipients")
+        )
+    else:
+        smtp_configured = bool(
+            str(cfg.get("smtp_host") or "").strip()
+            and int(cfg.get("smtp_port") or 0) > 0
+            and cfg.get("email_recipients")
+        )
     return {
         "in_app_enabled": bool(cfg["in_app_enabled"]),
         "in_app_mode": cfg["in_app_mode"] if cfg["in_app_mode"] in _VALID_MODES else "all",
         "ignore_self_admin_in_app": bool(cfg["ignore_self_admin_in_app"]),
         "email_enabled": bool(cfg["email_enabled"]),
+        "email_transport": transport,
         "email_mode": cfg["email_mode"] if cfg["email_mode"] in _VALID_MODES else "sensitive",
         "email_recipients": list(cfg["email_recipients"]),
         "smtp_host": str(cfg["smtp_host"] or ""),
@@ -223,6 +242,12 @@ def update_config(patch: dict[str, Any]) -> dict[str, Any]:
             if val not in _VALID_MODES:
                 raise ValueError(f"مقدار نامعتبر برای {mode_key}")
             stored[mode_key] = val
+
+    if "email_transport" in patch and patch["email_transport"] is not None:
+        tr = str(patch["email_transport"]).strip().lower()
+        if tr not in _VALID_TRANSPORTS:
+            raise ValueError("روش ارسال ایمیل نامعتبر است")
+        stored["email_transport"] = tr
 
     if "email_recipients" in patch and patch["email_recipients"] is not None:
         stored["email_recipients"] = _normalize_recipients(patch["email_recipients"])
@@ -357,7 +382,7 @@ def _record_email_status(ok: bool, error: str = "", recipient_count: int = 0) ->
         pass
 
 
-def _build_email_message(event: dict[str, Any], sender: str, recipients: list[str], is_test: bool = False) -> EmailMessage:
+def _render_email_parts(event: dict[str, Any], is_test: bool = False) -> tuple[str, str, str]:
     actor = str(event.get("actor") or "نامشخص")
     role = str(event.get("role") or "")
     action = str(event.get("action") or "login")
@@ -420,14 +445,129 @@ def _build_email_message(event: dict[str, Any], sender: str, recipients: list[st
   </div>
 </body>
 </html>"""
+    return subject, "\n".join(plain_lines), html_body
 
+
+def _build_email_message(event: dict[str, Any], sender: str, recipients: list[str], is_test: bool = False) -> EmailMessage:
+    subject, plain_text, html_body = _render_email_parts(event, is_test=is_test)
     msg = EmailMessage()
     msg["Subject"] = subject
     msg["From"] = sender
     msg["To"] = ", ".join(recipients)
-    msg.set_content("\n".join(plain_lines), charset="utf-8")
+    msg.set_content(plain_text, charset="utf-8")
     msg.add_alternative(html_body, subtype="html", charset="utf-8")
     return msg
+
+
+def _ews_url(host: str) -> str:
+    raw = (host or "").strip()
+    if not raw:
+        raise ValueError("نشانی سرور Exchange تنظیم نشده است")
+    lower = raw.lower()
+    if lower.startswith("http://"):
+        raise ValueError("نشانی Exchange باید با HTTPS باشد")
+    if lower.startswith("https://"):
+        base = raw.rstrip("/")
+        return base if lower.endswith(".asmx") else f"{base}/EWS/Exchange.asmx"
+    return f"https://{raw.rstrip('/')}/EWS/Exchange.asmx"
+
+
+def _build_ews_soap(subject: str, html_body: str, recipients: list[str]) -> bytes:
+    to_xml = "".join(
+        f"<t:Mailbox><t:EmailAddress>{xml_escape(r)}</t:EmailAddress></t:Mailbox>"
+        for r in recipients
+    )
+    envelope = (
+        '<?xml version="1.0" encoding="utf-8"?>'
+        '<soap:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" '
+        'xmlns:m="http://schemas.microsoft.com/exchange/services/2006/messages" '
+        'xmlns:t="http://schemas.microsoft.com/exchange/services/2006/types" '
+        'xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">'
+        "<soap:Header>"
+        '<t:RequestServerVersion Version="Exchange2013" />'
+        "</soap:Header>"
+        "<soap:Body>"
+        '<m:CreateItem MessageDisposition="SendAndSaveCopy">'
+        "<m:Items>"
+        "<t:Message>"
+        f"<t:Subject>{xml_escape(subject)}</t:Subject>"
+        f'<t:Body BodyType="HTML">{xml_escape(html_body)}</t:Body>'
+        f"<t:ToRecipients>{to_xml}</t:ToRecipients>"
+        "</t:Message>"
+        "</m:Items>"
+        "</m:CreateItem>"
+        "</soap:Body>"
+        "</soap:Envelope>"
+    )
+    return envelope.encode("utf-8")
+
+
+def _curl_escape(val: str) -> str:
+    return val.replace("\\", "\\\\").replace('"', '\\"').replace("\r", "").replace("\n", "")
+
+
+def _deliver_exchange_ews(cfg: dict[str, Any], recipients: list[str], subject: str, html_body: str) -> None:
+    url = _ews_url(str(cfg.get("smtp_host") or ""))
+    user = str(cfg.get("smtp_user") or "").strip()
+    password = str(cfg.get("smtp_password") or "")
+    if not user or not password:
+        raise ValueError("نام کاربری و رمز عبور Exchange برای ارسال EWS الزامی است")
+
+    soap_bytes = _build_ews_soap(subject, html_body, recipients)
+    cfg_path: str | None = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", delete=False, suffix=".curlcfg") as tf:
+            cfg_path = tf.name
+            tf.write(f'user = "{_curl_escape(user)}:{_curl_escape(password)}"\n')
+        if os.name != "nt":
+            try:
+                os.chmod(cfg_path, 0o600)
+            except OSError:
+                pass
+        proc = subprocess.run(
+            [
+                "curl",
+                "--silent",
+                "--show-error",
+                "--max-time",
+                "15",
+                "--http1.1",
+                "--ntlm",
+                "-K",
+                cfg_path,
+                "-H",
+                "Content-Type: text/xml; charset=utf-8",
+                "--data-binary",
+                "@-",
+                "-w",
+                "\n%{http_code}",
+                url,
+            ],
+            input=soap_bytes,
+            capture_output=True,
+            timeout=20,
+        )
+    finally:
+        if cfg_path:
+            try:
+                os.unlink(cfg_path)
+            except OSError:
+                pass
+
+    out_text = (proc.stdout or b"").decode("utf-8", errors="replace")
+    err_text = (proc.stderr or b"").decode("utf-8", errors="replace").strip()
+    lines = out_text.rstrip().rsplit("\n", 1)
+    body = lines[0] if len(lines) == 2 else ""
+    code = lines[-1].strip() if lines else ""
+
+    if code == "401":
+        raise RuntimeError("احراز هویت Exchange ناموفق بود (401) — نام کاربری (یا DOMAIN\\user) و رمز عبور را بررسی کنید.")
+    if proc.returncode != 0:
+        raise RuntimeError(err_text or f"خطا در اتصال HTTPS به Exchange (کد خروج {proc.returncode})")
+    if code != "200" or 'ResponseClass="Success"' not in body:
+        m = re.search(r"<(?:\w+:)?MessageText[^>]*>(.*?)</(?:\w+:)?MessageText>", body, re.DOTALL)
+        detail = html.unescape(m.group(1).strip()) if m else f"پاسخ HTTP {code or 'نامشخص'}"
+        raise RuntimeError(f"خطای Exchange EWS: {detail}")
 
 
 def _deliver_smtp(cfg: dict[str, Any], recipients: list[str], msg: EmailMessage) -> None:
@@ -454,6 +594,17 @@ def _deliver_smtp(cfg: dict[str, Any], recipients: list[str], msg: EmailMessage)
             server.send_message(msg, to_addrs=recipients)
 
 
+def _send_via_configured_transport(cfg: dict[str, Any], event: dict[str, Any], recipients: list[str], is_test: bool = False) -> None:
+    transport = cfg.get("email_transport") if cfg.get("email_transport") in _VALID_TRANSPORTS else "smtp"
+    if transport == "exchange_ews":
+        subject, _, html_body = _render_email_parts(event, is_test=is_test)
+        _deliver_exchange_ews(cfg, recipients, subject, html_body)
+        return
+    sender = str(cfg.get("smtp_from") or cfg.get("smtp_user") or "noreply@amadehlaziz.com").strip()
+    msg = _build_email_message(event, sender=sender, recipients=recipients, is_test=is_test)
+    _deliver_smtp(cfg, recipients, msg)
+
+
 def maybe_send_email_alert(event: dict[str, Any]) -> None:
     """Send an email alert in a background task if enabled and matching configured sensitivity."""
     try:
@@ -465,9 +616,7 @@ def maybe_send_email_alert(event: dict[str, Any]) -> None:
             return
         if cfg.get("email_mode", "sensitive") == "sensitive" and not event.get("reasons"):
             return
-        sender = str(cfg.get("smtp_from") or cfg.get("smtp_user") or "noreply@amadehlaziz.com").strip()
-        msg = _build_email_message(event, sender=sender, recipients=recipients)
-        _deliver_smtp(cfg, recipients, msg)
+        _send_via_configured_transport(cfg, event, recipients, is_test=False)
         _record_email_status(True, recipient_count=len(recipients))
     except Exception as exc:
         logger.warning("Failed to send login alert email: %s", exc)
@@ -475,15 +624,14 @@ def maybe_send_email_alert(event: dict[str, Any]) -> None:
 
 
 def test_smtp_connection(recipient: str | None = None) -> dict[str, Any]:
-    """Send a test email immediately using saved SMTP config."""
+    """Send a test email immediately using saved SMTP or Exchange EWS config."""
     cfg = _effective_config()
     targets = [_validate_email(recipient)] if (recipient and recipient.strip()) else list(cfg.get("email_recipients") or [])
     if not targets:
         return {"ok": False, "message": "حداقل یک ایمیل گیرنده وارد یا ذخیره کنید.", "latency_ms": 0}
     if not str(cfg.get("smtp_host") or "").strip():
-        return {"ok": False, "message": "نشانی سرور SMTP (Host) وارد نشده است.", "latency_ms": 0}
+        return {"ok": False, "message": "نشانی سرور ایمیل (Host) وارد نشده است.", "latency_ms": 0}
 
-    sender = str(cfg.get("smtp_from") or cfg.get("smtp_user") or "noreply@amadehlaziz.com").strip()
     sample_event = {
         "actor": "admin",
         "role": "مدیر سامانه",
@@ -491,14 +639,13 @@ def test_smtp_connection(recipient: str | None = None) -> dict[str, Any]:
         "severity": "warn",
         "ip": "127.0.0.1",
         "device": "آزمایش سامانه",
-        "device_id": "test-smtp",
+        "device_id": "test-email",
         "reasons": ["admin_login"],
         "ts": rbac.now_iso(),
     }
     t0 = time.monotonic()
     try:
-        msg = _build_email_message(sample_event, sender=sender, recipients=targets, is_test=True)
-        _deliver_smtp(cfg, targets, msg)
+        _send_via_configured_transport(cfg, sample_event, targets, is_test=True)
         ms = int((time.monotonic() - t0) * 1000)
         _record_email_status(True, recipient_count=len(targets))
         return {"ok": True, "message": f"ایمیل آزمایشی با موفقیت به {', '.join(targets)} ارسال شد.", "latency_ms": ms}
