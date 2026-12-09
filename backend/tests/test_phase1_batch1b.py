@@ -51,8 +51,8 @@ def test_b1b_bi_sync_stale_lock_does_not_kill_cross_process_fresh_sync(tmp_path:
     # Even with no in-process thread (sync running in sr-sync worker), a 15s-old lock must NOT be prematurely killed
     assert bi_sync_service._check_and_recover_stale_lock() is False
 
-    # A genuinely timed-out lock (> 300s) MUST recover
-    stale_ts = (datetime.now() - timedelta(seconds=600)).isoformat(timespec="seconds")
+    # A genuinely timed-out lock (> STALE_LOCK_TIMEOUT_SECONDS) MUST recover
+    stale_ts = (datetime.now() - timedelta(seconds=bi_sync_service.STALE_LOCK_TIMEOUT_SECONDS + 60)).isoformat(timespec="seconds")
     status_file.write_text(json.dumps({"state": "running", "started_at": stale_ts}), encoding="utf-8")
     assert bi_sync_service._check_and_recover_stale_lock() is True
     assert json.loads(status_file.read_text(encoding="utf-8"))["state"] == "failed"

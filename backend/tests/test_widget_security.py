@@ -12,7 +12,11 @@ from app.api import app
 
 @pytest.fixture
 def session(tmp_path, monkeypatch):
+    import duckdb
+    db_file = tmp_path / "sr.duckdb"
+    duckdb.connect(str(db_file)).close()
     monkeypatch.setattr(config, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(config, "DB_PATH", db_file)
     monkeypatch.setenv("SR_AUTH_USER", "admin")
     monkeypatch.setenv("SR_AUTH_PASS_HASH", auth.hash_password("widget-password"))
     monkeypatch.setenv("SR_AUTH_SECRET", "widget-test-secret-12345678901234567890")

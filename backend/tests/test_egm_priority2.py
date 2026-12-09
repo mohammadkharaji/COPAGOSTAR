@@ -47,8 +47,9 @@ def test_touch_session_debounces_writes_and_fails_closed(tmp_path: Path, monkeyp
 
 
 def test_chat_is_in_admin_only_pages():
-    assert "chat" in rbac.ADMIN_ONLY_PAGES
+    # Commit 46818a7 opened `chat` to non-admin roles while keeping `health` admin-only.
     assert "health" in rbac.ADMIN_ONLY_PAGES
+    assert "chat" not in rbac.ADMIN_ONLY_PAGES
 
 
 def test_bi_year_validates_four_digits(monkeypatch):
