@@ -2,9 +2,9 @@ from __future__ import annotations
 
 import copy
 import hashlib
+import json
 import logging
 import os
-import pickle
 import sys
 import threading
 import zlib
@@ -119,7 +119,7 @@ def cache_get(key: tuple):
         try:
             raw = r.get(_redis_key(key))
             if raw is not None:
-                val = pickle.loads(zlib.decompress(raw))
+                val = json.loads(zlib.decompress(raw).decode("utf-8"))
                 with _CACHE_LOCK:
                     _READ_CACHE[key] = val
                     _READ_CACHE.move_to_end(key)
@@ -141,7 +141,8 @@ def cache_set(key: tuple, value: object) -> None:
     r = _redis_client()
     if r is not None:
         try:
-            payload = zlib.compress(pickle.dumps(snapshot, protocol=pickle.HIGHEST_PROTOCOL), level=1)
+            encoded = json.dumps(snapshot, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+            payload = zlib.compress(encoded, level=1)
             r.set(_redis_key(key), payload, ex=_REDIS_TTL_SECONDS)
         except Exception as exc:
             logger.debug("Redis cache_set skipped: %s", exc)

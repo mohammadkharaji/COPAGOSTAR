@@ -567,9 +567,6 @@ def audit_row(con: sqlite3.Connection, actor: str, action: str, target_type: str
     now = now_iso()
     con.execute("INSERT INTO audit_log(ts, actor, action, target_type, target, detail, ip) VALUES (?,?,?,?,?,?,?)",
                 (now, actor, action, target_type, str(target), json.dumps(detail or {}, ensure_ascii=False), ip))
-    # 14-day retention cleanup on audit row insertion
-    cutoff = (datetime.now() - timedelta(days=14)).isoformat(timespec="seconds")
-    con.execute("DELETE FROM audit_log WHERE ts < ?", (cutoff,))
 
 
 def audit(actor: str, action: str, target_type: str = "", target: str = "", detail: dict | None = None,
@@ -720,15 +717,22 @@ def start_session(
     sid = secrets.token_hex(16)
     try:
         with write_lock, closing(connect(create=True)) as con:
-            con.execute("BEGIN IMMEDIATE")
-            con.execute("DELETE FROM sessions WHERE username=?", (user,))
-            _prune_sessions(con)
-            con.execute(
-                "INSERT INTO sessions(sid, username, device, ip, device_id, mac, domain, created_at, last_seen_at) "
-                "VALUES (?,?,?,?,?,?,?,?,?)",
-                (sid, user, device, ip, device_id, mac, domain, now_iso(), now_iso()),
-            )
-            con.commit()
+            try:
+                con.execute("BEGIN IMMEDIATE")
+                con.execute("DELETE FROM sessions WHERE username=?", (user,))
+                _prune_sessions(con)
+                con.execute(
+                    "INSERT INTO sessions(sid, username, device, ip, device_id, mac, domain, created_at, last_seen_at) "
+                    "VALUES (?,?,?,?,?,?,?,?,?)",
+                    (sid, user, device, ip, device_id, mac, domain, now_iso(), now_iso()),
+                )
+                con.commit()
+            except DB_AND_OS_ERRORS:
+                try:
+                    con.rollback()
+                except DB_AND_OS_ERRORS:
+                    pass
+                raise
     except DB_AND_OS_ERRORS:
         pass
     return sid

@@ -298,34 +298,53 @@ def _register_egm_routes(rtr: APIRouter, kind: str) -> None:
         with club_store.write_lock:
             ccon = club_store.connect()
             try:
-                rw = ccon.execute(
-                    "SELECT title, coin_cost, stock, active FROM egm_rewards WHERE id=? AND COALESCE(kind, 'visitor')=?",
-                    [body.reward_id, kind],
-                ).fetchone()
-                if not rw or not rw[3]:
-                    raise HTTPException(404, "جایزه پیدا نشد یا غیرفعال است")
-                title, cost, stock, _ = rw[0], float(rw[1]), int(rw[2]), rw[3]
-                if stock <= 0:
-                    raise HTTPException(400, "موجودی این جایزه به اتمام رسیده است")
-                coin_bal = ccon.execute(
-                    "SELECT COALESCE(SUM(coin_delta), 0) FROM egm_ledger WHERE COALESCE(kind, 'visitor')=? AND visitor_code=?",
-                    [kind, mcode],
-                ).fetchone()[0] or 0.0
-                if float(coin_bal) < cost:
-                    raise HTTPException(400, "موجودی سکه (Coin) کافی نیست")
+                ccon.execute("BEGIN")
+                try:
+                    if getattr(ccon, "is_pg", False):
+                        ccon.execute("SELECT pg_advisory_xact_lock(hashtext(?))", [f"{kind}:{mcode}"])
+                    rw = ccon.execute(
+                        "SELECT title, coin_cost, stock, active FROM egm_rewards WHERE id=? AND COALESCE(kind, 'visitor')=?",
+                        [body.reward_id, kind],
+                    ).fetchone()
+                    if not rw or not rw[3]:
+                        raise HTTPException(404, "جایزه پیدا نشد یا غیرفعال است")
+                    title, cost, stock, _ = rw[0], float(rw[1]), int(rw[2]), rw[3]
+                    if stock <= 0:
+                        raise HTTPException(400, "موجودی این جایزه به اتمام رسیده است")
+                    coin_bal = ccon.execute(
+                        "SELECT COALESCE(SUM(coin_delta), 0) FROM egm_ledger WHERE COALESCE(kind, 'visitor')=? AND visitor_code=?",
+                        [kind, mcode],
+                    ).fetchone()[0] or 0.0
+                    if float(coin_bal) < cost:
+                        raise HTTPException(400, "موجودی سکه (Coin) کافی نیست")
 
-                lid = club_store.next_id(ccon, "egm_ledger", "egm_ledger")
-                rid = club_store.next_id(ccon, "egm_redemptions", "egm_redemptions")
-                ccon.execute(
-                    "INSERT INTO egm_ledger (id, visitor_code, event_id, rule_id, entry_type, xp_delta, coin_delta, jdate_key, description, created_at, kind) "
-                    "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-                    [lid, mcode, None, None, "redeem", 0.0, -cost, today, f"درخواست جایزه: {title}", now, kind],
-                )
-                ccon.execute(
-                    "INSERT INTO egm_redemptions (id, visitor_code, reward_id, coin_spent, status, created_at, kind) VALUES (?,?,?,?,?,?,?)",
-                    [rid, mcode, body.reward_id, cost, "pending", now, kind],
-                )
-                ccon.execute("UPDATE egm_rewards SET stock = stock - 1 WHERE id=?", [body.reward_id])
+                    dec = ccon.execute(
+                        "UPDATE egm_rewards SET stock = stock - 1 "
+                        "WHERE id=? AND COALESCE(kind, 'visitor')=? AND active AND stock > 0 "
+                        "RETURNING stock",
+                        [body.reward_id, kind],
+                    ).fetchone()
+                    if dec is None:
+                        raise HTTPException(400, "موجودی این جایزه به اتمام رسیده است")
+
+                    lid = club_store.next_id(ccon, "egm_ledger", "egm_ledger")
+                    rid = club_store.next_id(ccon, "egm_redemptions", "egm_redemptions")
+                    ccon.execute(
+                        "INSERT INTO egm_ledger (id, visitor_code, event_id, rule_id, entry_type, xp_delta, coin_delta, jdate_key, description, created_at, kind) "
+                        "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                        [lid, mcode, None, None, "redeem", 0.0, -cost, today, f"درخواست جایزه: {title}", now, kind],
+                    )
+                    ccon.execute(
+                        "INSERT INTO egm_redemptions (id, visitor_code, reward_id, coin_spent, status, created_at, kind) VALUES (?,?,?,?,?,?,?)",
+                        [rid, mcode, body.reward_id, cost, "pending", now, kind],
+                    )
+                    ccon.execute("COMMIT")
+                except Exception:
+                    try:
+                        ccon.execute("ROLLBACK")
+                    except Exception:
+                        pass
+                    raise
             finally:
                 ccon.close()
         return {"ok": True, "redemption_id": int(rid), "coin_spent": cost}

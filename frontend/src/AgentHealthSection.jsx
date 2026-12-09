@@ -64,6 +64,8 @@ export function AgentHealthSection() {
   const [newModelId, setNewModelId] = useState('')
   const [newModelLabel, setNewModelLabel] = useState('')
 
+  const mountedRef = useRef(true)
+
   const syncFormFromStatus = (data) => {
     setStatus(data)
     setBaseUrl(data?.base_url || '')
@@ -76,16 +78,18 @@ export function AgentHealthSection() {
     setError('')
     try {
       const data = await get('/admin/agent/config')
-      syncFormFromStatus(data)
+      if (mountedRef.current) syncFormFromStatus(data)
     } catch (e) {
-      setError(e?.message || 'خطا در دریافت وضعیت سرویس ایجنت')
+      if (mountedRef.current) setError(e?.message || 'خطا در دریافت وضعیت سرویس ایجنت')
     } finally {
-      setLoading(false)
+      if (mountedRef.current) setLoading(false)
     }
   }
 
   useEffect(() => {
+    mountedRef.current = true
     loadConfig()
+    return () => { mountedRef.current = false }
   }, [])
 
   const handleSaveSettings = async (e) => {

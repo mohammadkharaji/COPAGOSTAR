@@ -210,7 +210,6 @@ export function ProductBrandPage({ p, openProfile }) {
     const totalGross = rows.reduce((acc, r) => acc + (r.sum_rial_vat || 0), 0)
     const totalNet = rows.reduce((acc, r) => acc + (r.net_rial || 0), 0)
     const totalInvoices = rows.reduce((acc, r) => acc + (r.invoice_count || 0), 0)
-    const totalCusts = rows.reduce((acc, r) => acc + (r.active_customers || 0), 0)
     const totalQty = rows.reduce((acc, r) => acc + (r.sum_qty || 0), 0)
     const totalReturns = rows.reduce((acc, r) => acc + (r.returns_rial || 0), 0)
     const totalDiscounts = rows.reduce((acc, r) => acc + (r.promison_rial || 0), 0)
@@ -225,7 +224,7 @@ export function ProductBrandPage({ p, openProfile }) {
       () => rial(totalGross),
       () => rial(totalNet),
       () => fa(totalInvoices),
-      () => fa(totalCusts),
+      () => '—',
       () => fa(Math.round(totalQty)),
       () => (summaryCycle ? `${fa1(summaryCycle)} روز` : '—'),
       () => pct(avgPromoPct, 2),

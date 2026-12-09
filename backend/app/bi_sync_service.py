@@ -185,7 +185,7 @@ def get_bi_engine(prefix: str = "BI_DB"):
     if "FreeTDS" in available and prefix == "BI_DB":
         # A DSN entry from odbc.ini sets no TLS option, so require encryption here. BI_DB_TRUST_CERT only relaxes
         # certificate validation, never the encryption itself.
-        odbc_conn = f"DSN=BI_SQL;UID={user};PWD={password};Encryption=require;Connection Timeout=20;"
+        odbc_conn = f"DSN=BI_SQL;UID={user};PWD={{{safe_pwd}}};Encryption=require;Connection Timeout=20;"
     elif "FreeTDS" in available:
         # The chain server has no odbc.ini entry: connect by host, TDS 7.4, encryption required.
         odbc_conn = (f"DRIVER={{FreeTDS}};SERVER={host};PORT={port};DATABASE={db_name};UID={user};"
@@ -690,7 +690,12 @@ def execute_bi_sync(months: Optional[List[str]] = None, only: Optional[str] = No
         )
 
         # Update product dimensions, unique_product_code and sales_unit_multiplier from dim_product
-        try:
+        existing_dims = {
+            r[0] for r in staging_duck_con.execute(
+                "SELECT table_name FROM information_schema.tables WHERE table_schema = 'main'"
+            ).fetchall()
+        }
+        if "dim_sales_unit" in existing_dims:
             staging_duck_con.execute("""
                 UPDATE fact_sales_staging
                 SET unique_product_code = fact_sales_staging.product_code || COALESCE(su.unit_code, '')
@@ -698,6 +703,7 @@ def execute_bi_sync(months: Optional[List[str]] = None, only: Optional[str] = No
                 WHERE fact_sales_staging.main_unit = su.unit_name
                   AND (fact_sales_staging.unique_product_code IS NULL OR fact_sales_staging.unique_product_code = '');
             """)
+        if "dim_product" in existing_dims:
             staging_duck_con.execute("""
                 UPDATE fact_sales_staging
                 SET main_group = p.main_group,
@@ -706,11 +712,6 @@ def execute_bi_sync(months: Optional[List[str]] = None, only: Optional[str] = No
                     unit_multiplier = COALESCE(TRY_CAST(p.sales_unit_multiplier AS DOUBLE), 1.0)
                 FROM dim_product p
                 WHERE fact_sales_staging.unique_product_code = p.unique_product_code;
-            """)
-            staging_duck_con.execute("""
-                UPDATE fact_sales_staging
-                SET unit_multiplier = 1.0
-                WHERE unit_multiplier IS NULL;
             """)
             staging_duck_con.execute("""
                 UPDATE fact_sales_staging
@@ -727,10 +728,15 @@ def execute_bi_sync(months: Optional[List[str]] = None, only: Optional[str] = No
                 WHERE fact_sales_staging.main_group IS NULL
                   AND fact_sales_staging.product_code = p.product_code;
             """)
-        except Exception as e:
-            logger.warning("dim_product and multiplier update skipped: %s", e)
+        else:
+            logger.warning("dim_product table absent in staging DB; defaulting unit_multiplier to 1.0")
+        staging_duck_con.execute("""
+            UPDATE fact_sales_staging
+            SET unit_multiplier = 1.0
+            WHERE unit_multiplier IS NULL;
+        """)
 
-        # Verification of staging data
+        # Verification of staging data BEFORE atomic swap
         staging_stats = staging_duck_con.execute("""
             SELECT 
                 COUNT(*) as rows,
@@ -742,6 +748,14 @@ def execute_bi_sync(months: Optional[List[str]] = None, only: Optional[str] = No
         stg_rows, stg_invs, stg_net_rial = staging_stats
         if stg_rows == 0:
             raise ValueError("Staging verification failed: 0 rows in staging table.")
+
+        net_combined_rial = sales_vat_total + promo_total - returns_vat_total
+        reconciliation_diff = round(float(stg_net_rial or 0) - float(net_combined_rial), 2)
+        if abs(reconciliation_diff) > 1.0:
+            raise ValueError(
+                f"Staging financial reconciliation failed before swap: "
+                f"staging={float(stg_net_rial or 0):,.2f}, expected={float(net_combined_rial):,.2f}, diff={reconciliation_diff:,.2f}"
+            )
 
         # Per-core totals of what this run staged: the chain card reads only its own block.
         by_core = _staged_core_blocks(staging_duck_con, max_date_by_core)
@@ -762,7 +776,6 @@ def execute_bi_sync(months: Optional[List[str]] = None, only: Optional[str] = No
 
         duration = time.time() - start_time
         completed_at = datetime.now().isoformat(timespec="seconds")
-        net_combined_rial = sales_vat_total + promo_total - returns_vat_total
 
         # Log into bi_sync_logs inside staging
         staging_duck_con.execute("""

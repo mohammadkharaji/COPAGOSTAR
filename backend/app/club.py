@@ -191,8 +191,9 @@ def _scores(plan: dict, kind: str, member_code: str | None = None) -> dict[str, 
         names = {r[0]: r[1] for r in base_rows}
         sales = {r[0]: float(r[2]) for r in base_rows if r[2] != 0}
         if not rules:
-            price = plan["rial_per_point"]
-            return {c: {"name": names.get(c, c), "sales_rial": v, "points": max(0, int(v // price)), "breakdown": []}
+            price = float(plan["rial_per_point"] or 0.0)
+            return {c: {"name": names.get(c, c), "sales_rial": v,
+                        "points": max(0, int(v // price)) if price > 0 else 0, "breakdown": []}
                     for c, v in sales.items()}
 
         new_codes = {r[0] for r in base_rows if r[3] is not None and plan["start_key"] <= r[3] <= plan["end_key"]} if need_new else set()

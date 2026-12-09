@@ -35,7 +35,7 @@ def connect(read_only: bool = False):
                     pq_list = ", ".join(f"'{str(p).replace(chr(39), chr(39)*2)}'" for p in parquets)
                     con.execute(
                         f"CREATE VIEW fact_sales AS SELECT * FROM sr_hot.fact_sales "
-                        f"UNION ALL SELECT * FROM read_parquet([{pq_list}])"
+                        f"UNION ALL BY NAME SELECT * FROM read_parquet([{pq_list}])"
                     )
                 else:
                     con.execute(f'CREATE VIEW "{tbl}" AS SELECT * FROM sr_hot."{tbl}"')

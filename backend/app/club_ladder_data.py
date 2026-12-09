@@ -43,6 +43,9 @@ class VisitorMonth:
     group_coverage_fallback: dict[str, float] = field(default_factory=dict)
     category_coverage_fallback: dict[str, float] = field(default_factory=dict)
     branch_line_group_visitors: dict[str, int] = field(default_factory=dict)
+    group_coverage_customers: dict[str, frozenset[str]] = field(default_factory=dict)
+    category_coverage_customers: dict[str, frozenset[str]] = field(default_factory=dict)
+    branch_line_category_visitors: dict[str, int] = field(default_factory=dict)
 
 
 def _rolling_prior_months(month: str, count: int = 3) -> list[str]:
@@ -80,25 +83,40 @@ def load_visitor_months(con, core_name: str, months: list[str], role: str = "vis
         f"""SELECT month, branch, target_category, product_group, {role_col}, {name_col},
                    target_rial, {cov_col}, COALESCE(supervisor, ''), {line_col}
             FROM fact_target WHERE core=? AND month IN ({marks})""", [core_name, *months]).fetchall()
+    # Net-positive active buyers per (month, member): excludes 100%-returned invoices
     coverage = {(ym, code): n for ym, code, n in con.execute(
-        f"""SELECT year_month, {role_col}, COUNT(DISTINCT customer_code) FROM fact_sales
-            WHERE core=? AND year_month IN ({marks}) AND {role_col} IS NOT NULL AND {SALES_ONLY} GROUP BY 1, 2""",
+        f"""WITH net_buyers AS (
+                SELECT year_month, {role_col} AS member_code, customer_code
+                FROM fact_sales
+                WHERE core=? AND year_month IN ({marks}) AND {role_col} IS NOT NULL
+                  AND customer_code IS NOT NULL AND NOT is_promo
+                GROUP BY 1, 2, 3
+                HAVING SUM(CASE WHEN is_return THEN -ABS(rial_vat) ELSE ABS(rial_vat) END) > 0
+            )
+            SELECT year_month, member_code, COUNT(DISTINCT customer_code)
+            FROM net_buyers GROUP BY 1, 2""",
         [core_name, *months]).fetchall()}
 
-    # New customers per (month, member): customer's first active purchase in this core falls in that month
+    # New customers per (month, member): customer's first net-positive purchase in this core falls in that month
     new_cust_rows = con.execute(
-        f"""WITH first_buy AS (
-                SELECT customer_code, MIN(year_month) AS first_ym
+        f"""WITH net_cust_month AS (
+                SELECT year_month, {role_col} AS member_code, customer_code
                 FROM fact_sales
-                WHERE core=? AND customer_code IS NOT NULL AND {SALES_ONLY}
+                WHERE core=? AND customer_code IS NOT NULL AND NOT is_promo
+                GROUP BY 1, 2, 3
+                HAVING SUM(CASE WHEN is_return THEN -ABS(rial_vat) ELSE ABS(rial_vat) END) > 0
+            ),
+            first_buy AS (
+                SELECT customer_code, MIN(year_month) AS first_ym
+                FROM net_cust_month
                 GROUP BY 1
             )
-            SELECT s.year_month, s.{role_col}, COUNT(DISTINCT s.customer_code)
-            FROM fact_sales s
-            JOIN first_buy fb ON fb.customer_code = s.customer_code AND fb.first_ym = s.year_month
-            WHERE s.core=? AND s.year_month IN ({marks}) AND s.{role_col} IS NOT NULL AND {SALES_ONLY}
+            SELECT n.year_month, n.member_code, COUNT(DISTINCT n.customer_code)
+            FROM net_cust_month n
+            JOIN first_buy fb ON fb.customer_code = n.customer_code AND fb.first_ym = n.year_month
+            WHERE n.year_month IN ({marks}) AND n.member_code IS NOT NULL
             GROUP BY 1, 2""",
-        [core_name, core_name, *months]).fetchall()
+        [core_name, *months]).fetchall()
     new_customers_map = {(ym, code): int(n) for ym, code, n in new_cust_rows}
 
     # Prior 3-month active buyer counts for coverage fallback (avg of member's active prior months * 1.10)
@@ -107,15 +125,23 @@ def load_visitor_months(con, core_name: str, months: list[str], role: str = "vis
     if prior_needed:
         pmarks = ",".join("?" * len(prior_needed))
         for ym, code, n in con.execute(
-            f"""SELECT year_month, {role_col}, COUNT(DISTINCT customer_code) FROM fact_sales
-                WHERE core=? AND year_month IN ({pmarks}) AND {role_col} IS NOT NULL AND {SALES_ONLY}
-                GROUP BY 1, 2""",
+            f"""WITH net_buyers AS (
+                    SELECT year_month, {role_col} AS member_code, customer_code
+                    FROM fact_sales
+                    WHERE core=? AND year_month IN ({pmarks}) AND {role_col} IS NOT NULL
+                      AND customer_code IS NOT NULL AND NOT is_promo
+                    GROUP BY 1, 2, 3
+                    HAVING SUM(CASE WHEN is_return THEN -ABS(rial_vat) ELSE ABS(rial_vat) END) > 0
+                )
+                SELECT year_month, member_code, COUNT(DISTINCT customer_code)
+                FROM net_buyers GROUP BY 1, 2""",
             [core_name, *prior_needed]).fetchall():
             prior_cov[(ym, code)] = int(n or 0)
 
     targets: dict[tuple[str, str], dict] = {}   # (code, month) -> name, branch, line, {group: target}, {cat: target}, coverage
     group_of: dict[str, dict[str, str]] = defaultdict(dict)   # month -> target_category -> product_group
     bl_group_visitors: dict[tuple[str, str, str, str], set[str]] = defaultdict(set)
+    bl_cat_visitors: dict[tuple[str, str, str, str], set[str]] = defaultdict(set)
     for month, branch, cat, group, code, name, rial, cov, sup_name, line_val in rows:
         group_of[month][cat] = group
         if role == "visitor":
@@ -138,6 +164,8 @@ def load_visitor_months(con, core_name: str, months: list[str], role: str = "vis
         eff_line = t.get("line") or line_val or ""
         bl_group_visitors[(month, branch or "", eff_line, group)].add(code)
         bl_group_visitors[(month, branch or "", eff_line, ALL)].add(code)
+        if cat:
+            bl_cat_visitors[(month, branch or "", eff_line, cat)].add(code)
         if cov is not None:
             t["coverage"] = max(t["coverage"] or 0.0, cov)
 
@@ -176,7 +204,7 @@ def load_visitor_months(con, core_name: str, months: list[str], role: str = "vis
         if all_cov_months:
             cmarks = ",".join("?" * len(all_cov_months))
             cov_rows = con.execute(
-                f"""SELECT DISTINCT s.year_month, s.{role_col},
+                f"""SELECT s.year_month, s.{role_col},
                            COALESCE(d_u.target_category, d_p.target_category) AS cat,
                            s.customer_code
                     FROM fact_sales s
@@ -189,7 +217,9 @@ def load_visitor_months(con, core_name: str, months: list[str], role: str = "vis
                     ) d_p ON (s.unique_product_code IS NULL OR d_u.target_category IS NULL)
                          AND s.product_code IS NOT NULL AND d_p.product_code = s.product_code
                     WHERE s.core=? AND s.year_month IN ({cmarks})
-                      AND s.{role_col} IS NOT NULL AND s.customer_code IS NOT NULL AND {SALES_ONLY}""",
+                      AND s.{role_col} IS NOT NULL AND s.customer_code IS NOT NULL AND NOT s.is_promo
+                    GROUP BY 1, 2, 3, 4
+                    HAVING SUM(CASE WHEN s.is_return THEN -ABS(s.rial_vat) ELSE ABS(s.rial_vat) END) > 0""",
                 [core_name, *all_cov_months],
             ).fetchall()
             months_set = set(months)
@@ -209,11 +239,15 @@ def load_visitor_months(con, core_name: str, months: list[str], role: str = "vis
                         prior_grp_cust_sets[(ym, code, grp)].add(cust)
 
     group_cov_by_code: dict[tuple[str, str], dict[str, int]] = defaultdict(dict)
+    group_cust_by_code: dict[tuple[str, str], dict[str, frozenset[str]]] = defaultdict(dict)
     for (ym, code, grp), cset in grp_cust_sets.items():
         group_cov_by_code[(ym, code)][grp] = len(cset)
+        group_cust_by_code[(ym, code)][grp] = frozenset(cset)
     cat_cov_by_code: dict[tuple[str, str], dict[str, int]] = defaultdict(dict)
+    cat_cust_by_code: dict[tuple[str, str], dict[str, frozenset[str]]] = defaultdict(dict)
     for (ym, code, cat), cset in cat_cust_sets.items():
         cat_cov_by_code[(ym, code)][cat] = len(cset)
+        cat_cust_by_code[(ym, code)][cat] = frozenset(cset)
 
     # Compute branch medians for coverage fallback when a new member has 0 active prior months
     raw_fallback: dict[tuple[str, str], float] = {}
@@ -283,6 +317,11 @@ def load_visitor_months(con, core_name: str, months: list[str], role: str = "vis
             cnt = len(bl_group_visitors.get((month, t["branch"] or "", line_val, key), ()))
             if cnt > 0:
                 bl_counts[key] = cnt
+        bl_cat_counts: dict[str, int] = {}
+        for cat_key in cats.keys():
+            cnt = len(bl_cat_visitors.get((month, t["branch"] or "", line_val, cat_key), ()))
+            if cnt > 0:
+                bl_cat_counts[cat_key] = cnt
 
         out.append(VisitorMonth(
             code=code, name=t["name"], branch=t["branch"], month=month,
@@ -305,14 +344,21 @@ def load_visitor_months(con, core_name: str, months: list[str], role: str = "vis
             group_coverage_fallback=grp_fb_map,
             category_coverage_fallback=cat_fb_map,
             branch_line_group_visitors=bl_counts,
+            group_coverage_customers=dict(group_cust_by_code[(month, code)]),
+            category_coverage_customers=dict(cat_cust_by_code[(month, code)]),
+            branch_line_category_visitors=bl_cat_counts,
         ))
     return out
 
 
 def _scoped_coverage_actual(vm: VisitorMonth, kpi: Kpi) -> int:
     if kpi.target_categories:
+        if len(kpi.target_categories) > 1 and vm.category_coverage_customers:
+            return len(set().union(*(vm.category_coverage_customers.get(c, ()) for c in kpi.target_categories)))
         return sum(vm.category_coverage_actual.get(c, 0) for c in kpi.target_categories)
     if kpi.product_groups:
+        if len(kpi.product_groups) > 1 and vm.group_coverage_customers:
+            return len(set().union(*(vm.group_coverage_customers.get(g, ()) for g in kpi.product_groups)))
         return sum(vm.group_coverage_actual.get(g, 0) for g in kpi.product_groups)
     return vm.coverage_actual
 
@@ -336,7 +382,14 @@ def kpi_inputs(vm: VisitorMonth, kpi: Kpi) -> tuple[float | None, float]:
             bl_key = f"{vm.branch}|{vm.line}"
             bl_tgt = kpi.branch_line_coverage_targets.get(bl_key)
             if bl_tgt is not None and bl_tgt > 0:
-                if kpi.product_groups and len(kpi.product_groups) == 1:
+                if kpi.target_categories and len(kpi.target_categories) == 1:
+                    c = kpi.target_categories[0]
+                    if (vm.category_rial_targets.get(c, 0.0) > 0
+                            or vm.category_rial_actuals.get(c, 0.0) != 0
+                            or vm.category_coverage_actual.get(c, 0) > 0):
+                        n_visitors = max(1, vm.branch_line_category_visitors.get(c, vm.branch_line_group_visitors.get(ALL, 1)))
+                        tgt = float(math.ceil(bl_tgt / n_visitors))
+                elif kpi.product_groups and len(kpi.product_groups) == 1:
                     g = kpi.product_groups[0]
                     if vm.rial_targets.get(g, 0.0) > 0 or vm.rial_actuals.get(g, 0.0) != 0 or vm.group_coverage_actual.get(g, 0) > 0:
                         n_visitors = max(1, vm.branch_line_group_visitors.get(g, 1))

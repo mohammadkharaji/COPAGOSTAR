@@ -79,9 +79,17 @@ if (-not $FrontendOnly) {
     }
 }
 
-# 5. Build Frontend (unless BackendOnly)
+# 5. Test & Build Frontend (unless BackendOnly)
 if (-not $BackendOnly) {
     $FrontendDir = Join-Path $RepoRoot "frontend"
+    if (-not $SkipTests) {
+        Write-Host "Running frontend tests..." -ForegroundColor Yellow
+        npm --prefix $FrontendDir test -- --run
+        if ($LASTEXITCODE -ne 0) {
+            Write-Error "BLOCKED: Frontend tests failed. Aborting deploy."
+            exit 1
+        }
+    }
     Write-Host "Building frontend..." -ForegroundColor Yellow
     if (Get-Command bun -ErrorAction SilentlyContinue) {
         Push-Location $FrontendDir
@@ -178,9 +186,9 @@ systemctl restart sr-api
 ok=0
 for i in 1 2 3 4 5 6 7 8 9 10; do
   sleep 2
-  code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://127.0.0.1:8000/api/health || echo 000)
-  # 200 = ok, 401 = app alive but unauthenticated; anything else (000/5xx) = not healthy
-  if [ "$code" = "200" ] || [ "$code" = "401" ]; then ok=1; break; fi
+  code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://127.0.0.1:8000/health/ready || echo 000)
+  # Strictly require 200 from /health/ready (verifies sr.duckdb + auth store readiness)
+  if [ "$code" = "200" ]; then ok=1; break; fi
 done
 if [ "$ok" = "1" ] && systemctl is-active --quiet sr-api; then echo "HEALTHY ($code)"; exit 0; fi
 echo "UNHEALTHY (last=$code)"; exit 1

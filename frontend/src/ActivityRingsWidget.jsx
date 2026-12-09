@@ -162,7 +162,7 @@ export default function ActivityRingsWidget({
             color: rings[0]?.color || '#10B981',
           }}
         >
-          Apple Activity
+          شاخص‌های کلیدی
         </span>
       </div>
 
@@ -216,7 +216,7 @@ export default function ActivityRingsWidget({
             {/* Center Core Pulsing Glow Badge */}
             <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
               <span className="text-2xl font-black tabular-nums tracking-normal" style={{ color: rings[0].color }}>
-                {fa(rings[0].percentage)}٪
+                {fa(rings.length ? Math.round(rings.reduce((acc, r) => acc + (Number(r.percentage) || 0), 0) / rings.length) : 0)}٪
               </span>
               <span className="text-xs font-bold text-[#86868B] dark:text-[#98989D] -mt-0.5">
                 میانگین تحقق

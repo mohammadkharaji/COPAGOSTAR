@@ -1,6 +1,14 @@
 import { render, screen } from '@testing-library/react'
+import { vi } from 'vitest'
 import { AppearanceProvider } from './AppearanceContext'
 import { HealthPage } from './HealthPage'
+
+vi.mock('./api', () => ({
+  get: vi.fn(() => new Promise(() => {})),
+  send: vi.fn(),
+  postJson: vi.fn(),
+  postForm: vi.fn(),
+}))
 
 describe('historical reconciliation', () => {
   const health = { status: 'ready', consolidation: {

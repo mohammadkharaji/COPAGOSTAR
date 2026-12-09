@@ -73,15 +73,24 @@ class LadderConfig(BaseModel):
         return self
 
 
-def compute_payout(rank: int | None, payout_cfg: PayoutTable | None) -> float:
-    """Payout for a dense rank under the plan's payout table (0 outside the paid range)."""
+def compute_payout(rank: int | None, payout_cfg: PayoutTable | None, tie_count: int = 1) -> float:
+    """Payout for a rank under the plan's payout table (0 outside the paid range).
+
+    When `tie_count > 1`, splits the combined payout of the occupied rank slots
+    `[rank .. rank + tie_count - 1]` equally so ties never exceed the plan budget.
+    """
     if rank is None or payout_cfg is None:
         return 0.0
-    if payout_cfg.mode == "linear_decay":
-        if payout_cfg.max_rank and rank > payout_cfg.max_rank:
-            return 0.0
-        return max(0.0, payout_cfg.rank_1_amount - (rank - 1) * payout_cfg.step_down_amount)
-    return prize_for(payout_cfg.custom_bands or [], rank) or 0.0
+    slots = max(1, int(tie_count or 1))
+    total = 0.0
+    for r in range(rank, rank + slots):
+        if payout_cfg.mode == "linear_decay":
+            if payout_cfg.max_rank and r > payout_cfg.max_rank:
+                continue
+            total += max(0.0, payout_cfg.rank_1_amount - (r - 1) * payout_cfg.step_down_amount)
+        else:
+            total += prize_for(payout_cfg.custom_bands or [], r) or 0.0
+    return round(total / slots, 2) if slots > 1 else total
 
 
 def _check_ladder(ladder: list[list[float]], label: str, direction: str = "asc") -> None:
@@ -216,8 +225,9 @@ def grade_for(bands: list[GradeBand], avg_rial: float) -> str:
 
 
 def dense_ranks(values: dict[str, float]) -> dict[str, int]:
-    order = {v: i + 1 for i, v in enumerate(sorted(set(values.values()), reverse=True))}
-    return {key: order[v] for key, v in values.items()}
+    rounded = {key: round(float(v), 4) for key, v in values.items()}
+    order = {v: i + 1 for i, v in enumerate(sorted(set(rounded.values()), reverse=True))}
+    return {key: order[v] for key, v in rounded.items()}
 
 
 def prize_for(table: list[PrizeRow], rank: int | None) -> float | None:

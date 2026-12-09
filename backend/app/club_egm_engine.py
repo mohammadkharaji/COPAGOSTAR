@@ -251,15 +251,15 @@ def record_event(
         "VALUES (?,?,?,?,?,?,?,?,?)",
         [event_id, visitor_code, event_type, jdate_key, json.dumps(payload, ensure_ascii=False), status, reason, now, kind],
     )
-    next_id = club_con.execute("SELECT COALESCE(MAX(id), 0) + 1 FROM egm_ledger").fetchone()[0]
+    from . import club_store
     for e in entries:
+        next_id = club_store.next_id(club_con, "egm_ledger", "egm_ledger")
         club_con.execute(
             "INSERT INTO egm_ledger (id, visitor_code, event_id, rule_id, entry_type, xp_delta, coin_delta, jdate_key, description, created_at, kind) "
             "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
             [next_id, visitor_code, event_id, e["rule_id"], e["entry_type"],
              e["xp_delta"], e["coin_delta"], jdate_key, e["description"], now, kind],
         )
-        next_id += 1
     return {"event_id": event_id, "status": status, "reject_reason": reason, "entries_written": len(entries)}
 
 

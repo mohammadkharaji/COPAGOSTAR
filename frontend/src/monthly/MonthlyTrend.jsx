@@ -781,7 +781,7 @@ export default function MonthlyTrendPage({ p, branch = '', branches = [], onBran
                     <XAxis dataKey="year_month" reversed tickFormatter={monthName} tickLine={false} axisLine={false} tick={{ fill: isDark ? '#94A3B8' : '#475569', fontSize: 12, fontFamily: 'Vazirmatn' }} />
                     <YAxis orientation="right" tickFormatter={(v) => fa(Math.round(v))} tickLine={false} axisLine={false} width={54} tick={{ fill: isDark ? '#A78BFA' : '#6D28D9', fontSize: 11, fontFamily: 'Vazirmatn' }} />
                     <Tooltip content={<MonthlyChartTooltip isDark={isDark} />} cursor={{ fill: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)', radius: 8 }} />
-                  <Bar dataKey="sumQty" name="تعداد کالا" fill="url(#violetMonthlyQtyBar)" radius={[8, 8, 2, 2]} maxBarSize={24} />
+                  <Bar dataKey="sum_qty" name="تعداد کالا" fill="url(#violetMonthlyQtyBar)" radius={[8, 8, 2, 2]} maxBarSize={24} />
                 </BarChart>
               </ResponsiveContainer>
                 </div>

@@ -163,11 +163,19 @@ def _plan_scope(cfg: LadderConfig) -> tuple[set[str], set[str]]:
 def _scoped_sales_and_cov(vm, groups_set: set[str], cats_set: set[str]) -> tuple[float, int]:
     if cats_set:
         sales = sum(vm.category_rial_actuals.get(c, 0.0) for c in cats_set)
-        cov = sum(vm.category_coverage_actual.get(c, 0) for c in cats_set)
+        cat_custs = getattr(vm, "category_coverage_customers", None)
+        if len(cats_set) > 1 and cat_custs:
+            cov = len(set().union(*(cat_custs.get(c, ()) for c in cats_set)))
+        else:
+            cov = sum(vm.category_coverage_actual.get(c, 0) for c in cats_set)
         return float(sales), int(cov)
     if groups_set:
         sales = sum(vm.rial_actuals.get(g, 0.0) for g in groups_set)
-        cov = sum(vm.group_coverage_actual.get(g, 0) for g in groups_set)
+        grp_custs = getattr(vm, "group_coverage_customers", None)
+        if len(groups_set) > 1 and grp_custs:
+            cov = len(set().union(*(grp_custs.get(g, ()) for g in groups_set)))
+        else:
+            cov = sum(vm.group_coverage_actual.get(g, 0) for g in groups_set)
         return float(sales), int(cov)
     return float(vm.rial_actuals.get(D.ALL, 0.0)), int(vm.coverage_actual)
 
@@ -252,12 +260,18 @@ def _rows(cfg: LadderConfig, vms: list, scores: dict, completed: dict, last_mont
     rank_supervisor = {code: rank for group in by_supervisor.values() for code, rank in _ranks_if_active(group).items()}
     rank_month = _ranks_if_active(latest_scores)
 
+    national_tie_counts: dict[int, int] = defaultdict(int)
+    for code, r in national.items():
+        if totals.get(code, 0.0) > 0:
+            national_tie_counts[r] += 1
+
     rows = []
     for code, (month, name, branch, supervisor) in meta.items():
         months = months_by_code[code]
         tenure = len(months)
         total = totals[code]
         paid_rank = national.get(code) if total > 0 else None
+        tie_count = national_tie_counts.get(paid_rank, 1) if paid_rank is not None else 1
         rows.append({
             "code": code, "name": name, "branch": branch, "supervisor": supervisor or None,
             "grade": grades[code], "channel": channels[code],
@@ -269,7 +283,7 @@ def _rows(cfg: LadderConfig, vms: list, scores: dict, completed: dict, last_mont
             "provisional_month": ({"month": last_month, "score": latest_scores[code]}
                                   if last_month and last_month not in frozen_months_set and not completed.get(last_month) else None),
             "prize": prize_for(cfg.prize_table, paid_rank),
-            "payout": compute_payout(paid_rank, cfg.payout_table),
+            "payout": compute_payout(paid_rank, cfg.payout_table, tie_count=tie_count),
         })
     rows.sort(key=lambda r: (-r["total"], -(r["provisional_month"]["score"] if r["provisional_month"] else 0.0), r["code"]))
     return rows
