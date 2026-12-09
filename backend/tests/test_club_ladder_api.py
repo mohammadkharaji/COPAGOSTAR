@@ -214,9 +214,8 @@ def test_ladder_plan_degrades_without_target_files(tmp_path, monkeypatch):
 
 
 def test_ladder_plan_degrades_for_unsupported_core(client):
-    pid = ladder_plan(client, core="ch").json()["id"]
-    body = client.get("/api/club/visitor/points", params={"plan_id": pid}).json()
-    assert body["available"] is False and "تعریف نشده" in body["reason"]
+    r = ladder_plan(client, core="ch")
+    assert r.status_code == 400
 
 
 def test_ladder_plan_reports_missing_database(client, tmp_path):

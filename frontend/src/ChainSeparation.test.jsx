@@ -81,7 +81,7 @@ describe('BI health card per core', () => {
     )
     expect(screen.queryByText('باشگاه مشتریان B2B')).not.toBeInTheDocument()
     expect(screen.getByText('خلاصه گزارش سلامت داده زنجیره‌ای')).toBeInTheDocument()
-    expect(screen.getByText('۵۲۷,۴۸۰')).toBeInTheDocument()
+    expect(screen.getByText('۵۲۷٬۴۸۰')).toBeInTheDocument()
     expect(screen.getByText('سالم')).toBeInTheDocument()
   })
 })

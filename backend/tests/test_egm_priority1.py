@@ -120,6 +120,10 @@ def test_bi_sync_failure_does_not_open_active_db_read_write(tmp_path: Path, monk
     monkeypatch.setattr(bi_sync_service, "STATUS_FILE", tmp_path / "bi_sync_status.json")
     monkeypatch.setattr(bi_sync_service, "STAGING_DB_PATH", tmp_path / "sr_staging.duckdb")
     monkeypatch.setattr(config, "DATA_DIR", tmp_path)
+    monkeypatch.setenv("BI_DB_HOST", "127.0.0.1")
+    monkeypatch.setenv("BI_DB_NAME", "test_bi")
+    monkeypatch.setenv("BI_DB_USER", "test_user")
+    monkeypatch.setenv("BI_DB_PASSWORD", "test_pass")
 
     called = []
     monkeypatch.setattr(bi_sync_service.db, "connect", lambda *a, **kw: called.append(kw))
