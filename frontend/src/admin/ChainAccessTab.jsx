@@ -375,8 +375,8 @@ export default function ChainAccessTab({ options, roles, ver, bump }) {
                 {chainRoles.map((r) => (
                   <tr key={r.id} className={`border-b transition-colors ${isDark ? 'border-white/[0.04] hover:bg-white/[0.03]' : 'border-black/[0.03] hover:bg-black/[0.015]'}`}>
                     <td className="py-3 px-3">
-                      <b className={`font-bold ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`}>{r.name}</b>
-                      {r.description && <small className={`block text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>{r.description}</small>}
+                      <span className={`font-semibold ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`}>{r.name}</span>
+                      {r.description && <small className={`block text-xs mt-1 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>{r.description}</small>}
                     </td>
                     <td
                       className={`py-3 px-3 ${isDark ? 'text-slate-200' : 'text-[#1D1D1F]'}`}
@@ -618,12 +618,24 @@ export default function ChainAccessTab({ options, roles, ver, bump }) {
                       <td className={`py-3 px-3 font-medium ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`} dir="ltr">{u.username}</td>
                       <td className={`py-3 px-3 ${isDark ? 'text-slate-200' : 'text-[#1D1D1F]'}`}>{u.display_name || '—'}</td>
                       <td className="py-3 px-3">
-                        <span className={`font-semibold ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`}>{u.role}</span>
-                        {u.ip_exempt && <span className={`mr-1.5 px-2 py-0.5 rounded-full text-xs font-bold ${isDark ? 'bg-blue-500/20 text-blue-300' : 'bg-blue-50 text-blue-700'}`}>هر IP</span>}
+                        <div className="flex items-center flex-wrap gap-2">
+                          <span className={`font-semibold ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`}>{u.role}</span>
+                          {u.ip_exempt && (
+                            <span className={`inline-flex items-center whitespace-nowrap px-2 py-0.5 rounded-full text-[11px] font-medium leading-5 ${isDark ? 'bg-blue-500/20 text-blue-300' : 'bg-blue-50 text-blue-700'}`}>
+                              هر IP
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className="py-3 px-3">
-                        <span className={isDark ? 'text-slate-400' : 'text-[#86868B]'}>{scopeText(u)}</span>
-                        {emptyScope(u) && <span className={`mr-1.5 px-2 py-0.5 rounded-full text-xs font-bold ${isDark ? 'bg-rose-500/20 text-rose-300' : 'bg-rose-500/10 text-rose-700'}`}>بدون دامنه</span>}
+                        <div className="flex items-center flex-wrap gap-2">
+                          <span className={isDark ? 'text-slate-400' : 'text-[#86868B]'}>{scopeText(u)}</span>
+                          {emptyScope(u) && (
+                            <span className={`inline-flex items-center whitespace-nowrap px-2 py-0.5 rounded-full text-[11px] font-medium leading-5 ${isDark ? 'bg-rose-500/20 text-rose-300' : 'bg-rose-500/10 text-rose-700'}`}>
+                              بدون دامنه
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className="py-3 px-3">
                         <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${
