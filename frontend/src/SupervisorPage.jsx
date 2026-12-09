@@ -384,6 +384,15 @@ export function SupervisorProfile({ p, kind, code, back, openCustomer, openRetur
               <AppleKpiCard label="میانگین سطر فاکتور" value={fa2(j.avg_lines_per_invoice)} unit="سطر کالا در هر فاکتور" icon={Package} tone="teal" />
               <AppleKpiCard label="میانگین فاکتور روزانه ویزیتور" value={fa2(j.avg_daily_invoices)} unit="فاکتور در هر روز فعال" icon={Calendar} tone="blue" />
               <AppleKpiCard label="درصد مرجوعی" value={pct(j.return_percent, 2)} unit="نسبت به فروش عادی" icon={RotateCcw} tone="red" />
+              {j.target_summary?.available && (
+                <AppleKpiCard
+                  label="تحقق تارگت ماهانه"
+                  value={j.target_summary.achieved_pct != null ? pct(j.target_summary.achieved_pct, 1) : '—'}
+                  unit={j.target_summary.target_rial ? `تارگت: ${rial(j.target_summary.target_rial)} ریال` : 'بدون تارگت'}
+                  icon={Award}
+                  tone={j.target_summary.status === 'ahead' ? 'green' : j.target_summary.status === 'near' ? 'amber' : 'red'}
+                />
+              )}
             </div>
 
             {/* Charts */}

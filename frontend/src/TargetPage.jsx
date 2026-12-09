@@ -30,6 +30,7 @@ import { pct } from './ui'
 
 const BY = [
   ['branch', 'شعبه'],
+  ['regional_manager', 'مدیر ناحیه'],
   ['manager', 'مدیر'],
   ['supervisor', 'سرپرست'],
   ['visitor', 'ویزیتور'],
@@ -41,6 +42,7 @@ const BY = [
 const FILTERS = [
   ['branch', 'شعبه'],
   ['line', 'لاین'],
+  ['regional_manager', 'مدیر ناحیه'],
   ['manager', 'مدیر'],
   ['supervisor', 'سرپرست'],
   ['group', 'گروه کالا'],
@@ -50,6 +52,7 @@ const FILTERS = [
 
 const DRILL_NEXT = {
   branch: 'supervisor',
+  regional_manager: 'branch',
   manager: 'supervisor',
   supervisor: 'visitor',
   line: 'branch',

@@ -436,6 +436,28 @@ def _compute_report_data(
         [*mgr_args, *mgr_args],
     ).fetchall()
     pg_map = {r[0]: r for r in pg_rows}
+    pg_target_map: dict[str, float] = {}
+    if _table_exists(con, "fact_target"):
+        t_ym = month
+        if not t_ym:
+            ym_r = con.execute("SELECT MAX(month) FROM fact_target WHERE core=?", [core_name]).fetchone()
+            t_ym = ym_r[0] if ym_r else None
+        if t_ym:
+            t_where = ["core = ?", "month = ?"]
+            t_args: list = [core_name, t_ym]
+            if branch and branch != "all":
+                t_where.append("branch = ?")
+                t_args.append(branch)
+            if supervisor and supervisor != "all":
+                t_where.append("supervisor = ?")
+                t_args.append(supervisor)
+            for pg_t, r_t in con.execute(
+                f"SELECT product_group, COALESCE(SUM(target_rial), 0) FROM fact_target "
+                f"WHERE {' AND '.join(t_where)} AND product_group IS NOT NULL GROUP BY 1",
+                t_args,
+            ).fetchall():
+                pg_target_map[pg_t] = float(r_t or 0)
+
     product_groups = []
     for mgr_name, pg_name, mg_name in active_pairs:
         r = pg_map.get(mg_name)
@@ -444,6 +466,8 @@ def _compute_report_data(
         act_v = int(r[3] or 0) if r else 0
         v_days = int(r[4] or 0) if r else 0
         v_invs = int(r[5] or 0) if r else 0
+        pg_sales = float(r[6] or 0) if r else 0.0
+        pg_tgt = pg_target_map.get(pg_name)
         product_groups.append({
             "manager_name": mgr_name,
             "product_group": pg_name,
@@ -454,9 +478,11 @@ def _compute_report_data(
             "total_visitor_active_days": v_days,
             "avg_lines_per_invoice": _safe_div(lines_c, inv_c),
             "avg_daily_invoices": _safe_div(v_invs, v_days),
-            "sales_rial": float(r[6] or 0) if r else 0.0,
+            "sales_rial": pg_sales,
             "sum_qty": float(r[7] or 0) if r else 0.0,
             "buying_customers": int(r[8] or 0) if r else 0,
+            "target_rial": pg_tgt,
+            "achieved_pct": (pg_sales / pg_tgt) if pg_tgt and pg_tgt > 0 else None,
         })
     product_groups.sort(key=lambda x: (-x["sales_rial"], -x["invoices"], x["product_group"]))
 

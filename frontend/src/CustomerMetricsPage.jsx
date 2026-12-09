@@ -988,6 +988,9 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
         cohortRetention={data?.cohort_retention || []}
         rfmSegments={data?.rfm_segments || []}
         earlyChurnRisk={data?.early_churn_risk || []}
+        decliningCustomers={data?.declining_customers || []}
+        targetMonth={data?.target_month || targetMonth}
+        lookback={lookback}
         openCustomer={openCustomer}
         core={core}
         branch={branch}

@@ -42,13 +42,12 @@ SEASONS = ("بهار", "تابستان", "پاییز", "زمستان")
 @router.get("/api/breakdown")
 def breakdown(request: Request, by: str, core: str = DEFAULT_CORE, start: str | None = None, end: str | None = None,
               limit: int = Query(60, ge=1, le=500)):
-    if by not in BREAKDOWN_BY:
+    if by not in BREAKDOWN_BY and by != "regional_manager":
         raise HTTPException(400, "بعد گزارش نامعتبر است")
     need = by if by in ("customer", "visitor") else None
     principal = rbac.require()
     if need and not principal.is_admin and need not in principal.pages:
         raise HTTPException(403, "دسترسی به این بخش مجاز نیست")
-    col = BREAKDOWN_BY[by]
     name = _core(core)
     ck = cache_key("breakdown", request, core)
     if (cached := api_cache_get(ck)) is not None:
@@ -57,13 +56,37 @@ def breakdown(request: Request, by: str, core: str = DEFAULT_CORE, start: str | 
     dim, dargs = _dims(request)
     con = api_con()
     try:
-        rows = con.execute(
-            f"""SELECT {col}, {METRICS_SQL},
-                       COALESCE(SUM(rial_vat) FILTER (WHERE {SALES_ONLY}), 0),
-                       COALESCE(SUM(rial_vat) FILTER (WHERE is_return), 0)
-                FROM fact_sales WHERE core=? AND {col} IS NOT NULL{rng}{dim}
-                GROUP BY 1 ORDER BY 2 DESC LIMIT {limit}""",
-            [*PROMO_KALA_SOURCES, name, *args, *dargs]).fetchall()
+        if by == "regional_manager":
+            has_dp = bool(con.execute(
+                "SELECT COUNT(*) FROM information_schema.tables WHERE table_name='dim_personnel'"
+            ).fetchone()[0])
+            if not has_dp:
+                api_cache_set(ck, [])
+                return []
+            rows = con.execute(
+                f"""WITH dp_map AS (
+                        SELECT visitor_code, ANY_VALUE(regional_manager) AS rm
+                        FROM dim_personnel
+                        WHERE visitor_code IS NOT NULL AND regional_manager IS NOT NULL AND regional_manager <> ''
+                        GROUP BY 1
+                    )
+                    SELECT dp_map.rm, {METRICS_SQL},
+                           COALESCE(SUM(rial_vat) FILTER (WHERE {SALES_ONLY}), 0),
+                           COALESCE(SUM(rial_vat) FILTER (WHERE is_return), 0)
+                    FROM fact_sales
+                    JOIN dp_map ON dp_map.visitor_code = fact_sales.visitor_code
+                    WHERE core=? AND dp_map.rm IS NOT NULL{rng}{dim}
+                    GROUP BY 1 ORDER BY 2 DESC LIMIT {limit}""",
+                [*PROMO_KALA_SOURCES, name, *args, *dargs]).fetchall()
+        else:
+            col = BREAKDOWN_BY[by]
+            rows = con.execute(
+                f"""SELECT {col}, {METRICS_SQL},
+                           COALESCE(SUM(rial_vat) FILTER (WHERE {SALES_ONLY}), 0),
+                           COALESCE(SUM(rial_vat) FILTER (WHERE is_return), 0)
+                    FROM fact_sales WHERE core=? AND {col} IS NOT NULL{rng}{dim}
+                    GROUP BY 1 ORDER BY 2 DESC LIMIT {limit}""",
+                [*PROMO_KALA_SOURCES, name, *args, *dargs]).fetchall()
     finally:
         con.close()
     out = []
@@ -103,7 +126,8 @@ def branch_offices(request: Request, core: str = DEFAULT_CORE, start: str | None
 
 @router.get("/api/pareto")
 def pareto(request: Request, by: str = "customer", core: str = DEFAULT_CORE, start: str | None = None,
-           end: str | None = None, threshold: float = Query(0.8, gt=0, le=1), limit: int = Query(200, ge=1, le=2000)):
+           end: str | None = None, metric: str = Query("sales", pattern="^(sales|net|cartons)$"),
+           threshold: float = Query(0.8, gt=0, le=1), limit: int = Query(200, ge=1, le=2000)):
     cols = {"customer": ("customer_code", "customer_name"), "product": ("product_code", "product_name"),
             "visitor": ("visitor_code", "visitor"), "branch": ("branch", "branch"), "day": ("jdate_key", "jdate_key")}
     if by not in cols:
@@ -116,12 +140,17 @@ def pareto(request: Request, by: str = "customer", core: str = DEFAULT_CORE, sta
     name = _core(core)
     rng, args = _range(start, end)
     dim, dargs = _dims(request)
+    val_expr = {
+        "sales": "SUM(rial_vat)",
+        "net": "SUM(rial_vat) - (COALESCE(SUM(total_discount), 0) + COALESCE(SUM(discount), 0) + COALESCE(SUM(settlement_discount), 0))",
+        "cartons": "SUM(qty)",
+    }[metric]
     con = api_con()
     try:
         rows = con.execute(
-            f"""SELECT {code}, ANY_VALUE({label}), SUM(rial_vat) v FROM fact_sales
+            f"""SELECT {code}, ANY_VALUE({label}), {val_expr} v FROM fact_sales
                 WHERE core=? AND {SALES_ONLY} AND {code} IS NOT NULL{rng}{dim}
-                GROUP BY 1 HAVING SUM(rial_vat) > 0 ORDER BY v DESC""", [name, *args, *dargs]).fetchall()
+                GROUP BY 1 HAVING {val_expr} > 0 ORDER BY v DESC""", [name, *args, *dargs]).fetchall()
     finally:
         con.close()
     if by == "day":
@@ -136,7 +165,7 @@ def pareto(request: Request, by: str = "customer", core: str = DEFAULT_CORE, sta
         if i <= limit:
             items.append({"rank": i, "code": c, "name": n, "sales_rial": v,
                           "share": v / total if total else 0, "cum_share": cum / total if total else 0})
-    return {"total_rial": total, "count": len(rows), "pareto_count": pareto_count,
+    return {"total_rial": total, "metric": metric, "count": len(rows), "pareto_count": pareto_count,
             "pareto_count_percent": pareto_count / len(rows) if rows else 0, "threshold": threshold, "items": items}
 
 

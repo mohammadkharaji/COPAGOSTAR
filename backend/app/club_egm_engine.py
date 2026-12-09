@@ -7,11 +7,11 @@ entries, tracks missions, and computes Tiers + Inactivity Decay.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 import json
 from typing import Any
 
-from .jalali import jalali_to_gregorian
+from .jalali import gregorian_to_jalali, jalali_to_gregorian
 
 DEFAULT_DECAY_DAYS = 30
 DEFAULT_DECAY_PCT = 0.10
@@ -63,10 +63,20 @@ def matches_condition(payload: dict[str, Any], condition: dict[str, Any]) -> boo
     if not condition:
         return True
     if "brand" in condition and condition["brand"]:
-        if str(payload.get("brand") or "").strip() != str(condition["brand"]).strip():
+        target_b = str(condition["brand"]).strip()
+        brands = [str(b).strip() for b in (payload.get("brands") or []) if b]
+        if brands:
+            if target_b not in brands:
+                return False
+        elif str(payload.get("brand") or "").strip() != target_b:
             return False
     if "main_group" in condition and condition["main_group"]:
-        if str(payload.get("main_group") or "").strip() != str(condition["main_group"]).strip():
+        target_mg = str(condition["main_group"]).strip()
+        mgroups = [str(g).strip() for g in (payload.get("main_groups") or []) if g]
+        if mgroups:
+            if target_mg not in mgroups:
+                return False
+        elif str(payload.get("main_group") or "").strip() != target_mg:
             return False
     if "min_rial" in condition and condition["min_rial"] is not None:
         if float(payload.get("rial_vat") or 0.0) < float(condition["min_rial"]):
@@ -263,8 +273,68 @@ def record_event(
     return {"event_id": event_id, "status": status, "reject_reason": reason, "entries_written": len(entries)}
 
 
-def sync_sales_events(sales_con, club_con, core_name: str, member_code: str, limit_days: int = 30, kind: str = "visitor") -> int:
-    """Derive idempotent EGM events from sr.duckdb fact_sales for a visitor or B2B customer."""
+def apply_inactivity_decay(
+    club_con,
+    member_code: str,
+    last_activity_jdate: int | None,
+    today_jdate: int,
+    tiers: list[dict[str, Any]],
+    decay_days: int = DEFAULT_DECAY_DAYS,
+    decay_pct: float = DEFAULT_DECAY_PCT,
+    kind: str = "visitor",
+) -> float:
+    """Idempotently persist an inactivity decay entry in egm_ledger once per inactivity cycle."""
+    if not last_activity_jdate:
+        return 0.0
+    inactive_days = days_between_jdate(last_activity_jdate, today_jdate)
+    if inactive_days < decay_days:
+        return 0.0
+    cycle = inactive_days // decay_days
+    ev_id = f"{kind}:decay:{member_code}:{last_activity_jdate}:{cycle}"
+    exists = club_con.execute("SELECT 1 FROM egm_events WHERE event_id=?", [ev_id]).fetchone()
+    if exists:
+        return 0.0
+    cur_xp = club_con.execute(
+        "SELECT COALESCE(SUM(xp_delta), 0) FROM egm_ledger WHERE COALESCE(kind, 'visitor')=? AND visitor_code=?",
+        [kind, member_code],
+    ).fetchone()[0] or 0.0
+    cur_xp = max(0.0, float(cur_xp))
+    if cur_xp <= 0:
+        return 0.0
+    decay_amount = round(cur_xp * decay_pct, 2)
+    if decay_amount <= 0:
+        return 0.0
+    now = datetime.now().isoformat(timespec="seconds")
+    from . import club_store
+    club_con.execute(
+        "INSERT INTO egm_events (event_id, visitor_code, event_type, jdate_key, payload_json, status, reject_reason, created_at, kind) "
+        "VALUES (?,?,?,?,?,?,?,?,?)",
+        [ev_id, member_code, "inactivity_decay", today_jdate,
+         json.dumps({"inactive_days": inactive_days, "cycle": cycle}, ensure_ascii=False),
+         "processed", None, now, kind],
+    )
+    lid = club_store.next_id(club_con, "egm_ledger", "egm_ledger")
+    club_con.execute(
+        "INSERT INTO egm_ledger (id, visitor_code, event_id, rule_id, entry_type, xp_delta, coin_delta, jdate_key, description, created_at, kind) "
+        "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+        [lid, member_code, ev_id, None, "decay", -decay_amount, 0.0, today_jdate,
+         f"کسر {int(decay_pct * 100)}٪ امتیاز بابت {inactive_days} روز عدم فعالیت", now, kind],
+    )
+    return decay_amount
+
+
+def _subtract_jdate_days(jdate_key: int, days: int) -> int:
+    try:
+        g = jalali_to_gregorian(jdate_key // 10000, jdate_key // 100 % 100, jdate_key % 100)
+        g_prev = g - timedelta(days=days)
+        jy, jm, jd = gregorian_to_jalali(g_prev)
+        return jy * 10000 + jm * 100 + jd
+    except Exception:
+        return 0
+
+
+def sync_sales_events(sales_con, club_con, core_name: str, member_code: str, limit_days: int | None = 90, kind: str = "visitor") -> int:
+    """Derive idempotent EGM events chronologically from sr.duckdb fact_sales for a visitor or B2B customer."""
     col = "customer_code" if kind == "b2b" else "visitor_code"
     max_key = sales_con.execute(
         f"SELECT MAX(jdate_key) FROM fact_sales WHERE core=? AND {col}=?", [core_name, member_code]
@@ -273,12 +343,18 @@ def sync_sales_events(sales_con, club_con, core_name: str, member_code: str, lim
         return 0
     rules = load_rules(club_con, kind)
     tiers = load_tiers(club_con, kind)
-    cur_xp = club_con.execute(
+    running_xp = float(club_con.execute(
         "SELECT COALESCE(SUM(xp_delta), 0) FROM egm_ledger WHERE COALESCE(kind, 'visitor')=? AND visitor_code=?",
         [kind, member_code],
-    ).fetchone()[0] or 0.0
-    tier_info = compute_tier_and_decay(float(cur_xp), int(max_key), int(max_key), tiers, decay_days=45 if kind == "b2b" else DEFAULT_DECAY_DAYS)
-    coin_mult = float(tier_info["current_tier"]["coin_multiplier"])
+    ).fetchone()[0] or 0.0)
+
+    cutoff_sql = ""
+    q_args: list[Any] = [core_name, member_code]
+    if limit_days and limit_days > 0:
+        cutoff_key = _subtract_jdate_days(int(max_key), int(limit_days))
+        if cutoff_key > 0:
+            cutoff_sql = " AND jdate_key >= ?"
+            q_args.append(cutoff_key)
 
     rows = sales_con.execute(
         f"""
@@ -286,16 +362,15 @@ def sync_sales_events(sales_con, club_con, core_name: str, member_code: str, lim
                COALESCE(SUM(ABS(rial_vat)), 0) AS rial_vat,
                COALESCE(SUM(ABS(qty)), 0) AS cartons,
                COUNT(DISTINCT main_group) AS group_count,
-               ANY_VALUE(brand) AS brand,
-               ANY_VALUE(main_group) AS main_group,
+               LIST(DISTINCT brand) FILTER (WHERE brand IS NOT NULL AND brand <> '') AS brands,
+               LIST(DISTINCT main_group) FILTER (WHERE main_group IS NOT NULL AND main_group <> '') AS main_groups,
                COALESCE(SUM(ABS(qty)) FILTER (WHERE brand = 'کوپا'), 0) AS copa_cartons
         FROM fact_sales
-        WHERE core=? AND {col}=? AND NOT is_promo AND invoice_code IS NOT NULL AND jdate_key IS NOT NULL
+        WHERE core=? AND {col}=? AND NOT is_promo AND invoice_code IS NOT NULL AND jdate_key IS NOT NULL{cutoff_sql}
         GROUP BY 1, 2, 3
-        ORDER BY jdate_key DESC
-        LIMIT 200
+        ORDER BY jdate_key ASC, invoice_code ASC
         """,
-        [core_name, member_code],
+        q_args,
     ).fetchall()
 
     existing_ids = {
@@ -305,7 +380,12 @@ def sync_sales_events(sales_con, club_con, core_name: str, member_code: str, lim
         ).fetchall()
     }
     written = 0
-    for inv, jkey, is_ret, rial, cartons, grp_cnt, brand, mgrp, copa_cartons in rows:
+    for inv, jkey, is_ret, rial, cartons, grp_cnt, brands_list, mgroups_list, copa_cartons in rows:
+        brands_clean = sorted({str(b).strip() for b in (brands_list or []) if b})
+        mgroups_clean = sorted({str(g).strip() for g in (mgroups_list or []) if g})
+        brand = brands_clean[0] if brands_clean else None
+        mgrp = mgroups_clean[0] if mgroups_clean else None
+
         if is_ret:
             etypes = ["invoice_return"]
         elif kind == "b2b":
@@ -322,12 +402,20 @@ def sync_sales_events(sales_con, club_con, core_name: str, member_code: str, lim
             ev_id = f"{kind}:{etype}:{core_name}:{member_code}:{inv}:{jkey}"
             if ev_id in existing_ids:
                 continue
+            tier_info = compute_tier_and_decay(running_xp, int(jkey), int(jkey), tiers, decay_days=45 if kind == "b2b" else DEFAULT_DECAY_DAYS)
+            coin_mult = float(tier_info["current_tier"]["coin_multiplier"])
+            row_brands = ["کوپا"] if etype == "strategic_brand" else brands_clean
             row_brand = "کوپا" if etype == "strategic_brand" else brand
             row_cartons = float(copa_cartons or 0) if etype == "strategic_brand" else float(cartons or 0)
             payload = {"invoice_code": inv, "rial_vat": float(rial or 0), "cartons": row_cartons,
-                       "group_count": int(grp_cnt or 0), "brand": row_brand, "main_group": mgrp}
+                       "group_count": int(grp_cnt or 0), "brand": row_brand, "brands": row_brands,
+                       "main_group": mgrp, "main_groups": mgroups_clean}
             res = record_event(club_con, ev_id, member_code, etype, int(jkey), payload, rules, coin_mult, kind=kind)
             existing_ids.add(ev_id)
             if res["status"] == "processed":
                 written += 1
+                added_xp = club_con.execute(
+                    "SELECT COALESCE(SUM(xp_delta), 0) FROM egm_ledger WHERE event_id=?", [ev_id]
+                ).fetchone()[0] or 0.0
+                running_xp += float(added_xp)
     return written

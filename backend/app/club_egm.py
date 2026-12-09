@@ -192,13 +192,31 @@ def _register_egm_routes(rtr: APIRouter, kind: str) -> None:
 
         ccon = club_store.connect()
         try:
-            xp_sum, coin_sum, last_jdate = ccon.execute(
-                "SELECT COALESCE(SUM(xp_delta), 0), COALESCE(SUM(coin_delta), 0), "
-                "MAX(jdate_key) FILTER (WHERE COALESCE(entry_type, 'earn') <> 'redeem') "
+            last_row = ccon.execute(
+                "SELECT MAX(jdate_key) FILTER (WHERE COALESCE(entry_type, 'earn') NOT IN ('redeem', 'decay', 'refund')) "
                 "FROM egm_ledger WHERE COALESCE(kind, 'visitor')=? AND visitor_code=?",
                 [kind, mcode],
             ).fetchone()
             tiers = engine.load_tiers(ccon, kind)
+            last_act = int(last_row[0]) if last_row and last_row[0] else None
+            if last_act and engine.days_between_jdate(last_act, _today_jdate()) >= decay_days:
+                ccon.close()
+                with club_store.write_lock:
+                    wcon = club_store.connect()
+                    try:
+                        engine.apply_inactivity_decay(
+                            wcon, mcode, last_act, _today_jdate(), tiers, decay_days=decay_days, kind=kind
+                        )
+                    finally:
+                        wcon.close()
+                ccon = club_store.connect()
+
+            xp_sum, coin_sum, last_jdate = ccon.execute(
+                "SELECT COALESCE(SUM(xp_delta), 0), COALESCE(SUM(coin_delta), 0), "
+                "MAX(jdate_key) FILTER (WHERE COALESCE(entry_type, 'earn') NOT IN ('redeem', 'decay', 'refund')) "
+                "FROM egm_ledger WHERE COALESCE(kind, 'visitor')=? AND visitor_code=?",
+                [kind, mcode],
+            ).fetchone()
             tier_state = engine.compute_tier_and_decay(
                 float(xp_sum or 0.0), int(last_jdate) if last_jdate else None, _today_jdate(), tiers, decay_days=decay_days
             )
@@ -280,6 +298,7 @@ def _register_egm_routes(rtr: APIRouter, kind: str) -> None:
             "xp": tier_state["effective_xp"],
             "raw_xp": tier_state["raw_xp"],
             "coin": round(max(0.0, float(coin_sum or 0.0)), 2),
+            "coin_raw": round(float(coin_sum or 0.0), 2),
             "tier": tier_state,
             "tiers": tiers,
             "missions": missions,
@@ -348,6 +367,46 @@ def _register_egm_routes(rtr: APIRouter, kind: str) -> None:
             finally:
                 ccon.close()
         return {"ok": True, "redemption_id": int(rid), "coin_spent": cost}
+
+    @rtr.post("/redemptions/{rid}/cancel")
+    def cancel_own_redemption(rid: int):
+        """Allow a member to cancel their own pending reward redemption and refund Coin + stock atomically."""
+        mcode = _resolve_member_code(None, kind)
+        now = datetime.now().isoformat(timespec="seconds")
+        today = _today_jdate()
+        with club_store.write_lock:
+            ccon = club_store.connect()
+            try:
+                ccon.execute("BEGIN")
+                try:
+                    row = ccon.execute(
+                        "SELECT reward_id, coin_spent, status FROM egm_redemptions "
+                        "WHERE id=? AND COALESCE(kind, 'visitor')=? AND visitor_code=?",
+                        [rid, kind, mcode],
+                    ).fetchone()
+                    if not row:
+                        raise HTTPException(404, "درخواست جایزه یافت نشد")
+                    reward_id, spent, cur_status = int(row[0]), float(row[1]), row[2]
+                    if cur_status != "pending":
+                        raise HTTPException(400, "فقط درخواست‌های در انتظار تایید قابل لغو هستند")
+                    ccon.execute("UPDATE egm_redemptions SET status='cancelled' WHERE id=? AND status='pending'", [rid])
+                    lid = club_store.next_id(ccon, "egm_ledger", "egm_ledger")
+                    ccon.execute(
+                        "INSERT INTO egm_ledger (id, visitor_code, event_id, rule_id, entry_type, xp_delta, coin_delta, jdate_key, description, created_at, kind) "
+                        "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                        [lid, mcode, None, None, "refund", 0.0, spent, today, f"انصراف عضو از درخواست جایزه #{rid}", now, kind],
+                    )
+                    ccon.execute("UPDATE egm_rewards SET stock = stock + 1 WHERE id=?", [reward_id])
+                    ccon.execute("COMMIT")
+                except Exception:
+                    try:
+                        ccon.execute("ROLLBACK")
+                    except Exception:
+                        pass
+                    raise
+            finally:
+                ccon.close()
+        return {"ok": True, "id": rid, "status": "cancelled", "coin_refunded": spent}
 
     @rtr.post("/events")
     def ingest_event(body: EventIngestBody):

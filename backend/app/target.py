@@ -21,13 +21,13 @@ from .query_helpers import cache_get, cache_key, cache_set
 router = APIRouter(prefix="/api/target")
 
 TARGET_CORES = ("kg",)  # the chain core gets its own target later
-BY = ("branch", "manager", "supervisor", "visitor", "line", "group", "category")
-FILTERS = ("branch", "line", "manager", "supervisor", "group", "category", "visitor")
+BY = ("branch", "regional_manager", "manager", "supervisor", "visitor", "line", "group", "category")
+FILTERS = ("branch", "line", "regional_manager", "manager", "supervisor", "group", "category", "visitor")
 # achieved / expected-to-date: at or above ON_TRACK is on plan, at or above WATCH is slightly behind, below is behind
 ON_TRACK, WATCH = 1.0, 0.9
 NO_CODE = "__no_code__"      # target rows of visitors that cannot be matched to a visitor code
 OTHER = "__other__"          # sales of visitors that have no target
-NO_SUPERVISOR, NO_MANAGER = "بدون سرپرست در فایل تارگت", "بدون مدیر در فایل تارگت"
+NO_SUPERVISOR, NO_MANAGER, NO_REG_MANAGER = "بدون سرپرست در فایل تارگت", "بدون مدیر در فایل تارگت", "بدون مدیر ناحیه در اطلاعات پرسنل"
 NO_TARGET = "__no_target__"  # sales of products whose category has no target (counted in actual, shown apart)
 
 T = namedtuple("T", "branch line category group code name supervisor manager rial coverage", defaults=(0.0,))
@@ -128,6 +128,21 @@ def build_report(core: str, month: str | None = None, by: str = "branch",
         last = con.execute(
             f"SELECT MAX(jdate_key) FROM fact_sales WHERE core=?{plain_s_scope}", [name, *plain_s_args]
         ).fetchone()[0]
+        reg_by_visitor: dict[str, str] = {}
+        reg_by_bs: dict[tuple[str, str], str] = {}
+        reg_by_branch_sets: dict[str, set[str]] = defaultdict(set)
+        if _table_exists(con, "dim_personnel"):
+            for vc, br, sup, reg in con.execute(
+                "SELECT visitor_code, branch, supervisor, regional_manager FROM dim_personnel "
+                "WHERE regional_manager IS NOT NULL AND regional_manager <> ''"
+            ).fetchall():
+                if vc:
+                    reg_by_visitor[str(vc)] = reg
+                if br and sup:
+                    reg_by_bs[(str(br), str(sup))] = reg
+                if br:
+                    reg_by_branch_sets[str(br)].add(reg)
+        reg_by_branch = {b: next(iter(s)) for b, s in reg_by_branch_sets.items() if len(s) == 1}
         from .analytics_alerts import weighted_eom_forecast
         eom_preview_actual = sum(r[5] or 0 for r in sales)
         jy_tmp, jm_tmp = int(ym[:4]), int(ym[4:])
@@ -159,13 +174,22 @@ def build_report(core: str, month: str | None = None, by: str = "branch",
     arows = [A(r[0], r[1], r[2], r[3] if r[3] in cats else NO_TARGET, r[4], r[5] or 0.0, r[6] if include_customers else None)
              for r in sales]
 
+    def reg_of(code, branch, supervisor):
+        if code and code in reg_by_visitor:
+            return reg_by_visitor[code]
+        if branch and supervisor and (branch, supervisor) in reg_by_bs:
+            return reg_by_bs[(branch, supervisor)]
+        return reg_by_branch.get(branch or "")
+
     def t_attrs(t):
-        return {"branch": t.branch, "line": t.line, "manager": t.manager, "supervisor": t.supervisor,
-                "group": t.group, "category": t.category, "visitor": t.code}
+        return {"branch": t.branch, "line": t.line, "regional_manager": reg_of(t.code, t.branch, t.supervisor),
+                "manager": t.manager, "supervisor": t.supervisor, "group": t.group,
+                "category": t.category, "visitor": t.code}
 
     def a_attrs(a):
-        return {"branch": a.branch, "line": a.line, "manager": manager_of.get((a.branch, a.line)),
-                "supervisor": codes[a.code]["supervisor"] if a.code in codes else None,
+        sup = codes[a.code]["supervisor"] if a.code in codes else None
+        return {"branch": a.branch, "line": a.line, "regional_manager": reg_of(a.code, a.branch, sup),
+                "manager": manager_of.get((a.branch, a.line)), "supervisor": sup,
                 "group": group_of.get(a.category, NO_TARGET), "category": a.category, "visitor": a.code}
 
     def keep(attrs, skip=None):
@@ -199,12 +223,14 @@ def build_report(core: str, month: str | None = None, by: str = "branch",
         return "سایر (بدون تارگت)" if key == NO_TARGET else key
 
     def key_t(t):
-        return {"branch": t.branch, "line": t.line, "manager": t.manager, "supervisor": t.supervisor, "group": t.group,
+        return {"branch": t.branch, "line": t.line, "regional_manager": reg_of(t.code, t.branch, t.supervisor) or NO_REG_MANAGER,
+                "manager": t.manager, "supervisor": t.supervisor, "group": t.group,
                 "category": t.category, "visitor": t.code or NO_CODE}[by]
 
     def key_a(a, at):
-        return {"branch": a.branch or "—", "line": a.line or "—", "manager": at["manager"] or NO_MANAGER,
-                "supervisor": at["supervisor"] or NO_SUPERVISOR, "group": at["group"], "category": a.category,
+        return {"branch": a.branch or "—", "line": a.line or "—", "regional_manager": at["regional_manager"] or NO_REG_MANAGER,
+                "manager": at["manager"] or NO_MANAGER, "supervisor": at["supervisor"] or NO_SUPERVISOR,
+                "group": at["group"], "category": a.category,
                 "visitor": a.code if a.code in codes else OTHER}[by]
 
     agg: dict[str, list[float]] = defaultdict(lambda: [0.0, 0.0, 0.0])
@@ -236,7 +262,7 @@ def build_report(core: str, month: str | None = None, by: str = "branch",
 
     rows = []
     for key, (target, actual, cov_target) in sorted(agg.items(), key=lambda kv: (-kv[1][0], -kv[1][1])):
-        row = {"key": key, "label": label(key), "synthetic": key in (NO_CODE, OTHER, NO_TARGET, NO_SUPERVISOR, NO_MANAGER),
+        row = {"key": key, "label": label(key), "synthetic": key in (NO_CODE, OTHER, NO_TARGET, NO_SUPERVISOR, NO_MANAGER, NO_REG_MANAGER),
                "target_coverage": round(cov_target, 1) if cov_target else None,
                **metrics(target, actual)}
         if row["synthetic"]:

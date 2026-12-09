@@ -116,10 +116,10 @@ def test_p3_alerts_center_and_rbac_scoping(tmp_path: Path, monkeypatch: pytest.M
     t_alerts = tehran.get("/api/alerts/center", params={"core": "kg", "month": "140508"}).json()
     assert all("مشهد" not in a["detail"] and a["category"] != "vip_drop" for a in t_alerts["alerts"])
 
-    # Overview bundle delivers branch_targets while omitting removed holding/alerts blocks
+    # Overview bundle delivers branch_targets plus live holding & alerts blocks (P4-01)
     bundle = admin.get("/api/overview/bundle", params={"core": "kg", "month": "140508"}).json()
-    assert bundle["holding"] is None
-    assert bundle["alerts"] is None
+    assert bundle["holding"]["available"] is True
+    assert bundle["alerts"]["available"] is True
     assert bundle["branch_targets"]["available"] is True
 
 

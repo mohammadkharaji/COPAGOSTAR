@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { Building2, Target, TrendingDown, TrendingUp } from 'lucide-react'
+import { AlertTriangle, Building2, Target, TrendingDown, TrendingUp } from 'lucide-react'
 import { useAppearance } from '../AppearanceContext'
 import { billions1, fa, fa1, faDigits } from '../format'
 
-export default function HoldingAndAlertsSection({ branchTargets, onNavigate }) {
+export default function HoldingAndAlertsSection({ branchTargets, alerts, onNavigate }) {
   const { isDark } = useAppearance()
   const [tab, setTab] = useState('pace')
   const [showAll, setShowAll] = useState(false)
@@ -19,7 +19,8 @@ export default function HoldingAndAlertsSection({ branchTargets, onNavigate }) {
     return gapA - gapB
   })
   const branchRows = showAll ? allBranches : allBranches.slice(0, 6)
-  if (branchRows.length === 0) return null
+  const alertItems = Array.isArray(alerts?.alerts) ? alerts.alerts.slice(0, 4) : []
+  if (branchRows.length === 0 && alertItems.length === 0) return null
 
   const elapsedDays = branchTargets?.elapsed_working_days
   const totalDays = branchTargets?.working_days
@@ -194,6 +195,35 @@ export default function HoldingAndAlertsSection({ branchTargets, onNavigate }) {
             >
               {showAll ? 'نمایش خلاصه (۶ شعبه بحرانی)' : `نمایش همه شعب (${fa(allBranches.length)})`}
             </button>
+          </div>
+        )}
+
+        {alertItems.length > 0 && (
+          <div className="mt-4 pt-4 border-t border-[var(--sr-border-subtle)] space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-bold text-amber-700 dark:text-amber-300">
+                <AlertTriangle size={15} />
+                <span>هشدارهای عملیاتی فعال ({fa(alerts?.summary?.total ?? alertItems.length)} مورد)</span>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+              {alertItems.map((al) => {
+                const isCrit = al.severity === 'critical'
+                return (
+                  <div
+                    key={al.id}
+                    className={`p-3 rounded-xl border text-xs ${
+                      isCrit
+                        ? (isDark ? 'bg-rose-500/10 border-rose-500/25 text-rose-200' : 'bg-rose-50 border-rose-200 text-rose-900')
+                        : (isDark ? 'bg-amber-500/10 border-amber-500/20 text-amber-100' : 'bg-amber-50/80 border-amber-200 text-amber-900')
+                    }`}
+                  >
+                    <div className="font-bold">{al.title}</div>
+                    <div className={`mt-0.5 ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>{al.detail}</div>
+                  </div>
+                )
+              })}
+            </div>
           </div>
         )}
       </div>

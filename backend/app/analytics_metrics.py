@@ -1,10 +1,11 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, HTTPException, Query, Request, Response
 
 from . import rbac
 from .config import CORES, DEFAULT_CORE
 from .jalali import format_month_label, jalali_to_gregorian
+from .xlsx import build_xlsx
 
 
 def _jdate_span(min_jk: int | None, max_jk: int | None) -> int:
@@ -90,7 +91,7 @@ def _compute_rfm_and_churn(con, name: str, dim: str, dargs: list):
         for seg_rows in rfm_by_segment.values():
             seg_rows.sort(key=lambda x: (-x["sales_rial"], -x["invoices"]))
         early_churn_risk.sort(key=lambda x: (-x["total_sales_rial"], -x["risk_ratio"]))
-        early_churn_risk = early_churn_risk[:20]
+        early_churn_risk = early_churn_risk[:500]
 
     tot_rfm_cust = len(rfm_rows)
     rfm_segments = [
@@ -103,6 +104,59 @@ def _compute_rfm_and_churn(con, name: str, dim: str, dargs: list):
         for seg, (cnt, val) in rfm_counts.items()
     ]
     return rfm_segments, early_churn_risk, rfm_by_segment
+
+
+def _compute_declining_customers(con, name: str, target_month: str, lookback_months: list[str], dim: str, dargs: list) -> list[dict]:
+    """Identify large customers with >= 40% sales drop vs lookback baseline before complete churn."""
+    if not lookback_months:
+        return []
+    n_prev = len(lookback_months)
+    p_ph = ",".join("?" * n_prev)
+    rows = con.execute(
+        f"""WITH base AS (
+                SELECT customer_code,
+                       MAX(customer_name) AS cname,
+                       MAX(branch) AS branch,
+                       COALESCE(SUM(rial_vat), 0) / ? AS baseline_rial,
+                       COUNT(DISTINCT year_month) AS active_prev_months
+                FROM fact_sales
+                WHERE core=? AND year_month IN ({p_ph}) AND {SALES_ONLY}
+                      AND rial_vat > 0 AND customer_code IS NOT NULL{dim}
+                GROUP BY 1
+                HAVING COALESCE(SUM(rial_vat), 0) / ? > 0
+            ),
+            cur AS (
+                SELECT customer_code, COALESCE(SUM(rial_vat), 0) AS current_rial
+                FROM fact_sales
+                WHERE core=? AND year_month=? AND {SALES_ONLY}
+                      AND rial_vat > 0 AND customer_code IS NOT NULL{dim}
+                GROUP BY 1
+            )
+            SELECT b.customer_code, b.cname, b.branch, b.baseline_rial,
+                   COALESCE(c.current_rial, 0) AS current_rial, b.active_prev_months
+            FROM base b
+            LEFT JOIN cur c ON c.customer_code = b.customer_code
+            WHERE COALESCE(c.current_rial, 0) < b.baseline_rial * 0.6
+            ORDER BY (b.baseline_rial - COALESCE(c.current_rial, 0)) DESC
+            LIMIT 200""",
+        [n_prev, name, *lookback_months, *dargs, n_prev, name, target_month, *dargs],
+    ).fetchall()
+    out = []
+    for ccode, cname, br, base_v, cur_v, active_pm in rows:
+        base_f, cur_f = float(base_v or 0), float(cur_v or 0)
+        drop_rial = max(0.0, base_f - cur_f)
+        drop_pct = round((drop_rial / base_f) * 100.0, 1) if base_f else 0.0
+        out.append({
+            "customer_code": ccode,
+            "customer_name": cname,
+            "branch": br,
+            "baseline_rial": round(base_f),
+            "current_rial": round(cur_f),
+            "drop_rial": round(drop_rial),
+            "drop_pct": drop_pct,
+            "active_prev_months": int(active_pm or 0),
+        })
+    return out
 
 
 @router.get("/api/analytics/customer-metrics")
@@ -669,6 +723,7 @@ def customer_metrics(request: Request, core: str = DEFAULT_CORE, target_month: s
             })
 
         rfm_segments, early_churn_risk, rfm_by_segment = _compute_rfm_and_churn(con, name, dim, dargs)
+        declining_customers = _compute_declining_customers(con, name, target_month, lookback_months, dim, dargs)
         rfm_ck = cache_key(
             "rfm_segments_detail",
             Request({"type": "http", "method": "GET", "path": "/", "query_string": b"", "headers": []}),
@@ -724,11 +779,42 @@ def customer_metrics(request: Request, core: str = DEFAULT_CORE, target_month: s
             "cohort_retention": cohort_retention,
             "rfm_segments": rfm_segments,
             "early_churn_risk": early_churn_risk,
+            "declining_customers": declining_customers,
         }
         cache_set(ck, res)
         return res
     finally:
         con.close()
+
+
+@router.get("/api/analytics/churn-export")
+def churn_export(request: Request, core: str = DEFAULT_CORE, target_month: str | None = None,
+                 lookback: str = "prev_1m", branch: str | None = None):
+    """Export full early-churn-risk and declining-customers lists to an Excel (.xlsx) workbook."""
+    data = customer_metrics(request, core=core, target_month=target_month, lookback=lookback, branch=branch)
+    early_rows = [
+        [r["customer_code"], r["customer_name"], r.get("branch") or "", r["invoices"],
+         r["avg_cycle_days"], r["days_since_last"], r["risk_ratio"], round(r["total_sales_rial"])]
+        for r in data.get("early_churn_risk", [])
+    ]
+    declining_rows = [
+        [r["customer_code"], r["customer_name"], r.get("branch") or "", r["baseline_rial"],
+         r["current_rial"], r["drop_rial"], r["drop_pct"]]
+        for r in data.get("declining_customers", [])
+    ]
+    content = build_xlsx([
+        ("ریسک ریزش زودهنگام",
+         ["کد مشتری", "نام مشتری", "شعبه", "تعداد فاکتور", "چرخه میانگین (روز)", "تاخیر فعلی (روز)", "نسبت ریسک", "فروش تجمعی (ریال)"],
+         early_rows, [14, 28, 16, 12, 16, 14, 12, 20]),
+        ("مشتریان در حال افت خرید",
+         ["کد مشتری", "نام مشتری", "شعبه", "میانگین دوره قبل (ریال)", "خرید دوره جاری (ریال)", "مبلغ افت (ریال)", "درصد افت"],
+         declining_rows, [14, 28, 16, 22, 22, 22, 12]),
+    ])
+    return Response(
+        content=content,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": 'attachment; filename="churn-and-declining-customers.xlsx"'},
+    )
 
 
 @router.get("/api/analytics/rfm-customers")

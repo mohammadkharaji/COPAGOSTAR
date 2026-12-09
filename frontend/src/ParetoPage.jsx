@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { CircleDollarSign, Users, Award, TrendingUp } from 'lucide-react'
-import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { useAppearance } from './AppearanceContext'
 import { useApi } from './api'
 import { fa } from './format'
@@ -8,12 +8,20 @@ import { rtlXAxisProps, rtlYAxisProps } from './RtlChartAxes'
 import { AppleCard, AppleKpiCard, ChartTip, pct, rial, Status, Table } from './ui'
 
 export const PARETO_NAMES = { customer: 'مشتری', product: 'کالا', visitor: 'ویزیتور', branch: 'شعبه', day: 'روز' }
+const PARETO_METRICS = [
+  ['sales', 'فروش عادی (ریال)'],
+  ['net', 'فروش خالص (پس از تخفیف)'],
+  ['cartons', 'حجم (کارتن)'],
+]
 
 export function ParetoPage({ p, openCustomer, openVisitor, openProfile }) {
   const { isDark } = useAppearance()
   const [by, setBy] = useState('customer')
   const [th, setTh] = useState('0.8')
-  const r = useApi('/pareto', { ...p, by, threshold: th })
+  const [metric, setMetric] = useState('sales')
+  const r = useApi('/pareto', { ...p, by, threshold: th, metric })
+  const isCarton = metric === 'cartons'
+  const valFmt = (v) => (isCarton ? `${fa(Math.round(v))} کارتن` : rial(v))
   const rowOpen = by === 'customer' ? (x) => openCustomer(x.code) : by === 'visitor' ? (x) => openVisitor(x.code)
     : by === 'branch' ? (x) => openProfile('branch', x.code) : by === 'product' ? (x) => openProfile('product', x.name) : undefined
   return (
@@ -39,6 +47,26 @@ export function ParetoPage({ p, openCustomer, openVisitor, openProfile }) {
                 }`}
               >
                 {label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className={`text-xs font-bold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>معیار:</span>
+          <div className={`flex items-center gap-1 p-1 rounded-xl flex-wrap ${isDark ? 'bg-black/30' : 'bg-slate-100'}`}>
+            {PARETO_METRICS.map(([mk, mlbl]) => (
+              <button
+                key={mk}
+                type="button"
+                onClick={() => setMetric(mk)}
+                className={`px-3 py-2 min-h-[44px] rounded-lg text-xs font-bold transition-all ${
+                  metric === mk
+                    ? 'bg-emerald-700 text-white shadow-xs'
+                    : isDark ? 'text-slate-300 hover:text-white hover:bg-white/5' : 'text-slate-700 hover:bg-white'
+                }`}
+              >
+                {mlbl}
               </button>
             ))}
           </div>
@@ -70,9 +98,9 @@ export function ParetoPage({ p, openCustomer, openVisitor, openProfile }) {
           {/* 4 Compact Dark Emerald KPI Cards */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3 w-full">
             <AppleKpiCard
-              label="جمع فروش عادی"
-              value={rial(j.total_rial)}
-              unit="ریال · بدون پروموشن و مرجوعی"
+              label={isCarton ? 'جمع حجم (کارتن)' : metric === 'net' ? 'جمع فروش خالص' : 'جمع فروش عادی'}
+              value={valFmt(j.total_rial)}
+              unit={isCarton ? 'کارتن · بدون پروموشن و مرجوعی' : 'ریال · بدون پروموشن و مرجوعی'}
               icon={CircleDollarSign}
               tone="teal"
             />
@@ -131,18 +159,21 @@ export function ParetoPage({ p, openCustomer, openVisitor, openProfile }) {
                 </div>
               </AppleCard>
 
-              <AppleCard title="رشد سهم تجمعی پارتو (٪)" subtitle={`سهم تجمعی تا آستانه ${pct(j.threshold, 0)}`}>
+              <AppleCard title="رشد سهم تجمعی پارتو (٪)" subtitle={`سهم تجمعی تا آستانه ${pct(j.threshold, 0)} (خط مرجع)`}>
                 <div className="h-[230px] w-full" dir="ltr">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart
-                      data={j.items.slice(0, 20).map((x) => ({ ...x, cum_pct: Number(((x.cum_share || 0) * 100).toFixed(1)) }))}
+                      data={j.items
+                        .slice(0, Math.max(20, Math.min((j.pareto_count || 20) + 5, 80)))
+                        .map((x) => ({ ...x, cum_pct: Number(((x.cum_share || 0) * 100).toFixed(1)) }))}
                       margin={{ top: 10, right: 12, left: 6, bottom: 28 }}
                     >
                       <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={isDark ? 'rgba(255,255,255,0.06)' : '#E2E8F0'} />
-                      <XAxis {...rtlXAxisProps(isDark, { dataKey: 'rank', interval: 1 })} />
+                      <XAxis {...rtlXAxisProps(isDark, { dataKey: 'rank', interval: 'preserveStartEnd' })} />
                       <YAxis {...rtlYAxisProps(isDark, { domain: [0, 100], tickFormatter: (v) => `${v}٪`, width: 48 })} />
                       <Tooltip content={<ChartTip valueFn={(v) => `${v}٪`} />} />
-                      <Bar dataKey="cum_pct" name="سهم تجمعی" fill="#0EA5E9" radius={[6, 6, 0, 0]} maxBarSize={24} />
+                      <ReferenceLine y={Math.round((j.threshold || 0.8) * 100)} stroke="#F59E0B" strokeDasharray="4 4" strokeWidth={2} />
+                      <Bar dataKey="cum_pct" name="سهم تجمعی" fill="#0EA5E9" radius={[4, 4, 0, 0]} maxBarSize={20} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>

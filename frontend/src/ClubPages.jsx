@@ -945,6 +945,7 @@ export function MyVisitorClub({ arg }) {
     breakdown: team.data?.breakdown || [],
   }
   const customers = team.data?.portfolio_customers || team.data?.team || []
+  const unboughtCustomers = team.data?.unbought_customers || []
   const visTarget = (target.data?.rows ?? []).find((r) => r.code === team.data?.code)
 
   if (!plan) {
@@ -1162,6 +1163,28 @@ export function MyVisitorClub({ arg }) {
           { label: 'سهم از پرتفوی', render: (r) => faDigits(Math.round((r.sales_rial / (summary.sales_rial || 1)) * 100)) + '٪', value: (r) => r.sales_rial },
         ]} />
       </AppleCard>}
+
+      {/* Section 2B: Unbought Route Customers for Ladder Coverage Completion */}
+      {(!arg || arg === 'dashboard' || arg === 'targets') && isLadder && unboughtCustomers.length > 0 && (
+        <AppleCard
+          title="مشتریان خریدنکرده این ماه (کمک به تکمیل پوشش)"
+          subtitle="مشتریان فعالی که در ماه‌های قبل از شما خرید داشته‌اند ولی در ماه کارنامه هنوز فاکتور خالص ندارند"
+          badge={`${fa(unboughtCustomers.length)} مشتری`}
+        >
+          <Table
+            name="مشتریان-خریدنکرده-مسیر"
+            rows={unboughtCustomers.map((r) => ({ ...r, _key: r.code }))}
+            pageSize={10}
+            columns={[
+              { label: 'کد مشتری', render: (r) => <span dir="ltr" className="font-mono text-xs">{r.code}</span>, value: (r) => r.code },
+              { label: 'نام مشتری', render: (r) => <b className="font-bold">{r.name}</b>, value: (r) => r.name },
+              { label: 'شعبه', render: (r) => r.branch || '—', value: (r) => r.branch || '' },
+              { label: 'خرید قبلی (ریال)', render: (r) => <span className="tabular-nums">{fa(Math.round(r.prior_rial || 0))}</span>, value: (r) => r.prior_rial || 0 },
+              { label: 'آخرین فاکتور', render: (r) => <span className="tabular-nums text-xs">{r.last_jdate ? faDigits(r.last_jdate) : '—'}</span>, value: (r) => r.last_jdate || 0 },
+            ]}
+          />
+        </AppleCard>
+      )}
 
       {/* Monthly Chart */}
       {!isLadder && <AppleCard title="روند امتیازات ماهانه پرتفوی" subtitle="روند رشد امتیازات ماهانه بر اساس فروش خالص تجمیعی">

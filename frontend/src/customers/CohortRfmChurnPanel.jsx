@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { AlertTriangle, Award, Clock, Crown, Layers, Search, TrendingUp, Users, X } from 'lucide-react'
+import { AlertTriangle, Award, Clock, Crown, Download, Layers, Search, TrendingDown, TrendingUp, Users, X } from 'lucide-react'
 import { useApi } from '../api'
 import { useAppearance } from '../AppearanceContext'
 import { billions1, fa, fa2 } from '../format'
@@ -70,6 +70,9 @@ export default function CohortRfmChurnPanel({
   cohortRetention = [],
   rfmSegments = [],
   earlyChurnRisk = [],
+  decliningCustomers = [],
+  targetMonth = '',
+  lookback = 'prev_1m',
   openCustomer,
   core = 'kg',
   branch = '',
@@ -79,6 +82,11 @@ export default function CohortRfmChurnPanel({
   const [selectedSegment, setSelectedSegment] = useState(null)
   const [search, setSearch] = useState('')
   const listRef = useRef(null)
+
+  const exportParams = new URLSearchParams({ core, lookback })
+  if (targetMonth) exportParams.set('target_month', targetMonth)
+  if (branch) exportParams.set('branch', branch)
+  const exportHref = `/api/analytics/churn-export?${exportParams.toString()}`
 
   useEffect(() => {
     setSelectedSegment(null)
@@ -253,12 +261,25 @@ export default function CohortRfmChurnPanel({
       {/* Personal-Cycle Early Churn Risk (N05) */}
       {earlyChurnRisk.length > 0 && (
         <div className={`rounded-2xl sm:rounded-3xl border p-4 sm:p-6 ${card}`}>
-          <div className="flex items-center gap-2 mb-2">
-            <AlertTriangle size={18} className="text-amber-600 dark:text-amber-400" />
-            <div>
-              <h3 className="text-sm sm:text-base font-bold">هشدار ریزش زودهنگام بر مبنای چرخه خرید شخصی</h3>
-              <p className={`text-xs ${sub}`}>مشتریان با حداقل ۳ فاکتور که فاصله خرید اخیرشان بیش از ۲ برابر میانگین چرخه شخصی آن‌ها شده است</p>
+          <div className="flex items-center justify-between gap-3 flex-wrap mb-3">
+            <div className="flex items-center gap-2">
+              <AlertTriangle size={18} className="text-amber-600 dark:text-amber-400" />
+              <div>
+                <h3 className="text-sm sm:text-base font-bold">هشدار ریزش زودهنگام بر مبنای چرخه خرید شخصی ({fa(earlyChurnRisk.length)} مشتری)</h3>
+                <p className={`text-xs ${sub}`}>مشتریان با حداقل ۳ فاکتور که فاصله خرید اخیرشان بیش از ۲ برابر میانگین چرخه شخصی آن‌ها شده است</p>
+              </div>
             </div>
+            <a
+              href={exportHref}
+              className={`inline-flex items-center gap-1.5 px-3 py-2 min-h-[38px] rounded-xl text-xs font-bold border transition-colors ${
+                isDark
+                  ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/25'
+                  : 'bg-emerald-50 border-emerald-200 text-emerald-800 hover:bg-emerald-100'
+              }`}
+            >
+              <Download size={14} />
+              <span>خروجی اکسل کامل</span>
+            </a>
           </div>
           <Table
             name="ریسک-ریزش-زودهنگام"
@@ -274,6 +295,36 @@ export default function CohortRfmChurnPanel({
               { label: 'تاخیر فعلی (روز)', render: (r) => <span className="text-rose-600 dark:text-rose-400 font-bold">{fa(r.days_since_last)}</span>, value: (r) => r.days_since_last },
               { label: 'نسبت ریسک', render: (r) => `${fa2(r.risk_ratio)}×`, value: (r) => r.risk_ratio },
               { label: 'فروش تجمعی (ریال)', render: (r) => fa(Math.round(r.total_sales_rial)), value: (r) => r.total_sales_rial },
+            ]}
+          />
+        </div>
+      )}
+
+      {/* Large Customers in Active Decline (Pre-Churn) */}
+      {decliningCustomers.length > 0 && (
+        <div className={`rounded-2xl sm:rounded-3xl border p-4 sm:p-6 ${card}`}>
+          <div className="flex items-center justify-between gap-3 flex-wrap mb-3">
+            <div className="flex items-center gap-2">
+              <TrendingDown size={18} className="text-rose-500" />
+              <div>
+                <h3 className="text-sm sm:text-base font-bold">مشتریان بزرگ در حال افت خرید (پیش از قطع کامل · {fa(decliningCustomers.length)} مورد)</h3>
+                <p className={`text-xs ${sub}`}>مشتریانی که خرید ماه جاری آن‌ها حداقل ۴۰٪ کمتر از میانگین بازه مقایسه بوده و بر اساس بیشترین افت ریالی مرتب شده‌اند</p>
+              </div>
+            </div>
+          </div>
+          <Table
+            name="مشتریان-در-حال-افت"
+            rows={decliningCustomers}
+            pageSize={10}
+            onRow={openCustomer ? (r) => openCustomer(r.customer_code) : undefined}
+            columns={[
+              { label: 'کد مشتری', render: (r) => r.customer_code, value: (r) => r.customer_code },
+              { label: 'نام مشتری', render: (r) => <b className="font-bold">{r.customer_name}</b>, value: (r) => r.customer_name },
+              { label: 'شعبه', render: (r) => r.branch || '—', value: (r) => r.branch || '' },
+              { label: 'میانگین دوره قبل', render: (r) => fa(r.baseline_rial), value: (r) => r.baseline_rial },
+              { label: 'خرید ماه جاری', render: (r) => fa(r.current_rial), value: (r) => r.current_rial },
+              { label: 'افت ریالی', render: (r) => <span className="text-rose-600 dark:text-rose-400 font-bold">{fa(r.drop_rial)}</span>, value: (r) => r.drop_rial },
+              { label: 'درصد افت', render: (r) => <span className="font-bold text-amber-600 dark:text-amber-400">{fa(r.drop_pct)}٪-</span>, value: (r) => r.drop_pct },
             ]}
           />
         </div>

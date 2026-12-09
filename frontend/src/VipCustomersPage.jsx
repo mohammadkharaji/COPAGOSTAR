@@ -718,8 +718,9 @@ export default function VipCustomersPage({ core = 'kg', isAdmin = false, isVipSt
                         className={`px-2 py-0.5 rounded-lg text-xs font-bold ${
                           c.vip_tier === 'VIP+' ? 'bg-amber-500/15 text-amber-500' : 'bg-cyan-500/15 text-cyan-500'
                         }`}
+                        title={c.vip_tier === 'VIP+' ? 'هم‌تراز سطح الماسی باشگاه مشتریان B2B' : 'هم‌تراز سطح طلایی باشگاه مشتریان B2B'}
                       >
-                        {c.vip_tier}
+                        {c.vip_tier} · {c.vip_tier === 'VIP+' ? 'باشگاه الماسی' : 'باشگاه طلایی'}
                       </span>
                     </td>
                     <td className={`py-2.5 px-3 ${textMain}`}>{c.branch}</td>

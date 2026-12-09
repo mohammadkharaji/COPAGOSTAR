@@ -269,6 +269,27 @@ def supervisor_profile(kind: str, name: str, request: Request, core: str = DEFAU
             "avg_daily_invoices": (inv_i / days_i) if days_i else None,
             "last_sale": _jdate(lk),
         })
+    target_summary = None
+    if kind == "sales" and core == "kg":
+        try:
+            from . import target as _target
+            ym_hint = str(months[-1]["year_month"]) if months else None
+            trep = _target.build_report(core, month=ym_hint, by="supervisor", filters={"supervisor": {name}})
+            if trep.get("available") and trep.get("rows"):
+                row_t = trep["rows"][0]
+                target_summary = {
+                    "available": True,
+                    "month": trep.get("month"),
+                    "target_rial": row_t.get("target_rial"),
+                    "actual_rial": row_t.get("actual_rial"),
+                    "achieved_pct": row_t.get("achieved_pct"),
+                    "expected_pct": trep.get("expected_pct"),
+                    "status": row_t.get("status"),
+                    "needed_per_day_rial": row_t.get("needed_per_day_rial"),
+                }
+        except Exception:
+            target_summary = None
+
     m.update(
         kind=kind, name=name, sales_rial=sales, invoices=invoices, buying_customers=buyers,
         active_days=active_days, first_sale=_jdate(first), last_sale=_jdate(last),
@@ -291,5 +312,6 @@ def supervisor_profile(kind: str, name: str, request: Request, core: str = DEFAU
         vip_summary=vip_block,
         sales_supervisors=sales_sups,
         product_groups=product_groups,
-        dispatch_returns=dispatch_returns)
+        dispatch_returns=dispatch_returns,
+        target_summary=target_summary)
     return m

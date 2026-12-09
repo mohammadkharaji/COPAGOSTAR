@@ -713,8 +713,45 @@ def my_team(plan_id: int | None = None, month: str | None = None):
         summary = {"code": code, "name": sc["name"] if sc else code, "points": v["points"], "sales_rial": sc["sales_rial"] if sc else None,
                    "breakdown": v["breakdown"], "tier": v["tier"], "history": v["history"], "customers_count": sc["customers_count"] if sc else None,
                    "activity_kpis": act}
+        unbought: list[dict] = []
+        if self_role == "visitor" and sc_month and str(sc_month).isdigit() and len(str(sc_month)) == 6 and DB_PATH.exists():
+            ucon = _con()
+            try:
+                urows = ucon.execute(
+                    f"""WITH prior_buyers AS (
+                            SELECT customer_code, MAX(customer_name) AS customer_name, MAX(branch) AS branch,
+                                   SUM(rial_vat) AS prior_rial, MAX(jdate_key) AS last_jdate
+                            FROM fact_sales
+                            WHERE core=? AND visitor_code=? AND year_month < ? AND {ACTIVE_SALES} AND customer_code IS NOT NULL
+                            GROUP BY 1
+                            HAVING SUM(rial_vat) > 0
+                        ),
+                        cur_buyers AS (
+                            SELECT customer_code
+                            FROM fact_sales
+                            WHERE core=? AND visitor_code=? AND year_month = ? AND NOT is_promo AND customer_code IS NOT NULL
+                            GROUP BY 1
+                            HAVING SUM(CASE WHEN is_return THEN -ABS(rial_vat) ELSE ABS(rial_vat) END) > 0
+                        )
+                        SELECT p.customer_code, p.customer_name, p.branch, p.prior_rial, p.last_jdate
+                        FROM prior_buyers p
+                        LEFT JOIN cur_buyers c ON c.customer_code = p.customer_code
+                        WHERE c.customer_code IS NULL
+                        ORDER BY p.prior_rial DESC
+                        LIMIT 100""",
+                    [_core_name(plan["core"]), code, str(sc_month), _core_name(plan["core"]), code, str(sc_month)],
+                ).fetchall()
+                unbought = [
+                    {"code": r[0], "name": r[1] or r[0], "branch": r[2] or "", "prior_rial": float(r[3] or 0), "last_jdate": r[4]}
+                    for r in urows
+                ]
+            except Exception:
+                unbought = []
+            finally:
+                ucon.close()
         months_list = [{"month": m} for m in club_ladder_report.plan_months(plan)]
-        return {"visitor_summary": summary, "portfolio_customers": [], "code": code, "plan": plan,
+        return {"visitor_summary": summary, "portfolio_customers": [], "unbought_customers": unbought,
+                "code": code, "plan": plan,
                 "points": v["points"], "sales_rial": summary["sales_rial"], "breakdown": v["breakdown"], "tier": v["tier"],
                 "team": [], "customers": summary["customers_count"], "history": v["history"], "scorecard": sc, "months": months_list,
                 "plans": plans, "unavailable_reason": v.get("unavailable_reason"), "activity_kpis": act}

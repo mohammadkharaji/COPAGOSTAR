@@ -359,13 +359,14 @@ export default function SalesOverview({
         label: 'پیش‌بینی پایان ماه',
         node: <ForecastCard pace={pace} />,
       },
-      branch_pace: (b?.branch_targets?.rows ?? []).some((r) => !r.synthetic) ? {
+      branch_pace: ((b?.branch_targets?.rows ?? []).some((r) => !r.synthetic) || (b?.alerts?.alerts?.length ?? 0) > 0) ? {
         defaultCols: 12,
         span: '',
         label: 'انحراف شعب از تارگت',
         node: (
           <HoldingAndAlertsSection
             branchTargets={b?.branch_targets}
+            alerts={b?.alerts}
             onNavigate={onNavigate}
           />
         ),

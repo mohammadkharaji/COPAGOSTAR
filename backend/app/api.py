@@ -598,10 +598,22 @@ def overview_bundle(
 
     has_page = lambda pg: principal.is_admin or pg in principal.pages
     branch_targets_res = _target.target_report(req_dims, core=core, month=month, by="branch") if has_page("target") else None
+    holding_res = (
+        _analytics_alerts.compute_holding_summary(req_ranged, start=start, end=end)
+        if len(getattr(principal, "cores", ()) or ()) > 1
+        else None
+    )
+    alerts_res = _analytics_alerts.compute_alerts_center(
+        req_dims,
+        core=core,
+        month=month,
+        include_target=has_page("target"),
+        include_vip=has_page("vip_customers"),
+    )
     return {
         "overview": overview(req_ranged, core=core, start=start, end=end),
-        "holding": None,
-        "alerts": None,
+        "holding": holding_res,
+        "alerts": alerts_res,
         "monthly": monthly(req_dims, core=core),
         "growth": growth(req_dims, kind="month", core=core),
         "pace": pace(req_dims, core=core, month=month),

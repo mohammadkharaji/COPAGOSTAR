@@ -62,6 +62,17 @@ export default function EgmClubPanel({ arg, kind = 'visitor' }) {
     }
   }
 
+  const cancelRedemption = async (rid) => {
+    setMsg('')
+    try {
+      await postJson(`/club/${kind}/egm/redemptions/${rid}/cancel`, {})
+      setMsg('درخواست لغو شد و سکه به حساب شما بازگشت.')
+      setTick((n) => n + 1)
+    } catch (err) {
+      setMsg(err.message || 'خطا در لغو درخواست')
+    }
+  }
+
   return (
     <div className="space-y-5" dir="rtl">
       {/* Tier & Dual Economy (XP + Coin) Header */}
@@ -228,7 +239,7 @@ export default function EgmClubPanel({ arg, kind = 'visitor' }) {
           <div className={`w-full max-w-sm rounded-3xl border p-5 space-y-4 shadow-2xl ${card}`}>
             <h4 className="text-sm font-bold">تایید درخواست دریافت جایزه</h4>
             <p className={`text-xs leading-6 ${sub}`}>
-              آیا مطمئن هستید که می‌خواهید جایزه «<strong className="text-[var(--sr-text-primary)]">{confirmReward.title}</strong>» را به ارزش <strong className="text-amber-600 dark:text-amber-400">{fa(confirmReward.coin_cost)} سکه</strong> درخواست کنید؟ پس از تایید، سکه کسر و درخواست برای پیگیری تحویل ثبت می‌شود.
+              آیا مطمئن هستید که می‌خواهید جایزه «<strong className="text-[var(--sr-text-primary)]">{confirmReward.title}</strong>» را به ارزش <strong className="text-amber-600 dark:text-amber-400">{fa(confirmReward.coin_cost)} سکه</strong> درخواست کنید؟ پس از تایید، جایزه پس از تایید واحد پشتیبانی از طریق سبد پخش یا اعتبار فاکتور تحویل می‌شود و تا پیش از تایید امکان لغو وجود دارد.
             </p>
             <div className="flex items-center justify-end gap-2">
               <button
@@ -270,7 +281,18 @@ export default function EgmClubPanel({ arg, kind = 'visitor' }) {
                         <div className="font-bold">{rd.reward_title}</div>
                         <div className={`text-xs ${sub}`}>{fa(rd.coin_spent)} سکه · {rd.created_at?.slice(0, 10) || '—'}</div>
                       </div>
-                      <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${st.cls}`}>{st.lbl}</span>
+                      <div className="flex items-center gap-2 shrink-0">
+                        {rd.status === 'pending' && (
+                          <button
+                            type="button"
+                            onClick={() => cancelRedemption(rd.id)}
+                            className="px-2.5 py-1 min-h-[32px] rounded-lg text-xs font-bold border border-rose-500/30 text-rose-600 dark:text-rose-300 hover:bg-rose-500/10 cursor-pointer"
+                          >
+                            لغو درخواست
+                          </button>
+                        )}
+                        <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${st.cls}`}>{st.lbl}</span>
+                      </div>
                     </div>
                   )
                 })}

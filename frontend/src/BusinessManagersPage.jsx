@@ -657,7 +657,10 @@ export default function BusinessManagersPage({ core = 'kg', principal, isAdmin =
                         </div>
                         <div className={`flex items-center justify-between text-xs pt-2 border-t ${isDark ? 'border-white/[0.06] text-slate-400' : 'border-slate-200 text-slate-600'}`}>
                           <span>{fa(g.invoices)} فاکتور · {fa(g.lines)} سطر</span>
-                          <span>{fa(g.active_visitors)} ویزیتور</span>
+                          <span>
+                            {g.achieved_pct != null ? `تحقق تارگت: ${fa1(g.achieved_pct * 100)}٪ · ` : ''}
+                            {fa(g.active_visitors)} ویزیتور
+                          </span>
                         </div>
                       </div>
                     ))}

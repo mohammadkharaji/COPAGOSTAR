@@ -40,6 +40,7 @@ const cleanDistrictLabel = (label) => (typeof label === 'string' ? label.replace
 
 const DIM_OPTIONS = [
   ['branch', 'شعبه'],
+  ['regional_manager', 'مدیر ناحیه'],
   ['supervisor', 'سرپرست'],
   ['region', 'منطقه'],
   ['state', 'منطقه شهرداری'],
@@ -50,6 +51,7 @@ const DIM_OPTIONS = [
 
 const DRILL_CHILDREN = {
   branch: ['supervisor', 'visitor', 'city', 'grade'],
+  regional_manager: ['branch', 'supervisor', 'visitor'],
   supervisor: ['visitor', 'city', 'grade'],
   region: ['city', 'branch'],
 }
