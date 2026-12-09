@@ -19,7 +19,7 @@ from .db import _STAGED_WRITE_LOCK, connect, safe_replace, sync_file_lock
 from .normalize import normalize_text
 
 logger = logging.getLogger("sr.ingest")
-from .schema import (BUSINESS_MANAGER_COLS, BUSINESS_MANAGER_FILE, COLUMN_MAP, CUSTOMER_COLS, CUSTOMER_FILE, NUMERIC, PERSONNEL_COLS, PERSONNEL_FILE, PRODUCT_DIM_COLS, PRODUCT_DIMS, PRODUCT_FILE, PRODUCT_MAP, PRODUCT_OPTIONAL,
+from .schema import (BUSINESS_MANAGER_COLS, BUSINESS_MANAGER_FILE, CHAIN_TARGET_COLS, CHAIN_TARGET_GLOB, COLUMN_MAP, CUSTOMER_COLS, CUSTOMER_FILE, NUMERIC, PERSONNEL_COLS, PERSONNEL_FILE, PRODUCT_DIM_COLS, PRODUCT_DIMS, PRODUCT_FILE, PRODUCT_MAP, PRODUCT_OPTIONAL,
                      RETURN_COLS, RETURN_GLOB, RETURN_NUMERIC, RETURN_TEXT,
                      SALESUNIT_COLS, SALESUNIT_FILE, SALESUNIT_MAP, TARGET_COLS, TARGET_GLOB, TEXT)
 
@@ -52,6 +52,9 @@ BUSINESS_MANAGER_DDL = (
 TARGET_TEXT = tuple(c for c in TARGET_COLS if c not in ("target_rial", "target_coverage"))
 TARGET_DDL = ("CREATE TABLE IF NOT EXISTS fact_target (chunk_id VARCHAR, core VARCHAR, "
               + ", ".join(f"{c} VARCHAR" for c in TARGET_TEXT) + ", target_rial DOUBLE, target_coverage DOUBLE)")
+CHAIN_TARGET_TEXT = tuple(c for c in CHAIN_TARGET_COLS if c not in ("target_qty", "target_rial"))
+CHAIN_TARGET_DDL = ("CREATE TABLE IF NOT EXISTS fact_target_chain (chunk_id VARCHAR, core VARCHAR, "
+                    + ", ".join(f"{c} VARCHAR" for c in CHAIN_TARGET_TEXT) + ", target_qty DOUBLE, target_rial DOUBLE)")
 # One row per distribution (dispatch) order; upserted by (core, branch, dispatch_no, tour_date, customer_code, order_date) from the ret_*.tsv delta files.
 RETURNS_DDL = ("CREATE TABLE IF NOT EXISTS fact_returns (core VARCHAR, " + ", ".join(f"{c} VARCHAR" for c in RETURN_TEXT)
                + ", " + ", ".join(f"{c} DOUBLE" for c in RETURN_NUMERIC)
@@ -98,6 +101,7 @@ def initialize(con) -> None:
     con.execute(PRODUCT_DDL)
     con.execute(SALESUNIT_DDL)
     con.execute(TARGET_DDL)
+    con.execute(CHAIN_TARGET_DDL)
     try:  # fact_target from before the coverage target existed: add the column, keep the loaded months
         con.execute("ALTER TABLE fact_target ADD COLUMN target_coverage DOUBLE")
     except CatalogException:
@@ -354,6 +358,73 @@ def ingest_target(con, path: Path) -> dict:
     return {"file": path.name, "status": "loaded", "rows": 0, "target_rows": len(out)}
 
 
+def ingest_chain_target(con, path: Path) -> dict:
+    """Load one monthly chain target file (target_ch_<YYYYMM>.tsv); re-loading a month replaces it."""
+    m = re.fullmatch(r"target_ch_(\d{6})", path.stem)
+    if not m:
+        raise ValueError(f"{path.name}: unexpected chain target file name (expected target_ch_<YYYYMM>.tsv)")
+    core, ym = CORES["ch"], m.group(1)
+    if not 1 <= int(ym[4:]) <= 12:
+        raise ValueError(f"{path.name}: invalid Jalali month {ym!r}")
+    sha = _sha256(path)
+    prev = con.execute("SELECT sha256 FROM ingest_manifest WHERE file_name=?", [path.name]).fetchone()
+    if prev and prev[0] == sha:
+        return {"file": path.name, "status": "skipped", "rows": 0}
+    header, sep, body = path.read_text(encoding="utf-8").partition("\x1e")
+    cols = header.split("\x1f")
+    if not sep or sorted(cols) != sorted(CHAIN_TARGET_COLS):
+        raise ValueError(f"{path.name}: truncated extract or unexpected columns {cols}")
+    idx = {c: cols.index(c) for c in cols}
+    out = []
+    for line in body.split("\x1e"):
+        if not line:
+            continue
+        vals = line.split("\x1f")
+        if len(vals) != len(cols):
+            raise ValueError(f"{path.name}: row has {len(vals)} fields, expected {len(cols)}")
+        r = {c: (normalize_text(vals[idx[c]]) or "") for c in CHAIN_TARGET_COLS if c not in ("target_qty", "target_rial")}
+        if r["month"] != ym:
+            raise ValueError(f"{path.name}: row month {r['month']!r} does not match the file name")
+        qty = float(vals[idx["target_qty"]] or 0)
+        rial = float(vals[idx["target_rial"]] or 0)
+        if not (r["target_category"] and (r["commercial_group"] or r["csp_name"])) or rial < 0 or qty < 0:
+            raise ValueError(f"{path.name}: incomplete or negative chain target row {r}")
+        out.append([
+            path.stem, core,
+            *(repr(qty) if c == "target_qty" else repr(rial) if c == "target_rial" else r[c] for c in CHAIN_TARGET_COLS),
+        ])
+    if not out:
+        raise ValueError(f"{path.name}: no chain target rows")
+    with tempfile.NamedTemporaryFile("w", suffix=".csv", delete=False, newline="", encoding="utf-8") as tmp:
+        csv.writer(tmp).writerows(out)
+        tmp_name = tmp.name
+    names = ["chunk_id", "core", *CHAIN_TARGET_COLS]
+    try:
+        con.execute("BEGIN")
+        con.execute("DELETE FROM fact_target_chain WHERE chunk_id=?", [path.stem])
+        con.execute(
+            "INSERT INTO fact_target_chain (" + ", ".join(names) + ") SELECT "
+            + ", ".join(
+                f"TRY_CAST({c} AS DOUBLE)" if c in ("target_qty", "target_rial") else f"NULLIF({c},'')"
+                for c in names
+            )
+            + " FROM read_csv(?, header=false, all_varchar=true, columns={"
+            + ", ".join(f"'{c}': 'VARCHAR'" for c in names) + "})",
+            [tmp_name],
+        )
+        con.execute(
+            "INSERT OR REPLACE INTO ingest_manifest VALUES (?,?,?,?)",
+            [path.name, sha, len(out), time.strftime("%Y-%m-%d %H:%M:%S")],
+        )
+        con.execute("COMMIT")
+    except Exception:
+        con.execute("ROLLBACK")
+        raise
+    finally:
+        Path(tmp_name).unlink(missing_ok=True)
+    return {"file": path.name, "status": "loaded", "rows": len(out), "target_rows": len(out)}
+
+
 def ingest_returns(con, path: Path) -> dict:
     """Upsert one returns delta file (ret_<core>_<YYYYMMDD>_<HHMM>.tsv) by (core, branch, dispatch_no).
 
@@ -594,6 +665,7 @@ def ingest_all(raw_dir: Path = RAW_DIR) -> list[dict]:
             sales = [ingest_file(con, p) for p in sorted(raw_dir.glob("sr_*.tsv"))]
             results += sales
             results += [ingest_target(con, p) for p in sorted(raw_dir.glob(TARGET_GLOB))]
+            results += [ingest_chain_target(con, p) for p in sorted(raw_dir.glob(CHAIN_TARGET_GLOB))]
             results += [ingest_returns(con, p) for p in sorted(raw_dir.glob(RETURN_GLOB))]
             reapply_all = product_changed or salesunit_changed
             apply_product_groups(con, None if reapply_all else [Path(r["file"]).stem for r in sales if r["status"] == "loaded"])

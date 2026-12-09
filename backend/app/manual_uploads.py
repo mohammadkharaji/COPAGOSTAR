@@ -20,6 +20,8 @@ def _classify_manual_file(name: str) -> tuple[str, str]:
         return ("business_managers", "مدیران بیزینس")
     if name.startswith("ret_") and name.endswith(".tsv"):
         return ("returns", "فایل مرجوعی")
+    if name.startswith("target_ch_") and name.endswith(".tsv"):
+        return ("targets_chain", "تارگت ماهانه زنجیره‌ای")
     if name.startswith("target_") and name.endswith(".tsv"):
         return ("targets", "تارگت ماهانه")
     return ("other", "سایر")

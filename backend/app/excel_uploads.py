@@ -23,6 +23,7 @@ from .query_helpers import _CACHE_LOCK, _READ_CACHE
 from .schema import (
     BUSINESS_MANAGER_COLS,
     BUSINESS_MANAGER_FILE,
+    CHAIN_TARGET_COLS,
     CUSTOMER_COLS,
     CUSTOMER_FILE,
     PERSONNEL_COLS,
@@ -41,7 +42,7 @@ RELNS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 FS = "\x1f"
 RS = "\x1e"
 
-UPLOAD_KINDS = frozenset({"returns", "customers", "targets", "products", "personnel", "business_managers"})
+UPLOAD_KINDS = frozenset({"returns", "customers", "targets", "targets_chain", "products", "personnel", "business_managers"})
 
 
 class UploadError(ValueError):
@@ -589,6 +590,183 @@ def convert_target_xlsx(xlsx_path: Path, raw_dir: Path, filename: str, month: st
 
 
 # ---------------------------------------------------------------------------
+# 4b. Chain Monthly Targets (<Month> <YYYY>.xlsx -> target_ch_<YYYYMM>.tsv)
+# ---------------------------------------------------------------------------
+
+_PERSIAN_MONTHS = {
+    normalize_text(name): num
+    for name, num in (
+        ("فروردین", "01"), ("اردیبهشت", "02"), ("خرداد", "03"), ("تیر", "04"),
+        ("مرداد", "05"), ("شهریور", "06"), ("مهر", "07"), ("آبان", "08"),
+        ("آذر", "09"), ("دی", "10"), ("بهمن", "11"), ("اسفند", "12"),
+    )
+}
+_CHAIN_MONTH_NUM_RE = re.compile(r"(14\d{2})[/._\- ]?(0[1-9]|1[0-2])(?:\b|[^\d])")
+_CHAIN_TARGET_FILE_RE = re.compile(r"Target(?:Chain)?[._\-](0[1-9]|1[0-2])", re.IGNORECASE)
+_CHAIN_TARGET_HEADERS = (
+    "CSPCode", "CSPName", "لاین", "منطقه", "گروه تجاری", "VisitorName",
+    "zone", "سرپرست 1", "سرپرست 2", "برند", "گروه هدف", "TargetCategory",
+    "AhdafeRial",
+)
+_NA_TOKENS = frozenset({"#n/a", "n/a", "#ref!", "#value!", "#name?", "-"})
+
+
+def _clean_chain_cell(val: str | None, *, zero_is_empty: bool = False) -> str:
+    s = _clean_cell(val)
+    if not s or s.lower() in _NA_TOKENS:
+        return ""
+    if zero_is_empty and s == "0":
+        return ""
+    return s
+
+
+def _resolve_chain_target_month(filename: str, month: str | None) -> str:
+    stem = _ascii_digits(normalize_text(Path(filename).stem) or "")
+    from_name: str | None = None
+    for m_name, m_num in _PERSIAN_MONTHS.items():
+        if m_name and m_name in stem:
+            ym_match = re.search(r"(14\d{2})", stem)
+            yr = ym_match.group(1) if ym_match else _TARGET_YEAR
+            from_name = f"{yr}/{m_num}"
+            break
+    if not from_name:
+        if m := _CHAIN_MONTH_NUM_RE.search(stem):
+            from_name = f"{m.group(1)}/{m.group(2)}"
+        elif m := _CHAIN_TARGET_FILE_RE.search(stem):
+            from_name = f"{_TARGET_YEAR}/{m.group(1)}"
+
+    if not month:
+        if not from_name:
+            raise UploadError("ماه از نام فایل قابل تشخیص نیست (مثلاً «آذر 1405.xlsx»)؛ لطفاً ماه را از فهرست انتخاب کنید")
+        return from_name
+    cleaned = month.strip()
+    if not re.fullmatch(r"14\d{2}/(0[1-9]|1[0-2])", cleaned):
+        raise UploadError("فرمت ماه باید 1405/09 باشد")
+    if from_name and cleaned != from_name:
+        raise UploadError(f"ماه انتخابی ({cleaned}) با نام فایل ({from_name}) مطابقت ندارد")
+    return cleaned
+
+
+def convert_chain_target_xlsx(xlsx_path: Path, raw_dir: Path, filename: str, month: str | None = None, overwrite: bool = False) -> dict:
+    ym_slash = _resolve_chain_target_month(filename, month)
+    ym_compact = ym_slash.replace("/", "")
+    dest = raw_dir / f"target_ch_{ym_compact}.tsv"
+    if dest.exists() and not overwrite:
+        raise UploadConflictError(f"فایل تارگت زنجیره‌ای ماه {ym_slash} روی سرور موجود است؛ برای جایگزینی تایید کنید")
+
+    with zipfile.ZipFile(xlsx_path, "r") as zf:
+        shared = _load_shared_strings(zf)
+        sheets = _resolve_sheets(zf)
+        sheet_info = next(
+            (info for name, info in sheets.items() if normalize_text(name) == "اهداف" and info[0] in (None, "visible", "")),
+            None,
+        )
+        if not sheet_info:
+            raise UploadError("شیت قابل مشاهده «اهداف» در فایل تارگت زنجیره‌ای یافت نشد")
+
+        hdr_to_idx: dict[str, int] = {}
+        col_idx: dict[str, int] = {}
+        qty_idx: int | None = None
+        grouped: dict[tuple[str, ...], dict] = {}
+        for row_idx, cells in _iter_sheet_rows(zf, sheet_info[1], shared):
+            if not col_idx:
+                hdr_to_idx = {normalize_text(v): k for k, v in cells.items() if v}
+                missing = [h for h in _CHAIN_TARGET_HEADERS if normalize_text(h) not in hdr_to_idx]
+                qty_idx = hdr_to_idx.get(normalize_text("Sum of AhdafTedadi"))
+                if qty_idx is None:
+                    qty_idx = hdr_to_idx.get(normalize_text("AhdafTedadi"))
+                if qty_idx is None:
+                    missing.append("Sum of AhdafTedadi")
+                if missing:
+                    raise UploadError(f"ستون‌های الزامی در شیت «اهداف» یافت نشد: {', '.join(missing)}")
+                col_idx = {h: hdr_to_idx[normalize_text(h)] for h in _CHAIN_TARGET_HEADERS}
+                continue
+
+            csp_code = _clean_chain_cell(cells.get(col_idx["CSPCode"], ""))
+            if csp_code.endswith(".0") and csp_code[:-2].isdigit():
+                csp_code = csp_code[:-2]
+            csp_name = _clean_chain_cell(cells.get(col_idx["CSPName"], ""))
+            line = _clean_chain_cell(cells.get(col_idx["لاین"], ""))
+            region = _clean_chain_cell(cells.get(col_idx["منطقه"], ""))
+            commercial_group = _clean_chain_cell(cells.get(col_idx["گروه تجاری"], ""))
+            visitor_name = _clean_chain_cell(cells.get(col_idx["VisitorName"], ""), zero_is_empty=True)
+            zone = _clean_chain_cell(cells.get(col_idx["zone"], ""))
+            sup1 = _clean_chain_cell(cells.get(col_idx["سرپرست 1"], ""))
+            sup2 = _clean_chain_cell(cells.get(col_idx["سرپرست 2"], ""))
+            brand = _clean_chain_cell(cells.get(col_idx["برند"], ""))
+            product_group = _clean_chain_cell(cells.get(col_idx["گروه هدف"], ""))
+            category = _clean_chain_cell(cells.get(col_idx["TargetCategory"], ""))
+            qty_raw = cells.get(qty_idx, "") if qty_idx is not None else ""
+            rial_raw = cells.get(col_idx["AhdafeRial"], "")
+            if not any([csp_name, commercial_group, category, qty_raw, rial_raw]):
+                continue
+            if not (category and (commercial_group or csp_name)):
+                raise UploadError(f"ردیف {row_idx}: گروه تجاری/نام فروشگاه و TargetCategory الزامی هستند")
+            try:
+                qty_val = float(str(qty_raw or "0").replace(",", ""))
+                rial_val = float(str(rial_raw or "0").replace(",", ""))
+            except ValueError as exc:
+                raise UploadError(f"ردیف {row_idx}: مقدار عددی هدف تعدادی یا ریالی نامعتبر است") from exc
+            if qty_val < 0 or rial_val < 0:
+                raise UploadError(f"ردیف {row_idx}: مقدار هدف نمی‌تواند منفی باشد")
+
+            key = (csp_name, line, region, commercial_group, visitor_name, zone, sup1, sup2, brand, category)
+            item = grouped.get(key)
+            if item is None:
+                grouped[key] = {
+                    "csp_code": csp_code,
+                    "csp_name": csp_name,
+                    "line": line,
+                    "region": region,
+                    "commercial_group": commercial_group,
+                    "visitor_name": visitor_name,
+                    "visitor_code": "",
+                    "zone": zone,
+                    "supervisor_1": sup1,
+                    "supervisor_2": sup2,
+                    "brand": brand,
+                    "product_group": product_group,
+                    "target_category": category,
+                    "target_qty": qty_val,
+                    "target_rial": rial_val,
+                }
+            else:
+                if not item["csp_code"] and csp_code:
+                    item["csp_code"] = csp_code
+                if not item["product_group"] and product_group:
+                    item["product_group"] = product_group
+                item["target_qty"] += qty_val
+                item["target_rial"] += rial_val
+
+    if not col_idx or not grouped:
+        raise UploadError("هیچ ردیف معتبری در شیت «اهداف» فایل تارگت زنجیره‌ای یافت نشد")
+
+    out_lines = [FS.join(CHAIN_TARGET_COLS)]
+    for item in grouped.values():
+        row = [
+            ym_compact,
+            item["csp_code"],
+            item["csp_name"],
+            item["line"],
+            item["region"],
+            item["commercial_group"],
+            item["visitor_name"],
+            item["visitor_code"],
+            item["zone"],
+            item["supervisor_1"],
+            item["supervisor_2"],
+            item["brand"],
+            item["product_group"],
+            item["target_category"],
+            f"{item['target_qty']:.4f}",
+            f"{item['target_rial']:.2f}",
+        ]
+        out_lines.append(FS.join(row))
+    _atomic_write_text(dest, RS.join(out_lines) + RS)
+    return {"file_name": dest.name, "rows": len(grouped), "month": ym_slash}
+
+
+# ---------------------------------------------------------------------------
 # 5. Daily Returns (40614*.xlsx -> ret_kg_<YYYYMMDD>_<HHMM>.tsv + state)
 # ---------------------------------------------------------------------------
 
@@ -841,6 +1019,8 @@ async def handle_excel_upload(
                 conv = convert_products_xlsx(tmp_path, raw_dir)
             elif kind == "targets":
                 conv = convert_target_xlsx(tmp_path, raw_dir, filename, month=month, overwrite=overwrite)
+            elif kind == "targets_chain":
+                conv = convert_chain_target_xlsx(tmp_path, raw_dir, filename, month=month, overwrite=overwrite)
             else:
                 conv = convert_returns_xlsx(tmp_path, raw_dir, state_path)
         except UploadConflictError as exc:

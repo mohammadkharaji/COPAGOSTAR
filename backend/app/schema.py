@@ -38,9 +38,17 @@ SALESUNIT_COLS = ("unit_name", "unit_code", "factor")
 
 # Monthly sales target (one file per core and month, written by tools/monthly-target/convert_target.py):
 #   target_<core>_<YYYYMM>.tsv, \x1f/\x1e delimited like the other extracts, one row per visitor x target category.
-TARGET_GLOB = "target_*_*.tsv"
+TARGET_GLOB = "target_kg_*.tsv"
 TARGET_COLS = ("month", "branch", "line", "target_category", "product_group", "visitor_code", "visitor_name",
                "supervisor", "manager", "target_rial", "target_coverage")  # target_coverage is optional in the file
+
+# Chain-store monthly target (separate workbook structure, uploaded independently -> target_ch_<YYYYMM>.tsv):
+CHAIN_TARGET_GLOB = "target_ch_*.tsv"
+CHAIN_TARGET_COLS = (
+    "month", "csp_code", "csp_name", "line", "region", "commercial_group",
+    "visitor_name", "visitor_code", "zone", "supervisor_1", "supervisor_2",
+    "brand", "product_group", "target_category", "target_qty", "target_rial",
+)
 
 # Customer dimension (customer.tsv, converted from master 'اطلاعات کامل مشتریان.xlsx') -> dim_customer.
 # PII columns (phone, mobile, address, address_title, longitude, latitude, national_code) are excluded per ADR-02.

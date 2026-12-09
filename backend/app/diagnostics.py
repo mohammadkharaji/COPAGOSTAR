@@ -121,6 +121,15 @@ def _collect_db_summary() -> dict[str, Any]:
                 summary[key] = [{"core": r[0], "rows": int(r[1])} for r in rows]
             except Exception:
                 summary[key] = []
+        try:
+            chain_rows = con.execute("SELECT core, COUNT(*) FROM fact_target_chain GROUP BY core").fetchall()
+            if chain_rows:
+                by_c = {x["core"]: x["rows"] for x in summary["fact_target_by_core"]}
+                for c_name, cnt in chain_rows:
+                    by_c[c_name] = by_c.get(c_name, 0) + int(cnt)
+                summary["fact_target_by_core"] = [{"core": k, "rows": v} for k, v in by_c.items()]
+        except Exception:
+            pass
 
         for tbl in ("dim_customer", "dim_product", "dim_sales_unit", "dim_personnel", "dim_business_manager"):
             try:

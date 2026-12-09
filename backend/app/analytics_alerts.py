@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 
 from . import rbac
 from .config import CORES, DEFAULT_CORE, HOLIDAYS, PROMO_KALA_SOURCES
@@ -421,10 +421,13 @@ def compute_alerts_center(
     finally:
         con.close()
 
-    # 5. Branch behind pace alerts (BI-03 / BI-05)
-    if include_target and core in ("kg",):
+    # 5. Branch / commercial-group behind pace alerts (BI-03 / BI-05)
+    if include_target and core in ("kg", "ch"):
         from . import target as _target
-        rep = _target.build_report(core, month=ym, by="branch")
+        try:
+            rep = _target.build_report(core, month=ym, by="branch")
+        except HTTPException:
+            rep = {"available": False}
         if rep.get("available") and rep.get("elapsed_working_days", 0) >= 4:
             for r in rep.get("rows", []):
                 if not r.get("synthetic") and r.get("status") == "behind":

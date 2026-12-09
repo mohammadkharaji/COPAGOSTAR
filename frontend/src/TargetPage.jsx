@@ -60,6 +60,33 @@ const DRILL_NEXT = {
   category: 'visitor',
 }
 
+const CHAIN_BY = [
+  ['commercial_group', 'گروه تجاری'],
+  ['csp', 'فروشگاه'],
+  ['region', 'منطقه'],
+  ['line', 'لاین'],
+  ['zone', 'زون'],
+  ['supervisor_1', 'سرپرست ۱'],
+  ['supervisor_2', 'سرپرست ۲'],
+  ['visitor', 'ویزیتور'],
+  ['brand', 'برند'],
+  ['group', 'گروه کالا'],
+  ['category', 'دسته کالا'],
+]
+
+const CHAIN_DRILL_NEXT = {
+  commercial_group: 'csp',
+  region: 'commercial_group',
+  line: 'commercial_group',
+  zone: 'supervisor_1',
+  supervisor_1: 'visitor',
+  supervisor_2: 'visitor',
+  visitor: 'csp',
+  csp: 'category',
+  brand: 'category',
+  group: 'category',
+}
+
 const STATUS = {
   ahead: ['در مسیر یا جلوتر', 'ahead'],
   near: ['کمی عقب‌تر', 'near'],
@@ -121,7 +148,7 @@ const optValue = (o) => (typeof o === 'string' ? o : o.value)
 /**
  * Custom Glassmorphic Dark/Light Chart Tooltip
  */
-function TrajectoryTooltip({ active, payload, label, isDark }) {
+function TrajectoryTooltip({ active, payload, label, isDark, isQty = false }) {
   if (!active || !payload?.length) return null
 
   const row = payload[0]?.payload
@@ -130,6 +157,8 @@ function TrajectoryTooltip({ active, payload, label, isDark }) {
   const actual = row.actual != null ? row.actual : null
   const expected = row.expected != null ? row.expected : null
   const delta = actual != null && expected != null ? actual - expected : null
+  const unit = isQty ? 'عدد' : 'میلیارد ریال'
+  const fmtNum = (v) => (isQty ? fa(Math.round(v)) : fa(Number(v.toFixed(2))))
 
   return (
     <div
@@ -165,7 +194,7 @@ function TrajectoryTooltip({ active, payload, label, isDark }) {
             <span>تحقق تجمعی:</span>
           </span>
           <b className={`font-sans font-bold tabular-nums ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>
-            {actual != null ? `${fa(actual)} میلیارد ریال` : '—'}
+            {actual != null ? `${fmtNum(actual)} ${unit}` : '—'}
           </b>
         </div>
 
@@ -175,7 +204,7 @@ function TrajectoryTooltip({ active, payload, label, isDark }) {
             <span>مسیر مورد انتظار:</span>
           </span>
           <b className={`font-sans font-bold tabular-nums ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
-            {expected != null ? `${fa(expected)} میلیارد ریال` : '—'}
+            {expected != null ? `${fmtNum(expected)} ${unit}` : '—'}
           </b>
         </div>
 
@@ -198,7 +227,7 @@ function TrajectoryTooltip({ active, payload, label, isDark }) {
               }`}
             >
               {delta >= 0 ? '+' : ''}
-              {fa(Number(delta.toFixed(2)))} میلیارد ریال
+              {fmtNum(delta)} {unit}
             </span>
           </div>
         )}
@@ -308,9 +337,11 @@ function TargetProgressBar({ value, expected, isDark }) {
  */
 export default function TargetPage({ core, selectedMonth, onMonthChange, selectedFilters, onFiltersChange }) {
   const { isDark } = useAppearance()
+  const isChainCore = core === 'ch'
   const [targetMonth, setTargetMonth] = useState(selectedMonth || '')
   const [hasFallback, setHasFallback] = useState(false)
-  const [by, setBy] = useState('branch')
+  const [by, setBy] = useState(isChainCore ? 'commercial_group' : 'branch')
+  const [metricMode, setMetricMode] = useState('rial')
   const [localSel, setLocalSel] = useState({})
   const sel = selectedFilters ?? localSel
   const setSel = (update) => {
@@ -322,14 +353,32 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
   const [searchQuery, setSearchQuery] = useState('')
   const [sortBy, setSortBy] = useState({ key: null, dir: 'desc' })
 
+  useEffect(() => {
+    setBy(core === 'ch' ? 'commercial_group' : 'branch')
+    setMetricMode('rial')
+    setStatusFilter(null)
+    setSearchQuery('')
+    setSortBy({ key: null, dir: 'desc' })
+    setHasFallback(false)
+  }, [core])
+
   // Sync if selectedMonth prop changes externally (including external reset to '')
   useEffect(() => {
     setTargetMonth(selectedMonth || '')
     setHasFallback(false)
   }, [selectedMonth])
 
+  const allowedKeys = useMemo(
+    () => new Set((isChainCore ? CHAIN_BY : FILTERS).map(([k]) => k)),
+    [isChainCore],
+  )
+  const scopedSel = useMemo(
+    () => Object.fromEntries(Object.entries(sel).filter(([k, v]) => v && allowedKeys.has(k))),
+    [sel, allowedKeys],
+  )
+
   const activeMonth = hasFallback ? '' : targetMonth
-  const params = { core, by, ...(activeMonth && { month: activeMonth }), ...sel }
+  const params = { core, by, ...(activeMonth && { month: activeMonth }), ...scopedSel }
   const r = useApi('/target', params)
 
   // Only fallback locally on 404 (missing month in target DB), without mutating global App month
@@ -376,25 +425,32 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
     setSortBy((prev) =>
       prev.key === key
         ? { key, dir: prev.dir === 'desc' ? 'asc' : 'desc' }
-        : { key, dir: key === 'gap_rial' ? 'asc' : 'desc' },
+        : { key, dir: key === 'gap_rial' || key === 'gap_qty' ? 'asc' : 'desc' },
     )
   }
 
+  const d = r.data
+  const isChain = Boolean(d?.is_chain || isChainCore)
+  const isQty = isChain && metricMode === 'qty'
+  const activeByList = isChain ? (d?.dimensions?.map((x) => [x.key, x.label]) ?? CHAIN_BY) : BY
+  const activeFiltersList = isChain ? (d?.dimensions?.map((x) => [x.key, x.label]) ?? CHAIN_BY) : FILTERS
+  const activeDrillNext = isChain ? CHAIN_DRILL_NEXT : DRILL_NEXT
+
   const handleDrillDown = (row) => {
-    if (row.synthetic || !DRILL_NEXT[by]) return
+    if (row.synthetic || !activeDrillNext[by]) return
     const filterKey = by
     const filterVal = row.key
     if (!filterVal) return
     setFilter(filterKey, filterVal)
-    setBy(DRILL_NEXT[by])
+    setBy(activeDrillNext[by])
     setStatusFilter(null)
     setSearchQuery('')
   }
 
-  const d = r.data
   const filteredRows = useMemo(() => {
     const rows = (d?.rows ?? []).filter((row) => {
-      if (statusFilter && row.status !== statusFilter) return false
+      const st = isQty ? row.qty_status : row.status
+      if (statusFilter && st !== statusFilter) return false
       if (searchQuery.trim() && !row.label?.toLowerCase().includes(searchQuery.toLowerCase())) return false
       return true
     })
@@ -409,7 +465,7 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
       if (bv == null) return -1
       return (av - bv) * mult
     })
-  }, [d?.rows, statusFilter, searchQuery, sortBy])
+  }, [d?.rows, statusFilter, searchQuery, sortBy, isQty])
 
   if (r.error && !r.data) {
     if (r.errorStatus === 404 && activeMonth && !hasFallback) {
@@ -476,24 +532,44 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
 
   const s = d.summary
   const exp = d.expected_pct
-  const counts = d.status_counts ?? {}
+  const counts = (isQty ? d.qty_status_counts : d.status_counts) ?? {}
   const q = d.quality ?? {}
   const activeMonthMeta = d.months?.find((m) => m.month === d.month)
 
-  const lineChartData = (d.daily ?? []).map((x) => ({
-    ...x,
-    actual: x.actual_cum_rial == null ? null : Number((x.actual_cum_rial / 1e9).toFixed(2)),
-    expected: Number((x.expected_cum_rial / 1e9).toFixed(2)),
-  }))
+  const lineChartData = (d.daily ?? []).map((x) =>
+    isQty
+      ? {
+          ...x,
+          actual: x.actual_cum_qty == null ? null : Math.round(x.actual_cum_qty),
+          expected: Math.round(x.expected_cum_qty ?? 0),
+        }
+      : {
+          ...x,
+          actual: x.actual_cum_rial == null ? null : Number((x.actual_cum_rial / 1e9).toFixed(2)),
+          expected: Number((x.expected_cum_rial / 1e9).toFixed(2)),
+        },
+  )
 
-  const isTargetAhead = s.status === 'ahead'
-  const isTargetNear = s.status === 'near'
+  const mainStatus = isQty ? s.qty_status : s.status
+  const mainTarget = isQty ? s.target_qty : s.target_rial
+  const mainActual = isQty ? s.actual_qty : s.actual_rial
+  const mainTargetedActual = isQty ? s.targeted_actual_qty : s.targeted_actual_rial
+  const mainAchievedPct = isQty ? s.qty_achieved_pct : s.achieved_pct
+  const mainNeededPerDay = isQty ? s.needed_per_day_qty : s.needed_per_day_rial
+  const mainActualPerDay = isQty ? s.actual_per_day_qty : s.actual_per_day_rial
+  const mainProjected = isQty ? s.projected_qty : s.projected_rial
+  const mainProjectedPct = isQty ? s.projected_qty_pct : s.projected_pct
+  const fmtMain = (v) => (v == null ? '—' : isQty ? fa(Math.round(v)) : bn(v))
+  const mainUnit = isQty ? 'عدد' : 'میلیارد ریال'
+
+  const isTargetAhead = mainStatus === 'ahead'
+  const isTargetNear = mainStatus === 'near'
   const cardBorder = isDark ? 'border-white/[0.06]' : 'border-slate-200/80'
   const cardSurface = isDark
     ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_4px_20px_rgba(0,0,0,0.25)]'
     : 'bg-white border-slate-200/90 text-slate-900 shadow-sm'
-  const canDrill = Boolean(DRILL_NEXT[by])
-  const currentByLabel = BY.find(([k]) => k === by)?.[1]
+  const canDrill = Boolean(activeDrillNext[by])
+  const currentByLabel = activeByList.find(([k]) => k === by)?.[1] || ''
 
   return (
     <div className={`w-full max-w-[1600px] mx-auto space-y-5 sm:space-y-6 transition-opacity ${r.loading ? 'opacity-70' : ''}`}>
@@ -566,7 +642,7 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
                     : 'bg-emerald-50 border-emerald-300 text-emerald-900'
                 }`}
               >
-                {BY.map(([k, label]) => (
+                {activeByList.map(([k, label]) => (
                   <option
                     key={k}
                     value={k}
@@ -577,6 +653,40 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
                 ))}
               </select>
             </div>
+
+            {isChain && (
+              <div
+                role="group"
+                aria-label="نوع شاخص هدف زنجیره‌ای"
+                className={`inline-flex items-center gap-1 p-1 rounded-xl border ${
+                  isDark ? 'bg-white/[0.04] border-white/[0.08]' : 'bg-slate-100 border-slate-200'
+                }`}
+              >
+                {[
+                  ['rial', 'تارگت ریالی'],
+                  ['qty', 'تارگت تعدادی'],
+                ].map(([mKey, mLabel]) => (
+                  <button
+                    key={mKey}
+                    type="button"
+                    aria-pressed={metricMode === mKey}
+                    onClick={() => {
+                      setMetricMode(mKey)
+                      setSortBy({ key: null, dir: 'desc' })
+                    }}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                      metricMode === mKey
+                        ? 'bg-emerald-600 text-white shadow-xs'
+                        : isDark
+                        ? 'text-slate-400 hover:text-slate-100'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    {mLabel}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="flex items-center gap-2 text-xs">
@@ -597,8 +707,8 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
         <div
           className={`pt-2.5 border-t grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 w-full items-center ${cardBorder}`}
         >
-          {FILTERS.map(([k, label]) => {
-            const val = sel[k] ?? d.filters?.[k]?.[0] ?? ''
+          {activeFiltersList.map(([k, label]) => {
+            const val = scopedSel[k] ?? d.filters?.[k]?.[0] ?? ''
             const hasVal = Boolean(val)
             return (
               <select
@@ -631,7 +741,7 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
             )
           })}
 
-          {Object.keys(sel).length > 0 && (
+          {Object.keys(scopedSel).length > 0 && (
             <button
               type="button"
               onClick={() => setSel({})}
@@ -664,19 +774,25 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
                 isDark ? 'text-slate-100' : 'text-slate-900'
               }`}
             >
-              {bn(s.target_rial)}{' '}
+              {fmtMain(mainTarget)}{' '}
               <span className={`text-xs font-bold ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>
-                میلیارد ریال
+                {mainUnit}
               </span>
             </div>
             <div
-              title={`${fa(s.target_rial)} ریال`}
+              title={isQty ? `${fa(s.target_rial)} ریال` : `${fa(s.target_rial)} ریال`}
               dir="rtl"
               className={`text-xs font-sans font-semibold tabular-nums truncate ${
                 isDark ? 'text-slate-300' : 'text-slate-600'
               }`}
             >
-              <span>{fa(s.target_rial)}</span> <span className="text-xs font-normal opacity-75">ریال</span>
+              {isQty ? (
+                <span>هدف ریالی: {bn(s.target_rial)} م.ر</span>
+              ) : (
+                <>
+                  <span>{fa(s.target_rial)}</span> <span className="text-xs font-normal opacity-75">ریال</span>
+                </>
+              )}
             </div>
           </div>
           <div
@@ -707,9 +823,9 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
                 isDark ? 'text-slate-100' : 'text-slate-900'
               }`}
             >
-              {bn(s.actual_rial)}{' '}
+              {fmtMain(mainActual)}{' '}
               <span className={`text-xs font-bold ${isDark ? 'text-teal-400' : 'text-teal-700'}`}>
-                میلیارد ریال
+                {mainUnit}
               </span>
             </div>
             <div className={`text-xs font-sans font-medium truncate ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
@@ -723,8 +839,10 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
           >
             <Sparkles size={11} className="shrink-0" />
             <span className="truncate">
-              {s.targeted_actual_rial != null && s.targeted_actual_rial !== s.actual_rial
-                ? `سبد تارگتی: ${bn(s.targeted_actual_rial)} میلیارد`
+              {mainTargetedActual != null && mainTargetedActual !== mainActual
+                ? `سبد تارگتی: ${fmtMain(mainTargetedActual)} ${isQty ? 'عدد' : 'میلیارد'}`
+                : isChain && !isQty && s.target_qty != null
+                ? `تعدادی: ${fa(Math.round(s.actual_qty ?? 0))} / ${fa(Math.round(s.target_qty))}`
                 : 'فروش واقعی ثبت‌شده'}
             </span>
           </div>
@@ -768,7 +886,7 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
                   : 'text-rose-700'
               }`}
             >
-              {pct(s.achieved_pct)}
+              {pct(mainAchievedPct)}
             </div>
             <div className={`text-xs font-sans font-medium truncate ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
               انتظار تا امروز: <b>{pct(exp)}</b> ({fa(d.elapsed_working_days)}/{fa(d.working_days)} روز)
@@ -813,13 +931,13 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
                 isDark ? 'text-slate-100' : 'text-slate-900'
               }`}
             >
-              {bn(s.needed_per_day_rial)}{' '}
+              {fmtMain(mainNeededPerDay)}{' '}
               <span className={`text-xs font-bold ${isDark ? 'text-cyan-400' : 'text-cyan-700'}`}>
-                میلیارد ریال
+                {mainUnit}
               </span>
             </div>
             <div className={`text-xs font-sans font-medium truncate ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
-              میانگین فعلی: <b>{bn(s.actual_per_day_rial)}</b> · {fa(d.remaining_working_days)} روز مانده
+              میانگین فعلی: <b>{fmtMain(mainActualPerDay)}</b> · {fa(d.remaining_working_days)} روز مانده
             </div>
           </div>
           <div
@@ -850,14 +968,14 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
                 isDark ? 'text-purple-400' : 'text-purple-700'
               }`}
             >
-              {pct(s.projected_pct)}
+              {pct(mainProjectedPct)}
             </div>
             <div
               className={`text-xs font-sans font-medium tabular-nums truncate ${
                 isDark ? 'text-slate-300' : 'text-slate-600'
               }`}
             >
-              تخمین: {bn(s.projected_rial)} میلیارد ریال
+              تخمین: {fmtMain(mainProjected)} {mainUnit}
             </div>
           </div>
           <div
@@ -893,7 +1011,7 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
                 </h2>
               </div>
               <p className={`text-xs mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                فروش تجمعی واقعی در برابر مسیر خطی مورد انتظار بر پایه روزهای کاری ماه (میلیارد ریال)
+                فروش تجمعی واقعی در برابر مسیر خطی مورد انتظار بر پایه روزهای کاری ماه ({mainUnit})
               </p>
             </div>
 
@@ -935,7 +1053,7 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
                   tick={{ fill: isDark ? '#94A3B8' : '#64748B', fontSize: 11, fontFamily: 'Vazirmatn' }}
                 />
                 <Tooltip
-                  content={<TrajectoryTooltip isDark={isDark} />}
+                  content={<TrajectoryTooltip isDark={isDark} isQty={isQty} />}
                   cursor={{ stroke: isDark ? 'rgba(16,185,129,0.3)' : 'rgba(16,185,129,0.2)', strokeWidth: 2 }}
                 />
                 <Line
@@ -1095,14 +1213,24 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
             <thead>
               <tr className={`border-b ${isDark ? 'border-white/[0.08] text-slate-400' : 'border-slate-200 text-slate-600'}`}>
                 <th className="py-3 px-3 font-bold">{currentByLabel}</th>
-                {[
-                  ['target_rial', 'هدف ماه (میلیارد ریال)'],
-                  ['actual_rial', 'تحقق تا امروز (میلیارد ریال)'],
-                  ['achieved_pct', 'درصد تحقق'],
-                  ['gap_rial', 'اختلاف تا امروز'],
-                  ['needed_per_day_rial', 'لازم در هر روز باقی‌مانده'],
-                  ['projected_pct', 'پیش‌بینی پایان ماه'],
-                ].map(([colKey, colLabel]) => (
+                {(isQty
+                  ? [
+                      ['target_qty', 'هدف تعدادی (عدد)'],
+                      ['actual_qty', 'تحقق تعدادی (عدد)'],
+                      ['qty_achieved_pct', 'درصد تحقق'],
+                      ['gap_qty', 'اختلاف تا امروز'],
+                      ['needed_per_day_qty', 'لازم در هر روز باقی‌مانده'],
+                      ['projected_qty_pct', 'پیش‌بینی پایان ماه'],
+                    ]
+                  : [
+                      ['target_rial', 'هدف ماه (میلیارد ریال)'],
+                      ['actual_rial', 'تحقق تا امروز (میلیارد ریال)'],
+                      ['achieved_pct', 'درصد تحقق'],
+                      ['gap_rial', 'اختلاف تا امروز'],
+                      ['needed_per_day_rial', 'لازم در هر روز باقی‌مانده'],
+                      ['projected_pct', 'پیش‌بینی پایان ماه'],
+                    ]
+                ).map(([colKey, colLabel]) => (
                   <th key={colKey} className="py-3 px-3 font-bold">
                     <button
                       type="button"
@@ -1117,13 +1245,18 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
                     </button>
                   </th>
                 ))}
+                {isChain && (
+                  <th className="py-3 px-3 font-bold">
+                    {isQty ? 'تحقق ریالی' : 'تحقق تعدادی'}
+                  </th>
+                )}
                 <th className="py-3 px-3 font-bold">وضعیت</th>
               </tr>
             </thead>
             <tbody className={`divide-y ${isDark ? 'divide-white/[0.04]' : 'divide-slate-100'}`}>
               {filteredRows.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-10 text-center">
+                  <td colSpan={isChain ? 9 : 8} className="py-10 text-center">
                     <p className={`text-xs mb-3 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                       موردی مطابق با فیلتر یا جستجوی فعلی یافت نشد.
                     </p>
@@ -1143,7 +1276,13 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
                 </tr>
               ) : (
                 filteredRows.map((x, idx) => {
-                  const gap = x.gap_rial
+                  const rowTarget = isQty ? x.target_qty : x.target_rial
+                  const rowActual = isQty ? x.actual_qty : x.actual_rial
+                  const rowPct = isQty ? x.qty_achieved_pct : x.achieved_pct
+                  const gap = isQty ? x.gap_qty : x.gap_rial
+                  const rowNeeded = isQty ? x.needed_per_day_qty : x.needed_per_day_rial
+                  const rowProjPct = isQty ? x.projected_qty_pct : x.projected_pct
+                  const rowStatus = isQty ? x.qty_status : x.status
                   const isPositiveGap = gap >= 0
                   const rowClickable = canDrill && !x.synthetic
 
@@ -1164,16 +1303,16 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
                         )}
                       </td>
                       <td className={`py-3 px-3 font-sans font-medium tabular-nums ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
-                        {bn(x.target_rial)}
+                        {fmtMain(rowTarget)}
                       </td>
                       <td className={`py-3 px-3 font-sans font-bold tabular-nums ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>
-                        {bn(x.actual_rial)}
+                        {fmtMain(rowActual)}
                       </td>
                       <td className="py-3 px-3 font-sans tabular-nums">
-                        <TargetProgressBar value={x.achieved_pct} expected={exp} isDark={isDark} />
+                        <TargetProgressBar value={rowPct} expected={exp} isDark={isDark} />
                       </td>
                       <td className="py-3 px-3 font-sans tabular-nums" dir="ltr">
-                        {x.synthetic && !x.target_rial ? (
+                        {x.synthetic && !rowTarget ? (
                           <span className={isDark ? 'text-slate-500' : 'text-slate-400'}>—</span>
                         ) : (
                           <span
@@ -1188,17 +1327,17 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
                             }`}
                           >
                             {isPositiveGap ? '+' : ''}
-                            {bn(gap)}
+                            {fmtMain(gap)}
                           </span>
                         )}
                       </td>
                       <td className={`py-3 px-3 font-sans font-medium tabular-nums ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
-                        {bn(x.needed_per_day_rial)}
+                        {fmtMain(rowNeeded)}
                       </td>
                       <td className="py-3 px-3 font-sans font-bold tabular-nums">
                         <span
                           className={
-                            x.projected_pct >= 1
+                            rowProjPct >= 1
                               ? isDark
                                 ? 'text-emerald-400'
                                 : 'text-emerald-700'
@@ -1207,11 +1346,20 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
                               : 'text-slate-700'
                           }
                         >
-                          {pct(x.projected_pct)}
+                          {pct(rowProjPct)}
                         </span>
                       </td>
+                      {isChain && (
+                        <td className={`py-3 px-3 font-sans text-xs tabular-nums ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
+                          {isQty ? (
+                            <span>{bn(x.actual_rial)} م.ر ({pct(x.achieved_pct)})</span>
+                          ) : (
+                            <span>{fa(Math.round(x.actual_qty ?? 0))} / {fa(Math.round(x.target_qty ?? 0))} ({pct(x.qty_achieved_pct)})</span>
+                          )}
+                        </td>
+                      )}
                       <td className="py-3 px-3">
-                        <StatusBadge status={x.status} isDark={isDark} />
+                        <StatusBadge status={rowStatus} isDark={isDark} />
                       </td>
                     </tr>
                   )
@@ -1251,7 +1399,7 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
           </span>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
+        <div className={`grid grid-cols-1 ${isChain ? 'md:grid-cols-4' : 'md:grid-cols-3'} gap-3 pt-1`}>
           <div className={`p-3.5 rounded-2xl border ${isDark ? 'bg-white/[0.03] border-white/[0.06]' : 'bg-slate-50 border-slate-200'}`}>
             <span className={`text-xs block mb-1 font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
               ویزیتورهای فایل تارگت
@@ -1263,6 +1411,20 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
               بدون کد سیستمی: {fa(q.visitors_without_code)} نفر ({billions1(q.target_rial_without_code)} میلیارد ریال)
             </span>
           </div>
+
+          {isChain && (
+            <div className={`p-3.5 rounded-2xl border ${isDark ? 'bg-white/[0.03] border-white/[0.06]' : 'bg-slate-50 border-slate-200'}`}>
+              <span className={`text-xs block mb-1 font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                فروشگاه‌های زنجیره‌ای (CSP)
+              </span>
+              <b className={`text-base font-bold block ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
+                {fa(q.csp_in_target)} فروشگاه
+              </b>
+              <span className={`text-xs mt-1 block ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                تطبیق‌یافته با فروش: {fa(q.csp_matched_sales)} فروشگاه ({fa(q.commercial_groups_count)} گروه تجاری)
+              </span>
+            </div>
+          )}
 
           <div className={`p-3.5 rounded-2xl border ${isDark ? 'bg-white/[0.03] border-white/[0.06]' : 'bg-slate-50 border-slate-200'}`}>
             <span className={`text-xs block mb-1 font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>

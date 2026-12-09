@@ -120,4 +120,30 @@ describe('historical reconciliation', () => {
     expect(screen.getByText('گزارش سلامت نگاشت مدیران بیزینس')).toBeInTheDocument()
     expect(screen.getByText('امیرحسین شایسته')).toBeInTheDocument()
   })
+
+  it('renders separate chain target upload slot independently from capillary target', () => {
+    const quality = {
+      rows: 100,
+      null_customer_code: 0,
+      null_invoice_date: 0,
+      negative_rows_non_return: 0,
+      manual_uploads: [
+        {
+          file_name: 'target_ch_140509.tsv',
+          category: 'targets_chain',
+          label: 'تارگت ماهانه زنجیره‌ای',
+          row_count: 52278,
+          loaded_at: '2026-12-09T12:00:00+00:00',
+          file_exists: true,
+          file_size: 8500000,
+          file_mtime: '2026-12-09T12:00:00+00:00',
+          status: 'loaded',
+        },
+      ],
+    }
+    render(<AppearanceProvider><HealthPage health={health} quality={quality} isAdmin /></AppearanceProvider>)
+    expect(screen.getByText('تارگت ماهانه مویرگی')).toBeInTheDocument()
+    expect(screen.getAllByText('تارگت ماهانه زنجیره‌ای').length).toBeGreaterThanOrEqual(1)
+    expect(screen.getByText('انتخاب فایل‌های اکسل زنجیره')).toBeInTheDocument()
+  })
 })

@@ -87,6 +87,7 @@ const UPLOAD_CATEGORIES = [
   { id: 'salesunit', label: 'واحد فروش' },
   { id: 'returns', label: 'مرجوعی' },
   { id: 'targets', label: 'تارگت ماهانه' },
+  { id: 'targets_chain', label: 'تارگت زنجیره‌ای' },
   { id: 'vip', label: 'مشتریان VIP' },
 ]
 
@@ -117,9 +118,15 @@ const EXCEL_UPLOAD_SLOTS = [
   },
   {
     kind: 'targets',
-    title: 'تارگت ماهانه',
+    title: 'تارگت ماهانه مویرگی',
     fileHint: 'Target.MM.xlsx',
-    desc: 'بودجه و هدف فروش ماهانه (انتخاب ماه اختیاری)',
+    desc: 'بودجه و هدف فروش ماهانه پخش مویرگی (انتخاب ماه اختیاری)',
+  },
+  {
+    kind: 'targets_chain',
+    title: 'تارگت ماهانه زنجیره‌ای',
+    fileHint: 'فروردین 1405.xlsx … آذر 1405.xlsx',
+    desc: 'بودجه ریالی و تعدادی فروشگاه‌های زنجیره‌ای (شیت «اهداف» — امکان انتخاب چند فایل)',
   },
   {
     kind: 'products',
@@ -153,35 +160,63 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
   const [uploadBusy, setUploadBusy] = useState('')
   const [uploadFeedback, setUploadFeedback] = useState({})
   const [targetMonth, setTargetMonth] = useState('')
+  const [chainTargetMonth, setChainTargetMonth] = useState('')
 
-  const handleExcelUpload = async (kind, file, overwrite = false) => {
-    if (!file) return
+  const handleExcelUpload = async (kind, filesOrFile, overwrite = false) => {
+    const files = Array.isArray(filesOrFile) ? filesOrFile : filesOrFile ? [filesOrFile] : []
+    if (!files.length) return
+    const selectedMonth = kind === 'targets' ? targetMonth : kind === 'targets_chain' ? chainTargetMonth : ''
+    const isTargetKind = kind === 'targets' || kind === 'targets_chain'
     setUploadBusy(kind)
-    setUploadFeedback((prev) => ({
-      ...prev,
-      [kind]: { type: 'info', text: `در حال بارگزاری و تبدیل «${file.name}» روی سرور...` },
-    }))
+    let okCount = 0
+    let skippedCount = 0
+    let lastMsg = ''
     try {
-      const params = { filename: file.name }
-      if (kind === 'targets' && targetMonth) params.month = targetMonth
-      if (overwrite) params.overwrite = true
-      const res = await uploadFile(`/admin/uploads/${kind}`, file, params)
-      setUploadFeedback((prev) => ({
-        ...prev,
-        [kind]: { type: 'ok', text: res?.message || 'بارگزاری با موفقیت انجام شد.' },
-      }))
-      await refreshHealthAndDiag(false)
-    } catch (e) {
-      if (kind === 'targets' && e?.status === 409 && !overwrite) {
-        if (window.confirm(`${e.message}\nآیا فایل تارگت این ماه جایگزین شود؟`)) {
-          return handleExcelUpload(kind, file, true)
+      for (let i = 0; i < files.length; i += 1) {
+        const file = files[i]
+        const prefix = files.length > 1 ? `(${i + 1}/${files.length}) ` : ''
+        setUploadFeedback((prev) => ({
+          ...prev,
+          [kind]: { type: 'info', text: `${prefix}در حال بارگزاری و تبدیل «${file.name}» روی سرور...` },
+        }))
+        const params = { filename: file.name }
+        if (isTargetKind && selectedMonth && files.length === 1) params.month = selectedMonth
+        if (overwrite) params.overwrite = true
+        try {
+          const res = await uploadFile(`/admin/uploads/${kind}`, file, params)
+          okCount += 1
+          lastMsg = res?.message || 'بارگزاری با موفقیت انجام شد.'
+        } catch (e) {
+          if (isTargetKind && e?.status === 409 && !overwrite) {
+            if (window.confirm(`${e.message}\nآیا فایل تارگت این ماه جایگزین شود؟`)) {
+              const res2 = await uploadFile(`/admin/uploads/${kind}`, file, { ...params, overwrite: true })
+              okCount += 1
+              lastMsg = res2?.message || 'بارگزاری با موفقیت انجام شد.'
+              continue
+            }
+            skippedCount += 1
+            continue
+          }
+          throw e
         }
+      }
+      if (files.length === 1 && skippedCount === 1) {
         setUploadFeedback((prev) => ({
           ...prev,
           [kind]: { type: 'warn', text: 'جایگزینی فایل تارگت لغو شد.' },
         }))
-        return
+      } else {
+        const summaryMsg =
+          files.length > 1
+            ? `${okCount} فایل با موفقیت بارگزاری شد${skippedCount ? ` (${skippedCount} فایل رد شد)` : ''}.`
+            : lastMsg
+        setUploadFeedback((prev) => ({
+          ...prev,
+          [kind]: { type: 'ok', text: summaryMsg },
+        }))
       }
+      await refreshHealthAndDiag(false)
+    } catch (e) {
       setUploadFeedback((prev) => ({
         ...prev,
         [kind]: { type: 'err', text: e?.message || 'خطا در بارگزاری یا تبدیل فایل اکسل' },
@@ -636,10 +671,12 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
                     <p className={`text-[11px] mt-1 leading-relaxed ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                       {slot.desc}
                     </p>
-                    {slot.kind === 'targets' && (
+                    {(slot.kind === 'targets' || slot.kind === 'targets_chain') && (
                       <select
-                        value={targetMonth}
-                        onChange={(e) => setTargetMonth(e.target.value)}
+                        value={slot.kind === 'targets' ? targetMonth : chainTargetMonth}
+                        onChange={(e) =>
+                          slot.kind === 'targets' ? setTargetMonth(e.target.value) : setChainTargetMonth(e.target.value)
+                        }
                         disabled={disabled}
                         className={`mt-2 w-full text-[11px] font-semibold px-2 py-1.5 rounded-xl border outline-none ${
                           isDark
@@ -664,16 +701,23 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
                       }`}
                     >
                       {busy ? <RefreshCw size={13} className="animate-spin" /> : <Upload size={13} />}
-                      <span>{busy ? 'در حال پردازش...' : 'انتخاب و بارگزاری اکسل'}</span>
+                      <span>
+                        {busy
+                          ? 'در حال پردازش...'
+                          : slot.kind === 'targets_chain'
+                          ? 'انتخاب فایل‌های اکسل زنجیره'
+                          : 'انتخاب و بارگزاری اکسل'}
+                      </span>
                       <input
                         type="file"
                         accept=".xlsx"
+                        multiple={slot.kind === 'targets_chain'}
                         disabled={disabled}
                         className="hidden"
                         onChange={(e) => {
-                          const f = e.target.files?.[0]
+                          const list = Array.from(e.target.files || [])
                           e.target.value = ''
-                          if (f) handleExcelUpload(slot.kind, f)
+                          if (list.length) handleExcelUpload(slot.kind, slot.kind === 'targets_chain' ? list : list[0])
                         }}
                       />
                     </label>

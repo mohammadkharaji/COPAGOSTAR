@@ -12,7 +12,7 @@ from collections import defaultdict, namedtuple
 
 from fastapi import APIRouter, HTTPException, Query, Request
 
-from . import rbac, target_sales
+from . import rbac, target_chain, target_sales
 from .config import CORES, DB_PATH, HOLIDAYS
 from .db import connect
 from .jalali import days_in_jalali_month, format_jdate, is_working_day
@@ -20,7 +20,7 @@ from .query_helpers import cache_get, cache_key, cache_set
 
 router = APIRouter(prefix="/api/target")
 
-TARGET_CORES = ("kg",)  # the chain core gets its own target later
+TARGET_CORES = ("kg", "ch")
 BY = ("branch", "regional_manager", "manager", "supervisor", "visitor", "line", "group", "category")
 FILTERS = ("branch", "line", "regional_manager", "manager", "supervisor", "group", "category", "visitor")
 # achieved / expected-to-date: at or above ON_TRACK is on plan, at or above WATCH is slightly behind, below is behind
@@ -61,9 +61,10 @@ def _status(achieved: float, expected: float) -> str | None:
     return "ahead" if r >= ON_TRACK else "near" if r >= WATCH else "behind"
 
 
-def _filters(request: Request) -> dict[str, set[str]]:
+def _filters(request: Request, core: str = "kg") -> dict[str, set[str]]:
+    keys = target_chain.CHAIN_FILTERS if core == "ch" else FILTERS
     out = {}
-    for k in FILTERS:
+    for k in keys:
         vals = {v for v in request.query_params.getlist(k) if v}
         if vals:
             out[k] = vals
@@ -73,7 +74,7 @@ def _filters(request: Request) -> dict[str, set[str]]:
 @router.get("")
 def target_report(request: Request, core: str = "kg", month: str | None = Query(None), by: str = "branch"):
     rbac.check_core(core) if core in CORES else None
-    flt = _filters(request)
+    flt = _filters(request, core)
     extra = (month or "", by, tuple(sorted((k, tuple(sorted(flt[k]))) for k in flt)), tuple(HOLIDAYS))
     ck = cache_key("target", request, core, extra=extra)
     if (cached := cache_get(ck)) is not None:
@@ -89,6 +90,13 @@ def build_report(core: str, month: str | None = None, by: str = "branch",
     """Single source of truth for target-page and widget metrics, selection and RBAC."""
     if core not in CORES:
         raise HTTPException(400, "هسته فروش نامعتبر است")
+    if core == "ch":
+        return target_chain.build_chain_report(
+            month=month,
+            by=by,
+            filters=filters,
+            include_customers=include_customers,
+        )
     if by not in BY:
         raise HTTPException(400, "بعد گزارش نامعتبر است")
     if month is not None and (not re.fullmatch(r"\d{6}", month) or not 1 <= int(month[4:]) <= 12):

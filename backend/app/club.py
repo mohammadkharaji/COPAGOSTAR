@@ -497,7 +497,7 @@ def _ladder_unavailable(plan: dict) -> dict | None:
     missing sales database is a 503, and no raw DuckDB error ever reaches the client. The gate also guarantees
     fact_sales exists before the ladder data loader calls MAX(jdate_key) on it.
     """
-    if plan["core"] not in TARGET_CORES:
+    if plan["core"] != "kg":
         return {"available": False, "months": [], "rows": [], "reason": "تارگت این هسته هنوز تعریف نشده است."}
     if not DB_PATH.exists():
         raise HTTPException(503, "پایگاه داده هنوز ساخته نشده است")
