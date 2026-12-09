@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { vi } from 'vitest'
 import { AppearanceProvider } from './AppearanceContext'
 import AdminPage from './AdminPage'
@@ -6,9 +6,42 @@ import AdminPage from './AdminPage'
 // The admin tabs each read `isDark` from useAppearance(); a missing call there threw
 // "ReferenceError: isDark is not defined" and blanked the whole page, which a build never catches.
 const payloads = {
-  '/api/admin/options': { pages: [], cores: ['kg'], scope_modes: ['all'], branches: [], supervisors: [] },
-  '/api/admin/roles': [],
-  '/api/admin/users': [],
+  '/api/admin/options': {
+    pages: ['overview', 'branch', 'supervisor', 'visitor', 'club_b2b', 'club_visitor', 'health'],
+    admin_only_pages: ['health'],
+    kg_only_pages: ['club_b2b', 'club_visitor', 'visitor'],
+    shared_role_names: ['مدیرعامل', 'معاونت فروش', 'مدیر بیزینس'],
+    cores: { kg: 'کوپا گستر', ch: 'زنجیره ای' },
+    scope_modes: ['all', 'branch', 'office', 'supervisor'],
+    chain_scope_modes: ['all', 'branch', 'supervisor'],
+    branches: ['شعبه تهران', 'زنجیره ای آماده لذیذ'],
+    supervisors: [
+      { name: 'سرپرست مویرگی', branch: 'شعبه تهران' },
+      { name: 'سرپرست زنجیره‌ای', branch: 'زنجیره ای آماده لذیذ' },
+    ],
+    offices: ['شعبه تهران|غرب'],
+    scopes_by_core: {
+      kg: {
+        branches: ['شعبه تهران'],
+        supervisors: [{ name: 'سرپرست مویرگی', branch: 'شعبه تهران' }],
+        offices: ['شعبه تهران|غرب'],
+      },
+      ch: {
+        branches: ['زنجیره ای آماده لذیذ'],
+        supervisors: [{ name: 'سرپرست زنجیره‌ای', branch: 'زنجیره ای آماده لذیذ' }],
+        offices: [],
+      },
+    },
+  },
+  '/api/admin/roles': [
+    { id: 1, name: 'معاونت فروش', description: 'مشترک', pages: ['overview'], cores: ['kg', 'ch'], scope_mode: 'all', is_admin: false, user_count: 1 },
+    { id: 2, name: 'مدیر شعبه', description: 'مویرگی', pages: ['overview'], cores: ['kg'], scope_mode: 'branch', is_admin: false, user_count: 1 },
+    { id: 3, name: 'مدیر واحد زنجیره‌ای', description: 'زنجیره‌ای', pages: ['overview'], cores: ['ch'], scope_mode: 'branch', is_admin: false, user_count: 1 },
+  ],
+  '/api/admin/users': [
+    { id: 10, username: 'kg.user', display_name: 'کاربر مویرگی', role_id: 2, role: 'مدیر شعبه', is_admin: false, cores: ['kg'], is_active: true, scope_mode: 'branch', branches: ['شعبه تهران'], supervisors: [], offices: [], business_managers: [] },
+    { id: 11, username: 'ch.user', display_name: 'کاربر زنجیره‌ای', role_id: 3, role: 'مدیر واحد زنجیره‌ای', is_admin: false, cores: ['ch'], is_active: true, scope_mode: 'branch', branches: ['زنجیره ای آماده لذیذ'], supervisors: [], offices: [], business_managers: [] },
+  ],
   '/api/admin/audit': { count: 2, limit: 50, offset: 0, rows: [
     { id: 1, ts: '2026-11-21T10:00:00', actor: 'admin', action: 'login', target_type: '', target: '',
       detail: { device: 'آیفون' }, ip: '127.0.0.1' },
@@ -35,9 +68,16 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks())
 
 describe('AdminPage tabs render', () => {
-  it('renders the users tab (default) without a ReferenceError', async () => {
+  it('renders the users tab (default) with only kg/shared users and kg branches', async () => {
     render(<AppearanceProvider><AdminPage /></AppearanceProvider>)
-    await waitFor(() => expect(screen.getByText('کاربران سامانه')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('kg.user')).toBeInTheDocument())
+    expect(screen.queryByText('ch.user')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'کاربر جدید' }))
+    const roleSelect = screen.getByRole('combobox')
+    fireEvent.change(roleSelect, { target: { value: '2' } })
+    expect(screen.getByRole('button', { name: 'شعبه تهران' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'زنجیره ای آماده لذیذ' })).not.toBeInTheDocument()
   })
 
   it('renders the audit tab and shows the device column', async () => {
@@ -73,15 +113,50 @@ describe('AdminPage tabs render', () => {
     expect(screen.getByText('10.0.0.99/32')).toBeInTheDocument()
   })
 
-  it('renders the roles tab and shows updated permission groups', async () => {
+  it('renders the roles tab and shows updated permission groups without chain-only roles', async () => {
     render(<AppearanceProvider><AdminPage /></AppearanceProvider>)
     await waitFor(() => expect(screen.getByText('کاربران سامانه')).toBeInTheDocument())
     screen.getByRole('button', { name: /نقش‌ها و دسترسی‌ها/ }).click()
     await waitFor(() => expect(screen.getByText('نقش جدید')).toBeInTheDocument())
+    expect(screen.getByText('معاونت فروش')).toBeInTheDocument()
+    expect(screen.getByText('مدیر شعبه')).toBeInTheDocument()
+    expect(screen.queryByText('مدیر واحد زنجیره‌ای')).not.toBeInTheDocument()
+
     screen.getByRole('button', { name: 'نقش جدید' }).click()
     await waitFor(() => expect(screen.getByText('شعب، کالا و پارتو')).toBeInTheDocument())
     expect(screen.getByText('مشتریان و فاکتورها')).toBeInTheDocument()
     expect(screen.getByText('امکانات و پشتیبانی')).toBeInTheDocument()
-    expect(screen.getByText('فقط مدیر')).toBeInTheDocument()
+    expect(screen.getAllByText('فقط مدیر').length).toBeGreaterThan(0)
+  })
+
+  it('renders the dedicated chain access tab with shared roles banner, chain roles, and chain users', async () => {
+    render(<AppearanceProvider><AdminPage /></AppearanceProvider>)
+    await waitFor(() => expect(screen.getByText('کاربران سامانه')).toBeInTheDocument())
+
+    fireEvent.click(screen.getByRole('button', { name: /دسترسی‌های زنجیره‌ای/ }))
+    await waitFor(() => expect(screen.getByText('دسترسی‌های مشترک (مویرگی و زنجیره‌ای)')).toBeInTheDocument())
+
+    expect(screen.getByText('نقش‌های فروش زنجیره‌ای')).toBeInTheDocument()
+    expect(screen.getByText('کاربران فروش زنجیره‌ای')).toBeInTheDocument()
+    expect(screen.getByText('معاونت فروش')).toBeInTheDocument()
+    expect(screen.getByText('ch.user')).toBeInTheDocument()
+    expect(screen.queryByText('kg.user')).not.toBeInTheDocument()
+
+    // New chain role hides kg-only pages (clubs, visitor) and omits office scope
+    fireEvent.click(screen.getByRole('button', { name: 'نقش زنجیره‌ای جدید' }))
+    await waitFor(() => expect(screen.getByText('سطوح دسترسی به منوهای فروش زنجیره‌ای')).toBeInTheDocument())
+    expect(screen.queryByText('باشگاه‌ها')).not.toBeInTheDocument()
+    expect(screen.queryByText('پروفایل ویزیتور')).not.toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: 'دفترهای تعیین‌شده' })).not.toBeInTheDocument()
+
+    // New chain user lists only chain roles and ch branches
+    fireEvent.click(screen.getByRole('button', { name: 'کاربر زنجیره‌ای جدید' }))
+    const selects = screen.getAllByRole('combobox')
+    const chainUserRoleSelect = selects[selects.length - 1]
+    expect(chainUserRoleSelect).toHaveTextContent('مدیر واحد زنجیره‌ای')
+    expect(chainUserRoleSelect).not.toHaveTextContent('مدیر شعبه')
+    fireEvent.change(chainUserRoleSelect, { target: { value: '3' } })
+    expect(screen.getByRole('button', { name: 'زنجیره ای آماده لذیذ' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'شعبه تهران' })).not.toBeInTheDocument()
   })
 })

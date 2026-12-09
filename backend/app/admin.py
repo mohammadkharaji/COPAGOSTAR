@@ -88,7 +88,7 @@ def _clean(values: list[str], allowed: tuple | None, what: str) -> list[str]:
     return out
 
 
-def _role_fields(pages, cores, scope_mode, is_admin) -> dict:
+def _role_fields(pages, cores, scope_mode, is_admin, name: str = "") -> dict:
     if scope_mode not in rbac.SCOPE_MODES:
         raise HTTPException(400, "حوزهٔ دسترسی نامعتبر است")
     out = {"pages": _clean(pages, rbac.PAGES, "صفحه"), "cores": _clean(cores, tuple(CORES), "هسته"),
@@ -103,27 +103,58 @@ def _role_fields(pages, cores, scope_mode, is_admin) -> dict:
         denied = sorted(set(out["pages"]) & rbac.ADMIN_ONLY_PAGES)
         if denied:
             raise HTTPException(400, f"صفحهٔ {', '.join(denied)} فقط برای نقش مدیر است")
+        if len(out["cores"]) > 1 and not rbac.is_shared_role_name(name):
+            raise HTTPException(
+                400,
+                "دسترسی مشترک به هر دو هستهٔ مویرگی و زنجیره‌ای فقط برای نقش‌های مدیرعامل، معاونت فروش و مدیر بیزینس مجاز است",
+            )
+        if out["cores"] == ["ch"]:
+            if out["scope_mode"] not in rbac.CHAIN_SCOPE_MODES:
+                raise HTTPException(400, "دامنهٔ دفتر برای هستهٔ زنجیره‌ای وجود ندارد")
+            kg_only = sorted(set(out["pages"]) & rbac.KG_ONLY_PAGES)
+            if kg_only:
+                raise HTTPException(400, f"صفحهٔ {', '.join(kg_only)} فقط برای هستهٔ کوپا گستر (مویرگی) است")
     return out
 
 
-def _scope_values() -> tuple[list[str], list[tuple[str, str]], list[str]]:
+def _scope_values(core: str | None = None) -> tuple[list[str], list[tuple[str, str]], list[str]]:
     """Branch names, (branch, supervisor) pairs, and "branch|office" pairs that exist in the sales data."""
     if not DB_PATH.exists():
+        return [], [], []
+    if core is not None and core not in CORES:
         return [], [], []
     con = connect_sales(read_only=True)
     try:
         tables = {r[0] for r in con.execute("SELECT table_name FROM information_schema.tables").fetchall()}
-        parts = [f"SELECT branch, supervisor FROM {t}" for t in ("fact_sales", "fact_returns", "fact_target") if t in tables]
-        if not parts:
+        fact_tables = [t for t in ("fact_sales", "fact_returns", "fact_target") if t in tables]
+        if not fact_tables:
             return [], [], []
-        rows = con.execute(f"SELECT DISTINCT branch, supervisor FROM ({' UNION ALL '.join(parts)}) "
-                           "WHERE branch IS NOT NULL OR supervisor IS NOT NULL").fetchall()
+        if core is not None:
+            core_name = CORES[core]
+            parts = [f"SELECT branch, supervisor FROM {t} WHERE core = ?" for t in fact_tables]
+            params: list = [core_name] * len(fact_tables)
+        else:
+            parts = [f"SELECT branch, supervisor FROM {t}" for t in fact_tables]
+            params = []
+        rows = con.execute(
+            f"SELECT DISTINCT branch, supervisor FROM ({' UNION ALL '.join(parts)}) "
+            "WHERE branch IS NOT NULL OR supervisor IS NOT NULL",
+            params,
+        ).fetchall()
         offices = []
-        if "fact_sales" in tables:
-            offices = [f"{b}|{o}" for b, o in con.execute(
-                "SELECT DISTINCT branch, account_class FROM fact_sales "
-                "WHERE branch IS NOT NULL AND account_class IS NOT NULL AND account_class <> '' "
-                "ORDER BY 1, 2").fetchall()]
+        if core != "ch" and "fact_sales" in tables:
+            if core is not None:
+                offices = [f"{b}|{o}" for b, o in con.execute(
+                    "SELECT DISTINCT branch, account_class FROM fact_sales "
+                    "WHERE core = ? AND branch IS NOT NULL AND account_class IS NOT NULL AND account_class <> '' "
+                    "ORDER BY 1, 2",
+                    [CORES[core]],
+                ).fetchall()]
+            else:
+                offices = [f"{b}|{o}" for b, o in con.execute(
+                    "SELECT DISTINCT branch, account_class FROM fact_sales "
+                    "WHERE branch IS NOT NULL AND account_class IS NOT NULL AND account_class <> '' "
+                    "ORDER BY 1, 2").fetchall()]
     finally:
         con.close()
     branches = sorted({r[0] for r in rows if r[0]})
@@ -164,10 +195,17 @@ def _business_managers_options() -> list[dict]:
         con.close()
 
 
-def _scope_lists(mode: str, branches: list[str], supervisors: list[str], offices: list[str]) -> tuple[list[str], list[str], list[str]]:
+def _scope_lists(
+    mode: str,
+    branches: list[str],
+    supervisors: list[str],
+    offices: list[str],
+    cores: list[str] | None = None,
+) -> tuple[list[str], list[str], list[str]]:
     """Validate a user's assignment against the data and keep only the list the role's mode uses. The stored names are the
     exact spellings in the data, because queries compare them verbatim."""
-    known_b, pairs, known_o = _scope_values()
+    scope_core = cores[0] if (cores and len(cores) == 1 and cores[0] in CORES) else None
+    known_b, pairs, known_o = _scope_values(scope_core)
     known_s = {s for _, s in pairs}
     if mode == "branch":
         return _clean(branches, tuple(known_b) if known_b else None, "شعبه"), [], []
@@ -232,8 +270,10 @@ def _unique(fn):
 
 
 def _user_dict(row: sqlite3.Row) -> dict:
+    is_admin = bool(row["role_is_admin"])
+    role_cores = list(CORES) if is_admin else json.loads(row["role_cores"])
     return {"id": row["id"], "username": row["username"], "display_name": row["display_name"], "role_id": row["role_id"],
-            "role": row["role_name"], "is_admin": bool(row["role_is_admin"]), "is_active": bool(row["is_active"]),
+            "role": row["role_name"], "is_admin": is_admin, "cores": role_cores, "is_active": bool(row["is_active"]),
             "scope_mode": row["role_scope_mode"], "branches": json.loads(row["branches"]),
             "supervisors": json.loads(row["supervisors"]),
             "offices": json.loads(row["offices"]) if "offices" in row.keys() else [],
@@ -243,7 +283,8 @@ def _user_dict(row: sqlite3.Row) -> dict:
             "created_at": row["created_at"], "updated_at": row["updated_at"], "last_login_at": row["last_login_at"]}
 
 
-_USER_SQL = """SELECT u.*, r.name AS role_name, r.is_admin AS role_is_admin, r.scope_mode AS role_scope_mode FROM users u
+_USER_SQL = """SELECT u.*, r.name AS role_name, r.is_admin AS role_is_admin, r.scope_mode AS role_scope_mode,
+                      r.cores AS role_cores FROM users u
                JOIN roles r ON r.id = u.role_id"""
 
 
@@ -275,9 +316,19 @@ def _read(sql: str, args=()) -> list[sqlite3.Row]:
 def options():
     """What a role or user can be given: page ids, cores, scope modes and (when the data exists) branches and supervisors."""
     branches, pairs, offices = _scope_values()
+    kg_b, kg_p, kg_o = _scope_values("kg")
+    ch_b, ch_p, _ = _scope_values("ch")
     return {"pages": list(rbac.PAGES), "admin_only_pages": sorted(rbac.ADMIN_ONLY_PAGES),
-            "cores": CORES, "scope_modes": list(rbac.SCOPE_MODES), "branches": branches,
+            "kg_only_pages": sorted(rbac.KG_ONLY_PAGES),
+            "shared_role_names": ["مدیرعامل", "معاونت فروش", "مدیر بیزینس"],
+            "cores": CORES, "scope_modes": list(rbac.SCOPE_MODES),
+            "chain_scope_modes": list(rbac.CHAIN_SCOPE_MODES),
+            "branches": branches,
             "supervisors": [{"name": s, "branch": b} for b, s in pairs], "offices": offices,
+            "scopes_by_core": {
+                "kg": {"branches": kg_b, "supervisors": [{"name": s, "branch": b} for b, s in kg_p], "offices": kg_o},
+                "ch": {"branches": ch_b, "supervisors": [{"name": s, "branch": b} for b, s in ch_p], "offices": []},
+            },
             "trade_supervisors": _vip_trade_supervisors(),
             "business_managers": _business_managers_options()}
 
@@ -292,10 +343,10 @@ def list_roles():
 
 @router.post("/roles", status_code=201)
 def create_role(body: RoleBody, request: Request):
-    fields = _role_fields(body.pages, body.cores, body.scope_mode, body.is_admin)
     name = body.name.strip()
     if len(name) < 2:
         raise HTTPException(400, "نام نقش کوتاه است")
+    fields = _role_fields(body.pages, body.cores, body.scope_mode, body.is_admin, name=name)
     now = rbac.now_iso()
 
     def write():
@@ -315,17 +366,17 @@ def update_role(role_id: int, body: RolePatch, request: Request):
     def write():
         with _Tx() as con:
             cur = rbac.role_dict(_get_role(con, role_id))
-            merged = {k: (getattr(body, k) if getattr(body, k) is not None else cur[k])
-                      for k in ("pages", "cores", "scope_mode", "is_admin")}
-            fields = _role_fields(**merged)
-            if fields["scope_mode"] != cur["scope_mode"]:
-                held = con.execute("SELECT COUNT(*) FROM users WHERE role_id=?", (role_id,)).fetchone()[0]
-                if held:
-                    raise HTTPException(409, f"حوزهٔ دسترسی نقشی که به {held} کاربر داده شده تغییر نمی‌کند؛ نقش تازه بسازید")
             name = (body.name.strip() if body.name is not None else cur["name"])
             desc = body.description.strip() if body.description is not None else cur["description"]
             if len(name) < 2:
                 raise HTTPException(400, "نام نقش کوتاه است")
+            merged = {k: (getattr(body, k) if getattr(body, k) is not None else cur[k])
+                      for k in ("pages", "cores", "scope_mode", "is_admin")}
+            fields = _role_fields(**merged, name=name)
+            if fields["scope_mode"] != cur["scope_mode"]:
+                held = con.execute("SELECT COUNT(*) FROM users WHERE role_id=?", (role_id,)).fetchone()[0]
+                if held:
+                    raise HTTPException(409, f"حوزهٔ دسترسی نقشی که به {held} کاربر داده شده تغییر نمی‌کند؛ نقش تازه بسازید")
             con.execute("UPDATE roles SET name=?, description=?, pages=?, cores=?, scope_mode=?, is_admin=?, updated_at=? "
                         "WHERE id=?", (name, desc, json.dumps(fields["pages"]), json.dumps(fields["cores"]),
                                        fields["scope_mode"], int(fields["is_admin"]), rbac.now_iso(), role_id))
@@ -338,33 +389,43 @@ def update_role(role_id: int, body: RolePatch, request: Request):
 _CLUB_PAGES = ("club_b2b", "club_visitor")
 _FULL_REPORT_PAGES = [p for p in rbac.PAGES if p not in rbac.ADMIN_ONLY_PAGES]
 _SCOPED_PAGES = [p for p in _FULL_REPORT_PAGES if p not in _CLUB_PAGES]
+_CHAIN_REPORT_PAGES = [p for p in _SCOPED_PAGES if p not in rbac.KG_ONLY_PAGES]
+_SHARED_CORES = list(CORES)
+_KG_CORES = ["kg"]
+_CH_CORES = ["ch"]
 DEFAULT_ROLES = (
-    ("مدیرعامل", "دسترسی به همهٔ گزارش‌ها و هسته‌ها", _FULL_REPORT_PAGES, "all"),
-    ("معاونت فروش", "دسترسی به همهٔ گزارش‌ها و هسته‌ها", _FULL_REPORT_PAGES, "all"),
-    ("مدیر شعبه", "گزارش‌های شعبه‌های واگذارشده", _SCOPED_PAGES, "branch"),
-    ("سرپرست شعبه", "گزارش‌های سرپرست‌های زیرمجموعه", _SCOPED_PAGES, "supervisor"),
-    ("CustomerClub", "Customer Club: مشاهدهٔ امتیاز و طرح‌های فعال خود", ["club_b2b"], "all"),
-    ("Sales Power Club", "Sales Power Club: پیشرفت خود و مشتریانش", ["club_visitor"], "all"),
-    ("مدیر VIP", "دسترسی کامل به پنل مشتریان VIP", ["vip_customers"], "all"),
-    ("دستیار VIP", "پایش و پیگیری مشتریان VIP در پنل VIP", ["vip_customers"], "all"),
-    ("سرپرست VIP", "پایش مشتریان VIP زیرمجموعه در پنل VIP (با محدودیت سرپرست ترید)", ["vip_customers"], "all"),
-    ("مدیر بیزینس", "گزارش اختصاصی مدیران بیزینس و گروه‌های کالایی تحت مدیریت", ["business_managers"], "all"),
+    ("مدیرعامل", "دسترسی به همهٔ گزارش‌ها و هسته‌ها", _FULL_REPORT_PAGES, "all", _SHARED_CORES),
+    ("معاونت فروش", "دسترسی به همهٔ گزارش‌ها و هسته‌ها", _FULL_REPORT_PAGES, "all", _SHARED_CORES),
+    ("مدیر شعبه", "گزارش‌های شعبه‌های واگذارشده", _SCOPED_PAGES, "branch", _KG_CORES),
+    ("سرپرست شعبه", "گزارش‌های سرپرست‌های زیرمجموعه", _SCOPED_PAGES, "supervisor", _KG_CORES),
+    ("CustomerClub", "Customer Club: مشاهدهٔ امتیاز و طرح‌های فعال خود", ["club_b2b"], "all", _KG_CORES),
+    ("Sales Power Club", "Sales Power Club: پیشرفت خود و مشتریانش", ["club_visitor"], "all", _KG_CORES),
+    ("مدیر VIP", "دسترسی کامل به پنل مشتریان VIP", ["vip_customers"], "all", _KG_CORES),
+    ("دستیار VIP", "پایش و پیگیری مشتریان VIP در پنل VIP", ["vip_customers"], "all", _KG_CORES),
+    ("سرپرست VIP", "پایش مشتریان VIP زیرمجموعه در پنل VIP (با محدودیت سرپرست ترید)", ["vip_customers"], "all", _KG_CORES),
+    ("مدیر بیزینس", "گزارش اختصاصی مدیران بیزینس و گروه‌های کالایی تحت مدیریت", ["business_managers"], "all", _SHARED_CORES),
+)
+CHAIN_DEFAULT_ROLES = (
+    ("مدیر فروش زنجیره‌ای", "دسترسی کامل به گزارش‌های فروش زنجیره‌ای", _CHAIN_REPORT_PAGES, "all", _CH_CORES),
+    ("مدیر واحد زنجیره‌ای", "گزارش‌های واحدهای (شعب) زنجیره‌ای واگذارشده", _CHAIN_REPORT_PAGES, "branch", _CH_CORES),
+    ("سرپرست زنجیره‌ای", "گزارش‌های سرپرست‌های زنجیره‌ای واگذارشده", _CHAIN_REPORT_PAGES, "supervisor", _CH_CORES),
 )
 
 
 @router.post("/roles/defaults")
-def create_default_roles(request: Request):
-    """Create the four standard business roles that do not exist yet. Full-report roles are not admins."""
+def create_default_roles(request: Request, core: Literal["kg", "ch"] | None = Query(None)):
+    """Create standard business roles (kg+shared by default, or chain-only when core='ch') that do not exist yet."""
     now, created = rbac.now_iso(), []
+    defs = CHAIN_DEFAULT_ROLES if core == "ch" else DEFAULT_ROLES
     with _Tx() as con:
-        for name, desc, pages, mode in DEFAULT_ROLES:
+        for name, desc, pages, mode, role_cores in defs:
             if con.execute("SELECT 1 FROM roles WHERE name=?", (name,)).fetchone():
                 continue
             con.execute("INSERT INTO roles(name, description, pages, cores, scope_mode, is_admin, created_at, updated_at) "
-                        "VALUES (?,?,?,?,?,0,?,?)", (name, desc, json.dumps(pages), json.dumps(list(CORES)), mode, now, now))
+                        "VALUES (?,?,?,?,?,0,?,?)", (name, desc, json.dumps(pages), json.dumps(role_cores), mode, now, now))
             created.append(name)
         if created:
-            rbac.audit_row(con, _actor(), "role.defaults", "role", "defaults", {"created": created}, _ip(request))
+            rbac.audit_row(con, _actor(), "role.defaults", "role", core or "defaults", {"created": created}, _ip(request))
     return {"created": created}
 
 
@@ -399,8 +460,10 @@ def create_user(body: UserBody, request: Request):
 
     def write():
         with _Tx() as con:
-            mode = _get_role(con, body.role_id)["scope_mode"]
-            branches, supervisors, offices = _scope_lists(mode, body.branches, body.supervisors, body.offices)
+            role_row = _get_role(con, body.role_id)
+            mode = role_row["scope_mode"]
+            role_cores = list(CORES) if role_row["is_admin"] else json.loads(role_row["cores"])
+            branches, supervisors, offices = _scope_lists(mode, body.branches, body.supervisors, body.offices, cores=role_cores)
             known_ts = _vip_trade_supervisors()
             trade_sups = _clean(body.trade_supervisors, tuple(known_ts) if known_ts else None, "سرپرست ترید")
             known_bm = [x["name"] for x in _business_managers_options()]
@@ -426,7 +489,9 @@ def update_user(user_id: int, body: UserPatch, request: Request):
     with _Tx() as con:
         cur = _get_user(con, user_id)
         role_id = cur["role_id"] if body.role_id is None else body.role_id
-        mode = _get_role(con, role_id)["scope_mode"]
+        role_row = _get_role(con, role_id)
+        mode = role_row["scope_mode"]
+        role_cores = list(CORES) if role_row["is_admin"] else json.loads(role_row["cores"])
         active = cur["is_active"] if body.is_active is None else int(body.is_active)
         name = cur["display_name"] if body.display_name is None else body.display_name.strip()
         old_b, old_s = json.loads(cur["branches"]), json.loads(cur["supervisors"])
@@ -442,7 +507,8 @@ def update_user(user_id: int, body: UserPatch, request: Request):
             branches, supervisors, offices = _scope_lists(
                 mode, old_b if body.branches is None else body.branches,
                 old_s if body.supervisors is None else body.supervisors,
-                old_o if body.offices is None else body.offices)
+                old_o if body.offices is None else body.offices,
+                cores=role_cores)
         if body.trade_supervisors is None:
             trade_sups = old_ts
         else:

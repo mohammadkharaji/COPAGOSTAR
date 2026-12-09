@@ -49,6 +49,15 @@ PAGES = ("overview", "trend", "monthly", "growth", "target", "branch", "product"
 USERNAME_RE = re.compile(r"^[A-Za-z0-9_.@-]{3,64}$")
 MIN_PASSWORD = 8
 SCOPE_MODES = ("all", "branch", "office", "supervisor")
+SHARED_CORE_ROLES = frozenset({"مدیرعامل", "مدیر عامل", "معاونت فروش", "مدیر بیزینس"})
+KG_ONLY_PAGES = frozenset({"club_b2b", "club_visitor", "visitor"})
+CHAIN_SCOPE_MODES = ("all", "branch", "supervisor")
+
+
+def is_shared_role_name(name: str) -> bool:
+    """Return True when `name` is one of the roles allowed to span both kg and ch cores."""
+    normalized = " ".join((name or "").strip().split())
+    return normalized in SHARED_CORE_ROLES
 
 # roles.branches is the legacy role-level branch list: kept only so old files migrate, never read for access any more.
 SCHEMA = """
@@ -410,7 +419,7 @@ def _migrate(con: sqlite3.Connection) -> None:
                         con.execute(
                             "INSERT INTO roles(name, description, pages, cores, scope_mode, is_admin, created_at, updated_at) "
                             "VALUES (?,?,?,?,?,0,?,?)",
-                            (vname, vdesc, json.dumps(["vip_customers"]), json.dumps(list(CORES)), "all", now, now),
+                            (vname, vdesc, json.dumps(["vip_customers"]), json.dumps(["kg"]), "all", now, now),
                         )
             con.execute("INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (1, ?)", (now_iso(),))
         if not con.execute("SELECT 1 FROM schema_migrations WHERE version=2").fetchone():
@@ -445,6 +454,23 @@ def _migrate(con: sqlite3.Connection) -> None:
                     ),
                 )
             con.execute("INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (3, ?)", (now_iso(),))
+        if not con.execute("SELECT 1 FROM schema_migrations WHERE version=4").fetchone():
+            now_v4 = now_iso()
+            all_cores = list(CORES)
+            for rid, rname, c_json in con.execute("SELECT id, name, cores FROM roles WHERE is_admin=0").fetchall():
+                c_list = json.loads(c_json or "[]")
+                if is_shared_role_name(rname):
+                    if c_list and c_list != all_cores:
+                        con.execute(
+                            "UPDATE roles SET cores=?, updated_at=? WHERE id=?",
+                            (json.dumps(all_cores), now_v4, rid),
+                        )
+                elif "kg" in c_list and "ch" in c_list:
+                    con.execute(
+                        "UPDATE roles SET cores=?, updated_at=? WHERE id=?",
+                        (json.dumps(["kg"]), now_v4, rid),
+                    )
+            con.execute("INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (4, ?)", (now_v4,))
     except Exception:
         # a silent failure here leaves roles without new pages or skips scope backfill,
         # and ensure_store still marks the store ready — surface it, never swallow
