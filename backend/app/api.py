@@ -31,7 +31,7 @@ from .manual_uploads import _manual_uploads_status  # noqa: E402  (re-exported f
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    rbac.cleanup_audit_logs(days=14)
+    rbac.cleanup_audit_logs()
     task = None
     if "PYTEST_CURRENT_TEST" not in os.environ:
         try:

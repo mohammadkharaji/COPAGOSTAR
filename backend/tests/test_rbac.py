@@ -318,6 +318,26 @@ def test_audit_log_14_day_retention_policy(client):
     assert recent_count == 1
 
 
+def test_audit_log_default_180_day_retention(client):
+    """Default audit retention keeps 60-day logs and prunes 200-day logs."""
+    from datetime import datetime, timedelta
+    from app import rbac
+    assert rbac.AUDIT_RETENTION_DAYS == 180
+    path = rbac.ensure_store()
+    with closing(sqlite3.connect(path)) as con:
+        ancient_ts = (datetime.now() - timedelta(days=200)).isoformat(timespec="seconds")
+        mid_ts = (datetime.now() - timedelta(days=60)).isoformat(timespec="seconds")
+        con.execute("INSERT INTO audit_log(ts, actor, action) VALUES (?, 'ancient_actor', 'a')", (ancient_ts,))
+        con.execute("INSERT INTO audit_log(ts, actor, action) VALUES (?, 'mid_actor', 'b')", (mid_ts,))
+        con.commit()
+
+    deleted = rbac.cleanup_audit_logs()
+    assert deleted >= 1
+    with closing(sqlite3.connect(path)) as con:
+        assert con.execute("SELECT COUNT(*) FROM audit_log WHERE actor='ancient_actor'").fetchone()[0] == 0
+        assert con.execute("SELECT COUNT(*) FROM audit_log WHERE actor='mid_actor'").fetchone()[0] == 1
+
+
 def test_admin_options_and_invoice_compare_rbac(client):
     """/api/admin/options exposes admin_only_pages and /api/invoice-compare is granted to the invoice page."""
     opts = client.get("/api/admin/options")

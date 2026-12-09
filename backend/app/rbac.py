@@ -478,6 +478,9 @@ def _migrate(con: sqlite3.Connection) -> None:
         raise
 
 
+AUDIT_RETENTION_DAYS = int(os.environ.get("SR_AUDIT_RETENTION_DAYS", "180"))
+
+
 def ensure_store() -> str:
     dsn = pg_dsn()
     if dsn:
@@ -490,20 +493,12 @@ def ensure_store() -> str:
                 con.execute("CREATE UNIQUE INDEX IF NOT EXISTS roles_name_lower ON roles (LOWER(name))")
                 con.execute("CREATE UNIQUE INDEX IF NOT EXISTS users_username_lower ON users (LOWER(username))")
                 _migrate(con)
-                cutoff = (datetime.now() - timedelta(days=14)).isoformat(timespec="seconds")
+                cutoff = (datetime.now() - timedelta(days=AUDIT_RETENTION_DAYS)).isoformat(timespec="seconds")
                 con.execute("DELETE FROM audit_log WHERE ts < ?", (cutoff,))
             finally:
                 con.close()
             _ready.add(key)
         return key
-
-    if pg_dsn():
-        try:
-            with write_lock, closing(connect(create=True)) as c:
-                cur = c.execute("DELETE FROM audit_log WHERE ts < ?", (cutoff,))
-                return cur.rowcount
-        except DB_AND_OS_ERRORS:
-            return 0
 
     path = accounts_path()
     if str(path) not in _ready:
@@ -512,7 +507,7 @@ def ensure_store() -> str:
             con.execute("PRAGMA journal_mode=WAL")
             con.executescript(SCHEMA)   # existing tables are left as they are; _migrate upgrades their columns
             _migrate(con)
-            cutoff = (datetime.now() - timedelta(days=14)).isoformat(timespec="seconds")
+            cutoff = (datetime.now() - timedelta(days=AUDIT_RETENTION_DAYS)).isoformat(timespec="seconds")
             con.execute("DELETE FROM audit_log WHERE ts < ?", (cutoff,))
             con.commit()
         _ready.add(str(path))
@@ -527,14 +522,6 @@ def connect(create: bool = False):
         pool = _get_pg_pool(dsn)
         return _PGAuthConnection(pool, pool.getconn())
 
-    if pg_dsn():
-        try:
-            with write_lock, closing(connect(create=True)) as c:
-                cur = c.execute("DELETE FROM audit_log WHERE ts < ?", (cutoff,))
-                return cur.rowcount
-        except DB_AND_OS_ERRORS:
-            return 0
-
     path = accounts_path()
     if not create and not path.exists():
         return None
@@ -545,8 +532,8 @@ def connect(create: bool = False):
     return con
 
 
-def cleanup_audit_logs(days: int = 14, con: sqlite3.Connection | None = None) -> int:
-    """Removes audit log entries older than `days` (default 14-day retention policy)."""
+def cleanup_audit_logs(days: int = AUDIT_RETENTION_DAYS, con: sqlite3.Connection | None = None) -> int:
+    """Removes audit log entries older than `days` (default 180-day retention policy via SR_AUDIT_RETENTION_DAYS)."""
     cutoff = (datetime.now() - timedelta(days=days)).isoformat(timespec="seconds")
     if con is not None:
         try:
