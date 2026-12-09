@@ -83,7 +83,7 @@ def _egm_mark_synced(sync_key: tuple) -> None:
 
 def _egm_clear_sync_cache() -> None:
     with _EGM_CACHE_LOCK:
-        _egm_clear_sync_cache()
+        _EGM_SYNC_CACHE.clear()
     r = _redis_client()
     if r is not None:
         try:
