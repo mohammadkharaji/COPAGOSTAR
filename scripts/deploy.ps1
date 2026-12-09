@@ -104,35 +104,109 @@ if ($DryRun) {
     exit 0
 }
 
-# 6. Upload to Production Server
-# scp expands wildcards itself; PowerShell passes "\*" literally, so push the directory
-# (trailing slash = contents) instead of a wildcard path.
-if (-not $FrontendOnly) {
-    Write-Host "Uploading backend/app to $Server..." -ForegroundColor Yellow
-    $BackendSrc = Join-Path $RepoRoot "backend/app"
-    scp -i $SshKey -P $Port -r "$BackendSrc/." "${Server}:/opt/sr/backend/app/"
-    if ($LASTEXITCODE -ne 0) {
-        Write-Error "Backend SCP upload failed."
-        exit 1
+# 6. Upload to Production Server (locked, staged, with automatic rollback)
+$SshOpts = @("-i", $SshKey, "-p", $Port, "-o", "ConnectTimeout=8", "-o", "BatchMode=yes")
+$ScpOpts = @("-i", $SshKey, "-P", $Port, "-o", "ConnectTimeout=8", "-o", "BatchMode=yes")
+
+function Invoke-Remote([string]$Script) {
+    $Script = $Script -replace "`r`n", "`n"
+    $Script | ssh @SshOpts $Server "bash -s" | Out-Host
+    return [int]$LASTEXITCODE
+}
+
+$LockDir = "/tmp/sr-deploy.lock"
+$LockHeld = $false
+
+function Release-DeployLock {
+    if ($script:LockHeld) {
+        Invoke-Remote "rm -rf $LockDir" | Out-Null
+        $script:LockHeld = $false
     }
 }
 
-if (-not $BackendOnly) {
-    Write-Host "Uploading frontend/dist to $Server..." -ForegroundColor Yellow
-    $DistSrc = Join-Path $RepoRoot "frontend/dist"
-    scp -i $SshKey -P $Port -r "$DistSrc/." "${Server}:/opt/sr/frontend/dist/"
-    if ($LASTEXITCODE -ne 0) {
-        Write-Error "Frontend SCP upload failed."
-        exit 1
-    }
-}
-
-# 7. Restart & Verify Service
-Write-Host "Restarting sr-api on $Server..." -ForegroundColor Yellow
-ssh -i $SshKey -p $Port $Server "systemctl restart sr-api && systemctl is-active sr-api"
-if ($LASTEXITCODE -ne 0) {
-    Write-Error "Failed to restart or verify sr-api."
+# Server-side deploy lock (atomic mkdir). A lock older than 30 min is considered stale.
+$lockScript = @"
+if [ -d $LockDir ] && [ -n "`$(find $LockDir -maxdepth 0 -mmin +30)" ]; then rm -rf $LockDir; fi
+if mkdir $LockDir 2>/dev/null; then echo "$env:COMPUTERNAME $(Get-Date -Format s)" > $LockDir/owner; exit 0; fi
+echo "LOCKED by: `$(cat $LockDir/owner 2>/dev/null)"; exit 1
+"@
+if ((Invoke-Remote $lockScript) -ne 0) {
+    Write-Error "BLOCKED: Another deploy holds the server lock ($LockDir). Retry later."
     exit 1
+}
+$LockHeld = $true
+
+try {
+    if (-not $FrontendOnly) {
+        Write-Host "Backing up current backend/app on server (rollback point)..." -ForegroundColor Yellow
+        if ((Invoke-Remote "rm -rf /opt/sr/backend/app.prev && cp -a /opt/sr/backend/app /opt/sr/backend/app.prev") -ne 0) {
+            Write-Error "Failed to create backend rollback point."
+            exit 1
+        }
+        Write-Host "Uploading backend/app to $Server..." -ForegroundColor Yellow
+        $BackendSrc = Join-Path $RepoRoot "backend/app"
+        scp @ScpOpts -r "$BackendSrc/." "${Server}:/opt/sr/backend/app/"
+        if ($LASTEXITCODE -ne 0) {
+            Write-Error "Backend SCP upload failed."
+            exit 1
+        }
+    }
+
+    if (-not $BackendOnly) {
+        Write-Host "Uploading frontend/dist to staging dir (dist.new)..." -ForegroundColor Yellow
+        $DistSrc = Join-Path $RepoRoot "frontend/dist"
+        if ((Invoke-Remote "rm -rf /opt/sr/frontend/dist.new && mkdir -p /opt/sr/frontend/dist.new") -ne 0) {
+            Write-Error "Failed to prepare dist.new on server."
+            exit 1
+        }
+        scp @ScpOpts -r "$DistSrc/." "${Server}:/opt/sr/frontend/dist.new/"
+        if ($LASTEXITCODE -ne 0) {
+            Write-Error "Frontend SCP upload failed (live dist untouched)."
+            exit 1
+        }
+        # Atomic-ish swap: nginx never serves a half-uploaded bundle.
+        if ((Invoke-Remote "set -e; cd /opt/sr/frontend; chown -R sr:sr dist.new 2>/dev/null || true; rm -rf dist.prev; [ -d dist ] && mv dist dist.prev; mv dist.new dist") -ne 0) {
+            Write-Error "Frontend swap failed."
+            exit 1
+        }
+    }
+
+    # 7. Restart & verify with health check; roll back on failure.
+    Write-Host "Restarting sr-api on $Server..." -ForegroundColor Yellow
+    $healthScript = @'
+systemctl restart sr-api
+ok=0
+for i in 1 2 3 4 5 6 7 8 9 10; do
+  sleep 2
+  code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://127.0.0.1:8000/api/health || echo 000)
+  # 200 = ok, 401 = app alive but unauthenticated; anything else (000/5xx) = not healthy
+  if [ "$code" = "200" ] || [ "$code" = "401" ]; then ok=1; break; fi
+done
+if [ "$ok" = "1" ] && systemctl is-active --quiet sr-api; then echo "HEALTHY ($code)"; exit 0; fi
+echo "UNHEALTHY (last=$code)"; exit 1
+'@
+    if ((Invoke-Remote $healthScript) -ne 0) {
+        Write-Warning "Health check failed - rolling back..."
+        $rollback = @'
+set -e
+if [ -d /opt/sr/backend/app.prev ]; then rm -rf /opt/sr/backend/app && mv /opt/sr/backend/app.prev /opt/sr/backend/app; fi
+if [ -d /opt/sr/frontend/dist.prev ]; then rm -rf /opt/sr/frontend/dist && mv /opt/sr/frontend/dist.prev /opt/sr/frontend/dist; fi
+systemctl restart sr-api
+sleep 3
+systemctl is-active sr-api
+'@
+        $rbExit = Invoke-Remote $rollback
+        if ($rbExit -eq 0) {
+            Write-Error "Deploy FAILED health check; previous version restored and sr-api is active."
+        } else {
+            Write-Error "Deploy FAILED and ROLLBACK ALSO FAILED - manual intervention required on $Server."
+        }
+        exit 1
+    }
+}
+finally {
+    Release-DeployLock
 }
 
 Write-Host "=== Deploy completed successfully from 'main' ===" -ForegroundColor Green
+
