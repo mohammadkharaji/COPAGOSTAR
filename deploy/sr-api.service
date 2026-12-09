@@ -8,7 +8,8 @@ WorkingDirectory=/opt/sr/backend
 Environment=SR_HOLIDAYS=
 EnvironmentFile=/etc/sr/auth.env
 EnvironmentFile=-/etc/sr/bi.env
-ExecStart=/opt/sr/backend/.venv/bin/uvicorn app.api:app --host 127.0.0.1 --port 8000 --proxy-headers --forwarded-allow-ips=127.0.0.1
+EnvironmentFile=-/etc/sr/bi_chain.env
+ExecStart=/opt/sr/backend/.venv/bin/uvicorn app.api:app --host 127.0.0.1 --port 8000 --workers 4 --proxy-headers --forwarded-allow-ips=127.0.0.1
 Restart=on-failure
 
 # Safe systemd hardening (MemoryDenyWriteExecute is intentionally omitted: DuckDB/PyArrow/pyodbc require executable mappings)

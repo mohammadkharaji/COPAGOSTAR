@@ -312,10 +312,23 @@ def store_key() -> str:
     return f"pg:{dsn}" if dsn else str(path())
 
 
+_PG_VER_TTL_SECONDS = 3.0
+_pg_ver_cache: dict[str, tuple[float, tuple]] = {}
+
+
+def invalidate_version_cache() -> None:
+    _pg_ver_cache.clear()
+
+
 def version() -> tuple:
     """Cache-buster token for club store (file stat for DuckDB, revision tuple for PostgreSQL)."""
     dsn = pg_dsn()
     if dsn:
+        import time
+        now = time.monotonic()
+        cached = _pg_ver_cache.get(dsn)
+        if cached and (now - cached[0]) < _PG_VER_TTL_SECONDS:
+            return cached[1]
         try:
             con = connect()
             try:
@@ -326,7 +339,9 @@ def version() -> tuple:
                     "(SELECT COUNT(*) FROM visitor_overrides), "
                     "(SELECT COUNT(*) FROM ladder_monthly_snapshots)"
                 ).fetchone()
-                return ("pg", *(int(x or 0) for x in row))
+                ver = ("pg", *(int(x or 0) for x in row))
+                _pg_ver_cache[dsn] = (now, ver)
+                return ver
             finally:
                 con.close()
         except Exception:

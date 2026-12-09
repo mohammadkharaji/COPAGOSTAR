@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useContext, useEffect, useMemo, useState } from 'react'
 
 const STORAGE_KEY = 'copa_appearance_mode'
 const VALID_MODES = ['light', 'dark', 'system']
@@ -89,14 +89,14 @@ export function AppearanceProvider({ children }) {
     }
   }, [mode, effectiveDark])
 
-  const value = {
+  const value = useMemo(() => ({
     mode,
     setMode,
     isLight: !effectiveDark,
     isDark: effectiveDark,
     isSystem: mode === 'system',
     isSolid: false,
-  }
+  }), [mode, effectiveDark])
 
   return (
     <AppearanceContext.Provider value={value}>

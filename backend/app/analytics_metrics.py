@@ -310,11 +310,15 @@ def customer_metrics(request: Request, core: str = DEFAULT_CORE, target_month: s
                     FROM fact_sales
                     WHERE core=? AND year_month=? AND {SALES_ONLY} AND rial_vat > 0 AND customer_code IS NOT NULL{dim}
                     GROUP BY 1
+                ),
+                brand_custs AS (
+                    SELECT DISTINCT brand, customer_code
+                    FROM fact_sales
+                    WHERE core=? AND year_month=? AND {SALES_ONLY} AND rial_vat > 0 AND customer_code IS NOT NULL{dim}
                 )
                 SELECT f.brand, AVG(ct.brand_cnt)
-                FROM fact_sales f
+                FROM brand_custs f
                 JOIN cust_total ct ON f.customer_code = ct.customer_code
-                WHERE f.core=? AND f.year_month=? AND {SALES_ONLY} AND f.rial_vat > 0 AND f.customer_code IS NOT NULL{dim}
                 GROUP BY 1""",
             [name, target_month, *dargs, name, target_month, *dargs],
         ).fetchall()

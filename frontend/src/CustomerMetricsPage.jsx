@@ -64,14 +64,15 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
   const [prodMode, setProdMode] = useState('brand') // 'brand' or 'category'
   const [selectedMetric, setSelectedMetric] = useState('churn_rate')
 
-  // Fetch metrics data from API
+  // Fetch metrics data from API (forward global dimension filters from `p`)
   const query = useMemo(() => {
-    const q = { core, lookback }
+    const q = { ...(p || {}), core, lookback }
+    delete q.start
+    delete q.end
     if (targetMonth) q.target_month = targetMonth
     if (branch) q.branch = branch
-    if (p?.v) q.v = p.v
     return q
-  }, [core, targetMonth, lookback, branch, p?.v])
+  }, [p, core, targetMonth, lookback, branch])
 
   const apiRes = useApi('/analytics/customer-metrics', query)
   const data = apiRes.data

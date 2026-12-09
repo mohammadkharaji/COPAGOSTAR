@@ -97,10 +97,35 @@ def _cell_value(cell: ET.Element, shared: list[str]) -> str:
     return v_tag.text if v_tag is not None and v_tag.text else ""
 
 
+MAX_UNCOMPRESSED_BYTES = 500 * 1024 * 1024
+MAX_ZIP_MEMBERS = 2000
+
+
+def _validate_zip_safety(zf: zipfile.ZipFile) -> None:
+    """Reject zip bombs and path-traversal members before parsing XML."""
+    infos = zf.infolist()
+    if len(infos) > MAX_ZIP_MEMBERS:
+        raise UploadError("تعداد فایل‌های داخلی اکسل بیش از حد مجاز است")
+    total_size = 0
+    for info in infos:
+        if ".." in info.filename or info.filename.startswith("/"):
+            raise UploadError("ساختار فایل اکسل نامعتبر است")
+        total_size += max(0, int(info.file_size or 0))
+        if total_size > MAX_UNCOMPRESSED_BYTES:
+            raise UploadError("حجم بازشده فایل اکسل بیش از سقف مجاز (۵۰۰ مگابایت) است")
+
+
+def _safe_fromstring(data: bytes) -> ET.Element:
+    if b"<!DOCTYPE" in data or b"<!ENTITY" in data:
+        raise UploadError("ساختار XML غیرمجاز در فایل اکسل شناسایی شد")
+    return ET.fromstring(data)
+
+
 def _resolve_sheets(zf: zipfile.ZipFile) -> dict[str, tuple[str, str]]:
     """Return {sheet_name: (state, zip_member_path)}."""
-    wb = ET.fromstring(zf.read("xl/workbook.xml"))
-    rels = ET.fromstring(zf.read("xl/_rels/workbook.xml.rels"))
+    _validate_zip_safety(zf)
+    wb = _safe_fromstring(zf.read("xl/workbook.xml"))
+    rels = _safe_fromstring(zf.read("xl/_rels/workbook.xml.rels"))
     rid_to_target: dict[str, str] = {}
     for rel in rels:
         rid_to_target[rel.attrib.get("Id", "")] = rel.attrib.get("Target", "")

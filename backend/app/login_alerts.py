@@ -253,9 +253,20 @@ def update_config(patch: dict[str, Any]) -> dict[str, Any]:
         stored["email_recipients"] = _normalize_recipients(patch["email_recipients"])
 
     if "smtp_host" in patch and patch["smtp_host"] is not None:
+        import ipaddress
         host = str(patch["smtp_host"]).strip()
-        if any(c in host for c in ("\r", "\n", " ")):
+        if any(c in host for c in ("\r", "\n", " ", "/", "@")):
             raise ValueError("آدرس سرور SMTP نامعتبر است")
+        low = host.lower().strip("[]")
+        if low in ("localhost", "0.0.0.0", "::", "::1"):
+            raise ValueError("آدرس سرور SMTP مجاز نیست")
+        try:
+            ip = ipaddress.ip_address(low)
+            if ip.is_loopback or ip.is_link_local or ip.is_unspecified:
+                raise ValueError("آدرس سرور SMTP مجاز نیست")
+        except ValueError as exc:
+            if "مجاز نیست" in str(exc):
+                raise
         stored["smtp_host"] = host[:200]
 
     if "smtp_port" in patch and patch["smtp_port"] is not None:

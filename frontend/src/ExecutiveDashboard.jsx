@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useState } from 'react'
+﻿import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import {
   Activity,
   ArrowDownLeft,
@@ -45,18 +45,19 @@ import {
   X,
   MessageSquare,
 } from 'lucide-react'
-import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { PasswordDialog } from './exec/ExecWidgets'
 import { postJson, useApi } from './api'
 import { billions1, dayLabel, fa, fa2, faDigits, monthLabel, monthName } from './format'
 import { Table } from './ui'
 import { motion, AnimatePresence, animate, useDragControls, useMotionValue, useTransform } from 'motion/react'
-import SalesOverview, { OverviewHeader } from './overview/SalesOverview'
+import OverviewHeader from './overview/OverviewHeader'
 import { useAppearance } from './AppearanceContext'
 import AmbientCanvas from './AmbientCanvas'
 import AppearanceSwitcher from './AppearanceSwitcher'
 import DynamicIslandHeader from './DynamicIslandHeader'
 import AdminLoginAlerts from './admin/AdminLoginAlerts'
+
+const SalesOverview = lazy(() => import('./overview/SalesOverview'))
 
 export const NAV = [
   ['overview', 'نمای کلی', LayoutDashboard], ['trend', 'روند روزانه', Activity], ['monthly', 'روند ماهانه', BarChart3],
@@ -1382,18 +1383,20 @@ export default function ExecutiveDashboard({
   onNavigate,
 }) {
   return (
-    <SalesOverview
-      p={p}
-      cal={cal}
-      month={month}
-      setMonth={setMonth}
-      dims={dims}
-      onFilterChange={onFilterChange}
-      filters={filters}
-      onReset={onReset}
-      onOpenReturns={onOpenReturns}
-      onOpenTickets={onOpenTickets}
-      onNavigate={onNavigate}
-    />
+    <Suspense fallback={<div className="banner" dir="rtl" role="status">در حال بارگذاری نمای کلی…</div>}>
+      <SalesOverview
+        p={p}
+        cal={cal}
+        month={month}
+        setMonth={setMonth}
+        dims={dims}
+        onFilterChange={onFilterChange}
+        filters={filters}
+        onReset={onReset}
+        onOpenReturns={onOpenReturns}
+        onOpenTickets={onOpenTickets}
+        onNavigate={onNavigate}
+      />
+    </Suspense>
   )
 }

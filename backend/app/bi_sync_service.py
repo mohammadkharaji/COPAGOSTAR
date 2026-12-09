@@ -277,17 +277,27 @@ def _previous_cores() -> Dict[str, Any]:
     return {}
 
 
+_STATUS_LOCK = threading.Lock()
+
+
+def _write_status_atomic(payload: dict) -> None:
+    STATUS_FILE.parent.mkdir(parents=True, exist_ok=True)
+    tmp = STATUS_FILE.with_name(f"{STATUS_FILE.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+    tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    os.replace(tmp, STATUS_FILE)
+
+
 def write_status(state: str, **kwargs) -> None:
-    """Persist sync status to JSON for real-time polling by the frontend."""
+    """Persist sync status to JSON atomically for real-time polling by the frontend."""
     try:
-        STATUS_FILE.parent.mkdir(parents=True, exist_ok=True)
-        payload = {
-            "state": state,
-            "updated_at": datetime.now().isoformat(timespec="seconds"),
-            "cores": _previous_cores(),
-            **kwargs,
-        }
-        STATUS_FILE.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+        with _STATUS_LOCK:
+            payload = {
+                "state": state,
+                "updated_at": datetime.now().isoformat(timespec="seconds"),
+                "cores": _previous_cores(),
+                **kwargs,
+            }
+            _write_status_atomic(payload)
     except Exception as e:
         logger.warning("Could not write sync status: %s", e)
 
@@ -314,17 +324,18 @@ def _staged_core_blocks(con, max_date_by_core: Dict[str, str]) -> Dict[str, Dict
 
 
 def _touch_heartbeat() -> None:
-    """Update heartbeat_at in STATUS_FILE while a long sync is active."""
+    """Update heartbeat_at in STATUS_FILE atomically while a long sync is active."""
     try:
-        if not STATUS_FILE.is_file():
-            return
-        data = json.loads(STATUS_FILE.read_text(encoding="utf-8"))
-        if data.get("state") not in ("running", "staging"):
-            return
-        now_iso = datetime.now().isoformat(timespec="seconds")
-        data["heartbeat_at"] = now_iso
-        data["updated_at"] = now_iso
-        STATUS_FILE.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+        with _STATUS_LOCK:
+            if not STATUS_FILE.is_file():
+                return
+            data = json.loads(STATUS_FILE.read_text(encoding="utf-8"))
+            if data.get("state") not in ("running", "staging"):
+                return
+            now_iso = datetime.now().isoformat(timespec="seconds")
+            data["heartbeat_at"] = now_iso
+            data["updated_at"] = now_iso
+            _write_status_atomic(data)
     except Exception:
         pass
 
