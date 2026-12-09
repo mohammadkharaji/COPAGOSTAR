@@ -151,6 +151,15 @@ def _ranks_if_active(values: dict[str, float]) -> dict[str, int]:
     return dense_ranks(values) if any(v > 0 for v in values.values()) else {}
 
 
+def _tie_counts(ranks: dict[str, int], totals: dict[str, float]) -> dict[int, int]:
+    """Count positive-score members sharing each dense rank for split-pot payout division."""
+    counts: dict[int, int] = defaultdict(int)
+    for code, rank in ranks.items():
+        if totals.get(code, 0.0) > 0:
+            counts[rank] += 1
+    return counts
+
+
 def _plan_scope(cfg: LadderConfig) -> tuple[set[str], set[str]]:
     """Return (product_groups, target_categories) if EVERY KPI in the plan is scoped; else (empty, empty)."""
     if not cfg.kpis or any(not k.product_groups and not k.target_categories for k in cfg.kpis):
@@ -260,10 +269,7 @@ def _rows(cfg: LadderConfig, vms: list, scores: dict, completed: dict, last_mont
     rank_supervisor = {code: rank for group in by_supervisor.values() for code, rank in _ranks_if_active(group).items()}
     rank_month = _ranks_if_active(latest_scores)
 
-    national_tie_counts: dict[int, int] = defaultdict(int)
-    for code, r in national.items():
-        if totals.get(code, 0.0) > 0:
-            national_tie_counts[r] += 1
+    national_tie_counts = _tie_counts(national, totals)
 
     rows = []
     for code, (month, name, branch, supervisor) in meta.items():
@@ -483,7 +489,11 @@ def freeze_month(plan: dict, month: str, actor: str, force: bool = False) -> dic
         by_branch[(vm.branch or "", grades[vm.code])][vm.code] = totals[vm.code]
     rank_grade = {c: r for grp in by_grade.values() for c, r in _ranks_if_active(grp).items()}
     rank_branch = {c: r for grp in by_branch.values() for c, r in _ranks_if_active(grp).items()}
-    payouts = {c: compute_payout(r if totals.get(c, 0.0) > 0 else None, cfg.payout_table) for c, r in rank_nat.items()}
+    nat_tie_counts = _tie_counts(rank_nat, totals)
+    payouts = {
+        c: compute_payout(r if totals.get(c, 0.0) > 0 else None, cfg.payout_table, tie_count=nat_tie_counts.get(r, 1))
+        for c, r in rank_nat.items()
+    }
 
     now = datetime.now().isoformat(timespec="seconds")
     plan_id = plan["id"]

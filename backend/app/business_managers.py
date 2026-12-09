@@ -23,11 +23,16 @@ VALID_MODES = frozenset({"managed", "all_basket", "compare"})
 _MONTH_RE = re.compile(r"^\d{6}$")
 
 
-def _has_bm_table(con) -> bool:
+def _table_exists(con, table_name: str) -> bool:
     row = con.execute(
-        "SELECT 1 FROM information_schema.tables WHERE table_name = 'dim_business_manager'"
+        "SELECT 1 FROM information_schema.tables WHERE table_name = ?",
+        [table_name],
     ).fetchone()
     return row is not None
+
+
+def _has_bm_table(con) -> bool:
+    return _table_exists(con, "dim_business_manager")
 
 
 def _load_bm_mapping(con) -> dict[str, list[tuple[str, str]]]:

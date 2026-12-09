@@ -104,10 +104,11 @@ def test_leaderboard_includes_payout_from_dense_rank(client):
     rows = {r["code"]: r for r in body["rows"]}
     ali, reza, karen = rows["11"], rows["12"], rows["21"]
     # راتو درست: علی 850/600=1.417 -> 25; رضا 400/500=0.8 -> 14.79; کارن 900/700=1.286 -> 25
-    assert rows["11"]["payout"] == 300      # rank 1 (dense: علی and کارن tie at 25, both rank 1)
-    assert rows["21"]["payout"] == 300      # same dense rank 1
+    # Split-pot on rank-1 tie (P1-07): علی & کارن share slots 1+2 => (300+200)/2 = 250 each
+    assert rows["11"]["payout"] == 250.0    # rank 1 tied (split slots 1 & 2)
+    assert rows["21"]["payout"] == 250.0    # same dense rank 1
     assert rows["12"]["payout"] == 200      # rank 2 (300 - 1*100)
-    assert ali["payout"] == 300 and karen["payout"] == 300
+    assert ali["payout"] == 250.0 and karen["payout"] == 250.0
 
 
 def test_freeze_carries_payout(client):
@@ -117,7 +118,7 @@ def test_freeze_carries_payout(client):
     assert r.status_code in (200, 201)
     body = client.get("/api/club/visitor/points", params={"plan_id": pid}).json()
     rows = {row["code"]: row for row in body["rows"]}
-    assert rows["11"]["payout"] == 300 and rows["12"]["payout"] == 200
+    assert rows["11"]["payout"] == 250.0 and rows["12"]["payout"] == 200
 
 
 def test_payout_zero_without_table(client):
