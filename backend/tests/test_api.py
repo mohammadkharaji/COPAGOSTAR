@@ -691,3 +691,21 @@ def test_expected_kg_months_follow_the_calendar():
     expected = api._expected_kg_months()
     assert expected[-1] == f"sr_kg_{y}{m:02d}"
     assert len(expected) == m
+
+
+def test_overview_server_computed_business_kpis(client):
+    """Overview returns server-computed AOV, ARPU, and carton KPIs with safe zero-division handling."""
+    ov = client.get("/api/overview", params={"core": "kg"}).json()
+    assert ov["aov_rial"] == round(ov["net_rial"] / ov["invoice_count"])
+    assert ov["arpu_rial"] == round(ov["net_rial"] / ov["active_customers"])
+    assert ov["avg_cartons_per_invoice"] == pytest.approx(ov["sum_qty_net"] / ov["invoice_count"])
+    assert ov["avg_cartons_per_customer"] == pytest.approx(ov["sum_qty_net"] / ov["active_customers"])
+    assert ov["avg_unit_rial"] == round(ov["net_rial"] / ov["sum_qty_net"])
+
+    # Empty date range -> all ratio KPIs must safely degrade to None (never ZeroDivisionError)
+    empty = client.get("/api/overview", params={"core": "kg", "start": "1400/01/01", "end": "1400/01/02"}).json()
+    assert empty["aov_rial"] is None
+    assert empty["arpu_rial"] is None
+    assert empty["avg_cartons_per_invoice"] is None
+    assert empty["avg_cartons_per_customer"] is None
+    assert empty["avg_unit_rial"] is None

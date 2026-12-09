@@ -536,13 +536,22 @@ def overview(request: Request, core: str = DEFAULT_CORE, start: str | None = Que
     finally:
         con.close()
     qty_net, sales_qty, return_qty, promo_qty = qrow
+    m = _metrics(row)
+    net_rial = m["net_rial"]
+    invoices = m["invoice_count"]
+    customers = m["active_customers"]
     res = {
         "core": core,
-        **_metrics(row),
+        **m,
         "sum_qty_net": qty_net,
         "sales_qty": sales_qty,
         "return_qty": return_qty,
         "promo_qty": promo_qty,
+        "aov_rial": round(net_rial / invoices) if invoices else None,
+        "arpu_rial": round(net_rial / customers) if customers else None,
+        "avg_cartons_per_invoice": (qty_net / invoices) if invoices else None,
+        "avg_cartons_per_customer": (qty_net / customers) if customers else None,
+        "avg_unit_rial": round(net_rial / qty_net) if qty_net and qty_net > 0 else None,
     }
     cache_set(ck, res)
     return res

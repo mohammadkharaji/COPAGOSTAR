@@ -116,13 +116,13 @@ export default function SalesOverview({
   const targetStatus = target.data?.summary?.status ?? null
   const targetTone = targetStatus === 'on_track' ? 'emerald' : targetStatus === 'watch' ? 'amber' : 'red'
 
-  // AOV, ARPU & Carton KPIs
-  const aov = (o && o.invoice_count) ? Math.round(o.net_rial / o.invoice_count) : null
-  const arpu = (o && o.active_customers) ? Math.round(o.net_rial / o.active_customers) : null
+  // AOV, ARPU & Carton KPIs (server-computed source of truth, with client fallback for legacy mocks)
   const netCartons = o?.sum_qty_net ?? null
-  const avgCartonsPerInvoice = (o && o.invoice_count && netCartons != null) ? (netCartons / o.invoice_count) : null
-  const avgCartonsPerCustomer = (o && o.active_customers && netCartons != null) ? (netCartons / o.active_customers) : null
-  const avgRialPerCarton = (o && netCartons > 0 && o.net_rial != null) ? Math.round(o.net_rial / netCartons) : null
+  const aov = o?.aov_rial ?? ((o && o.invoice_count) ? Math.round(o.net_rial / o.invoice_count) : null)
+  const arpu = o?.arpu_rial ?? ((o && o.active_customers) ? Math.round(o.net_rial / o.active_customers) : null)
+  const avgCartonsPerInvoice = o?.avg_cartons_per_invoice ?? ((o && o.invoice_count && netCartons != null) ? (netCartons / o.invoice_count) : null)
+  const avgCartonsPerCustomer = o?.avg_cartons_per_customer ?? ((o && o.active_customers && netCartons != null) ? (netCartons / o.active_customers) : null)
+  const avgRialPerCarton = o?.avg_unit_rial ?? ((o && netCartons > 0 && o.net_rial != null) ? Math.round(o.net_rial / netCartons) : null)
   const promoCartons = o?.promo_qty ?? null
 
   const toggle = (ym) => setMonth(ym === month ? '' : ym)
