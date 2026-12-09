@@ -133,6 +133,7 @@ def test_b1b_convert_customer_no_downtime_and_backup_server_config():
     assert "systemctl stop sr-api" not in cc_src
 
     backup_src = (ROOT / "scripts" / "backup_server.ps1").read_text(encoding="utf-8")
-    assert "178.252.136.184" in backup_src
+    assert "sr-prod" in backup_src
     assert "2222" in backup_src
+    assert "178.252.136.184" not in backup_src
     assert "194.5.205.59" not in backup_src

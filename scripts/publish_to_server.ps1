@@ -1,7 +1,7 @@
 # Publish sales (DAX) and optional returns: verify SHA-256 on the server, activate, start and wait for sr-sync.
 # -Scope all: every sales query (full recovery). -Scope recent: current and previous Jalali month, plus product and salesunit.
 param(
-  [string]$Server = 'root@178.252.136.184',
+  [string]$Server = $(if ($env:SR_DEPLOY_HOST) { $env:SR_DEPLOY_HOST } else { 'sr-prod' }),
   [int]$Port = 2222,
   [string]$KeyFile = (Join-Path $env:USERPROFILE '.ssh\sr_deploy'),
   [string]$RemoteData = '/opt/sr/data',

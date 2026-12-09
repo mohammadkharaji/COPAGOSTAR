@@ -2,7 +2,7 @@
 
 > ⚡ **MANDATORY INSTRUCTION FOR CLAUDE CODE & CLAUDE DESKTOP:**
 > ALWAYS read and strictly follow `NOTEBOOK_MEMORY.md` before analyzing, executing, or editing code in this repository.
-> `NOTEBOOK_MEMORY.md` contains the master memory, database schemas (DuckDB `fact_sales`, `dim_customer` with 84,780 master records, `dim_sales_unit` multiplier), RBAC synchronization invariants, deployment protocol (`178.252.136.184:2222`), and automated scripts.
+> `NOTEBOOK_MEMORY.md` contains the master memory, database schemas (DuckDB `fact_sales`, `dim_customer` with 84,780 master records, `dim_sales_unit` multiplier), RBAC synchronization invariants, deployment protocol (`sr-prod` alias in `~/.ssh/config`), and automated scripts.
 
 Persian, right-to-left sales dashboard. Amounts are in Rial, dates are Jalali (1405 data). Default core is `kg` (کوپا گستر); `ch` (زنجیره‌ای) is shown separately.
 
@@ -21,8 +21,7 @@ Persian, right-to-left sales dashboard. Amounts are in Rial, dates are Jalali (1
 ## Repository and Deployment
 
 - Working directory: `D:\SR` (Single unified git repository tracking `origin/main` on `mohammadkharaji/COPAGOSTAR`).
-- Production server: `178.252.136.184` (SSH port **2222**) — `/opt/sr` on Ubuntu 24.04, nginx (rate-limit zones: `sr_login`, `sr_analytics`, `sr_club`) + `sr-api` (`uvicorn --workers 4`) + `sr-sync` + PostgreSQL 16 (`sr_club`, `sr_auth`, daily cron backup in `/opt/sr/backups/pg/`) + Redis (`127.0.0.1:6379`).
-  Public host `copadash.amadehlaziz.com` resolves here.
+- Production server: SSH alias `sr-prod` (configured in `~/.ssh/config` or `$SR_DEPLOY_HOST`) — `/opt/sr` on Ubuntu 24.04, nginx (rate-limit zones: `sr_login`, `sr_analytics`, `sr_club`) + `sr-api` (`uvicorn --workers 4`) + `sr-sync` + PostgreSQL 16 (`sr_club`, `sr_auth`, daily cron backup in `/opt/sr/backups/pg/`) + Redis (`127.0.0.1:6379`).
 
 ### Rules that keep code safe:
 - **`api.py` and `rbac.py` move together.** Any new endpoint also needs its page in `rbac.PAGES` and its entry in `EXACT`/`PREFIX`, or it is admin-only (fail closed) and the new page 403s for every other user. Prove it with a test that calls the route as a **non-admin**. Cache keys must use `query_helpers.scope_signature()` (covered by `backend/tests/test_cache_isolation.py`).

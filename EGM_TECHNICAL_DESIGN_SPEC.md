@@ -42,7 +42,7 @@ SR is a Persian, right-to-left sales dashboard for **کوپا گستر** (Copa G
 | Frontend | React 19, Vite, Tailwind CSS 4, Recharts, Vazirmatn font, `motion/react` |
 | Data sync | `scripts/sync.py` (TSV → DuckDB offline), `bi_sync_service.py` (SQL Server → DuckDB live) |
 | Deployment | Ubuntu 24.04, nginx reverse proxy, systemd (`sr-api`, `sr-sync`) |
-| Production | `178.252.136.184:2222`, path `/opt/sr`, public host `copadash.amadehlaziz.com` |
+| Production | SSH alias `sr-prod` (configured in `~/.ssh/config`), path `/opt/sr` |
 
 ---
 

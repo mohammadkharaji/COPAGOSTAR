@@ -40,7 +40,7 @@
 - **فرانت‌اند:** React 19، Vite، Tailwind CSS 4، Recharts، `motion/react`، فونت `Vazirmatn`، آیکون‌های `lucide-react`.
 - **هوش مصنوعی آزمایشی:** ماژول `backend/app/agent/` مبتنی بر LangGraph (`StateGraph`: `recall → tool/answer`).
 - **کلاینت موبایل و ویجت:** PWA (`manifest.webmanifest`) و ویجت بومی اندروید (`android-app/` با `CopaWidgetProvider.java`).
-- **زیرساخت پروداکشن:** سرور Ubuntu (`178.252.136.184`، پورت SSH `2222`، مسیر `/opt/sr/`)، وب‌سرور معکوس Nginx با SSL روی دامنه `copadash.amadehlaziz.com` و سرویس‌های `sr-api` و `sr-sync` در `systemd`.
+- **زیرساخت پروداکشن:** سرور Ubuntu (نام مستعار SSH: `sr-prod` در `~/.ssh/config`، مسیر `/opt/sr/`)، وب‌سرور معکوس Nginx با SSL و سرویس‌های `sr-api` و `sr-sync` در `systemd`.
 
 ---
 
@@ -184,7 +184,7 @@ flowchart TD
    - `scripts/publish_to_server.ps1`: استخراج DAX، تولید TSV، بررسی Checksum با SHA-256 و انتقال امن.
 2. **همگام‌سازی زنده BI (`bi_sync_service.py` و `bi_scheduler.py`):**
    - اتصال به SQL Server BI، اجرای ۳ Stored Procedure و به‌روزرسانی اتمیک جداول در `sr.duckdb` از طریق سرویس `sr-sync`.
-3. **پروتکل استقرار روی سرور (`178.252.136.184:2222`):**
+3. **پروتکل استقرار روی سرور (`sr-prod`):**
    - تست بک‌اند: `pytest -q D:\sr\backend\tests`
    - بیلد فرانت‌اند: `npm --prefix D:\sr\frontend run build`
    - انتقال کدهای `backend/app/*` و `frontend/dist/*` با `scp -P 2222 -i ~/.ssh/sr_deploy`

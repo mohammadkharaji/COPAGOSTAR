@@ -1,7 +1,7 @@
 # Full backup of the production SR server: app, DuckDB data, raw extracts, config and secrets, downloaded and checksum-verified.
 # Briefly stops sr-api and sr-sync so the database is copied in a consistent state, then starts them again.
 param(
-  [string]$Server = 'root@178.252.136.184',
+  [string]$Server = $(if ($env:SR_DEPLOY_HOST) { $env:SR_DEPLOY_HOST } else { 'sr-prod' }),
   [int]$Port = 2222,
   [string]$KeyFile = (Join-Path $env:USERPROFILE '.ssh\sr_deploy'),
   [string]$OutDir = (Join-Path (Split-Path -Parent $PSScriptRoot) 'backups'),

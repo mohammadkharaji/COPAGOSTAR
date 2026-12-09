@@ -5,7 +5,7 @@
     Prevents multi-agent overwrite bugs by enforcing that deployment ONLY runs
     from a clean, up-to-date 'main' branch (never from a feature branch or
     unmerged git worktree). Runs backend tests and frontend build before
-    uploading to 178.252.136.184:2222 and restarting sr-api.
+    uploading to the production host (`sr-prod` in ~/.ssh/config or $env:SR_DEPLOY_HOST) and restarting sr-api.
 #>
 [CmdletBinding()]
 param(
@@ -24,8 +24,8 @@ if ($BackendOnly -and $FrontendOnly) {
 
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $SshKey = Join-Path $HOME ".ssh\sr_deploy"
-$Server = "root@178.252.136.184"
-$Port = "2222"
+$Server = if ($env:SR_DEPLOY_HOST) { $env:SR_DEPLOY_HOST } else { "sr-prod" }
+$Port = if ($env:SR_DEPLOY_PORT) { $env:SR_DEPLOY_PORT } else { "2222" }
 
 Write-Host "=== SR Guarded Production Deploy ===" -ForegroundColor Cyan
 Write-Host "RepoRoot: $RepoRoot"
