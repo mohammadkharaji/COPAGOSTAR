@@ -189,3 +189,39 @@ def test_upload_target_conflict_and_overwrite(env):
     overwritten = env.post("/api/admin/uploads/targets?filename=Target.09.xlsx&overwrite=true", content=xlsx)
     assert overwritten.status_code == 200
     assert overwritten.json()["rows"] == 1
+
+
+def test_upload_products_handles_whitespace_cells(env):
+    xlsx = _build_xlsx([
+        (
+            "Product",
+            [
+                [
+                    "UniqueProductCode", "ProductCode", "گروه کالای اصلی", "ProductCategory",
+                    "TargetCategory", "Brand", "ProductType", "SalesUnit", "SalesUnitMultiplyer",
+                    "تعداد در کارتن", "تعداد در کارتن مادر", "Packaging", "SupplyPackageMultiplier",
+                    "SalesQTY", "ProductName", "SystemName",
+                ],
+                [
+                    "UP1", "P1", "گروه ویفر", "ویفر",
+                    "ویفر", "کوپا", "ویفر", "   ", 1,
+                    12, 12, "   ", 1,
+                    1, "ویفر تست", "ویفر تست",
+                ],
+            ],
+        ),
+        (
+            "SalesUnit",
+            [
+                ["SalesUnit", "SalesUnitCode", "Column3", "ضریب", "Column5", "353"],
+                ["کارتن", "1", "   ", 1, "   ", "   "],
+            ],
+        ),
+    ])
+    res = env.post("/api/admin/uploads/products?filename=Product.xlsx", content=xlsx)
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["ok"] is True
+    assert body["rows"] == 1
+    with db.connect(read_only=True) as con:
+        assert con.execute("SELECT COUNT(*) FROM dim_product WHERE unique_product_code='UP1'").fetchone()[0] == 1

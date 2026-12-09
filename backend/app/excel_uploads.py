@@ -142,7 +142,7 @@ def _clean_cell(val: str | None) -> str:
     if not val:
         return ""
     s = re.sub(r"[\t\r\n\x1f\x1e]+", " ", str(val))
-    return normalize_text(s)
+    return normalize_text(s) or ""
 
 
 def _atomic_write_text(dest: Path, text: str) -> None:
@@ -180,7 +180,7 @@ def convert_personnel_xlsx(xlsx_path: Path, raw_dir: Path) -> dict:
             if not header_map:
                 candidate = {}
                 for ci, raw_h in cells.items():
-                    key = normalize_text(raw_h).lower()
+                    key = (normalize_text(raw_h) or "").lower()
                     if key in _PERSONNEL_HEADERS:
                         candidate[ci] = _PERSONNEL_HEADERS[key]
                 if "visitor_code" in candidate.values() and "regional_manager" in candidate.values():
@@ -247,7 +247,7 @@ def convert_business_managers_xlsx(xlsx_path: Path, raw_dir: Path) -> dict:
             if not header_map:
                 candidate: dict[int, str] = {}
                 for ci, raw_h in cells.items():
-                    key = normalize_text(raw_h).lower()
+                    key = (normalize_text(raw_h) or "").lower()
                     if key in _BM_MANAGER_HEADERS:
                         candidate[ci] = "manager_name"
                     elif key in _BM_PRODUCT_HEADERS:
