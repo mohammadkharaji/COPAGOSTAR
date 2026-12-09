@@ -83,10 +83,10 @@
   --sr-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35), 0 10px 28px rgba(0, 0, 0, 0.32);
   --sr-shadow-card-hover: 0 4px 10px rgba(0, 0, 0, 0.4), 0 16px 36px rgba(0, 0, 0, 0.42);
 
-  /* 2. Typography Colors */
+  /* 2. Typography Colors (WCAG AA+ >= 4.5:1 on #14171D) */
   --sr-text-primary: #F5F5F7;
   --sr-text-secondary: #9CA3AF;
-  --sr-text-tertiary: #71717A;
+  --sr-text-tertiary: #94A3B8;
   --sr-focus-ring: #34D399;
 
   /* 3. Functional Layer (Liquid Glass Dark) */

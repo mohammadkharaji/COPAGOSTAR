@@ -106,18 +106,18 @@ class ErrorBoundary extends Component {
     if (this.state.hasError) {
       return (
         <div className="w-full max-w-[1200px] mx-auto p-6 my-8" dir="rtl">
-          <div className="rounded-3xl p-6 sm:p-8 bg-[#0B100E]/90 border border-emerald-500/20 text-[#F5F5F7] shadow-2xl backdrop-blur-xl space-y-4">
+          <div className="rounded-3xl p-6 sm:p-8 bg-white dark:bg-[#14171D] border border-slate-200 dark:border-emerald-500/20 text-slate-900 dark:text-[#F5F5F7] shadow-2xl space-y-4">
             <div className="flex items-center gap-3">
-              <span className="w-10 h-10 rounded-2xl bg-rose-500/15 border border-rose-500/30 text-rose-400 flex items-center justify-center font-bold text-lg">
+              <span className="w-10 h-10 rounded-2xl bg-rose-500/15 border border-rose-500/30 text-rose-600 dark:text-rose-400 flex items-center justify-center font-bold text-lg">
                 ⚠️
               </span>
               <div>
-                <h2 className="text-base font-bold text-slate-100">خطا در بارگذاری بخش</h2>
-                <p className="text-xs text-slate-400 mt-0.5">مشکلی در پردازش و نمایش این بخش رخ داده است.</p>
+                <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">خطا در بارگذاری بخش</h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">مشکلی در پردازش و نمایش این بخش رخ داده است.</p>
               </div>
             </div>
             {this.state.error && (
-              <div className="p-4 rounded-2xl bg-black/40 border border-white/5 font-mono text-xs text-rose-300 overflow-x-auto" dir="ltr">
+              <div className="p-4 rounded-2xl bg-slate-100 dark:bg-black/40 border border-slate-200 dark:border-white/5 font-mono text-xs text-rose-700 dark:text-rose-300 overflow-x-auto" dir="ltr">
                 {this.state.error?.toString()}
               </div>
             )}

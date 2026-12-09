@@ -1014,7 +1014,13 @@ export function MyVisitorClub({ arg }) {
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 w-full">
         <AppleKpiCard label="شناسه ویزیتور" value={faDigits(summary.code)} unit="کد سیستمی بازاریاب" icon={Store} tone="teal" />
-        <AppleKpiCard label={isLadder ? 'جمع امتیاز ماه‌های پایان‌یافته' : 'امتیاز ویزیتور'} value={fa(summary.points)} unit={isLadder ? 'بدون امتیاز موقت ماه در جریان' : 'امتیاز کل کسب‌شده'} icon={Award} tone="teal" />
+        <AppleKpiCard
+          label={isLadder && sc.data?.month_provisional && !(summary.points > 0) ? 'امتیاز زنده ماه جاری' : (isLadder ? 'جمع امتیاز ماه‌های پایان‌یافته' : 'امتیاز ویزیتور')}
+          value={isLadder && sc.data?.month_provisional && !(summary.points > 0) && sc.data?.month_score != null ? fa(Math.round(sc.data.month_score * 10) / 10) : fa(summary.points)}
+          unit={isLadder && sc.data?.month_provisional && !(summary.points > 0) ? `موقت ${sc.data?.month ? monthLabel(sc.data.month) : 'ماه جاری'} · پایان‌یافته: ${fa(summary.points)}` : (isLadder ? 'بدون امتیاز موقت ماه در جریان' : 'امتیاز کل کسب‌شده')}
+          icon={Award}
+          tone="teal"
+        />
         <AppleKpiCard
           label={isLadder ? 'فروش ماه کارنامه بر مبنای تارگت' : 'فروش خالص کل پرتفوی'}
           value={isLadder ? (!sc.loading && !sc.error && sc.data?.sales_rial != null ? billions1(sc.data.sales_rial) : '—') : billions1(summary.sales_rial)}

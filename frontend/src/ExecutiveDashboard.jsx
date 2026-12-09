@@ -472,7 +472,7 @@ export function ExecShell({
         <button
           type="button"
           onClick={() => setMobileMenuOpen(true)}
-          className={`border rounded-full p-2 transition-colors shrink-0 flex items-center justify-center shadow-xs ${
+          className={`border rounded-full min-w-[44px] min-h-[44px] p-2.5 transition-colors shrink-0 flex items-center justify-center shadow-xs ${
             isDark
               ? 'bg-white/10 hover:bg-white/15 text-[#F5F5F7] border-white/10'
               : 'bg-black/[0.04] hover:bg-black/[0.08] text-[#1D1D1F] border-black/[0.06]'
@@ -986,6 +986,7 @@ export function ExecShell({
           syncProgress={syncProgress}
           onRefresh={onRefresh}
           canSync={canSync}
+          allowedPages={allowedPages}
           page={page}
           rightSlot={isAdmin ? <AdminLoginAlerts currentUser={user} onNavigate={onNavigate} isAdmin={isAdmin} /> : null}
         />
@@ -1170,7 +1171,7 @@ export function ExecShell({
                 <button
                   type="button"
                   onClick={() => setMobileMenuOpen(false)}
-                  className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors ${
+                  className={`min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center transition-colors ${
                     isDark
                       ? 'bg-white/10 hover:bg-white/15 text-[#98989D] hover:text-[#F5F5F7]'
                       : 'bg-black/[0.05] hover:bg-black/[0.1] text-[#86868B] hover:text-[#1D1D1F]'

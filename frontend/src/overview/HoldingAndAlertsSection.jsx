@@ -6,13 +6,21 @@ import { billions1, fa, fa1, faDigits } from '../format'
 export default function HoldingAndAlertsSection({ branchTargets, onNavigate }) {
   const { isDark } = useAppearance()
   const [tab, setTab] = useState('pace')
+  const [showAll, setShowAll] = useState(false)
   const sub = isDark ? 'text-slate-300' : 'text-slate-600'
-
-  const branchRows = (branchTargets?.rows ?? []).filter((r) => !r.synthetic).slice(0, 6)
-  if (branchRows.length === 0) return null
 
   const expectedPct = branchTargets?.expected_pct ?? null
   const expPct100 = expectedPct != null ? expectedPct * 100 : null
+  const expMarkerDefault = expPct100 != null ? Math.min(100, Math.max(0, expPct100)) : null
+
+  const allBranches = [...(branchTargets?.rows ?? []).filter((r) => !r.synthetic)].sort((a, b) => {
+    const gapA = a.gap_rial ?? (expectedPct != null ? (a.actual_rial || 0) - (a.target_rial || 0) * expectedPct : (a.achieved_pct || 0))
+    const gapB = b.gap_rial ?? (expectedPct != null ? (b.actual_rial || 0) - (b.target_rial || 0) * expectedPct : (b.achieved_pct || 0))
+    return gapA - gapB
+  })
+  const branchRows = showAll ? allBranches : allBranches.slice(0, 6)
+  if (branchRows.length === 0) return null
+
   const elapsedDays = branchTargets?.elapsed_working_days
   const totalDays = branchTargets?.working_days
   const asOf = branchTargets?.as_of
@@ -153,8 +161,15 @@ export default function HoldingAndAlertsSection({ branchTargets, onNavigate }) {
                     {fa(ach)}٪ <span className={`text-xs font-normal ${sub}`}>(هدف: {billions1(b.target_rial)} م.ر)</span>
                   </span>
                 </div>
-                <div className={`h-2 rounded-full overflow-hidden ${isDark ? 'bg-white/[0.07]' : 'bg-slate-200'}`}>
+                <div className={`relative h-2 rounded-full overflow-hidden ${isDark ? 'bg-white/[0.07]' : 'bg-slate-200'}`}>
                   <div className={`h-full rounded-full ${barClr}`} style={{ width: `${barW}%` }} />
+                  {expMarkerDefault != null && (
+                    <div
+                      className={`absolute inset-y-0 w-0.5 ${isDark ? 'bg-amber-300' : 'bg-slate-900'}`}
+                      style={{ insetInlineStart: `${expMarkerDefault}%` }}
+                      title={`استاندارد تا روز: ${fa1(expPct100)}٪`}
+                    />
+                  )}
                 </div>
                 {b.needed_per_day_rial > 0 && (
                   <div className={`text-xs mt-1.5 flex items-center justify-between gap-2 ${sub}`}>
@@ -170,6 +185,17 @@ export default function HoldingAndAlertsSection({ branchTargets, onNavigate }) {
             )
           })}
         </div>
+        {allBranches.length > 6 && (
+          <div className="mt-3 pt-2 border-t border-[var(--sr-border-subtle)] flex justify-center">
+            <button
+              type="button"
+              onClick={() => setShowAll((v) => !v)}
+              className="sr-pressable text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:underline min-h-[36px] px-3 cursor-pointer"
+            >
+              {showAll ? 'نمایش خلاصه (۶ شعبه بحرانی)' : `نمایش همه شعب (${fa(allBranches.length)})`}
+            </button>
+          </div>
+        )}
       </div>
     </div>
   )

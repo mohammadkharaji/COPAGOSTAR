@@ -50,6 +50,7 @@ export default function DynamicIslandHeader({
   syncProgress = 0,
   onRefresh,
   canSync = false,
+  allowedPages = null,
   rightSlot = null,
 }) {
   const { isDark, isSolid } = useAppearance()
@@ -59,17 +60,18 @@ export default function DynamicIslandHeader({
   const running = syncState === 'running'
   const isChain = core === 'ch'
   const isHealthy = syncState === 'ok' || (!isChain && Boolean(lastDataDate))
+  const canPage = (pid) => !Array.isArray(allowedPages) || allowedPages.includes(pid)
   // Club and visitors belong to kg only; the chain core never asks those endpoints.
   const biText = BI_CARD_TEXT[isChain ? 'ch' : 'kg']
 
-  // 1. Top visitors query (backend returns { visitors: [{ code, name, sales_rial, net_rial, ... }] })
-  const visitorsApi = useApi('/visitors', { core }, expanded && !isChain)
+  // 1. Top visitors query (gated by permission to avoid 403 noise)
+  const visitorsApi = useApi('/visitors', { core }, expanded && !isChain && canPage('visitor'))
   const rawVisitors = Array.isArray(visitorsApi.data?.visitors) ? visitorsApi.data.visitors : []
   const topVisitors = rawVisitors.slice(0, 3)
   const topVisitorMax = topVisitors[0]?.sales_rial || topVisitors[0]?.net_rial || 1
 
-  // 2. Club B2B plans & points
-  const clubPlans = useApi('/club/b2b/plans', { core }, expanded && !isChain)
+  // 2. Club B2B plans & points (gated by permission to avoid 403 noise)
+  const clubPlans = useApi('/club/b2b/plans', { core }, expanded && !isChain && canPage('club_b2b'))
   const plansList = Array.isArray(clubPlans.data?.plans) ? clubPlans.data.plans : []
   const activePlan = plansList[0] ?? null
   const chosenPlanId = activePlan?.id ?? null
@@ -142,7 +144,7 @@ export default function DynamicIslandHeader({
   return (
     <div
       ref={containerRef}
-      className="sticky top-2.5 z-40 w-full flex items-start justify-center gap-2 px-3 sm:px-6 pointer-events-none mb-3"
+      className="relative md:sticky md:top-2.5 z-30 md:z-40 w-full flex items-start justify-center gap-2 px-3 sm:px-6 pointer-events-none mb-3"
     >
       <motion.div
         layout="position"
@@ -218,16 +220,18 @@ export default function DynamicIslandHeader({
               </span>
             </div>
 
-            {/* 3-Procedure Live Reconciliation Pill */}
+            {/* Live BI Connection Pill (reflects actual sync state, never hardcoded 100%) */}
             <div
               className={`hidden md:flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold border ${
-                isDark
-                  ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-300'
-                  : 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                running
+                  ? (isDark ? 'bg-amber-500/10 border-amber-500/25 text-amber-300' : 'bg-amber-50 border-amber-200 text-amber-700')
+                  : isHealthy
+                  ? (isDark ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-300' : 'bg-emerald-50 border-emerald-200 text-emerald-700')
+                  : (isDark ? 'bg-rose-500/10 border-rose-500/25 text-rose-300' : 'bg-rose-50 border-rose-200 text-rose-700')
               }`}
             >
-              <CheckCircle2 size={12} className="text-emerald-500" />
-              <span>تطابق ۱۰۰٪ BI</span>
+              <CheckCircle2 size={12} className={running ? 'text-amber-500' : isHealthy ? 'text-emerald-500' : 'text-rose-500'} />
+              <span>{running ? 'در حال همگام‌سازی BI' : isHealthy ? 'داده BI متصل' : 'نیاز به بررسی BI'}</span>
             </div>
 
             {/* Quick Refresh & Expand */}

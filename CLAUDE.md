@@ -17,7 +17,7 @@ Persian, right-to-left sales dashboard. Amounts are in Rial, dates are Jalali (1
 | `deploy/` | systemd service definitions, nginx configurations for production. |
 | `graphify-out/` | AST-based knowledge graph for codebase architecture (`graphify update .`). |
 | `EGM_TECHNICAL_DESIGN_SPEC.md` | Formal Technical Design Specification (data model, 15 routers, RBAC, club ladder, technical debt). |
-| `docs/audit-sr/` | Comprehensive EGM + 3-Team Swarm Audit (2026-12-09): `00-SR-ROADMAP.md` (`/egm-resolve` 4-phase plan; Phases 1 & 2 implemented), `01-bi-tech.md`, `02-sales-stakeholders.md`, `03-bi-visionaries.md`. |
+| `docs/audit-sr/` | Comprehensive EGM + 3-Team Swarm Audit (2026-12-09): `00-SR-ROADMAP.md` (`/egm-resolve` 4-phase plan; Phases 1–3 implemented), `01-bi-tech.md`, `02-sales-stakeholders.md`, `03-bi-visionaries.md`. |
 
 ## Repository and Deployment
 

@@ -269,21 +269,30 @@ function TargetProgressBar({ value, expected, isDark }) {
         {pct(value)}
       </span>
       <div
-        className={`relative w-24 h-2 rounded-full overflow-hidden shrink-0 ${isDark ? 'bg-white/10' : 'bg-slate-200'}`}
-        title={`تحقق: ${pct(value)} · انتظار تا امروز: ${pct(expected)}`}
+        className={`relative w-28 h-2.5 rounded-full overflow-hidden shrink-0 ${isDark ? 'bg-white/[0.08]' : 'bg-slate-200'}`}
+        title={`تحقق: ${pct(value)} · انتظار تا امروز: ${pct(expected)} · مرجع ۱۰۰٪`}
       >
+        {/* Qualitative bullet-graph range bands (<90%, 90-100%, >100% on 120% scale) */}
+        <div className={`absolute inset-y-0 right-0 ${isDark ? 'bg-white/[0.04]' : 'bg-slate-300/40'}`} style={{ width: '75%' }} />
+        <div className={`absolute inset-y-0 ${isDark ? 'bg-white/[0.07]' : 'bg-slate-300/70'}`} style={{ right: '75%', width: '8.33%' }} />
         <div
-          className={`h-full rounded-full transition-all duration-500 ${
+          className={`relative h-full rounded-full transition-all duration-300 ${
             isAhead
-              ? 'bg-gradient-to-r from-emerald-500 to-teal-400 shadow-[0_0_8px_#10B981]'
+              ? 'bg-emerald-500'
               : isNear
-              ? 'bg-gradient-to-r from-amber-500 to-yellow-400'
-              : 'bg-gradient-to-r from-rose-500 to-red-400'
+              ? 'bg-amber-500'
+              : 'bg-rose-500'
           }`}
           style={{ width: `${w}%` }}
         />
+        {/* 100% target reference line (1.0 / 1.2 = 83.33%) */}
         <div
-          className={`absolute top-0 bottom-0 w-0.5 z-10 ${isDark ? 'bg-white shadow-[0_0_4px_#FFF]' : 'bg-slate-900'}`}
+          className={`absolute top-0 bottom-0 w-px z-10 ${isDark ? 'bg-white/40' : 'bg-slate-500/60'}`}
+          style={{ right: '83.33%' }}
+        />
+        {/* Expected working-day pace marker */}
+        <div
+          className={`absolute top-0 bottom-0 w-0.5 z-20 ${isDark ? 'bg-white' : 'bg-slate-900'}`}
           style={{ right: `${expW}%` }}
         />
       </div>
