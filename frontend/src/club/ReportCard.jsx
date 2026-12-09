@@ -14,18 +14,20 @@ const RING = {
 export function ringsFromScorecard(scorecard) {
   const kpis = scorecard?.kpis ?? []
   return ['rial', 'coverage', 'basket'].map((metric) => {
-    const kpi = kpis.find((k) => k.metric === metric)
+    const kpi = kpis.find((k) => (metric === 'coverage' ? (k.metric === 'coverage' || k.metric === 'coverage_count') : k.metric === metric))
     const style = RING[metric]
     if (!kpi) {
       return { id: metric, ...style, label: 'تعریف نشده', value: '—', target: '—', progress: 0, percentage: 0 }
     }
-    const basketTarget = metric === 'basket' ? Math.max(...(kpi.ladder ?? []).map(([t]) => t), 0) : null
-    const ratio = metric === 'basket' ? (basketTarget > 0 ? kpi.ratio / basketTarget : 0) : (kpi.ratio ?? 0)
+    const isCount = kpi.metric === 'basket' || kpi.metric === 'coverage_count'
+    const countTarget = isCount ? Math.max(...(kpi.ladder ?? []).map(([t]) => t), 0) : null
+    const ratio = isCount ? (countTarget > 0 ? kpi.ratio / countTarget : 0) : (kpi.ratio ?? 0)
     const progress = Math.min(Math.max(ratio, 0), 1)
+    const unitWord = kpi.metric === 'basket' ? 'گروه' : 'اشتراک'
     return {
       id: metric, label: kpi.label || style.label,
-      value: metric === 'basket' ? `${fa(kpi.ratio)} گروه` : fa(Math.round(kpi.actual)),
-      target: metric === 'basket' ? `${fa(basketTarget)} گروه` : kpi.target == null ? '—' : fa(Math.round(kpi.target)),
+      value: isCount ? `${fa(kpi.ratio)} ${unitWord}` : fa(Math.round(kpi.actual)),
+      target: isCount ? `${fa(countTarget)} ${unitWord}` : kpi.target == null ? '—' : fa(Math.round(kpi.target)),
       progress, percentage: Math.round(Math.max(ratio, 0) * 100),
       color: style.color, colorEnd: style.colorEnd, icon: style.icon,
     }
@@ -48,7 +50,7 @@ export function linearRings(summary, target) {
 }
 
 const ladderRule = (ladder = [], metric) =>
-  ladder.map(([t, s]) => `از ${metric === 'basket' ? `${fa(t)} گروه` : metric === 'new_customers' ? `${fa(t)} مشتری` : `${faDigits(Math.round(t * 100))}٪ تحقق`} ${fa2(s)} امتیاز`).join(' · ')
+  ladder.map(([t, s]) => `از ${metric === 'basket' ? `${fa(t)} گروه` : metric === 'new_customers' ? `${fa(t)} مشتری` : metric === 'coverage_count' ? `${fa(t)} اشتراک` : `${faDigits(Math.round(t * 100))}٪ تحقق`} ${fa2(s)} امتیاز`).join(' · ')
 
 export default function ReportCard({ scorecard, months = [], month, onMonth }) {
   const { isDark } = useAppearance()
@@ -101,7 +103,7 @@ export default function ReportCard({ scorecard, months = [], month, onMonth }) {
                 : k.next_step ? (
                   <>
                     {k.next_step.remaining_pct != null ? `با ${faDigits(k.next_step.remaining_pct)}٪ بیشتر (` : ''}
-                    {fa(Math.ceil(k.next_step.additional))} {k.metric === 'basket' ? 'گروه' : k.metric === 'coverage' || k.metric === 'new_customers' ? 'مشتری' : k.metric === 'collection_days' ? 'روز کاهش' : 'ریال'} تا پله بعد
+                    {fa(Math.ceil(k.next_step.additional))} {k.metric === 'basket' ? 'گروه' : k.metric === 'coverage_count' ? 'اشتراک' : k.metric === 'coverage' || k.metric === 'new_customers' ? 'مشتری' : k.metric === 'collection_days' ? 'روز کاهش' : 'ریال'} تا پله بعد
                     {k.next_step.remaining_pct != null ? ')' : ''}؛ {fa(Number(k.next_step.weighted_gain.toFixed(2)))} امتیاز وزنی بیشتر
                   </>
                 ) : 'بالاترین پلهٔ امتیازی این شاخص محقق شده است.'}
@@ -138,9 +140,9 @@ export default function ReportCard({ scorecard, months = [], month, onMonth }) {
       ) : (
         <Table name="شاخص‌های کارنامه" rows={rows.map((k) => ({ ...k, _key: k.key }))} columns={[
           { label: 'شاخص', render: (r) => <b className={`font-bold ${primaryText}`}>{r.label}</b>, value: (r) => r.label },
-          { label: 'هدف', render: (r) => r.metric === 'basket' ? `${fa(Math.max(...(r.ladder ?? [[0]]).map(([t]) => t)))} گروه` : r.metric === 'new_customers' ? `${fa(Math.max(...(r.ladder ?? [[0]]).map(([t]) => t)))} مشتری` : (r.target == null ? '—' : <span className="tabular-nums">{fa(Math.round(r.target))}</span>), value: (r) => r.target ?? 0 },
-          { label: 'واقعی', render: (r) => <span className="tabular-nums">{r.metric === 'basket' ? `${fa(r.ratio)} گروه` : r.metric === 'new_customers' ? `${fa(Math.round(r.actual ?? r.ratio ?? 0))} مشتری` : fa(Math.round(r.actual))}</span>, value: (r) => (r.metric === 'basket' || r.metric === 'new_customers') ? r.ratio : r.actual },
-          { label: 'تحقق', render: (r) => <span className="tabular-nums">{r.metric === 'basket' ? `${fa(r.ratio)} گروه` : r.metric === 'new_customers' ? `${fa(r.ratio)} مشتری` : `${faDigits(Math.round((r.ratio ?? 0) * 100))}٪`}</span>, value: (r) => r.ratio },
+          { label: 'هدف', render: (r) => r.metric === 'basket' ? `${fa(Math.max(...(r.ladder ?? [[0]]).map(([t]) => t)))} گروه` : r.metric === 'new_customers' ? `${fa(Math.max(...(r.ladder ?? [[0]]).map(([t]) => t)))} مشتری` : r.metric === 'coverage_count' ? `${fa(Math.max(...(r.ladder ?? [[0]]).map(([t]) => t)))} اشتراک` : (r.target == null ? '—' : <span className="tabular-nums">{fa(Math.round(r.target))}</span>), value: (r) => r.target ?? 0 },
+          { label: 'واقعی', render: (r) => <span className="tabular-nums">{r.metric === 'basket' ? `${fa(r.ratio)} گروه` : r.metric === 'new_customers' ? `${fa(Math.round(r.actual ?? r.ratio ?? 0))} مشتری` : r.metric === 'coverage_count' ? `${fa(Math.round(r.actual ?? r.ratio ?? 0))} اشتراک` : fa(Math.round(r.actual))}</span>, value: (r) => (r.metric === 'basket' || r.metric === 'new_customers' || r.metric === 'coverage_count') ? r.ratio : r.actual },
+          { label: 'تحقق', render: (r) => <span className="tabular-nums">{r.metric === 'basket' ? `${fa(r.ratio)} گروه` : r.metric === 'new_customers' ? `${fa(r.ratio)} مشتری` : r.metric === 'coverage_count' ? `${fa(r.ratio)} اشتراک` : `${faDigits(Math.round((r.ratio ?? 0) * 100))}٪`}</span>, value: (r) => r.ratio },
           { label: 'امتیاز', render: (r) => <span className={`tabular-nums font-bold ${primaryText}`}>{fa2(r.score)}</span>, value: (r) => r.score },
           { label: 'ضریب', render: (r) => <span className="tabular-nums">{fa2(r.weight)}</span>, value: (r) => r.weight },
           { label: 'امتیاز وزنی', render: (r) => <span className={`tabular-nums font-extrabold ${isDark ? 'text-sky-400' : 'text-[#0071E3]'}`}>{fa2(Number((r.weighted ?? 0).toFixed(2)))}</span>, value: (r) => r.weighted },

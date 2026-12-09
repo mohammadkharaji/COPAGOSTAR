@@ -261,13 +261,23 @@ function PlanDefinition({ kind, core }) {
       <PlanForm kind={kind} core={core} onCreated={() => setTick((n) => n + 1)} />
       <Table name="طرح‌ها" rows={rows} pageSize={10} columns={[
         { label: 'نام', render: (r) => <b className={`font-bold ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`}>{r.name}</b>, value: (r) => r.name },
+        { label: 'نوع', render: (r) => <span className="text-xs">{r.plan_type === 'ladder' ? 'نردبان تحقق' : 'خطی'}</span>, value: (r) => r.plan_type || 'linear' },
         { label: 'شروع', render: (r) => faDigits(r.start_key), value: (r) => r.start_key },
         { label: 'پایان', render: (r) => faDigits(r.end_key), value: (r) => r.end_key },
-        { label: 'ریال به ازای امتیاز', render: (r) => fa(r.rial_per_point), value: (r) => r.rial_per_point },
+        { label: 'ریال به ازای امتیاز', render: (r) => r.plan_type === 'ladder' ? '—' : fa(r.rial_per_point), value: (r) => r.rial_per_point },
         {
-          label: 'هدف / پله‌ها',
-          render: (r) => (Array.isArray(r.tier_points) ? r.tier_points.map(fa).join(' › ') : r.target_points ? fa(r.target_points) : '—'),
-          value: (r) => r.target_points ?? 0,
+          label: 'هدف / شاخص‌ها و اوزان',
+          render: (r) => {
+            if (r.plan_type === 'ladder' && Array.isArray(r.config?.kpis) && r.config.kpis.length) {
+              return (
+                <span className="text-xs leading-relaxed">
+                  {r.config.kpis.map((k) => `${k.label} (${faDigits(Math.round((k.weight ?? 0) * 100))}٪)`).join(' · ')}
+                </span>
+              )
+            }
+            return Array.isArray(r.tier_points) ? r.tier_points.map(fa).join(' › ') : r.target_points ? fa(r.target_points) : '—'
+          },
+          value: (r) => r.target_points ?? r.config?.kpis?.length ?? 0,
         },
       ]} />
     </AppleCard>
@@ -470,7 +480,7 @@ export function ClubPage({ kind, core, arg }) {
 
     for (let i = 0; i < totalMembers; i++) {
       const r = rows[i]
-      const pts = r.points ?? r.total_score ?? 0
+      const pts = r.points ?? r.total_score ?? (r.total > 0 ? r.total : (r.provisional_month?.score ?? 0))
       const rial = r.sales_rial ?? r.total_sales ?? 0
       totalPoints += pts
       totalRial += rial
@@ -631,7 +641,7 @@ export function ClubPage({ kind, core, arg }) {
         <AppleKpiCard
           label={isB2b ? 'برترین مشتری طرح' : 'ویزیتور صدر جدول'}
           value={topMember ? (topMember.name || topMember.code) : '—'}
-          unit={topMember ? `${fa(topMember.points ?? topMember.total_score ?? 0)} امتیاز` : 'در حال ارزیابی'}
+          unit={topMember ? `${fa(Number((topMember.points ?? topMember.total_score ?? (topMember.total > 0 ? topMember.total : (topMember.provisional_month?.score ?? 0))).toFixed(2)))} امتیاز` : 'در حال ارزیابی'}
           icon={Crown}
           tone="violet"
         />
@@ -653,7 +663,7 @@ export function ClubPage({ kind, core, arg }) {
                 {topThree.length > 0 ? (
                   <div className="space-y-2.5">
                     {topThree.map((m, idx) => {
-                      const pts = m.points ?? m.total_score ?? 0
+                      const pts = m.points ?? m.total_score ?? (m.total > 0 ? m.total : (m.provisional_month?.score ?? 0))
                       const rial = m.sales_rial ?? m.total_sales ?? 0
                       return (
                         <div

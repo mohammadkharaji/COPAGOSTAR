@@ -16,14 +16,16 @@ WEIGHT_TOLERANCE = 0.001
 class Kpi(BaseModel):
     key: str
     label: str
-    metric: Literal["rial", "coverage", "basket", "new_customers", "cartons", "collection_days", "yoy_growth"]
+    metric: Literal["rial", "coverage", "coverage_count", "basket", "new_customers", "cartons", "collection_days", "yoy_growth"]
     direction: Literal["asc", "desc"] = "asc"
     weight: float = Field(gt=0, le=1)
     ladder: list[list[float]]
     product_groups: list[str] | None = None
+    target_categories: list[str] | None = None
     threshold: float = Field(DEFAULT_BASKET_THRESHOLD, gt=0, le=1)
     channel_relaxation: dict[str, float] | None = None
     coverage_fallback: Literal["none", "avg3m_plus_10pct"] = "none"
+    branch_line_coverage_targets: dict[str, float] | None = None
 
 
 class GradeBand(BaseModel):
@@ -105,8 +107,18 @@ def _check_kpis(kpis: list[Kpi]) -> None:
         raise ValueError(f"جمع وزن شاخص‌ها باید ۱ باشد (اکنون {total:g})")
     for kpi in kpis:
         _check_ladder(kpi.ladder, kpi.label, kpi.direction)
-        if kpi.product_groups is not None and kpi.metric not in ("rial", "cartons"):
-            raise ValueError(f"گروه‌های محصول فقط برای شاخص ریالی یا کارتنی مجازند ({kpi.label})")
+        scoped_metrics = ("rial", "cartons", "coverage", "coverage_count")
+        if kpi.product_groups is not None and kpi.metric not in scoped_metrics:
+            raise ValueError(f"گروه‌های محصول فقط برای شاخص ریالی، کارتنی یا پوشش مجازند ({kpi.label})")
+        if kpi.target_categories is not None:
+            if kpi.metric not in scoped_metrics:
+                raise ValueError(f"دسته‌های هدف فقط برای شاخص ریالی، کارتنی یا پوشش مجازند ({kpi.label})")
+            if any(not str(c).strip() for c in kpi.target_categories):
+                raise ValueError(f"نام دسته هدف در شاخص «{kpi.label}» نباید خالی باشد")
+        if kpi.branch_line_coverage_targets is not None:
+            for bl_key, val in kpi.branch_line_coverage_targets.items():
+                if not math.isfinite(val) or val < 0:
+                    raise ValueError(f"هدف پوشش شعبه-لاین «{bl_key}» نامعتبر است")
         if kpi.channel_relaxation:
             for ch, factor in kpi.channel_relaxation.items():
                 if not math.isfinite(factor) or factor < 1.0:
@@ -159,6 +171,8 @@ def kpi_value(
         return float(basket_groups)
     if kpi.metric == "new_customers":
         return float(max(0, int(new_customers)))
+    if kpi.metric == "coverage_count":
+        return float(max(0.0, actual or 0.0))
     if kpi.direction == "desc":
         return float(actual) if (actual is not None and actual > 0) else None
     if not target:
@@ -188,6 +202,7 @@ def month_score(
             "target": target, "actual": actual_out, "ratio": ratio if ratio is not None else 0.0,
             "score": score, "weight": kpi.weight, "weighted": weighted, "ladder": kpi.ladder,
             "relaxation": rel, "threshold": kpi.threshold,
+            "product_groups": kpi.product_groups, "target_categories": kpi.target_categories,
         })
     return total, kpis
 

@@ -34,4 +34,13 @@ describe('report card rings', () => {
     expect(rings[0].progress).toBeCloseTo(0.9)
     expect(rings[1].progress).toBeCloseTo(0.8)
   })
+
+  it('maps coverage_count against the final ladder step into the coverage ring', () => {
+    const rings = ringsFromScorecard({
+      kpis: [{ key: 'cov', label: 'اشتراک اوکوپا', metric: 'coverage_count', ratio: 56, actual: 56, ladder: [[45, 10], [55, 17.5], [70, 25]] }],
+    })
+    expect(rings[1].progress).toBeCloseTo(56 / 70)
+    expect(rings[1].value).toContain('اشتراک')
+    expect(rings[1].target).toContain('۷۰')
+  })
 })

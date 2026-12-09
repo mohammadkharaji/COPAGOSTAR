@@ -3,7 +3,13 @@ import { useAppearance } from '../AppearanceContext'
 import { faDigits } from '../format'
 import { formatLadder, parseLadder, validateConfig, weightSum } from './ladder'
 
-const METRICS = [['rial', 'ریالی'], ['coverage', 'پوشش'], ['basket', 'سبد فروشی'], ['new_customers', 'مشتری جدید']]
+const METRICS = [
+  ['rial', 'ریالی'],
+  ['coverage', 'پوشش (درصدی)'],
+  ['coverage_count', 'اشتراک (تعداد مشتری)'],
+  ['basket', 'سبد فروشی'],
+  ['new_customers', 'مشتری جدید'],
+]
 
 // Controlled editor for {kpis, grade_bands, prize_table}; every change returns a new object.
 export default function LadderPlanForm({ value, onChange }) {
@@ -38,9 +44,13 @@ export default function LadderPlanForm({ value, onChange }) {
           <select className={INPUT} value={k.metric} onChange={(e) => setKpi(i, { metric: e.target.value })}>
             {METRICS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </select>
-          {k.metric === 'rial' && (
-            <input className={`${INPUT} w-40`} placeholder="گروه‌های محصول (با ویرگول)" defaultValue={(k.product_groups ?? []).join(',')}
-              onBlur={(e) => setKpi(i, { product_groups: e.target.value.trim() ? e.target.value.split(',').map((g) => g.trim()).filter(Boolean) : null })} />
+          {['rial', 'coverage', 'coverage_count'].includes(k.metric) && (
+            <>
+              <input className={`${INPUT} w-36`} placeholder="گروه‌های محصول (با ویرگول)" defaultValue={(k.product_groups ?? []).join(',')}
+                onBlur={(e) => setKpi(i, { product_groups: e.target.value.trim() ? e.target.value.split(',').map((g) => g.trim()).filter(Boolean) : null })} />
+              <input className={`${INPUT} w-36`} placeholder="دسته‌های هدف (با ویرگول)" defaultValue={(k.target_categories ?? []).join(',')}
+                onBlur={(e) => setKpi(i, { target_categories: e.target.value.trim() ? e.target.value.split(',').map((c) => c.trim()).filter(Boolean) : null })} />
+            </>
           )}
           <input className={`${INPUT} w-20`} placeholder="ضریب" inputMode="decimal" value={k.weight}
             onChange={(e) => setKpi(i, { weight: e.target.value === '' ? 0 : Number(e.target.value) || 0 })} />

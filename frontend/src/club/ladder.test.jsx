@@ -45,4 +45,20 @@ describe('ladder config helpers', () => {
     })
     expect(invalid.some((e) => e.includes('درجه A'))).toBe(true)
   })
+
+  it('validates coverage_count and target_categories scopes', () => {
+    expect(validateConfig({
+      kpis: [
+        { key: 'cov', label: 'اشتراک اوکوپا', metric: 'coverage_count', weight: 0.6, ladder: [[45, 10], [55, 17.5], [70, 25]], target_categories: ['اوکوپا'] },
+        { key: 'rial', label: 'ریال اوکوپا', metric: 'rial', weight: 0.4, ladder: [[0.8, 12.5], [0.9, 18.75], [1, 25]], target_categories: ['اوکوپا'] },
+      ],
+      grade_bands: [],
+      prize_table: [],
+    })).toEqual([])
+    expect(validateConfig({
+      kpis: [{ key: 'cov', label: 'اشتراک', metric: 'coverage_count', weight: 1, ladder: [[45, 10]], target_categories: [''] }],
+      grade_bands: [],
+      prize_table: [],
+    }).length).toBeGreaterThan(0)
+  })
 })

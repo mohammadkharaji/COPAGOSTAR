@@ -151,17 +151,63 @@ def _ranks_if_active(values: dict[str, float]) -> dict[str, int]:
     return dense_ranks(values) if any(v > 0 for v in values.values()) else {}
 
 
+def _plan_scope(cfg: LadderConfig) -> tuple[set[str], set[str]]:
+    """Return (product_groups, target_categories) if EVERY KPI in the plan is scoped; else (empty, empty)."""
+    if not cfg.kpis or any(not k.product_groups and not k.target_categories for k in cfg.kpis):
+        return set(), set()
+    groups = {g for k in cfg.kpis for g in (k.product_groups or [])}
+    cats = {c for k in cfg.kpis for c in (k.target_categories or [])}
+    return groups, cats
+
+
+def _scoped_sales_and_cov(vm, groups_set: set[str], cats_set: set[str]) -> tuple[float, int]:
+    if cats_set:
+        sales = sum(vm.category_rial_actuals.get(c, 0.0) for c in cats_set)
+        cov = sum(vm.category_coverage_actual.get(c, 0) for c in cats_set)
+        return float(sales), int(cov)
+    if groups_set:
+        sales = sum(vm.rial_actuals.get(g, 0.0) for g in groups_set)
+        cov = sum(vm.group_coverage_actual.get(g, 0) for g in groups_set)
+        return float(sales), int(cov)
+    return float(vm.rial_actuals.get(D.ALL, 0.0)), int(vm.coverage_actual)
+
+
+def _filter_scoped_vms(cfg: LadderConfig, vms: list) -> list:
+    groups_set, cats_set = _plan_scope(cfg)
+    if not groups_set and not cats_set:
+        return vms
+    kept = []
+    for vm in vms:
+        has_target = (
+            any(vm.rial_targets.get(g, 0.0) > 0 for g in groups_set)
+            or any(vm.category_rial_targets.get(c, 0.0) > 0 for c in cats_set)
+        )
+        has_actual = (
+            any(vm.rial_actuals.get(g, 0.0) != 0 for g in groups_set)
+            or any(vm.category_rial_actuals.get(c, 0.0) != 0 for c in cats_set)
+            or any(vm.group_coverage_actual.get(g, 0) > 0 for g in groups_set)
+            or any(vm.category_coverage_actual.get(c, 0) > 0 for c in cats_set)
+        )
+        if has_target or has_actual:
+            kept.append(vm)
+    return kept
+
+
 def _rows(cfg: LadderConfig, vms: list, scores: dict, completed: dict, last_month: str | None,
           averages: dict[str, float], overrides: dict[str, dict] | None = None,
           frozen: dict[str, dict[str, dict]] | None = None) -> list[dict]:
     overrides = overrides or {}
     frozen = frozen or {}
+    groups_set, cats_set = _plan_scope(cfg)
     meta: dict[str, tuple[str, str, str, str]] = {}          # code -> (latest target month, name, branch, supervisor)
+    sales_by_code: dict[str, float] = defaultdict(float)
     for vm in vms:
         current = meta.get(vm.code)
         sup_val = getattr(vm, "supervisor", "") or (current[3] if current else "")
         if current is None or vm.month >= current[0]:
             meta[vm.code] = (vm.month, vm.name, vm.branch, sup_val)
+        sc_sales, _ = _scoped_sales_and_cov(vm, groups_set, cats_set)
+        sales_by_code[vm.code] += sc_sales
     for m, f_map in frozen.items():
         for code, frow in f_map.items():
             current = meta.get(code)
@@ -216,6 +262,7 @@ def _rows(cfg: LadderConfig, vms: list, scores: dict, completed: dict, last_mont
             "code": code, "name": name, "branch": branch, "supervisor": supervisor or None,
             "grade": grades[code], "channel": channels[code],
             "tenure": tenure, "months": months, "total": total, "average": total / tenure if tenure else 0.0,
+            "sales_rial": round(sales_by_code.get(code, 0.0), 2),
             "rank_national": national.get(code), "rank_grade": rank_grade.get(code),
             "rank_branch": rank_branch.get(code), "rank_supervisor": rank_supervisor.get(code),
             "rank_month_national": rank_month.get(code),
@@ -224,7 +271,7 @@ def _rows(cfg: LadderConfig, vms: list, scores: dict, completed: dict, last_mont
             "prize": prize_for(cfg.prize_table, paid_rank),
             "payout": compute_payout(paid_rank, cfg.payout_table),
         })
-    rows.sort(key=lambda r: (-r["total"], r["code"]))
+    rows.sort(key=lambda r: (-r["total"], -(r["provisional_month"]["score"] if r["provisional_month"] else 0.0), r["code"]))
     return rows
 
 
@@ -291,6 +338,7 @@ def _cached_leaderboard(plan: dict) -> dict:
                     return entry
             last = key[1]
             vms = D.load_visitor_months(con, core_name, months, role=plan.get("role_level") or "visitor")
+            vms = _filter_scoped_vms(cfg, vms)
             averages = _grade_averages(con, core_name, _prior_months(plan["start_key"]))
         finally:
             con.close()
@@ -331,7 +379,7 @@ def _month_kpis(cfg: LadderConfig, vm, ov: dict | None = None) -> list[dict]:
     for row in rows:
         metric = row["metric"]
         direction = row.get("direction", "asc")
-        is_count = metric in ("basket", "new_customers")
+        is_count = metric in ("basket", "new_customers", "coverage_count")
         missing = (not is_count and direction == "asc") and (row["target"] is None or row["target"] <= 0)
         if direction == "desc":
             rel = row.get("relaxation", 1.0)
@@ -380,13 +428,15 @@ def scorecard(plan: dict, code: str, month: str | None = None) -> dict:
         history.append({"month": row["provisional_month"]["month"],
                         "points": round(row["provisional_month"]["score"], 2), "provisional": True, "frozen": False})
     kpis = frozen_entry["kpis"] if frozen_entry else (_month_kpis(cfg, vm, ov) if vm else [])
+    groups_set, cats_set = _plan_scope(cfg)
+    sc_sales, sc_cov = _scoped_sales_and_cov(vm, groups_set, cats_set) if vm else (None, None)
     return {**row, "month": chosen, "history": history, "kpis": kpis,
             "month_provisional": chosen not in row["months"],
             "month_frozen": bool(frozen_entry),
             "ranking_note": "رتبه متراکم بر اساس جمع ماه‌های پایان‌یافته؛ رتبه شعبه در همان درجه است. جایزه برآوردی است، نه پرداخت تأییدشده.",
             "data_cutoff": board["last_sales_key"],
-            "sales_rial": vm.rial_actuals.get(D.ALL, 0.0) if vm else None,
-            "customers_count": vm.coverage_actual if vm else None,
+            "sales_rial": sc_sales,
+            "customers_count": sc_cov,
             "note": None if (vm or frozen_entry) else NOTE_NO_TARGET,
             "ladder_max": sum(max(points for _, points in k.ladder) * k.weight for k in cfg.kpis)}
 
@@ -402,6 +452,7 @@ def freeze_month(plan: dict, month: str, actor: str, force: bool = False) -> dic
         if not force and not _completed([month], last).get(month):
             raise ValueError(f"ماه {month} هنوز به پایان نرسیده است و قابل قفل کردن نیست")
         vms = D.load_visitor_months(con, core_name, [month], role=plan.get("role_level") or "visitor")
+        vms = _filter_scoped_vms(cfg, vms)
         averages = _grade_averages(con, core_name, _prior_months(plan["start_key"]))
     finally:
         con.close()

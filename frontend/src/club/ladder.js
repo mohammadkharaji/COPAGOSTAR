@@ -33,8 +33,13 @@ export function validateConfig(config = {}) {
     if (ladder.slice(1).some(([, score], i) => score < ladder[i][1])) {
       errors.push(`امتیاز نردبان «${kpi.label}» نباید کاهش یابد.`)
     }
-    if (kpi.metric === 'rial' && kpi.product_groups?.some((group) => !group.trim())) {
-      errors.push('گروه‌های محصول شاخص ریالی معتبر نیستند.')
+    if (['rial', 'cartons', 'coverage', 'coverage_count'].includes(kpi.metric)) {
+      if (kpi.product_groups?.some((group) => !group.trim())) {
+        errors.push('گروه‌های محصول شاخص معتبر نیستند.')
+      }
+      if (kpi.target_categories?.some((cat) => !cat.trim())) {
+        errors.push('دسته‌های هدف شاخص معتبر نیستند.')
+      }
     }
   }
   const prizes = [...(config.prize_table ?? [])].sort((a, b) => a.rank_from - b.rank_from)

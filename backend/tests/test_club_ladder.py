@@ -48,7 +48,7 @@ def test_basket_threshold_must_be_a_positive_fraction(threshold):
 @pytest.mark.parametrize("bad", [
     {"kpis": [{"key": "a", "label": "a", "metric": "rial", "weight": 0.5, "ladder": LAD}]},                   # sum 0.5
     {"kpis": [{"key": "a", "label": "a", "metric": "rial", "weight": 1, "ladder": [[0.9, 25], [0.6, 8]]}]},   # not increasing
-    {"kpis": [{"key": "a", "label": "a", "metric": "coverage", "weight": 1, "ladder": LAD, "product_groups": ["x"]}]},
+    {"kpis": [{"key": "a", "label": "a", "metric": "basket", "weight": 1, "ladder": LAD, "product_groups": ["x"]}]},
     {"kpis": [{"key": "a", "label": "a", "metric": "rial", "weight": 0.5, "ladder": LAD},
               {"key": "a", "label": "b", "metric": "rial", "weight": 0.5, "ladder": LAD}]},                      # dup key
 ])

@@ -8,7 +8,7 @@ called without an rbac scope; the route layer decides who may see what.
 from __future__ import annotations
 
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import math
 from statistics import median
 
@@ -35,6 +35,14 @@ class VisitorMonth:
     coverage_fallback_target: float | None = None
     new_customers_actual: int = 0
     supervisor: str = ""
+    line: str = ""
+    category_rial_targets: dict[str, float] = field(default_factory=dict)
+    category_rial_actuals: dict[str, float] = field(default_factory=dict)
+    group_coverage_actual: dict[str, int] = field(default_factory=dict)
+    category_coverage_actual: dict[str, int] = field(default_factory=dict)
+    group_coverage_fallback: dict[str, float] = field(default_factory=dict)
+    category_coverage_fallback: dict[str, float] = field(default_factory=dict)
+    branch_line_group_visitors: dict[str, int] = field(default_factory=dict)
 
 
 def _rolling_prior_months(month: str, count: int = 3) -> list[str]:
@@ -61,14 +69,16 @@ def load_visitor_months(con, core_name: str, months: list[str], role: str = "vis
         return []
     marks = ",".join("?" * len(months))
     by_name = target_sales.visitor_codes_by_name(con, core_name) if role == "visitor" else {}
-    # target_coverage arrived with the coverage KPI and is absent from databases built before it, so it is
-    # selected only when the column exists; a missing column means "this month has no coverage target"
-    has_cov = any(r[0] == "target_coverage" for r in con.execute(
-        "SELECT column_name FROM information_schema.columns WHERE table_name='fact_target'").fetchall())
-    cov_col = "target_coverage" if has_cov else "NULL"
+    # target_coverage and line may be absent from minimal/older schemas, so select conditionally.
+    ft_cols = {r[0] for r in con.execute(
+        "SELECT column_name FROM information_schema.columns WHERE table_name='fact_target'").fetchall()}
+    cov_col = "target_coverage" if "target_coverage" in ft_cols else "NULL"
+    line_col = "COALESCE(line, '')" if "line" in ft_cols else "''"
+    has_dim_product = any(r[0] == "dim_product" for r in con.execute(
+        "SELECT table_name FROM information_schema.tables").fetchall())
     rows = con.execute(
         f"""SELECT month, branch, target_category, product_group, {role_col}, {name_col},
-                   target_rial, {cov_col}, COALESCE(supervisor, '')
+                   target_rial, {cov_col}, COALESCE(supervisor, ''), {line_col}
             FROM fact_target WHERE core=? AND month IN ({marks})""", [core_name, *months]).fetchall()
     coverage = {(ym, code): n for ym, code, n in con.execute(
         f"""SELECT year_month, {role_col}, COUNT(DISTINCT customer_code) FROM fact_sales
@@ -103,9 +113,10 @@ def load_visitor_months(con, core_name: str, months: list[str], role: str = "vis
             [core_name, *prior_needed]).fetchall():
             prior_cov[(ym, code)] = int(n or 0)
 
-    targets: dict[tuple[str, str], dict] = {}   # (code, month) -> name, branch, {group: target}, coverage
+    targets: dict[tuple[str, str], dict] = {}   # (code, month) -> name, branch, line, {group: target}, {cat: target}, coverage
     group_of: dict[str, dict[str, str]] = defaultdict(dict)   # month -> target_category -> product_group
-    for month, branch, cat, group, code, name, rial, cov, sup_name in rows:
+    bl_group_visitors: dict[tuple[str, str, str, str], set[str]] = defaultdict(set)
+    for month, branch, cat, group, code, name, rial, cov, sup_name, line_val in rows:
         group_of[month][cat] = group
         if role == "visitor":
             code = target_sales.resolve_code(code, name, by_name)
@@ -113,20 +124,36 @@ def load_visitor_months(con, core_name: str, months: list[str], role: str = "vis
                 continue
         if not code:
             continue
-        t = targets.setdefault((code, month), {"name": name or code, "branch": branch, "supervisor": sup_name or "",
-                                               "groups": defaultdict(float), "coverage": None})
+        t = targets.setdefault((code, month), {
+            "name": name or code, "branch": branch, "supervisor": sup_name or "", "line": line_val or "",
+            "groups": defaultdict(float), "categories": defaultdict(float), "coverage": None,
+        })
         if sup_name and not t.get("supervisor"):
             t["supervisor"] = sup_name
+        if line_val and not t.get("line"):
+            t["line"] = line_val
         t["groups"][group] += rial or 0.0
+        if cat:
+            t["categories"][cat] += rial or 0.0
+        eff_line = t.get("line") or line_val or ""
+        bl_group_visitors[(month, branch or "", eff_line, group)].add(code)
+        bl_group_visitors[(month, branch or "", eff_line, ALL)].add(code)
         if cov is not None:
             t["coverage"] = max(t["coverage"] or 0.0, cov)
 
+    cat_to_group: dict[str, str] = {}
+    for m_map in group_of.values():
+        cat_to_group.update(m_map)
+
     group_actual: dict[tuple[str, str, str], float] = defaultdict(float)   # (month, code, group) -> actual rial
+    cat_actual: dict[tuple[str, str, str], float] = defaultdict(float)     # (month, code, cat) -> actual rial
     month_actual: dict[tuple[str, str], float] = defaultdict(float)        # (month, code) -> actual of the month's categories
     for month in months:
         if not any(m == month for _, m in targets):
             continue
         for _branch, _line, code, cat, _day, rial in target_sales.month_sales(con, core_name, month, group_col=role_col):
+            if cat:
+                cat_actual[(month, code, cat)] += rial or 0.0
             group = group_of[month].get(cat)
             if group and (code, month) in targets:
                 group_actual[(month, code, group)] += rial or 0.0
@@ -135,21 +162,93 @@ def load_visitor_months(con, core_name: str, months: list[str], role: str = "vis
     actual_by_code: dict[tuple[str, str], dict[str, float]] = defaultdict(dict)   # (month, code) -> group -> actual
     for (month, code, group), v in group_actual.items():
         actual_by_code[(month, code)][group] = v
+    cat_actual_by_code: dict[tuple[str, str], dict[str, float]] = defaultdict(dict)
+    for (month, code, cat), v in cat_actual.items():
+        cat_actual_by_code[(month, code)][cat] = v
+
+    # Deduplicated distinct customer counts per category and per product group (current + prior months)
+    cat_cust_sets: dict[tuple[str, str, str], set[str]] = defaultdict(set)
+    grp_cust_sets: dict[tuple[str, str, str], set[str]] = defaultdict(set)
+    prior_cat_cust_sets: dict[tuple[str, str, str], set[str]] = defaultdict(set)
+    prior_grp_cust_sets: dict[tuple[str, str, str], set[str]] = defaultdict(set)
+    if has_dim_product:
+        all_cov_months = sorted(set(months) | set(prior_needed))
+        if all_cov_months:
+            cmarks = ",".join("?" * len(all_cov_months))
+            cov_rows = con.execute(
+                f"""SELECT DISTINCT s.year_month, s.{role_col},
+                           COALESCE(d_u.target_category, d_p.target_category) AS cat,
+                           s.customer_code
+                    FROM fact_sales s
+                    LEFT JOIN dim_product d_u ON s.unique_product_code IS NOT NULL AND d_u.unique_product_code = s.unique_product_code
+                    LEFT JOIN (
+                        SELECT product_code, FIRST(target_category) AS target_category
+                        FROM dim_product
+                        WHERE product_code IS NOT NULL AND target_category IS NOT NULL
+                        GROUP BY product_code
+                    ) d_p ON (s.unique_product_code IS NULL OR d_u.target_category IS NULL)
+                         AND s.product_code IS NOT NULL AND d_p.product_code = s.product_code
+                    WHERE s.core=? AND s.year_month IN ({cmarks})
+                      AND s.{role_col} IS NOT NULL AND s.customer_code IS NOT NULL AND {SALES_ONLY}""",
+                [core_name, *all_cov_months],
+            ).fetchall()
+            months_set = set(months)
+            prior_set = set(prior_needed)
+            for ym, code, cat, cust in cov_rows:
+                if not cat:
+                    continue
+                if ym in months_set:
+                    cat_cust_sets[(ym, code, cat)].add(cust)
+                    grp = group_of[ym].get(cat) or cat_to_group.get(cat)
+                    if grp:
+                        grp_cust_sets[(ym, code, grp)].add(cust)
+                if ym in prior_set:
+                    prior_cat_cust_sets[(ym, code, cat)].add(cust)
+                    grp = cat_to_group.get(cat)
+                    if grp:
+                        prior_grp_cust_sets[(ym, code, grp)].add(cust)
+
+    group_cov_by_code: dict[tuple[str, str], dict[str, int]] = defaultdict(dict)
+    for (ym, code, grp), cset in grp_cust_sets.items():
+        group_cov_by_code[(ym, code)][grp] = len(cset)
+    cat_cov_by_code: dict[tuple[str, str], dict[str, int]] = defaultdict(dict)
+    for (ym, code, cat), cset in cat_cust_sets.items():
+        cat_cov_by_code[(ym, code)][cat] = len(cset)
 
     # Compute branch medians for coverage fallback when a new member has 0 active prior months
     raw_fallback: dict[tuple[str, str], float] = {}
     branch_fallbacks: dict[tuple[str, str], list[float]] = defaultdict(list)
+    raw_grp_fb: dict[tuple[str, str, str], float] = {}
+    branch_grp_fb: dict[tuple[str, str, str], list[float]] = defaultdict(list)
+    raw_cat_fb: dict[tuple[str, str, str], float] = {}
+    branch_cat_fb: dict[tuple[str, str, str], list[float]] = defaultdict(list)
     for (code, month), t in targets.items():
+        p_months = _rolling_prior_months(month, 3)
         if t["coverage"] is None or t["coverage"] <= 0:
-            active_counts = [prior_cov[(pm, code)] for pm in _rolling_prior_months(month, 3) if prior_cov.get((pm, code), 0) > 0]
+            active_counts = [prior_cov[(pm, code)] for pm in p_months if prior_cov.get((pm, code), 0) > 0]
             if active_counts:
                 est = float(math.ceil((sum(active_counts) / len(active_counts)) * 1.10))
                 raw_fallback[(code, month)] = est
                 branch_fallbacks[(month, t["branch"] or "")].append(est)
+        for grp in t["groups"]:
+            g_counts = [len(prior_grp_cust_sets.get((pm, code, grp), ())) for pm in p_months]
+            g_active = [c for c in g_counts if c > 0]
+            if g_active:
+                est = float(math.ceil((sum(g_active) / len(g_active)) * 1.10))
+                raw_grp_fb[(code, month, grp)] = est
+                branch_grp_fb[(month, t["branch"] or "", grp)].append(est)
+        for cat in t["categories"]:
+            c_counts = [len(prior_cat_cust_sets.get((pm, code, cat), ())) for pm in p_months]
+            c_active = [c for c in c_counts if c > 0]
+            if c_active:
+                est = float(math.ceil((sum(c_active) / len(c_active)) * 1.10))
+                raw_cat_fb[(code, month, cat)] = est
+                branch_cat_fb[(month, t["branch"] or "", cat)].append(est)
 
     out = []
     for (code, month), t in sorted(targets.items()):
         groups = dict(t["groups"])
+        cats = dict(t["categories"])
         cov_tgt = t["coverage"]
         cov_fb = None
         if cov_tgt is None or cov_tgt <= 0:
@@ -159,6 +258,32 @@ def load_visitor_months(con, core_name: str, months: list[str], role: str = "vis
                 est = float(math.ceil(median(b_vals))) if b_vals else None
             if est is not None and est > 0:
                 cov_fb = est
+
+        grp_fb_map: dict[str, float] = {}
+        for grp in groups:
+            est = raw_grp_fb.get((code, month, grp))
+            if est is None:
+                b_vals = branch_grp_fb.get((month, t["branch"] or "", grp), [])
+                est = float(math.ceil(median(b_vals))) if b_vals else None
+            if est is not None and est > 0:
+                grp_fb_map[grp] = est
+
+        cat_fb_map: dict[str, float] = {}
+        for cat in cats:
+            est = raw_cat_fb.get((code, month, cat))
+            if est is None:
+                b_vals = branch_cat_fb.get((month, t["branch"] or "", cat), [])
+                est = float(math.ceil(median(b_vals))) if b_vals else None
+            if est is not None and est > 0:
+                cat_fb_map[cat] = est
+
+        line_val = t.get("line", "")
+        bl_counts: dict[str, int] = {}
+        for key in (*groups.keys(), ALL):
+            cnt = len(bl_group_visitors.get((month, t["branch"] or "", line_val, key), ()))
+            if cnt > 0:
+                bl_counts[key] = cnt
+
         out.append(VisitorMonth(
             code=code, name=t["name"], branch=t["branch"], month=month,
             rial_targets={**groups, ALL: sum(groups.values())},
@@ -172,21 +297,65 @@ def load_visitor_months(con, core_name: str, months: list[str], role: str = "vis
             coverage_fallback_target=cov_fb,
             new_customers_actual=new_customers_map.get((month, code), 0),
             supervisor=t.get("supervisor", ""),
+            line=line_val,
+            category_rial_targets=cats,
+            category_rial_actuals={**{c: 0.0 for c in cats}, **cat_actual_by_code[(month, code)]},
+            group_coverage_actual=dict(group_cov_by_code[(month, code)]),
+            category_coverage_actual=dict(cat_cov_by_code[(month, code)]),
+            group_coverage_fallback=grp_fb_map,
+            category_coverage_fallback=cat_fb_map,
+            branch_line_group_visitors=bl_counts,
         ))
     return out
+
+
+def _scoped_coverage_actual(vm: VisitorMonth, kpi: Kpi) -> int:
+    if kpi.target_categories:
+        return sum(vm.category_coverage_actual.get(c, 0) for c in kpi.target_categories)
+    if kpi.product_groups:
+        return sum(vm.group_coverage_actual.get(g, 0) for g in kpi.product_groups)
+    return vm.coverage_actual
 
 
 def kpi_inputs(vm: VisitorMonth, kpi: Kpi) -> tuple[float | None, float]:
     """(target, actual) fed to `club_ladder.month_score` for one KPI of one visitor-month."""
     if kpi.metric == "rial":
+        if kpi.target_categories:
+            return (sum(vm.category_rial_targets.get(c, 0.0) for c in kpi.target_categories),
+                    sum(vm.category_rial_actuals.get(c, 0.0) for c in kpi.target_categories))
         keys = kpi.product_groups or [ALL]
         return (sum(vm.rial_targets.get(k, 0.0) for k in keys),
                 sum(vm.rial_actuals.get(k, 0.0) for k in keys))
+    if kpi.metric == "coverage_count":
+        return (None, float(_scoped_coverage_actual(vm, kpi)))
     if kpi.metric == "coverage":
-        tgt = vm.coverage_target
+        actual = _scoped_coverage_actual(vm, kpi)
+        is_scoped = bool(kpi.target_categories or kpi.product_groups)
+        tgt: float | None = None
+        if kpi.branch_line_coverage_targets:
+            bl_key = f"{vm.branch}|{vm.line}"
+            bl_tgt = kpi.branch_line_coverage_targets.get(bl_key)
+            if bl_tgt is not None and bl_tgt > 0:
+                if kpi.product_groups and len(kpi.product_groups) == 1:
+                    g = kpi.product_groups[0]
+                    if vm.rial_targets.get(g, 0.0) > 0 or vm.rial_actuals.get(g, 0.0) != 0 or vm.group_coverage_actual.get(g, 0) > 0:
+                        n_visitors = max(1, vm.branch_line_group_visitors.get(g, 1))
+                        tgt = float(math.ceil(bl_tgt / n_visitors))
+                elif not is_scoped:
+                    n_visitors = max(1, vm.branch_line_group_visitors.get(ALL, 1))
+                    tgt = float(math.ceil(bl_tgt / n_visitors))
+        if (tgt is None or tgt <= 0) and not is_scoped:
+            tgt = vm.coverage_target
         if (tgt is None or tgt <= 0) and kpi.coverage_fallback == "avg3m_plus_10pct":
-            tgt = vm.coverage_fallback_target
-        return (tgt, float(vm.coverage_actual))
+            if kpi.target_categories:
+                vals = [vm.category_coverage_fallback.get(c) for c in kpi.target_categories if vm.category_coverage_fallback.get(c)]
+                tgt = float(sum(vals)) if vals else None
+            elif kpi.product_groups:
+                vals = [vm.group_coverage_fallback.get(g) for g in kpi.product_groups if vm.group_coverage_fallback.get(g)]
+                tgt = float(sum(vals)) if vals else None
+            else:
+                tgt = vm.coverage_fallback_target
+        return (tgt, float(actual))
     return (None, 0.0)
 
 
