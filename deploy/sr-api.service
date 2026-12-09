@@ -11,5 +11,19 @@ EnvironmentFile=-/etc/sr/bi.env
 ExecStart=/opt/sr/backend/.venv/bin/uvicorn app.api:app --host 127.0.0.1 --port 8000 --proxy-headers --forwarded-allow-ips=127.0.0.1
 Restart=on-failure
 
+# Safe systemd hardening (MemoryDenyWriteExecute is intentionally omitted: DuckDB/PyArrow/pyodbc require executable mappings)
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+ReadWritePaths=/opt/sr/data
+UMask=0077
+
 [Install]
 WantedBy=multi-user.target

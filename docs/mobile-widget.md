@@ -1,5 +1,7 @@
 # Mobile widget contract and installation
 
+> **Current Status (Paused):** The mobile widget is currently **disabled** in production (`WIDGET_ENABLED = False` in `backend/app/widget.py`). Both `/api/mobile/widget-token` and `/api/mobile/widget-pulse` return HTTP `503`, and direct `/#widget` links redirect to the user's landing page (`frontend/src/App.jsx`). The contract below documents the paused design.
+
 The mobile widget uses `/api/mobile/widget-pulse`, schema version 2. All API
 responses are `Cache-Control: no-store`; the service worker never caches API
 responses. The browser requires its normal signed-in session.
@@ -8,7 +10,7 @@ responses. The browser requires its normal signed-in session.
 
 1. Sign in and open the mobile view, then the iOS installation guide.
 2. Create a widget token. It is displayed once and is not persisted in browser
-   storage. Creating another replaces the previous token for the same account.
+   storage. Tokens are issued **per device** (`widget_tokens.py`): creating a new token replaces only the previous token for the same device; tokens on other devices remain valid.
 3. Copy the script, paste into Scriptable, and run it interactively. Enter the
    token in the secure prompt; Scriptable stores it in its Keychain.
 4. Add a medium Scriptable home-screen widget and select this script.
@@ -21,7 +23,7 @@ not the raw secret. Current account activation, session version, roles and
 scopes are resolved on every read. Database-user password/session revocation
 invalidates widget tokens too. Ordinary browser logout does not revoke a
 separately installed widget: use the explicit revoke action for lost devices.
-One active widget credential is supported per account, shared across devices.
+Active widget credentials are tracked per device (`device_id` + account), not shared as a single token across all devices.
 
 Scripts use the page's current origin when copied. Production defaults to
 `https://copadash.amadehlaziz.com`. Never publish a token or paste a session

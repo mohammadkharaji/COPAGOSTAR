@@ -129,7 +129,7 @@ def test_p2a_overview_bundle_parity_and_rbac(tmp_path: Path, monkeypatch: pytest
 
 def test_p2c_api_modularization_routes_and_reexports():
     from pathlib import Path
-    from app import api, api_customer_status, api_inactive, api_invoice
+    from app import api, api_customer_status, api_inactive, api_invoice, api_quantity, api_visitors, api_profile
 
     def _collect_paths(routes):
         out = set()
@@ -160,7 +160,29 @@ def test_p2c_api_modularization_routes_and_reexports():
     assert api.invoice_bands is api_invoice.invoice_bands
     assert api.invoice_compare is api_invoice.invoice_compare
     assert api.invoice_lines is api_invoice.invoice_lines
+    assert api.quantity is api_quantity.quantity
+    assert api.visitors is api_visitors.visitors
+    assert api.dimension_profile is api_profile.dimension_profile
+    assert api.customer_profile is api_profile.customer_profile
+    assert "/health/live" in paths
+    assert "/health/ready" in paths
 
     api_lines = len((Path(api.__file__).resolve()).read_text(encoding="utf-8").splitlines())
-    assert api_lines < 1800  # TODO(Sprint 2): tighten below 1200 after router extraction
+    assert api_lines < 1400
+
+
+def test_health_live_and_ready_probes(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    from test_api import build_client, make_row
+    from app import api
+
+    c = build_client(tmp_path, monkeypatch, {"sr_kg_140507": [make_row("SRSalesProcedure1405", "1", "A", "1000", "10")]})
+    anon = TestClient(api.app, base_url="https://testserver")
+
+    live = anon.get("/health/live")
+    assert live.status_code == 200 and live.json()["status"] == "alive"
+
+    ready = anon.get("/health/ready")
+    assert ready.status_code == 200 and ready.json()["status"] == "ready"
+
 

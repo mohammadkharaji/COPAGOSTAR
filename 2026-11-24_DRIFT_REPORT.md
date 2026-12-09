@@ -1,4 +1,8 @@
-# Drift report: D:\SR\docs (2026-11-24)
+# Drift report: D:\SR\docs (2026-11-24) — Status: Reconciled (2026-12-09)
+
+> **Resolution Summary (2026-12-09):**
+> - `docs/mobile-widget.md` updated to reflect `WIDGET_ENABLED = False` (HTTP 503), `/#widget` redirect, and per-device token issuance (`widget_tokens.py`).
+> - Historical planning specs under `docs/superpowers/` (`ubuntu-server/` paths and `draft` status) are retained as historical implementation records; active architecture and deployment live in `CLAUDE.md`, `GEMINI.md`, and `scripts/deploy.ps1`.
 
 Scope: the four design documents in `docs/`, checked against `backend/app`, `frontend/src`, `android-app/` and `frontend/public`. Only divergences are listed.
 
