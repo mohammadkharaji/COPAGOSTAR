@@ -13,8 +13,8 @@ from collections import Counter, defaultdict, namedtuple
 
 from fastapi import HTTPException
 
-from . import rbac
-from .config import CORES, DB_PATH, HOLIDAYS
+from . import config, rbac
+from .config import CORES
 from .db import connect
 from .jalali import days_in_jalali_month, format_jdate, is_working_day
 from .normalize import normalize_text
@@ -74,7 +74,7 @@ def _table_exists(con, name: str) -> bool:
 
 
 def _is_working(jy: int, jm: int, d: int) -> bool:
-    return is_working_day(jy, jm, d, HOLIDAYS)
+    return is_working_day(jy, jm, d, config.HOLIDAYS)
 
 
 def _status(achieved: float, expected: float) -> str | None:
@@ -203,7 +203,7 @@ def build_chain_report(
     if month is not None and (not re.fullmatch(r"\d{6}", month) or not 1 <= int(month[4:]) <= 12):
         raise HTTPException(400, "ماه باید به شکل 140507 باشد")
     rbac.check_core(core)
-    if not DB_PATH.exists():
+    if not config.DB_PATH.exists():
         raise HTTPException(503, "پایگاه داده هنوز ساخته نشده است")
 
     name = CORES[core]
@@ -265,7 +265,7 @@ def build_chain_report(
                        s.main_group,
                        COALESCE(s.jdate_key, 0) % 100 AS day,
                        SUM(s.rial_vat) AS rial_vat,
-                       SUM(s.qty / COALESCE(NULLIF(s.unit_multiplier, 0.0), 1.0)) AS raw_qty
+                       SUM(s.qty) AS raw_qty
                 FROM fact_sales s
                 LEFT JOIN dim_product d_u
                   ON s.unique_product_code IS NOT NULL AND d_u.unique_product_code = s.unique_product_code
@@ -611,5 +611,5 @@ def build_chain_report(
             "commercial_groups_count": len({t.commercial_group for t in trows if t.commercial_group}),
         },
         "thresholds": {"on_track": ON_TRACK, "watch": WATCH},
-        "method": "تارگت زنجیره‌ای به‌صورت مستقل از فایل‌های ماهانه زنجیره (شیت «اهداف») بارگذاری می‌شود؛ تحقق ریالی برابر SUM(rial_vat) و تحقق تعدادی برابر تعداد پایه فروش (قبل از ضریب کارتن، منطبق با AhdafTedadi) است و بر اساس گروه تجاری، فروشگاه (CSPName ↔ sales_point_name) و TargetCategory با فروش تطبیق داده می‌شود.",
+        "method": "تارگت زنجیره‌ای به‌صورت مستقل از فایل‌های ماهانه زنجیره (شیت «اهداف») بارگذاری می‌شود؛ تحقق ریالی برابر SUM(rial_vat) و تحقق تعدادی برابر SUM(qty) (هم‌راستا با نمای کلی داشبورد و AhdafTedadi) است و بر اساس گروه تجاری، فروشگاه (CSPName ↔ sales_point_name) و TargetCategory با فروش تطبیق داده می‌شود.",
     }
