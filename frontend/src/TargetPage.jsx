@@ -1208,7 +1208,54 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
           </div>
         </div>
 
-        <div className="w-full overflow-x-auto exec-hover-scrollbar">
+        {/* Mobile stacked card view for Target rows */}
+        <div className="sm:hidden space-y-2.5 mb-3">
+          {filteredRows.length === 0 ? (
+            <p className={`text-xs py-6 text-center ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+              موردی مطابق با فیلتر یا جستجوی فعلی یافت نشد.
+            </p>
+          ) : (
+            filteredRows.map((x, idx) => {
+              const rowTarget = isQty ? x.target_qty : x.target_rial
+              const rowActual = isQty ? x.actual_qty : x.actual_rial
+              const rowPct = isQty ? x.qty_achieved_pct : x.achieved_pct
+              const gap = isQty ? x.gap_qty : x.gap_rial
+              const isPositiveGap = gap >= 0
+              const rowClickable = canDrill && !x.synthetic
+              const CardTag = rowClickable ? 'button' : 'div'
+              return (
+                <CardTag
+                  key={x.key || x.label || idx}
+                  type={rowClickable ? 'button' : undefined}
+                  onClick={rowClickable ? () => handleDrillDown(x) : undefined}
+                  className={`w-full text-right rounded-2xl border p-3.5 space-y-2 transition-colors ${
+                    isDark ? 'border-white/10 bg-white/[0.03]' : 'border-slate-200 bg-slate-50/70'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <b className="text-xs font-bold truncate">{x.label}</b>
+                    {!(x.synthetic && !rowTarget) && (
+                      <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold tabular-nums shrink-0 ${
+                        isPositiveGap
+                          ? (isDark ? 'bg-emerald-500/15 text-emerald-400' : 'bg-emerald-50 text-emerald-800')
+                          : (isDark ? 'bg-rose-500/15 text-rose-400' : 'bg-rose-50 text-rose-800')
+                      }`} dir="ltr">
+                        {isPositiveGap ? '+' : ''}{fmtMain(gap)}
+                      </span>
+                    )}
+                  </div>
+                  <TargetProgressBar value={rowPct} expected={exp} isDark={isDark} />
+                  <div className={`flex items-center justify-between gap-2 text-[11px] tabular-nums ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
+                    <span>تحقق: {fmtMain(rowActual)}</span>
+                    <span>هدف: {fmtMain(rowTarget)}</span>
+                  </div>
+                </CardTag>
+              )
+            })
+          )}
+        </div>
+
+        <div className="hidden sm:block w-full overflow-x-auto exec-hover-scrollbar">
           <table className="w-full text-right text-xs">
             <thead>
               <tr className={`border-b ${isDark ? 'border-white/[0.08] text-slate-400' : 'border-slate-200 text-slate-600'}`}>

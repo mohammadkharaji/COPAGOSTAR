@@ -138,6 +138,39 @@ export function VisitorList({ p, openVisitor }) {
 
             {/* Visitors Table Bento */}
             <AppleCard title="جدول ویزیتورها" subtitle="هر کد ویزیتور یک ردیف است؛ برای دیدن پروفایل روی ردیف کلیک کنید">
+              {/* Mobile stacked summary cards (prevent blind horizontal scroll on 360px screens) */}
+              <div className="sm:hidden space-y-2.5">
+                {rows.map((x) => (
+                  <button
+                    key={x.code}
+                    type="button"
+                    onClick={() => openVisitor(x.code)}
+                    className={`w-full text-right rounded-2xl border p-3.5 space-y-2 transition-colors ${
+                      isDark ? 'border-white/10 bg-white/[0.03] active:bg-white/[0.06]' : 'border-slate-200 bg-slate-50/70 active:bg-slate-100'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <span className={`text-xs font-bold block truncate ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
+                          {fa(x.rank)}. {x.name ?? '—'}
+                        </span>
+                        <span className={`text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                          کد {x.code} · {fa(x.branch_count)} شعبه
+                        </span>
+                      </div>
+                      <span className={`text-xs font-extrabold tabular-nums shrink-0 ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>
+                        {rial(x.sales_rial)} ریال
+                      </span>
+                    </div>
+                    <div className={`flex items-center justify-between gap-2 text-[11px] tabular-nums ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
+                      <span>کالا: {fa(Math.round(x.sum_qty || 0))}</span>
+                      <span>فاکتور: {fa(x.invoice_count)}</span>
+                      <span>مشتری: {fa(x.active_customers)}</span>
+                    </div>
+                  </button>
+                ))}
+              </div>
+              <div className="hidden sm:block">
               <Table name="جدول-ویزیتورها" rows={rows} onRow={(x) => openVisitor(x.code)} columns={[
                 { label: 'رتبه', render: (x) => fa(x.rank), value: (x) => x.rank },
                 { label: 'کد', render: (x) => x.code, value: (x) => String(x.code) },
@@ -155,6 +188,7 @@ export function VisitorList({ p, openVisitor }) {
                 { label: 'درصد تخفیف', render: (x) => pct(x.discount_percent, 2), value: (x) => x.discount_percent * 100, unit: '٪' },
                 { label: 'آخرین فروش', render: (x) => x.last_sale ?? '—', value: (x) => x.last_sale ?? '' },
               ]} />
+              </div>
             </AppleCard>
           </>
         )

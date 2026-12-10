@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import {
   TrendingUp,
   FileText,
@@ -289,10 +289,25 @@ export default function SalesOverview({
     isCustomized,
   } = useOverviewLayout(defaultOrder)
 
+  const [compactMode, setCompactMode] = useState(false)
   const dragHandlers = { dragState, onDragStart, onDragOver, onDrop, onDragEnd, onResize: onResizeCard, editMode }
 
   const layoutActions = (
-    <div className="flex items-center gap-2.5">
+    <div className="flex items-center gap-2.5 flex-wrap">
+      <button
+        type="button"
+        onClick={() => setCompactMode((v) => !v)}
+        aria-pressed={compactMode}
+        className={`sr-pressable h-10 inline-flex items-center gap-1.5 text-xs font-bold px-3.5 rounded-xl transition-colors cursor-pointer border ${
+          compactMode
+            ? 'bg-sky-500/15 border-sky-500/35 text-sky-400'
+            : isDark
+            ? 'bg-[var(--sr-bg-surface)] hover:bg-[var(--sr-bg-surface-2)] border-[var(--sr-border-subtle)] text-slate-200'
+            : 'bg-white hover:bg-slate-50 border-slate-200/90 text-slate-800 shadow-xs'
+        }`}
+      >
+        <span>{compactMode ? 'نمایش همه شاخص‌ها' : 'نمای فشرده ۵ثانیه‌ای'}</span>
+      </button>
       <button
         type="button"
         onClick={() => setEditMode((v) => !v)}
@@ -543,8 +558,54 @@ export default function SalesOverview({
         core={p?.core}
       />
 
+      {/* 5-Second Executive Pulse Strip (4 core decision metrics) */}
+      <section
+        aria-label="خلاصه اجرایی ۵ ثانیه‌ای"
+        className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4"
+      >
+        <div className={`rounded-2xl border p-3.5 ${isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.06]' : 'bg-white border-slate-200/90 shadow-xs'}`}>
+          <span className={`text-[11px] font-semibold block ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>فروش خالص دوره</span>
+          <b className={`text-sm sm:text-base font-extrabold tabular-nums mt-1 block ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
+            {o.net_rial != null ? billions1(o.net_rial) : '—'}
+          </b>
+        </div>
+        <div className={`rounded-2xl border p-3.5 ${isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.06]' : 'bg-white border-slate-200/90 shadow-xs'}`}>
+          <span className={`text-[11px] font-semibold block ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>تحقق تارگت تا امروز</span>
+          <div className="flex items-baseline justify-between gap-2 mt-1">
+            <b className={`text-sm sm:text-base font-extrabold tabular-nums ${
+              pace?.achieved_pct == null ? (isDark ? 'text-slate-300' : 'text-slate-700')
+              : pace.achieved_pct >= (pace.expected_pct ?? 1) ? 'text-emerald-500'
+              : pace.achieved_pct >= (pace.expected_pct ?? 1) * 0.9 ? 'text-amber-500'
+              : 'text-rose-500'
+            }`}>
+              {pace?.achieved_pct != null ? pct(pace.achieved_pct) : '—'}
+            </b>
+            {pace?.expected_pct != null && (
+              <span className={`text-[11px] tabular-nums ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                انتظار: {pct(pace.expected_pct)}
+              </span>
+            )}
+          </div>
+        </div>
+        <div className={`rounded-2xl border p-3.5 ${isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.06]' : 'bg-white border-slate-200/90 shadow-xs'}`}>
+          <span className={`text-[11px] font-semibold block ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>حجم خالص (کارتن)</span>
+          <b className={`text-sm sm:text-base font-extrabold tabular-nums mt-1 block ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
+            {o.sum_qty_net != null || o.sum_qty != null ? fa(Math.round(o.sum_qty_net ?? o.sum_qty)) : '—'}
+          </b>
+        </div>
+        <div className={`rounded-2xl border p-3.5 ${isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.06]' : 'bg-white border-slate-200/90 shadow-xs'}`}>
+          <span className={`text-[11px] font-semibold block ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>سلامت فروش (پروموشن / برگشتی)</span>
+          <b className={`text-sm sm:text-base font-extrabold tabular-nums mt-1 block ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
+            {pct(o.promo_percent)} / {pct(b?.returns_summary?.total_return_pct ?? o.return_percent)}
+          </b>
+        </div>
+      </section>
+
       <div className="grid grid-cols-2 md:grid-cols-6 lg:grid-cols-12 gap-4 sm:gap-5 items-stretch">
         {order.map((cardId) => {
+          if (compactMode && (cardId.startsWith('mainKpi:') || cardId.startsWith('cartonKpi:'))) {
+            return null
+          }
           const item = cardRegistry[cardId]
           if (!item) return null
           return (
