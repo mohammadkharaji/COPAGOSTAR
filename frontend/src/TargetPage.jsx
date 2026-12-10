@@ -165,7 +165,7 @@ function TrajectoryTooltip({ active, payload, label, isDark, isQty = false }) {
       dir="rtl"
       className={`rounded-2xl p-3.5 shadow-2xl backdrop-blur-xl transition-all border text-right min-w-[210px] ${
         isDark
-          ? 'bg-[#0F1412]/95 border-white/10 text-slate-100 shadow-[0_16px_40px_rgba(0,0,0,0.6)]'
+          ? 'bg-[var(--sr-bg-surface)]/95 border-white/10 text-slate-100 shadow-[0_16px_40px_rgba(0,0,0,0.6)]'
           : 'bg-white/95 border-slate-200 text-slate-900 shadow-xl'
       }`}
     >
@@ -516,7 +516,7 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
         <div
           className={`rounded-[28px] p-8 text-center space-y-3 border ${
             isDark
-              ? 'bg-[#0F1412] border-white/[0.06] text-slate-400 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
+              ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-400 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
               : 'bg-white border-slate-200 text-slate-600 shadow-sm'
           }`}
         >
@@ -566,7 +566,7 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
   const isTargetNear = mainStatus === 'near'
   const cardBorder = isDark ? 'border-white/[0.06]' : 'border-slate-200/80'
   const cardSurface = isDark
-    ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_4px_20px_rgba(0,0,0,0.25)]'
+    ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-[0_4px_20px_rgba(0,0,0,0.25)]'
     : 'bg-white border-slate-200/90 text-slate-900 shadow-sm'
   const canDrill = Boolean(activeDrillNext[by])
   const currentByLabel = activeByList.find(([k]) => k === by)?.[1] || ''
@@ -595,7 +595,7 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
       <div
         className={`rounded-2xl sm:rounded-3xl p-3.5 sm:p-4 flex flex-col gap-3 transition-colors border ${
           isDark
-            ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
+            ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
             : 'bg-white border-slate-200/90 text-slate-900 shadow-sm'
         }`}
       >
@@ -621,7 +621,7 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
                   <option
                     key={m.month}
                     value={m.month}
-                    className={isDark ? 'bg-[#0F1412] text-slate-100' : 'bg-white text-slate-900'}
+                    className={isDark ? 'bg-[var(--sr-bg-surface)] text-slate-100' : 'bg-white text-slate-900'}
                   >
                     {monthLabel(m.month)}
                   </option>
@@ -646,7 +646,7 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
                   <option
                     key={k}
                     value={k}
-                    className={isDark ? 'bg-[#0F1412] text-slate-100' : 'bg-white text-slate-900'}
+                    className={isDark ? 'bg-[var(--sr-bg-surface)] text-slate-100' : 'bg-white text-slate-900'}
                   >
                     {label}
                   </option>
@@ -725,14 +725,14 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
                     : 'bg-slate-50 border-slate-200 text-slate-800 hover:border-slate-300'
                 }`}
               >
-                <option value="" className={isDark ? 'bg-[#0F1412] text-slate-200' : 'bg-white text-slate-800'}>
+                <option value="" className={isDark ? 'bg-[var(--sr-bg-surface)] text-slate-200' : 'bg-white text-slate-800'}>
                   همه {label}‌ها
                 </option>
                 {(d.options?.[k] || []).map((o) => (
                   <option
                     key={optValue(o)}
                     value={optValue(o)}
-                    className={isDark ? 'bg-[#0F1412] text-slate-200' : 'bg-white text-slate-800'}
+                    className={isDark ? 'bg-[var(--sr-bg-surface)] text-slate-200' : 'bg-white text-slate-800'}
                   >
                     {optLabel(o)}
                   </option>
@@ -994,7 +994,7 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
         <div
           className={`lg:col-span-8 rounded-[24px] sm:rounded-[28px] p-5 sm:p-7 flex flex-col justify-between transition-colors border ${
             isDark
-              ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
+              ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
               : 'bg-white border-slate-200/90 text-slate-900 shadow-[0_4px_24px_rgba(15,23,42,0.05)]'
           }`}
         >
@@ -1076,7 +1076,7 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
                   activeDot={{
                     r: 6,
                     fill: '#10B981',
-                    stroke: isDark ? '#0F1412' : '#FFFFFF',
+                    stroke: isDark ? 'var(--sr-bg-surface)' : '#FFFFFF',
                     strokeWidth: 3,
                   }}
                 />
@@ -1089,7 +1089,7 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
         <div
           className={`lg:col-span-4 rounded-[24px] sm:rounded-[28px] p-5 sm:p-7 flex flex-col justify-between transition-colors border ${
             isDark
-              ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
+              ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
               : 'bg-white border-slate-200/90 text-slate-900 shadow-[0_4px_24px_rgba(15,23,42,0.05)]'
           }`}
         >
@@ -1165,7 +1165,7 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
       <div
         className={`rounded-[24px] sm:rounded-[28px] p-5 sm:p-7 overflow-hidden transition-colors border ${
           isDark
-            ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
+            ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
             : 'bg-white border-slate-200/90 text-slate-900 shadow-[0_4px_24px_rgba(15,23,42,0.05)]'
         }`}
       >
@@ -1374,7 +1374,7 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
       <div
         className={`rounded-[24px] sm:rounded-[28px] p-4 sm:p-6 transition-colors border ${
           isDark
-            ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
+            ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
             : 'bg-white border-slate-200/90 text-slate-900 shadow-[0_4px_24px_rgba(15,23,42,0.05)]'
         }`}
       >

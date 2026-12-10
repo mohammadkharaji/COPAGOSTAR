@@ -9,7 +9,7 @@ import {
   Tooltip,
   Legend,
 } from 'recharts'
-import { motion, AnimatePresence } from 'motion/react'
+import { motion, AnimatePresence } from '../lib/motionShim'
 import {
   CircleDollarSign,
   TrendingUp,
@@ -61,7 +61,7 @@ function GrowthChartTooltip({ active, payload, label, isDark, chartMetric = 'sal
       dir="rtl"
       className={`rounded-2xl p-3.5 shadow-2xl backdrop-blur-xl transition-all border text-right min-w-[220px] ${
         isDark
-          ? 'bg-[#0F1412]/95 border-white/10 text-slate-100 shadow-[0_16px_40px_rgba(0,0,0,0.6)]'
+          ? 'bg-[var(--sr-bg-surface)]/95 border-white/10 text-slate-100 shadow-[0_16px_40px_rgba(0,0,0,0.6)]'
           : 'bg-white/95 border-slate-200 text-slate-900 shadow-xl'
       }`}
     >
@@ -190,7 +190,7 @@ export default function GrowthPage({ p, branch = '', branches = [], onBranchChan
             {/* ── 1. Top Segmented Period Control Bar ── */}
             <div className={`rounded-2xl sm:rounded-3xl p-3 sm:px-6 sm:py-4 flex items-center justify-between gap-4 flex-wrap transition-colors border ${
               isDark
-                ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
+                ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
                 : 'bg-white border-slate-200/90 text-slate-900 shadow-sm'
             }`}>
               <div className="flex items-center gap-3 flex-wrap">
@@ -242,9 +242,9 @@ export default function GrowthPage({ p, branch = '', branches = [], onBranchChan
                           : (isDark ? 'bg-white/[0.04] border-white/[0.08] text-slate-200' : 'bg-slate-100 border-slate-200 text-slate-700')
                       }`}
                     >
-                      <option value="" className={isDark ? 'bg-[#0F1412] text-slate-200' : 'bg-white text-slate-800'}>همه شعب</option>
+                      <option value="" className={isDark ? 'bg-[var(--sr-bg-surface)] text-slate-200' : 'bg-white text-slate-800'}>همه شعب</option>
                       {branches.map((b) => (
-                        <option key={b} value={b} className={isDark ? 'bg-[#0F1412] text-slate-200' : 'bg-white text-slate-800'}>{b}</option>
+                        <option key={b} value={b} className={isDark ? 'bg-[var(--sr-bg-surface)] text-slate-200' : 'bg-white text-slate-800'}>{b}</option>
                       ))}
                     </select>
                   )}
@@ -262,7 +262,7 @@ export default function GrowthPage({ p, branch = '', branches = [], onBranchChan
 
             {!periods.length ? (
               <div className={`rounded-3xl p-12 text-center text-xs border ${
-                isDark ? 'bg-[#0F1412] border-white/[0.06] text-slate-500' : 'bg-white border-slate-200 text-slate-400'
+                isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-500' : 'bg-white border-slate-200 text-slate-400'
               }`}>
                 دوره‌ای برای مقایسه با فیلترهای انتخابی یافت نشد.
               </div>
@@ -274,7 +274,7 @@ export default function GrowthPage({ p, branch = '', branches = [], onBranchChan
                     {/* Card 1: Current Period Sales */}
                     <div className={`rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex flex-col justify-between transition-all border ${
                       isDark
-                        ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_4px_24px_rgba(0,0,0,0.3)]'
+                        ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-[0_4px_24px_rgba(0,0,0,0.3)]'
                         : 'bg-white border-slate-200/90 text-slate-900 shadow-sm'
                     }`}>
                       <div className="flex items-center justify-between text-xs font-semibold">
@@ -308,7 +308,7 @@ export default function GrowthPage({ p, branch = '', branches = [], onBranchChan
                     {/* Card 2: Previous Compare Period */}
                     <div className={`rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex flex-col justify-between transition-all border ${
                       isDark
-                        ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_4px_24px_rgba(0,0,0,0.3)]'
+                        ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-[0_4px_24px_rgba(0,0,0,0.3)]'
                         : 'bg-white border-slate-200/90 text-slate-900 shadow-sm'
                     }`}>
                       <div className="flex items-center justify-between text-xs font-semibold">
@@ -342,7 +342,7 @@ export default function GrowthPage({ p, branch = '', branches = [], onBranchChan
                     {/* Card 3: Growth Percentage & Delta */}
                     <div className={`rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex flex-col justify-between transition-all border ${
                       isDark
-                        ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_4px_24px_rgba(0,0,0,0.3)]'
+                        ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-[0_4px_24px_rgba(0,0,0,0.3)]'
                         : 'bg-white border-slate-200/90 text-slate-900 shadow-sm'
                     }`}>
                       <div className="flex items-center justify-between text-xs font-semibold">
@@ -380,7 +380,7 @@ export default function GrowthPage({ p, branch = '', branches = [], onBranchChan
                     {/* Card 4: Invoices and Customers Count */}
                     <div className={`rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex flex-col justify-between transition-all border ${
                       isDark
-                        ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_4px_24px_rgba(0,0,0,0.3)]'
+                        ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-[0_4px_24px_rgba(0,0,0,0.3)]'
                         : 'bg-white border-slate-200/90 text-slate-900 shadow-sm'
                     }`}>
                       <div className="flex items-center justify-between text-xs font-semibold">
@@ -410,7 +410,7 @@ export default function GrowthPage({ p, branch = '', branches = [], onBranchChan
                     {/* Card 5: Carton Count & Growth */}
                     <div className={`rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex flex-col justify-between transition-all border ${
                       isDark
-                        ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_4px_24px_rgba(0,0,0,0.3)]'
+                        ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-[0_4px_24px_rgba(0,0,0,0.3)]'
                         : 'bg-white border-slate-200/90 text-slate-900 shadow-sm'
                     }`}>
                       <div className="flex items-center justify-between text-xs font-semibold">
@@ -446,7 +446,7 @@ export default function GrowthPage({ p, branch = '', branches = [], onBranchChan
                 {/* ── 3. Growth Trend Comparison Glow Bar Chart ── */}
                 <div className={`rounded-[24px] sm:rounded-[28px] p-5 sm:p-7 flex flex-col justify-between transition-colors border ${
                   isDark
-                    ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
+                    ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
                     : 'bg-white border-slate-200/90 text-slate-900 shadow-[0_4px_24px_rgba(15,23,42,0.05)]'
                 }`}>
                   <div className="flex items-center justify-between flex-wrap gap-3 mb-4">
@@ -574,7 +574,7 @@ export default function GrowthPage({ p, branch = '', branches = [], onBranchChan
                 {/* ── 4. Detailed Growth Matrix Table ── */}
                 <div className={`rounded-[24px] sm:rounded-[28px] p-5 sm:p-7 overflow-hidden transition-colors border ${
                   isDark
-                    ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
+                    ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
                     : 'bg-white border-slate-200/90 text-slate-900 shadow-[0_4px_24px_rgba(15,23,42,0.05)]'
                 }`}>
                   <div className="flex items-center justify-between mb-4 flex-wrap gap-2">

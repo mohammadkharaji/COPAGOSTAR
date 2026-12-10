@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { motion } from 'motion/react'
+import { motion } from './lib/motionShim'
 import { Award, ChevronLeft, Sparkles, Target, TrendingUp, Users } from 'lucide-react'
 import { useAppearance } from './AppearanceContext'
 import { fa, faDigits } from './format'

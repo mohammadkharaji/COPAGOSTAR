@@ -149,7 +149,7 @@ function UsersTab({ options, roles, ver, bump }) {
 
       {form && (
         <form className={`mb-6 p-5 rounded-2xl border space-y-4 ${
-          isDark ? 'bg-[#0F1412] border-emerald-500/15' : 'bg-[#F5F5F7] border-black/[0.05]'
+          isDark ? 'bg-[var(--sr-bg-surface)] border-emerald-500/15' : 'bg-[#F5F5F7] border-black/[0.05]'
         }`} onSubmit={submit}>
           <h3 className={`text-sm font-bold ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`}>{form.id == null ? 'کاربر جدید' : `ویرایش «${form.username}»`}</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -198,7 +198,7 @@ function UsersTab({ options, roles, ver, bump }) {
                 onChange={(e) => changeRole(e.target.value)}
                 required
                 className={`w-full border rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/25 ${
-                  isDark ? 'bg-[#0F1412] border-white/10 text-slate-100' : 'bg-white border-black/[0.08] text-[#1D1D1F]'
+                  isDark ? 'bg-[var(--sr-bg-surface)] border-white/10 text-slate-100' : 'bg-white border-black/[0.08] text-[#1D1D1F]'
                 }`}
               >
                 <option value="">انتخاب نقش…</option>
@@ -526,7 +526,7 @@ function RolesTab({ options, roles, bump }) {
 
       {form && (
         <form className={`mb-6 p-5 rounded-2xl border space-y-4 ${
-          isDark ? 'bg-[#0F1412] border-emerald-500/15' : 'bg-[#F5F5F7] border-black/[0.05]'
+          isDark ? 'bg-[var(--sr-bg-surface)] border-emerald-500/15' : 'bg-[#F5F5F7] border-black/[0.05]'
         }`} onSubmit={submit}>
           <h3 className={`text-sm font-bold ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`}>{form.id == null ? 'نقش جدید' : `ویرایش «${form.name}»`}</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -572,7 +572,7 @@ function RolesTab({ options, roles, bump }) {
                 onChange={(e) => set({ scope_mode: e.target.value })}
                 disabled={locked}
                 className={`w-full border rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/25 ${
-                  isDark ? 'bg-[#0F1412] border-white/10 text-slate-100' : 'bg-white border-black/[0.08] text-[#1D1D1F]'
+                  isDark ? 'bg-[var(--sr-bg-surface)] border-white/10 text-slate-100' : 'bg-white border-black/[0.08] text-[#1D1D1F]'
                 }`}
               >
                 {(options.scope_modes ?? ['all', 'branch', 'supervisor']).map((m) => <option key={m} value={m}>{SCOPE_LABEL[m] ?? m}</option>)}

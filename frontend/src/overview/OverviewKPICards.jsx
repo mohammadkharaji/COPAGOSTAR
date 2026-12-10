@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { Calendar, Boxes } from 'lucide-react'
-import { motion } from 'motion/react'
+import { motion } from '../lib/motionShim'
 import { useAppearance } from '../AppearanceContext'
 import { fa, fa2, billions1, monthLabel } from '../format'
 
@@ -37,7 +37,7 @@ export function CalendarStatusBar({ cal }) {
   return (
     <div className={`w-full flex flex-wrap items-center justify-between gap-3 rounded-2xl p-3 sm:px-5 sm:py-3.5 pl-10 transition-colors border ${
       isDark
-        ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_8px_30px_rgba(0,0,0,0.35)]'
+        ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-[0_8px_30px_rgba(0,0,0,0.35)]'
         : 'bg-white border-slate-200/80 text-slate-900 shadow-[0_4px_20px_rgba(15,23,42,0.04)]'
     }`}>
       <div className={`flex items-center gap-2 text-xs sm:text-sm font-semibold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
@@ -87,16 +87,9 @@ export function HeroSalesCard({ rows = [], period, o, growth, growthLabel }) {
   return (
     <div className={`lg:col-span-8 h-full flex flex-col justify-between relative overflow-hidden rounded-[24px] sm:rounded-[28px] p-5 sm:p-7 min-h-[280px] transition-colors border ${
       isDark
-        ? 'bg-[#0F1412] border-white/[0.06] shadow-[0_8px_32px_rgba(0,0,0,0.4)] text-slate-100'
+        ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] shadow-[0_8px_32px_rgba(0,0,0,0.4)] text-slate-100'
         : 'bg-white border-slate-200/90 shadow-[0_4px_24px_rgba(15,23,42,0.05)] text-slate-900'
     }`}>
-      <div className={`absolute -top-12 -right-12 w-48 h-48 rounded-full blur-3xl pointer-events-none ${
-        isDark ? 'bg-emerald-500/10' : 'bg-emerald-500/15'
-      }`} />
-      <div className={`absolute -bottom-12 -left-12 w-48 h-48 rounded-full blur-3xl pointer-events-none ${
-        isDark ? 'bg-teal-500/10' : 'bg-teal-500/15'
-      }`} />
-
       {sparklineData && (
         <div className={`absolute inset-x-0 bottom-0 h-24 sm:h-28 pointer-events-none z-0 ${isDark ? 'opacity-50' : 'opacity-35'}`}>
           <svg className="w-full h-full" viewBox="0 0 300 70" preserveAspectRatio="none">
@@ -189,7 +182,7 @@ export function ForecastCard({ pace }) {
   if (!d) {
     return (
       <div className={`lg:col-span-4 h-full flex flex-col items-center justify-center rounded-[24px] sm:rounded-[28px] p-6 min-h-[280px] border ${
-        isDark ? 'bg-[#0F1412] border-white/[0.06] text-slate-400' : 'bg-white border-slate-200/90 text-slate-500'
+        isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-400' : 'bg-white border-slate-200/90 text-slate-500'
       }`}>
         <p className="text-sm">{pace.loading ? 'در حال بارگذاری…' : 'داده‌ای برای برآورد وجود ندارد.'}</p>
       </div>
@@ -269,16 +262,21 @@ export function ForecastCard({ pace }) {
   )
 }
 
+const NEUTRAL_TONE = {
+  badge: 'bg-slate-500/10 text-slate-600 dark:text-slate-300',
+  border: 'hover:border-slate-400/30',
+}
+
 const TONE_CLASSES = {
-  indigo: { badge: 'bg-indigo-500/10 text-indigo-500 dark:text-indigo-400', border: 'hover:border-indigo-500/30' },
-  violet: { badge: 'bg-violet-500/10 text-violet-500 dark:text-violet-400', border: 'hover:border-violet-500/30' },
-  amber: { badge: 'bg-amber-500/10 text-amber-500 dark:text-amber-400', border: 'hover:border-amber-500/30' },
-  teal: { badge: 'bg-teal-500/10 text-teal-500 dark:text-teal-400', border: 'hover:border-teal-500/30' },
-  sky: { badge: 'bg-sky-500/10 text-sky-500 dark:text-sky-400', border: 'hover:border-sky-500/30' },
-  pink: { badge: 'bg-pink-500/10 text-pink-500 dark:text-pink-400', border: 'hover:border-pink-500/30' },
-  emerald: { badge: 'bg-emerald-500/10 text-emerald-500 dark:text-emerald-400', border: 'hover:border-emerald-500/30' },
-  red: { badge: 'bg-rose-500/10 text-rose-500 dark:text-rose-400', border: 'hover:border-rose-500/30' },
-  blue: { badge: 'bg-blue-500/10 text-blue-500 dark:text-blue-400', border: 'hover:border-blue-500/30' },
+  indigo: NEUTRAL_TONE,
+  violet: NEUTRAL_TONE,
+  teal: NEUTRAL_TONE,
+  sky: NEUTRAL_TONE,
+  pink: NEUTRAL_TONE,
+  blue: NEUTRAL_TONE,
+  amber: { badge: 'bg-amber-500/10 text-amber-600 dark:text-amber-400', border: 'hover:border-amber-500/30' },
+  emerald: { badge: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400', border: 'hover:border-emerald-500/30' },
+  red: { badge: 'bg-rose-500/10 text-rose-600 dark:text-rose-400', border: 'hover:border-rose-500/30' },
 }
 
 export function KpiCard({ m, idx = 0 }) {
@@ -304,7 +302,7 @@ export function KpiCard({ m, idx = 0 }) {
           isClickable ? 'cursor-pointer' : ''
         } ${
           isDark
-            ? `bg-[#0F1412] hover:bg-[#131A17] border-white/[0.06] ${toneStyle.border} shadow-[0_8px_28px_rgba(0,0,0,0.4)] hover:shadow-[0_14px_34px_rgba(0,0,0,0.55)] text-slate-100`
+            ? `bg-[var(--sr-bg-surface)] hover:bg-[#131A17] border-white/[0.06] ${toneStyle.border} shadow-[0_8px_28px_rgba(0,0,0,0.4)] hover:shadow-[0_14px_34px_rgba(0,0,0,0.55)] text-slate-100`
             : `bg-white hover:bg-slate-50/80 border-slate-200/90 hover:border-emerald-400 shadow-[0_4px_16px_rgba(15,23,42,0.04)] hover:shadow-[0_12px_28px_rgba(15,23,42,0.09)] text-slate-900`
         }`}
       >
@@ -368,16 +366,9 @@ export function CartonHeroCard({ rows = [], period, o, growth, growthLabel }) {
   return (
     <div className={`lg:col-span-8 h-full flex flex-col justify-between relative overflow-hidden rounded-[24px] sm:rounded-[28px] p-5 sm:p-7 min-h-[260px] transition-colors border ${
       isDark
-        ? 'bg-[#0F1412] border-white/[0.06] shadow-[0_8px_32px_rgba(0,0,0,0.4)] text-slate-100'
+        ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] shadow-[0_8px_32px_rgba(0,0,0,0.4)] text-slate-100'
         : 'bg-white border-slate-200/90 shadow-[0_4px_24px_rgba(15,23,42,0.05)] text-slate-900'
     }`}>
-      <div className={`absolute -top-12 -right-12 w-48 h-48 rounded-full blur-3xl pointer-events-none ${
-        isDark ? 'bg-violet-500/10' : 'bg-violet-500/15'
-      }`} />
-      <div className={`absolute -bottom-12 -left-12 w-48 h-48 rounded-full blur-3xl pointer-events-none ${
-        isDark ? 'bg-indigo-500/10' : 'bg-indigo-500/15'
-      }`} />
-
       {sparklineData && (
         <div className={`absolute inset-x-0 bottom-0 h-24 sm:h-28 pointer-events-none z-0 ${isDark ? 'opacity-50' : 'opacity-35'}`}>
           <svg className="w-full h-full" viewBox="0 0 300 70" preserveAspectRatio="none">
@@ -471,7 +462,7 @@ export function CartonForecastCard({ pace }) {
   if (!d) {
     return (
       <div className={`lg:col-span-4 h-full flex flex-col items-center justify-center rounded-[24px] sm:rounded-[28px] p-6 min-h-[260px] border ${
-        isDark ? 'bg-[#0F1412] border-white/[0.06] text-slate-400' : 'bg-white border-slate-200/90 text-slate-500'
+        isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-400' : 'bg-white border-slate-200/90 text-slate-500'
       }`}>
         <p className="text-sm">{pace.loading ? 'در حال بارگذاری…' : 'داده‌ای برای برآورد تعدادی وجود ندارد.'}</p>
       </div>
@@ -489,7 +480,7 @@ export function CartonForecastCard({ pace }) {
   return (
     <div className={`lg:col-span-4 h-full flex flex-col justify-between rounded-[24px] sm:rounded-[28px] p-5 sm:p-6 min-h-[260px] transition-colors border ${
       isDark
-        ? 'bg-[#0F1412] border-white/[0.06] shadow-[0_8px_32px_rgba(0,0,0,0.4)] text-slate-100'
+        ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] shadow-[0_8px_32px_rgba(0,0,0,0.4)] text-slate-100'
         : 'bg-white border-slate-200/90 shadow-[0_4px_24px_rgba(15,23,42,0.05)] text-slate-900'
     }`}>
       <div>

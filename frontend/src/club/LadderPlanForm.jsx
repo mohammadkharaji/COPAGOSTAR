@@ -15,7 +15,7 @@ const METRICS = [
 export default function LadderPlanForm({ value, onChange }) {
   const { isDark } = useAppearance()
   const INPUT = isDark
-    ? 'bg-[#0F1412] border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-slate-100'
+    ? 'bg-[var(--sr-bg-surface)] border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-slate-100'
     : 'bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-900'
   const surface = isDark ? 'bg-[#0B100E]/80 border-emerald-500/20 text-slate-100' : 'bg-white border-slate-200 text-slate-900'
   const rowSurface = isDark ? 'bg-white/[0.04]' : 'bg-slate-100/80'

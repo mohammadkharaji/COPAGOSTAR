@@ -449,7 +449,7 @@ export function AgentHealthSection() {
                   placeholder={status?.has_api_key ? `فعلی: ${status.api_key_masked} (برای تغییر وارد کنید)` : 'sk-...'}
                   className={`w-full px-3 py-2 pl-9 rounded-xl border text-xs font-mono focus:outline-none focus:ring-2 focus:ring-violet-500/30 ${
                     isDark
-                      ? 'bg-[#0F1412] border-white/10 text-slate-100 placeholder-slate-500'
+                      ? 'bg-[var(--sr-bg-surface)] border-white/10 text-slate-100 placeholder-slate-500'
                       : 'bg-white border-slate-200 text-slate-900 placeholder-slate-400'
                   }`}
                 />
@@ -474,7 +474,7 @@ export function AgentHealthSection() {
                 placeholder="https://api.example.com/v1"
                 className={`w-full px-3 py-2 rounded-xl border text-xs font-mono focus:outline-none focus:ring-2 focus:ring-violet-500/30 ${
                   isDark
-                    ? 'bg-[#0F1412] border-white/10 text-slate-100 placeholder-slate-500'
+                    ? 'bg-[var(--sr-bg-surface)] border-white/10 text-slate-100 placeholder-slate-500'
                     : 'bg-white border-slate-200 text-slate-900 placeholder-slate-400'
                 }`}
               />
@@ -490,7 +490,7 @@ export function AgentHealthSection() {
                 placeholder="deepseek-v4-pro"
                 className={`w-full px-3 py-2 rounded-xl border text-xs font-mono focus:outline-none focus:ring-2 focus:ring-violet-500/30 ${
                   isDark
-                    ? 'bg-[#0F1412] border-white/10 text-slate-100 placeholder-slate-500'
+                    ? 'bg-[var(--sr-bg-surface)] border-white/10 text-slate-100 placeholder-slate-500'
                     : 'bg-white border-slate-200 text-slate-900 placeholder-slate-400'
                 }`}
               />
@@ -528,7 +528,7 @@ export function AgentHealthSection() {
                         ? 'bg-emerald-500/10 border-emerald-500/30'
                         : 'bg-emerald-50/80 border-emerald-200'
                       : isDark
-                      ? 'bg-[#0F1412] border-white/[0.08]'
+                      ? 'bg-[var(--sr-bg-surface)] border-white/[0.08]'
                       : 'bg-white border-slate-200'
                   }`}
                 >
@@ -584,7 +584,7 @@ export function AgentHealthSection() {
                 placeholder="Model ID (e.g. gpt-4o-mini)"
                 className={`px-3 py-2 rounded-xl border text-xs font-mono focus:outline-none focus:ring-2 focus:ring-violet-500/30 ${
                   isDark
-                    ? 'bg-[#0F1412] border-white/10 text-slate-100 placeholder-slate-500'
+                    ? 'bg-[var(--sr-bg-surface)] border-white/10 text-slate-100 placeholder-slate-500'
                     : 'bg-white border-slate-200 text-slate-900 placeholder-slate-400'
                 }`}
               />
@@ -595,7 +595,7 @@ export function AgentHealthSection() {
                 placeholder="نام نمایشی (اختیاری)"
                 className={`px-3 py-2 rounded-xl border text-xs focus:outline-none focus:ring-2 focus:ring-violet-500/30 ${
                   isDark
-                    ? 'bg-[#0F1412] border-white/10 text-slate-100 placeholder-slate-500'
+                    ? 'bg-[var(--sr-bg-surface)] border-white/10 text-slate-100 placeholder-slate-500'
                     : 'bg-white border-slate-200 text-slate-900 placeholder-slate-400'
                 }`}
               />

@@ -330,7 +330,7 @@ export function DraggableCard({
             : 'opacity-0 group-hover/drag:opacity-100 focus:opacity-100 scale-95 group-hover/drag:scale-100'
         } ${
           isDark
-            ? 'bg-[#0F1412]/90 border-white/15 text-slate-300 hover:text-emerald-400 hover:border-emerald-500/40 shadow-md'
+            ? 'bg-[var(--sr-bg-surface)]/90 border-white/15 text-slate-300 hover:text-emerald-400 hover:border-emerald-500/40 shadow-md'
             : 'bg-white/95 border-slate-200 text-slate-500 hover:text-emerald-700 hover:border-emerald-400 shadow-sm'
         }`}
       >
@@ -361,7 +361,7 @@ export function DraggableCard({
             : 'opacity-0 group-hover/drag:opacity-100 focus:opacity-100 scale-95 group-hover/drag:scale-100'
         } ${
           isDark
-            ? 'bg-[#0F1412]/90 border-white/15 text-slate-300 hover:text-cyan-400 hover:border-cyan-500/40 shadow-md'
+            ? 'bg-[var(--sr-bg-surface)]/90 border-white/15 text-slate-300 hover:text-cyan-400 hover:border-cyan-500/40 shadow-md'
             : 'bg-white/95 border-slate-200 text-slate-500 hover:text-cyan-700 hover:border-cyan-400 shadow-sm'
         }`}
       >

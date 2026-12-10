@@ -168,6 +168,7 @@ export function VisitorProfile({ p, code, back, openCustomer, openReturns }) {
   const [selectedDay, setSelectedDay] = useState('')
   const [anchorDay, setAnchorDay] = useState('')
   const [dayOpen, setDayOpen] = useState(false)
+  const [rangeMode, setRangeMode] = useState(false)
   const dayPickerRef = useRef(null)
 
   const [rangeStart, rangeEnd] = useMemo(() => {
@@ -183,12 +184,12 @@ export function VisitorProfile({ p, code, back, openCustomer, openReturns }) {
       : `از ${faDigits(rangeStart)} تا ${faDigits(rangeEnd)}`
 
   const handleDayClick = (d, e) => {
-    if (e.shiftKey) {
+    if (e.shiftKey || rangeMode) {
       const base = anchorDay || rangeStart
-      if (base) {
+      if (base && base !== d) {
         const [a, b] = [base, d].sort()
-        setSelectedDay(a === b ? a : `${a}-${b}`)
-        if (!anchorDay) setAnchorDay(base)
+        setSelectedDay(`${a}-${b}`)
+        setRangeMode(false)
         setDayOpen(false)
       } else {
         setAnchorDay(d)
@@ -372,7 +373,7 @@ export function VisitorProfile({ p, code, back, openCustomer, openReturns }) {
                             setAnchorDay('')
                             setDayOpen(false)
                           }}
-                          className={`sr-pressable ms-1.5 w-8 h-8 rounded-xl border inline-flex items-center justify-center transition-colors cursor-pointer ${
+                          className={`sr-pressable ms-1.5 min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:w-8 sm:h-8 rounded-xl border inline-flex items-center justify-center transition-colors cursor-pointer ${
                             isDark
                               ? 'bg-white/5 border-white/10 text-slate-300 hover:bg-rose-500/20 hover:text-rose-300 hover:border-rose-500/30'
                               : 'bg-slate-100 border-slate-200 text-slate-600 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200'
@@ -397,21 +398,38 @@ export function VisitorProfile({ p, code, back, openCustomer, openReturns }) {
                       >
                         <div className="flex items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-[var(--sr-border-subtle)]">
                           <span className={`text-xs font-bold ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>انتخاب روز یا بازه</span>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSelectedDay('')
-                              setAnchorDay('')
-                              setDayOpen(false)
-                            }}
-                            className={`sr-pressable px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${
-                              !selectedDay
-                                ? 'bg-emerald-500 text-white'
-                                : (isDark ? 'bg-white/[0.06] text-slate-300 hover:bg-white/10' : 'bg-slate-100 text-slate-700 hover:bg-slate-200')
-                            }`}
-                          >
-                            همه روزها
-                          </button>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setRangeMode((m) => !m)
+                                if (!rangeMode) setAnchorDay('')
+                              }}
+                              className={`sr-pressable min-h-[36px] px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${
+                                rangeMode
+                                  ? 'bg-sky-600 text-white'
+                                  : (isDark ? 'bg-white/[0.06] text-slate-300 hover:bg-white/10' : 'bg-slate-100 text-slate-700 hover:bg-slate-200')
+                              }`}
+                            >
+                              {rangeMode ? 'حالت بازه فعال' : 'انتخاب بازه'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedDay('')
+                                setAnchorDay('')
+                                setRangeMode(false)
+                                setDayOpen(false)
+                              }}
+                              className={`sr-pressable min-h-[36px] px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${
+                                !selectedDay
+                                  ? 'bg-emerald-500 text-white'
+                                  : (isDark ? 'bg-white/[0.06] text-slate-300 hover:bg-white/10' : 'bg-slate-100 text-slate-700 hover:bg-slate-200')
+                              }`}
+                            >
+                              همه روزها
+                            </button>
+                          </div>
                         </div>
                         <div className="grid grid-cols-6 gap-1.5 select-none">
                           {dayOptions.map((d) => {
@@ -422,7 +440,7 @@ export function VisitorProfile({ p, code, back, openCustomer, openReturns }) {
                                 key={d}
                                 type="button"
                                 onClick={(e) => handleDayClick(d, e)}
-                                className={`sr-pressable h-9 rounded-xl text-xs font-bold tabular-nums transition-colors cursor-pointer ${
+                                className={`sr-pressable min-h-[44px] sm:min-h-0 sm:h-9 rounded-xl text-xs font-bold tabular-nums transition-colors cursor-pointer ${
                                   isEdge
                                     ? 'bg-emerald-500 text-white shadow-sm shadow-emerald-500/30'
                                     : isInRange
@@ -442,9 +460,9 @@ export function VisitorProfile({ p, code, back, openCustomer, openReturns }) {
                         <p className={`text-[11px] mt-2.5 pt-2 border-t border-[var(--sr-border-subtle)] text-center ${
                           isDark ? 'text-slate-400' : 'text-slate-500'
                         }`}>
-                          برای انتخاب بازه (از تا)، کلید <kbd className={`px-1.5 py-0.5 rounded text-[10px] font-mono border ${
-                            isDark ? 'bg-white/10 border-white/15 text-slate-200' : 'bg-slate-100 border-slate-300 text-slate-700'
-                          }`}>Shift</kbd> را نگه دارید
+                          {rangeMode
+                            ? 'روز شروع و سپس روز پایان را لمس کنید'
+                            : 'برای بازه، «انتخاب بازه» را بزنید (یا با Shift روی دسکتاپ)'}
                         </p>
                       </div>
                     )}

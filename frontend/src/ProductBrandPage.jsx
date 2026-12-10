@@ -30,7 +30,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
-import { motion, AnimatePresence } from 'motion/react'
+import { motion, AnimatePresence } from './lib/motionShim'
 import { useApi } from './api'
 import { useAppearance } from './AppearanceContext'
 import { billions1, fa, fa1, fa2, monthLabel } from './format'
@@ -60,7 +60,7 @@ function ChartTooltip({ active, payload, label, isDark, unit = '', formatter }) 
       dir="rtl"
       className={`rounded-2xl p-3 shadow-2xl backdrop-blur-xl border text-right min-w-[170px] ${
         isDark
-          ? 'bg-[#0F1412]/95 border-white/10 text-slate-100 shadow-[0_16px_40px_rgba(0,0,0,0.6)]'
+          ? 'bg-[var(--sr-bg-surface)]/95 border-white/10 text-slate-100 shadow-[0_16px_40px_rgba(0,0,0,0.6)]'
           : 'bg-white/95 border-slate-200 text-slate-900 shadow-xl'
       }`}
     >
@@ -133,7 +133,7 @@ export function ProductBrandPage({ p, openProfile }) {
 
   // Card appearance
   const cardCls = isDark
-    ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
+    ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
     : 'bg-white border-slate-200/90 text-slate-900 shadow-sm'
 
   const changeBy = (newBy) => {

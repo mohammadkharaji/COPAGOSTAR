@@ -183,7 +183,7 @@ export function InactiveCustomersPage({ p, openCustomer, openVisitor }) {
         <a
           className={`px-3.5 py-1.5 rounded-xl border text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 ${
             isDark
-              ? 'bg-[#0F1412] border-emerald-500/20 text-emerald-400 hover:bg-emerald-500/10'
+              ? 'bg-[var(--sr-bg-surface)] border-emerald-500/20 text-emerald-400 hover:bg-emerald-500/10'
               : 'bg-white border-slate-200 text-slate-800 hover:bg-slate-50'
           }`}
           href={`/api/inactive-customers/export?${exportQs}`}

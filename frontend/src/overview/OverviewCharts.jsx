@@ -6,9 +6,6 @@ import {
   Bar,
   AreaChart,
   Area,
-  PieChart,
-  Pie,
-  Cell,
   XAxis,
   YAxis,
   Tooltip,
@@ -17,23 +14,27 @@ import {
 import { useApi } from '../api'
 import { useAppearance } from '../AppearanceContext'
 import { fa, monthLabel, monthName, dayLabel } from '../format'
+import ShareHorizontalBarCard from '../components/ShareHorizontalBarCard'
 
 const pct = (v) => (v == null ? '—' : `${new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 1 }).format(v * 100)}٪`)
-const PIE_COLORS = ['#10B981', '#06B6D4', '#3B82F6', '#8B5CF6', '#EC4899', '#F59E0B', '#14B8A6', '#6366F1', '#64748B']
-const PIE_BY = [['branch', 'شعبه'], ['region', 'منطقه'], ['brand', 'برند'], ['main_group', 'گروه کالا'], ['grade', 'گرید مشتری']]
 
 export function MonthlySalesChart({ rows = [] }) {
   const { isDark } = useAppearance()
-  const data = rows.map((r) => ({
-    ...r,
-    value: (r.sum_rial_vat || 0) / 1e9,
-    net: (r.net_rial || 0) / 1e9,
-  }))
+  const data = rows.map((r) => {
+    const gross = (r.sum_rial_vat || 0) / 1e9
+    const net = (r.net_rial || 0) / 1e9
+    return {
+      ...r,
+      value: gross,
+      net,
+      promo: Math.max(0, gross - net),
+    }
+  })
 
   return (
     <div className={`rounded-[24px] p-5 sm:p-6 flex flex-col justify-between h-full border transition-colors ${
       isDark
-        ? 'bg-[#0F1412] border-white/[0.06] shadow-[0_8px_30px_rgba(0,0,0,0.35)] text-slate-100'
+        ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] shadow-[0_8px_30px_rgba(0,0,0,0.35)] text-slate-100'
         : 'bg-white border-slate-200/90 shadow-[0_4px_24px_rgba(15,23,42,0.05)] text-slate-900'
     }`}>
       <div className={`flex items-center justify-between pb-3 border-b ${isDark ? 'border-white/[0.06]' : 'border-slate-100'}`}>
@@ -87,8 +88,8 @@ export function MonthlySalesChart({ rows = [] }) {
                 boxShadow: isDark ? 'none' : '0 10px 25px -5px rgba(0,0,0,0.1)',
               }}
             />
-            <Bar dataKey="net" name="ریال خالص" fill="url(#barNetGrad)" radius={[6, 6, 2, 2]} maxBarSize={26} />
-            <Bar dataKey="value" name="فروش ناخالص" fill="url(#barGrossGrad)" radius={[6, 6, 2, 2]} maxBarSize={26} />
+            <Bar stackId="sales" dataKey="net" name="ریال خالص" fill="url(#barNetGrad)" radius={[0, 0, 2, 2]} maxBarSize={32} />
+            <Bar stackId="sales" dataKey="promo" name="پروموشن و تخفیف" fill="url(#barGrossGrad)" radius={[6, 6, 0, 0]} maxBarSize={32} />
           </BarChart>
         </ResponsiveContainer>
       </div>
@@ -97,125 +98,7 @@ export function MonthlySalesChart({ rows = [] }) {
 }
 
 export function SalesShareCard({ p }) {
-  const { isDark } = useAppearance()
-  const [by, setBy] = useState('branch')
-  const r = useApi('/breakdown', { ...p, by, limit: 40 })
-
-  const slices = useMemo(() => {
-    const pos = (r.data ?? []).filter((x) => x.sum_rial_vat > 0).sort((a, b) => b.sum_rial_vat - a.sum_rial_vat)
-    const top = pos.slice(0, 8).map((x) => ({ name: String(x.key), value: x.sum_rial_vat }))
-    const rest = pos.slice(8).reduce((s, x) => s + x.sum_rial_vat, 0)
-    if (rest > 0) top.push({ name: 'سایر', value: rest })
-    return top
-  }, [r.data, by])
-
-  const total = slices.reduce((s, x) => s + x.value, 0)
-
-  return (
-    <div className={`rounded-[24px] p-5 sm:p-6 flex flex-col justify-between h-full border transition-colors ${
-      isDark
-        ? 'bg-[#0F1412] border-white/[0.06] shadow-[0_8px_30px_rgba(0,0,0,0.35)] text-slate-100'
-        : 'bg-white border-slate-200/90 shadow-[0_4px_24px_rgba(15,23,42,0.05)] text-slate-900'
-    }`}>
-      <div>
-        <div className="flex items-center justify-between mb-3 gap-2">
-          <h2 className={`text-base font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>سهم از فروش</h2>
-          <span className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>۸ مورد برتر و بقیه در «سایر»</span>
-        </div>
-
-        <div className={`flex items-center gap-1 p-1 rounded-xl overflow-x-auto no-scrollbar mb-3 border ${
-          isDark ? 'bg-white/[0.04] border-white/[0.06]' : 'bg-slate-100 border-slate-200/80'
-        }`} role="tablist">
-          {PIE_BY.map(([k, label]) => {
-            const active = by === k
-            return (
-              <button
-                key={k}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setBy(k)}
-                className={`relative min-h-[44px] sm:min-h-0 px-3 sm:px-2.5 py-2 sm:py-1 rounded-lg text-xs font-semibold transition-all shrink-0 cursor-pointer flex items-center ${
-                  active
-                    ? 'bg-emerald-600 text-white shadow-xs'
-                    : (isDark ? 'text-slate-400 hover:text-slate-200' : 'text-slate-600 hover:text-slate-900')
-                }`}
-              >
-                {label}
-              </button>
-            )
-          })}
-        </div>
-
-        <div className="relative w-full h-44 my-1">
-          <ResponsiveContainer width="100%" height="100%">
-            <PieChart>
-              <Pie
-                data={slices}
-                dataKey="value"
-                nameKey="name"
-                cx="50%"
-                cy="50%"
-                innerRadius="62%"
-                outerRadius="88%"
-                paddingAngle={3}
-                stroke="none"
-              >
-                {slices.map((s, i) => (
-                  <Cell key={s.name} fill={PIE_COLORS[i % PIE_COLORS.length]} />
-                ))}
-              </Pie>
-              <Tooltip
-                formatter={(v, n) => [`${fa(v)} ریال (${pct(v / total)})`, n]}
-                contentStyle={{
-                  background: isDark ? 'rgba(15, 20, 18, 0.95)' : '#FFFFFF',
-                  borderRadius: '12px',
-                  border: isDark ? '1px solid rgba(255, 255, 255, 0.1)' : '1px solid #E2E8F0',
-                  color: isDark ? '#FFFFFF' : '#0F172A',
-                  fontSize: '12px',
-                  direction: 'rtl',
-                  fontFamily: 'Vazirmatn',
-                  boxShadow: isDark ? 'none' : '0 10px 25px -5px rgba(0,0,0,0.1)',
-                }}
-              />
-            </PieChart>
-          </ResponsiveContainer>
-          <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
-            <span className={`text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>مجموع سهم</span>
-            <span className={`text-base font-extrabold tabular-nums font-sans mt-0.5 ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
-              {fa(Math.round(total / 1e9))}
-            </span>
-            <span className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>میلیارد ریال</span>
-          </div>
-        </div>
-      </div>
-
-      <ul className={`space-y-2 mt-3 pt-3 border-t max-h-44 overflow-y-auto exec-hover-scrollbar w-full px-1 pl-2 ${
-        isDark ? 'border-white/[0.06]' : 'border-slate-100'
-      }`}>
-        {slices.map((s, i) => (
-          <li key={s.name} className="flex items-center justify-between gap-2 text-xs w-full px-1">
-            <div className="flex items-center gap-2 min-w-0 flex-1">
-              <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: PIE_COLORS[i % PIE_COLORS.length] }} />
-              <span className={`text-xs font-medium truncate ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>{s.name}</span>
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <span className={`text-xs font-semibold tabular-nums font-sans ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>{pct(s.value / total)}</span>
-              <span aria-hidden="true" className={`w-12 h-1.5 rounded-full overflow-hidden shrink-0 ${isDark ? 'bg-white/[0.06]' : 'bg-slate-200'}`}>
-                <span
-                  className="block h-full rounded-full"
-                  style={{
-                    width: `${(s.value / total) * 100}%`,
-                    background: PIE_COLORS[i % PIE_COLORS.length],
-                  }}
-                />
-              </span>
-            </div>
-          </li>
-        ))}
-      </ul>
-    </div>
-  )
+  return <ShareHorizontalBarCard p={p} defaultBy="branch" />
 }
 
 const prevMonthKey = (ym) => (Number(ym.slice(4)) > 1 ? `${ym.slice(0, 4)}${String(Number(ym.slice(4)) - 1).padStart(2, '0')}` : null)
@@ -259,7 +142,7 @@ export function MonthCompareCard({ dims, month, pace, months = [] }) {
   return (
     <div className={`rounded-[24px] p-5 sm:p-6 flex flex-col justify-between h-full border transition-colors ${
       isDark
-        ? 'bg-[#0F1412] border-white/[0.06] shadow-[0_8px_30px_rgba(0,0,0,0.35)] text-slate-100'
+        ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] shadow-[0_8px_30px_rgba(0,0,0,0.35)] text-slate-100'
         : 'bg-white border-slate-200/90 shadow-[0_4px_24px_rgba(15,23,42,0.05)] text-slate-900'
     }`}>
       <div className={`flex items-center justify-between pb-3 border-b ${isDark ? 'border-white/[0.06]' : 'border-slate-100'}`}>
@@ -317,7 +200,7 @@ export function DailyTrendCard({ days = [], month }) {
   return (
     <div className={`rounded-[24px] p-5 sm:p-6 flex flex-col justify-between h-full border transition-colors ${
       isDark
-        ? 'bg-[#0F1412] border-white/[0.06] shadow-[0_8px_30px_rgba(0,0,0,0.35)] text-slate-100'
+        ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] shadow-[0_8px_30px_rgba(0,0,0,0.35)] text-slate-100'
         : 'bg-white border-slate-200/90 shadow-[0_4px_24px_rgba(15,23,42,0.05)] text-slate-900'
     }`}>
       <div className={`flex items-center justify-between pb-3 border-b ${isDark ? 'border-white/[0.06]' : 'border-slate-100'}`}>

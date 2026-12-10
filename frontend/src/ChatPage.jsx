@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowUp, Database, Eraser, Loader2, Sparkles, TriangleAlert } from 'lucide-react'
-import { motion } from 'motion/react'
+import { motion } from './lib/motionShim'
 import { get, postJson } from './api'
 import { useAppearance } from './AppearanceContext'
 
@@ -36,7 +36,7 @@ function Bubble({ role, text }) {
           isUser
             ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white rounded-br-sm shadow-sm shadow-emerald-500/20'
             : isDark
-            ? 'bg-[#0F1412] border border-emerald-500/15 text-[#F5F5F7] rounded-bl-sm'
+            ? 'bg-[var(--sr-bg-surface)] border border-emerald-500/15 text-[#F5F5F7] rounded-bl-sm'
             : 'bg-[#F5F5F7] border border-black/[0.04] text-[#1D1D1F] rounded-bl-sm'
         }`}
       >
@@ -150,7 +150,7 @@ export default function ChatPage() {
               role="radiogroup"
               aria-label="انتخاب مدل هوش مصنوعی"
               className={`inline-flex items-center p-0.5 rounded-xl border text-xs ${
-                isDark ? 'bg-[#0F1412] border-emerald-500/20' : 'bg-black/[0.04] border-black/[0.05]'
+                isDark ? 'bg-[var(--sr-bg-surface)] border-emerald-500/20' : 'bg-black/[0.04] border-black/[0.05]'
               }`}
             >
               {models.map((m) => {
@@ -242,7 +242,7 @@ export default function ChatPage() {
                 <Sparkles size={16} />
               </span>
               <div className={`px-4 py-3 rounded-2xl border text-sm flex items-center gap-2 ${
-                isDark ? 'bg-[#0F1412] border-emerald-500/15 text-slate-300' : 'bg-[#F5F5F7] border-black/[0.04] text-[#86868B]'
+                isDark ? 'bg-[var(--sr-bg-surface)] border-emerald-500/15 text-slate-300' : 'bg-[#F5F5F7] border-black/[0.04] text-[#86868B]'
               }`}>
                 <Loader2 size={16} className="animate-spin text-emerald-400" />
                 <span>در حال تحلیل داده‌های فروش…</span>
@@ -262,7 +262,7 @@ export default function ChatPage() {
         <div className={`shrink-0 pt-3 border-t ${isDark ? 'border-emerald-500/15' : 'border-black/[0.05]'}`}>
           <form className={`relative border rounded-2xl p-2 flex items-center gap-2 transition-all ${
             isDark
-              ? 'bg-[#0F1412] border-emerald-500/20 focus-within:ring-2 focus-within:ring-emerald-500/30 focus-within:border-emerald-500/40'
+              ? 'bg-[var(--sr-bg-surface)] border-emerald-500/20 focus-within:ring-2 focus-within:ring-emerald-500/30 focus-within:border-emerald-500/40'
               : 'bg-[#F5F5F7] border-black/[0.06] focus-within:ring-2 focus-within:ring-emerald-500/25 focus-within:border-emerald-500'
           }`} onSubmit={onSubmit}>
             <textarea

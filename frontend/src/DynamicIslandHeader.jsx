@@ -1,5 +1,5 @@
-﻿import React, { useState, useRef, useEffect, useMemo } from 'react'
-import { motion, AnimatePresence } from 'motion/react'
+import React, { useState, useRef, useEffect, useMemo } from 'react'
+import { motion, AnimatePresence } from './lib/motionShim'
 import {
   RefreshCw,
   Award,

@@ -9,12 +9,10 @@ import {
   YAxis,
   CartesianGrid,
   Tooltip,
-  PieChart,
-  Pie,
-  Cell,
   Legend,
 } from 'recharts'
-import { motion, AnimatePresence } from 'motion/react'
+import ShareHorizontalBarCard from '../components/ShareHorizontalBarCard'
+import { motion, AnimatePresence } from '../lib/motionShim'
 import {
   CircleDollarSign,
   Calendar,
@@ -72,7 +70,7 @@ function MonthlyChartTooltip({ active, payload, label, isDark, chartMetric = 'am
       dir="rtl"
       className={`rounded-2xl p-3.5 shadow-2xl backdrop-blur-xl transition-all border text-right min-w-[220px] ${
         isDark
-          ? 'bg-[#0F1412]/95 border-white/10 text-slate-100 shadow-[0_16px_40px_rgba(0,0,0,0.6)]'
+          ? 'bg-[var(--sr-bg-surface)]/95 border-white/10 text-slate-100 shadow-[0_16px_40px_rgba(0,0,0,0.6)]'
           : 'bg-white/95 border-slate-200 text-slate-900 shadow-xl'
       }`}
     >
@@ -184,7 +182,7 @@ function MonthlyShareDonut({ p, defaultBy = 'month' }) {
   return (
     <div className={`rounded-[24px] sm:rounded-[28px] p-5 sm:p-6 flex flex-col justify-between h-full transition-colors border ${
       isDark
-        ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
+        ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
         : 'bg-white border-slate-200/90 text-slate-900 shadow-[0_4px_24px_rgba(15,23,42,0.05)]'
     }`}>
       <div>
@@ -270,7 +268,7 @@ function MonthlyShareDonut({ p, defaultBy = 'month' }) {
                     <Tooltip
                       formatter={(v, n) => [`${fa(v)} ریال (${pct(v / total)})`, n]}
                       contentStyle={{
-                        background: isDark ? '#0F1412' : '#FFFFFF',
+                        background: isDark ? 'var(--sr-bg-surface)' : '#FFFFFF',
                         borderRadius: '16px',
                         border: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid #E2E8F0',
                         color: isDark ? '#F1F5F9' : '#0F172A',
@@ -384,7 +382,7 @@ export default function MonthlyTrendPage({ p, branch = '', branches = [], onBran
             {/* Card 1: Total Gross Sales */}
             <div className={`rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex flex-col justify-between transition-all border ${
               isDark
-                ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_4px_24px_rgba(0,0,0,0.3)]'
+                ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-[0_4px_24px_rgba(0,0,0,0.3)]'
                 : 'bg-white border-slate-200/90 text-slate-900 shadow-sm'
             }`}>
               <div className="flex items-center justify-between text-xs font-semibold">
@@ -416,7 +414,7 @@ export default function MonthlyTrendPage({ p, branch = '', branches = [], onBran
             {/* Card 2: Net Sales */}
             <div className={`rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex flex-col justify-between transition-all border ${
               isDark
-                ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_4px_24px_rgba(0,0,0,0.3)]'
+                ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-[0_4px_24px_rgba(0,0,0,0.3)]'
                 : 'bg-white border-slate-200/90 text-slate-900 shadow-sm'
             }`}>
               <div className="flex items-center justify-between text-xs font-semibold">
@@ -446,7 +444,7 @@ export default function MonthlyTrendPage({ p, branch = '', branches = [], onBran
             {/* Card 3: Monthly Run-Rate */}
             <div className={`rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex flex-col justify-between transition-all border ${
               isDark
-                ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_4px_24px_rgba(0,0,0,0.3)]'
+                ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-[0_4px_24px_rgba(0,0,0,0.3)]'
                 : 'bg-white border-slate-200/90 text-slate-900 shadow-sm'
             }`}>
               <div className="flex items-center justify-between text-xs font-semibold">
@@ -476,7 +474,7 @@ export default function MonthlyTrendPage({ p, branch = '', branches = [], onBran
             {/* Card 4: Peak Month Record */}
             <div className={`rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex flex-col justify-between transition-all border ${
               isDark
-                ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_4px_24px_rgba(0,0,0,0.3)]'
+                ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-[0_4px_24px_rgba(0,0,0,0.3)]'
                 : 'bg-white border-slate-200/90 text-slate-900 shadow-sm'
             }`}>
               <div className="flex items-center justify-between text-xs font-semibold">
@@ -511,7 +509,7 @@ export default function MonthlyTrendPage({ p, branch = '', branches = [], onBran
             {/* Right Card: Monthly Sales Chart */}
             <div className={`lg:col-span-8 rounded-[24px] sm:rounded-[28px] p-5 sm:p-7 flex flex-col justify-between transition-colors border ${
               isDark
-                ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
+                ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
                 : 'bg-white border-slate-200/90 text-slate-900 shadow-[0_4px_24px_rgba(15,23,42,0.05)]'
             }`}>
               {/* Header & Controls */}
@@ -546,9 +544,9 @@ export default function MonthlyTrendPage({ p, branch = '', branches = [], onBran
                           : (isDark ? 'bg-white/[0.04] border-white/[0.08] text-slate-200' : 'bg-slate-100 border-slate-200 text-slate-700')
                       }`}
                     >
-                      <option value="" className={isDark ? 'bg-[#0F1412] text-slate-200' : 'bg-white text-slate-800'}>همه شعب</option>
+                      <option value="" className={isDark ? 'bg-[var(--sr-bg-surface)] text-slate-200' : 'bg-white text-slate-800'}>همه شعب</option>
                       {branches.map((b) => (
-                        <option key={b} value={b} className={isDark ? 'bg-[#0F1412] text-slate-200' : 'bg-white text-slate-800'}>{b}</option>
+                        <option key={b} value={b} className={isDark ? 'bg-[var(--sr-bg-surface)] text-slate-200' : 'bg-white text-slate-800'}>{b}</option>
                       ))}
                     </select>
                   )}
@@ -700,14 +698,14 @@ export default function MonthlyTrendPage({ p, branch = '', branches = [], onBran
 
             {/* Left Card: Monthly Share of Sales Donut */}
             <div className="lg:col-span-4">
-              <MonthlyShareDonut p={p} defaultBy="month" />
+              <ShareHorizontalBarCard p={p} defaultBy="month" options={PIE_OPTIONS} />
             </div>
           </div>
 
           {/* ── 3. Bottom Row: Invoices and Active Customers Across Months ── */}
           <div className={`rounded-[24px] sm:rounded-[28px] p-5 sm:p-7 transition-colors border ${
             isDark
-              ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
+              ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
               : 'bg-white border-slate-200/90 text-slate-900 shadow-[0_4px_24px_rgba(15,23,42,0.05)]'
           }`}>
             <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
@@ -792,7 +790,7 @@ export default function MonthlyTrendPage({ p, branch = '', branches = [], onBran
           {/* ── 4. Full Monthly Summary Table ── */}
           <div className={`rounded-[24px] sm:rounded-[28px] p-5 sm:p-7 overflow-hidden transition-colors border ${
             isDark
-              ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
+              ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
               : 'bg-white border-slate-200/90 text-slate-900 shadow-[0_4px_24px_rgba(15,23,42,0.05)]'
           }`}>
             <div className="flex items-center justify-between mb-4 flex-wrap gap-2">

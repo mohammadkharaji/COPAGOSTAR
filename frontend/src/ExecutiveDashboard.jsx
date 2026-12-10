@@ -1,4 +1,4 @@
-﻿import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import {
   Activity,
   ArrowDownLeft,
@@ -49,10 +49,9 @@ import { PasswordDialog } from './exec/ExecWidgets'
 import { postJson, useApi } from './api'
 import { billions1, dayLabel, fa, fa2, faDigits, monthLabel, monthName } from './format'
 import { Table } from './ui'
-import { motion, AnimatePresence, animate, useDragControls, useMotionValue, useTransform } from 'motion/react'
+import { motion, AnimatePresence, animate, useDragControls, useMotionValue, useTransform } from './lib/motionShim'
 import OverviewHeader from './overview/OverviewHeader'
 import { useAppearance } from './AppearanceContext'
-import AmbientCanvas from './AmbientCanvas'
 import AppearanceSwitcher from './AppearanceSwitcher'
 import DynamicIslandHeader from './DynamicIslandHeader'
 import AdminLoginAlerts from './admin/AdminLoginAlerts'
@@ -439,9 +438,6 @@ export function ExecShell({
       }}
       dir="rtl"
     >
-      {/* ── Contextual Ambient Glow Engine ── */}
-      <AmbientCanvas page={page} />
-
       {/* ── 1. Minimalist iOS Frosted Top Bar (Mobile / Tablet < 1024px) ── */}
       <header
         data-mobile-topbar

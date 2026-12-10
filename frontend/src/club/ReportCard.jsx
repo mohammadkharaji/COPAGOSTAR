@@ -74,7 +74,7 @@ export default function ReportCard({ scorecard, months = [], month, onMonth }) {
         <div className="mr-auto flex items-center gap-2">
           <span className={`text-xs ${tone}`}>ماه:</span>
           <select value={month ?? scorecard.month ?? ''} onChange={(e) => onMonth?.(e.target.value)}
-            className={`border rounded-xl px-3 py-1.5 text-xs ${isDark ? 'bg-[#0F1412] border-white/10 text-slate-100' : 'bg-white border-black/[0.08] text-[#1D1D1F]'}`}>
+            className={`border rounded-xl px-3 py-1.5 text-xs ${isDark ? 'bg-[var(--sr-bg-surface)] border-white/10 text-slate-100' : 'bg-white border-black/[0.08] text-[#1D1D1F]'}`}>
             {months.map((m) => <option key={m.month} value={m.month}>{monthLabel(m.month)}</option>)}
           </select>
         </div>
@@ -137,7 +137,25 @@ export default function ReportCard({ scorecard, months = [], month, onMonth }) {
         <p className={`text-xs font-semibold rounded-xl p-3 border ${isDark ? 'text-amber-300 bg-amber-500/10 border-amber-500/25' : 'text-amber-700 bg-amber-50 border-amber-200'}`} role="status">
           {scorecard.note || 'برای این ماه کارنامه‌ای ثبت نشده است.'}
         </p>
-      ) : (
+            ) : (
+        <>
+          <div className="sm:hidden space-y-2.5">
+            {rows.map((r) => (
+              <div key={r.key} className={`rounded-xl border p-3 space-y-1.5 ${isDark ? 'border-white/10 bg-white/[0.03]' : 'border-slate-200 bg-slate-50/70'}`}>
+                <div className="flex items-center justify-between gap-2">
+                  <b className={`text-xs font-bold ${primaryText}`}>{r.label}</b>
+                  <span className={`text-xs font-extrabold tabular-nums ${isDark ? 'text-sky-400' : 'text-[#0071E3]'}`}>
+                    {fa2(Number((r.weighted ?? 0).toFixed(2)))} امتیاز وزنی
+                  </span>
+                </div>
+                <div className={`flex items-center justify-between gap-2 text-[11px] ${tone} tabular-nums`}>
+                  <span>تحقق: {r.metric === 'basket' ? `${fa(r.ratio)} گروه` : r.metric === 'new_customers' ? `${fa(r.ratio)} مشتری` : r.metric === 'coverage_count' ? `${fa(r.ratio)} اشتراک` : `${faDigits(Math.round((r.ratio ?? 0) * 100))}٪`}</span>
+                  <span>امتیاز: {fa2(r.score)} (ضریب {fa2(r.weight)})</span>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="hidden sm:block">
         <Table name="شاخص‌های کارنامه" rows={rows.map((k) => ({ ...k, _key: k.key }))} columns={[
           { label: 'شاخص', render: (r) => <b className={`font-bold ${primaryText}`}>{r.label}</b>, value: (r) => r.label },
           { label: 'هدف', render: (r) => r.metric === 'basket' ? `${fa(Math.max(...(r.ladder ?? [[0]]).map(([t]) => t)))} گروه` : r.metric === 'new_customers' ? `${fa(Math.max(...(r.ladder ?? [[0]]).map(([t]) => t)))} مشتری` : r.metric === 'coverage_count' ? `${fa(Math.max(...(r.ladder ?? [[0]]).map(([t]) => t)))} اشتراک` : (r.target == null ? '—' : <span className="tabular-nums">{fa(Math.round(r.target))}</span>), value: (r) => r.target ?? 0 },
@@ -147,6 +165,8 @@ export default function ReportCard({ scorecard, months = [], month, onMonth }) {
           { label: 'ضریب', render: (r) => <span className="tabular-nums">{fa2(r.weight)}</span>, value: (r) => r.weight },
           { label: 'امتیاز وزنی', render: (r) => <span className={`tabular-nums font-extrabold ${isDark ? 'text-sky-400' : 'text-[#0071E3]'}`}>{fa2(Number((r.weighted ?? 0).toFixed(2)))}</span>, value: (r) => r.weighted },
         ]} />
+          </div>
+        </>
       )}
 
       {rows.filter((k) => k.ladder?.length).map((k) => (

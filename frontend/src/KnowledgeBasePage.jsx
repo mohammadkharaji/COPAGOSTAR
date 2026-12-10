@@ -161,7 +161,7 @@ export default function KnowledgeBasePage({ isAdmin = false }) {
   )
 
   const cardCls = isDark
-    ? 'bg-[#0F1412]/90 backdrop-blur-xl border border-white/[0.06] shadow-[0_8px_32px_rgba(0,0,0,0.36)] text-[#F5F5F7]'
+    ? 'bg-[var(--sr-bg-surface)]/90 backdrop-blur-xl border border-white/[0.06] shadow-[0_8px_32px_rgba(0,0,0,0.36)] text-[#F5F5F7]'
     : isSolid
     ? 'bg-white border border-slate-200 shadow-xs text-[#1D1D1F]'
     : 'bg-white/85 backdrop-blur-xl border border-black/[0.05] shadow-[0_8px_30px_rgb(0,0,0,0.04)] text-[#1D1D1F]'
@@ -559,7 +559,7 @@ export default function KnowledgeBasePage({ isAdmin = false }) {
                     value={form.category}
                     onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))}
                     className={`w-full px-3 py-2 rounded-xl text-xs border outline-none ${
-                      isDark ? 'bg-[#0F1412] border-white/10 text-white' : 'bg-slate-50 border-slate-200 text-slate-900'
+                      isDark ? 'bg-[var(--sr-bg-surface)] border-white/10 text-white' : 'bg-slate-50 border-slate-200 text-slate-900'
                     }`}
                   >
                     {categories.map((c) => (

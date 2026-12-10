@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { motion, AnimatePresence } from 'motion/react'
+import { motion, AnimatePresence } from './lib/motionShim'
 import { Check, Monitor, Moon, Settings, Sun } from 'lucide-react'
 import { useAppearance } from './AppearanceContext'
 

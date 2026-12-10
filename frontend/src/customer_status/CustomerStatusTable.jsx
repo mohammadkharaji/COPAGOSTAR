@@ -23,7 +23,7 @@ const GRADE_COLORS = {
 export default function CustomerStatusTable({ isDark, list, page, setPage, handleSort, openCustomer }) {
   return (
     <div className={`rounded-3xl border overflow-hidden transition-all ${
-      isDark ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-sm' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
+      isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-sm' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
     }`}>
       <div className={`p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b ${
         isDark ? 'border-white/[0.06]' : 'border-slate-200/80'

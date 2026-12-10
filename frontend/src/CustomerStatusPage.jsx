@@ -204,7 +204,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
     <div className="w-full max-w-[1600px] mx-auto space-y-6" dir="rtl">
       {/* ── 1. Advanced Interactive Filter Toolbar ── */}
       <div className={`rounded-3xl p-6 border transition-all ${
-        isDark ? 'bg-[#0F1412] border-white/[0.06] text-slate-100' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
+        isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
       }`}>
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4">
           <div className="flex items-center gap-2">
@@ -338,7 +338,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
             <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-3 sm:gap-3.5 w-full">
               {/* Card 1: Total Customers */}
               <div className={`rounded-2xl p-3.5 flex flex-col justify-between border transition-all ${
-                isDark ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-sm' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
+                isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-sm' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
               }`}>
                 <div className="flex items-center justify-between text-xs font-semibold">
                   <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>کل دیتابیس</span>
@@ -364,7 +364,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
 
               {/* Card 2: Active in DB */}
               <div className={`rounded-2xl p-3.5 flex flex-col justify-between border transition-all ${
-                isDark ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-sm' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
+                isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-sm' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
               }`}>
                 <div className="flex items-center justify-between text-xs font-semibold">
                   <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>مشتریان فعال</span>
@@ -388,7 +388,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
 
               {/* Card 3: Added Customers (New) */}
               <div className={`rounded-2xl p-3.5 flex flex-col justify-between border transition-all ${
-                isDark ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-sm' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
+                isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-sm' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
               }`}>
                 <div className="flex items-center justify-between text-xs font-semibold">
                   <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>اضافه شده</span>
@@ -412,7 +412,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
 
               {/* Card 4: Churned Customers */}
               <div className={`rounded-2xl p-3.5 flex flex-col justify-between border transition-all ${
-                isDark ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-sm' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
+                isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-sm' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
               }`}>
                 <div className="flex items-center justify-between text-xs font-semibold">
                   <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>غیرفعال‌شده</span>
@@ -436,7 +436,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
 
               {/* Card 5: Temporary Registered */}
               <div className={`rounded-2xl p-3.5 flex flex-col justify-between border transition-all ${
-                isDark ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-sm' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
+                isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-sm' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
               }`}>
                 <div className="flex items-center justify-between text-xs font-semibold">
                   <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>مشتری موقت</span>
@@ -460,7 +460,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
 
               {/* Card 6: Under Edit Customers */}
               <div className={`rounded-2xl p-3.5 flex flex-col justify-between border transition-all ${
-                isDark ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-sm' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
+                isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-sm' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
               }`}>
                 <div className="flex items-center justify-between text-xs font-semibold">
                   <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>در حال ویرایش</span>
@@ -484,7 +484,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
 
               {/* Card 7: Inactive DB Customers */}
               <div className={`rounded-2xl p-3.5 flex flex-col justify-between border transition-all ${
-                isDark ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-sm' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
+                isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-sm' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
               }`}>
                 <div className="flex items-center justify-between text-xs font-semibold">
                   <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>غیرفعال دیتابیس</span>
@@ -508,7 +508,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
 
               {/* Card 8: Buying in Month / Coverage */}
               <div className={`rounded-2xl p-3.5 flex flex-col justify-between border transition-all ${
-                isDark ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-sm' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
+                isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-sm' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
               }`}>
                 <div className="flex items-center justify-between text-xs font-semibold">
                   <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>خریداران دوره</span>
@@ -533,7 +533,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
 
             {/* ── 2.5. Coverage & Penetration Analytics Strip ── */}
             <div className={`rounded-3xl p-5 sm:p-6 border transition-all ${
-              isDark ? 'bg-[#0F1412] border-emerald-500/15 text-slate-100 shadow-sm' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
+              isDark ? 'bg-[var(--sr-bg-surface)] border-emerald-500/15 text-slate-100 shadow-sm' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
             }`}>
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
                 <div className="flex items-center gap-2">
@@ -656,7 +656,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               {/* Chart 1: Monthly Customer Flow (Buyers, Added, Churned) */}
               <div className={`lg:col-span-2 rounded-3xl p-6 border transition-all ${
-                isDark ? 'bg-[#0F1412] border-white/[0.06] text-slate-100' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
+                isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
               }`}>
                 <div className="flex items-center justify-between mb-4">
                   <div>
@@ -718,7 +718,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
 
               {/* Chart 2: Database Status Breakdown (Donut) */}
               <div className={`rounded-3xl p-6 border transition-all ${
-                isDark ? 'bg-[#0F1412] border-white/[0.06] text-slate-100' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
+                isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
               }`}>
                 <div className="flex items-center justify-between mb-4">
                   <div>
@@ -787,7 +787,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               {/* Branch Analysis */}
               <div className={`lg:col-span-2 rounded-3xl p-6 border transition-all ${
-                isDark ? 'bg-[#0F1412] border-white/[0.06] text-slate-100' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
+                isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
               }`}>
                 <div className="flex items-center justify-between mb-4">
                   <div>
@@ -835,7 +835,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
 
               {/* Customer Grades Breakdown */}
               <div className={`rounded-3xl p-6 border transition-all ${
-                isDark ? 'bg-[#0F1412] border-white/[0.06] text-slate-100' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
+                isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
               }`}>
                 <div className="flex items-center justify-between mb-4">
                   <div>
@@ -884,7 +884,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               {/* Branch Coverage Ranking (%) */}
               <div className={`rounded-3xl p-6 border transition-all ${
-                isDark ? 'bg-[#0F1412] border-white/[0.06] text-slate-100' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
+                isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
               }`}>
                 <div className="flex items-center justify-between mb-4">
                   <div>
@@ -923,7 +923,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
 
               {/* Sales Line Coverage Breakdown */}
               <div className={`rounded-3xl p-6 border transition-all ${
-                isDark ? 'bg-[#0F1412] border-white/[0.06] text-slate-100' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
+                isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
               }`}>
                 <div className="flex items-center justify-between mb-4">
                   <div>

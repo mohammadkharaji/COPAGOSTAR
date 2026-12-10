@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Award, CircleDollarSign, Users, Sparkles, Store, TrendingUp, Calendar, Plus, Trash2, Crown, Medal, LayoutDashboard, Layers, X } from 'lucide-react'
 import { postJson, useApi } from './api'
@@ -124,7 +124,7 @@ function PlanForm({ kind, core, onCreated }) {
   }
   return (
     <form onSubmit={submit} className={`mb-6 p-6 rounded-2xl sm:rounded-3xl border space-y-4 ${
-      isDark ? 'bg-[#0F1412] border-emerald-500/15' : 'bg-[#F5F5F7] border-black/[0.05]'
+      isDark ? 'bg-[var(--sr-bg-surface)] border-emerald-500/15' : 'bg-[#F5F5F7] border-black/[0.05]'
     }`} dir="rtl">
       <h3 className={`text-sm font-bold ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`}>تعریف طرح جدید گیمیفیکیشن و وفاداری</h3>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
@@ -149,7 +149,7 @@ function PlanForm({ kind, core, onCreated }) {
           <div>
             <label className={`block text-xs font-medium mb-1 ${isDark ? 'text-slate-300' : 'text-[#86868B]'}`}>نوع طرح</label>
             <select className={`w-full border rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/25 ${
-              isDark ? 'bg-[#0F1412] border-white/10 text-slate-100' : 'bg-white border-black/[0.08] text-[#1D1D1F]'
+              isDark ? 'bg-[var(--sr-bg-surface)] border-white/10 text-slate-100' : 'bg-white border-black/[0.08] text-[#1D1D1F]'
             }`} value={planType} onChange={(e) => setPlanType(e.target.value)}>
               <option value="linear">خطی</option><option value="ladder">نردبان تحقق</option>
             </select>
@@ -202,13 +202,13 @@ function PlanForm({ kind, core, onCreated }) {
             <div>
               <label className={`block text-xs mb-1 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>عنوان قانون</label>
               <input className={`w-full border rounded-lg px-2.5 py-1.5 text-xs ${
-                isDark ? 'bg-[#0F1412] border-white/10 text-slate-100' : 'bg-white border-black/[0.08] text-[#1D1D1F]'
+                isDark ? 'bg-[var(--sr-bg-surface)] border-white/10 text-slate-100' : 'bg-white border-black/[0.08] text-[#1D1D1F]'
               }`} placeholder="مثلاً: فروش برند کوپا" value={r.label} onChange={(e) => setRule(i, 'label', e.target.value)} />
             </div>
             <div>
               <label className={`block text-xs mb-1 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>شاخص محاسبه</label>
               <select className={`w-full border rounded-lg px-2.5 py-1.5 text-xs ${
-                isDark ? 'bg-[#0F1412] border-white/10 text-slate-100' : 'bg-white border-black/[0.08] text-[#1D1D1F]'
+                isDark ? 'bg-[var(--sr-bg-surface)] border-white/10 text-slate-100' : 'bg-white border-black/[0.08] text-[#1D1D1F]'
               }`} value={r.metric} onChange={(e) => setRule(i, 'metric', e.target.value)}>
                 <option value="rial">ریال خالص فروش</option><option value="qty">تعداد کالای خالص</option>
                 <option value="lines">سطر فاکتور (غیرمرجوعی)</option><option value="customers">تعداد مشتری یکتا</option>
@@ -217,19 +217,19 @@ function PlanForm({ kind, core, onCreated }) {
             <div>
               <label className={`block text-xs mb-1 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>نسبت (هر X واحد)</label>
               <input className={`w-full border rounded-lg px-2.5 py-1.5 text-xs ${
-                isDark ? 'bg-[#0F1412] border-white/10 text-slate-100' : 'bg-white border-black/[0.08] text-[#1D1D1F]'
+                isDark ? 'bg-[var(--sr-bg-surface)] border-white/10 text-slate-100' : 'bg-white border-black/[0.08] text-[#1D1D1F]'
               }`} dir="ltr" placeholder="10000000" inputMode="numeric" value={r.ratio} onChange={(e) => setRule(i, 'ratio', e.target.value)} />
             </div>
             <div>
               <label className={`block text-xs mb-1 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>ضریب (امتیاز هر پله)</label>
               <input className={`w-full border rounded-lg px-2.5 py-1.5 text-xs ${
-                isDark ? 'bg-[#0F1412] border-white/10 text-slate-100' : 'bg-white border-black/[0.08] text-[#1D1D1F]'
+                isDark ? 'bg-[var(--sr-bg-surface)] border-white/10 text-slate-100' : 'bg-white border-black/[0.08] text-[#1D1D1F]'
               }`} dir="ltr" placeholder="1" inputMode="numeric" value={r.factor} onChange={(e) => setRule(i, 'factor', e.target.value)} />
             </div>
             <div>
               <label className={`block text-xs mb-1 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>برند (اختیاری)</label>
               <input className={`w-full border rounded-lg px-2.5 py-1.5 text-xs ${
-                isDark ? 'bg-[#0F1412] border-white/10 text-slate-100' : 'bg-white border-black/[0.08] text-[#1D1D1F]'
+                isDark ? 'bg-[var(--sr-bg-surface)] border-white/10 text-slate-100' : 'bg-white border-black/[0.08] text-[#1D1D1F]'
               }`} placeholder="مثلاً: کوپا" value={r.brand} onChange={(e) => setRule(i, 'brand', e.target.value)} />
             </div>
             <div className="flex justify-end">
@@ -327,7 +327,7 @@ function PointsView({ kind, core, chosenPlanId, onPlanChange }) {
             value={chosen ?? ''}
             onChange={(e) => handlePlanChange(Number(e.target.value))}
             className={`border rounded-xl px-3 py-1.5 text-xs ${
-              isDark ? 'bg-[#0F1412] border-white/10 text-slate-100' : 'bg-[#F5F5F7] border-black/[0.06] text-[#1D1D1F]'
+              isDark ? 'bg-[var(--sr-bg-surface)] border-white/10 text-slate-100' : 'bg-[#F5F5F7] border-black/[0.06] text-[#1D1D1F]'
             }`}
           >
             {(plans.data?.plans ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
@@ -352,7 +352,7 @@ function PointsView({ kind, core, chosenPlanId, onPlanChange }) {
             value={chosen ?? ''}
             onChange={(e) => handlePlanChange(Number(e.target.value))}
             className={`border rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/25 ${
-              isDark ? 'bg-[#0F1412] border-white/10 text-slate-100' : 'bg-[#F5F5F7] border-black/[0.06] text-[#1D1D1F]'
+              isDark ? 'bg-[var(--sr-bg-surface)] border-white/10 text-slate-100' : 'bg-[#F5F5F7] border-black/[0.06] text-[#1D1D1F]'
             }`}
           >
             {(plans.data?.plans ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
@@ -993,7 +993,7 @@ export function MyVisitorClub({ arg }) {
               value={plan.id}
               onChange={(e) => { setPlanId(Number(e.target.value)); setMonth(null) }}
               className={`border rounded-xl px-3 py-1.5 text-xs font-semibold outline-none focus:ring-2 focus:ring-emerald-500/25 ${
-                isDark ? 'bg-[#0F1412] border-white/15 text-slate-100' : 'bg-slate-50 border-slate-200 text-slate-900'
+                isDark ? 'bg-[var(--sr-bg-surface)] border-white/15 text-slate-100' : 'bg-slate-50 border-slate-200 text-slate-900'
               }`}
             >
               {(team.data?.plans ?? [plan]).map((p) => (
@@ -1012,6 +1012,37 @@ export function MyVisitorClub({ arg }) {
           </p>
         )}
       </AppleCard>
+
+      {/* First-fold Next Step Action Card for Mobile Visitors */}
+      {isLadder && !sc.loading && !sc.error && sc.data?.kpis?.some((k) => k.next_step) && (
+        <section
+          aria-label="قدم بعدی فوری"
+          className={`rounded-2xl border p-4 space-y-2 ${
+            isDark ? 'border-emerald-500/25 bg-emerald-500/[0.06]' : 'border-emerald-200 bg-emerald-50/80'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <h2 className={`text-sm font-bold ${isDark ? 'text-emerald-300' : 'text-emerald-900'}`}>
+              قدم بعدی برای ارتقای امتیاز
+            </h2>
+            {sc.data?.rank_national != null && (
+              <span className={`text-xs font-bold tabular-nums ${isDark ? 'text-emerald-300' : 'text-emerald-800'}`}>
+                رتبه کل: {faDigits(sc.data.rank_national)}
+              </span>
+            )}
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {sc.data.kpis.filter((k) => k.next_step).slice(0, 2).map((k) => (
+              <p key={k.key} className={`text-xs leading-relaxed ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
+                <b>{k.label}:</b>{' '}
+                {fa(Math.ceil(k.next_step.additional))}{' '}
+                {k.metric === 'basket' ? 'گروه' : k.metric === 'coverage_count' ? 'اشتراک' : k.metric === 'coverage' || k.metric === 'new_customers' ? 'مشتری' : k.metric === 'collection_days' ? 'روز کاهش' : 'ریال'}{' '}
+                تا پله بعد (+{fa(Number(k.next_step.weighted_gain.toFixed(2)))} امتیاز وزنی)
+              </p>
+            ))}
+          </div>
+        </section>
+      )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 w-full">
         <AppleKpiCard label="شناسه ویزیتور" value={faDigits(summary.code)} unit="کد سیستمی بازاریاب" icon={Store} tone="teal" />
@@ -1069,7 +1100,7 @@ export function MyVisitorClub({ arg }) {
       {(!arg || arg === 'dashboard') && (!isLadder || (!sc.loading && !sc.error && sc.data?.kpis?.length > 0)) && <ActivityRingsWidget
         type="visitor"
         customRings={isLadder ? ringsFromScorecard(sc.data) : linearRings(summary, visTarget)}
-        title="حلقه‌های فعالیت ویزیتور (Apple Activity Rings)"
+        title="حلقه‌های فعالیت ویزیتور"
         subtitle={isLadder
           ? 'تحقق هر شاخص کارنامه نسبت به هدف همان ماه'
           : 'تحقق تارگت ریالی از صفحه تارگت و مشتریان خریدار نسبت به ماه قبل'}

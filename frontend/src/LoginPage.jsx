@@ -1,5 +1,5 @@
-﻿import { useEffect, useMemo, useState } from 'react'
-import { motion, AnimatePresence } from 'motion/react'
+import { useEffect, useMemo, useState } from 'react'
+import { motion, AnimatePresence } from './lib/motionShim'
 import {
   Activity,
   AlertCircle,
@@ -211,7 +211,7 @@ export default function LoginPage({ onSuccess }) {
           animate={{ opacity: 1, scale: 1, y: 0 }}
           transition={{ duration: 0.35 }}
           className={`max-w-2xl w-full rounded-3xl overflow-hidden border shadow-2xl ${
-            isDark ? 'bg-[#0F1412] border-white/10' : 'bg-white border-black/[0.06]'
+            isDark ? 'bg-[var(--sr-bg-surface)] border-white/10' : 'bg-white border-black/[0.06]'
           }`}
         >
           <img
@@ -289,7 +289,7 @@ export default function LoginPage({ onSuccess }) {
           <div
             className={`w-11 h-11 rounded-2xl p-1.5 flex items-center justify-center border transition-colors ${
               isDark
-                ? 'bg-[#0F1412]/90 border-emerald-500/25 shadow-[0_8px_24px_rgba(16,185,129,0.12)]'
+                ? 'bg-[var(--sr-bg-surface)]/90 border-emerald-500/25 shadow-[0_8px_24px_rgba(16,185,129,0.12)]'
                 : 'bg-white border-slate-200/90 shadow-md shadow-slate-900/5'
             }`}
           >
@@ -328,7 +328,7 @@ export default function LoginPage({ onSuccess }) {
           <div
             className={`hidden lg:flex items-center gap-2 px-3 py-1.5 rounded-full border text-xs font-medium backdrop-blur-xl ${
               isDark
-                ? 'bg-[#0F1412]/80 border-white/10 text-slate-300'
+                ? 'bg-[var(--sr-bg-surface)]/80 border-white/10 text-slate-300'
                 : 'bg-white/80 border-slate-200/90 text-slate-600'
             }`}
           >
@@ -338,7 +338,7 @@ export default function LoginPage({ onSuccess }) {
           <div
             className={`hidden md:flex items-center gap-2 px-3 py-1.5 rounded-full border text-xs font-semibold backdrop-blur-xl ${
               isDark
-                ? 'bg-[#0F1412]/80 border-emerald-500/20 text-emerald-300'
+                ? 'bg-[var(--sr-bg-surface)]/80 border-emerald-500/20 text-emerald-300'
                 : 'bg-white/80 border-emerald-200 text-emerald-700'
             }`}
           >

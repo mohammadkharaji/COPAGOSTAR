@@ -1,4 +1,4 @@
-﻿import React, { useMemo, useState } from 'react'
+import React, { useMemo, useState } from 'react'
 import {
   Activity,
   ArrowDownRight,
@@ -38,7 +38,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
-import { motion } from 'motion/react'
+import { motion } from './lib/motionShim'
 import { useApi } from './api'
 import { useAppearance } from './AppearanceContext'
 import { billions, fa, fa2, faDigits } from './format'

@@ -1,4 +1,4 @@
-﻿import { useState, useMemo, useEffect, useRef } from 'react'
+import { useState, useMemo, useEffect, useRef } from 'react'
 import {
   Building,
   ChevronDown,
@@ -7,7 +7,7 @@ import {
   RotateCcw,
   X,
 } from 'lucide-react'
-import { motion, AnimatePresence } from 'motion/react'
+import { motion, AnimatePresence } from '../lib/motionShim'
 import { useAppearance } from '../AppearanceContext'
 import { fa, monthLabel } from '../format'
 
@@ -199,11 +199,11 @@ export function OverviewHeader({
                     : 'bg-white border-slate-200/90 hover:border-emerald-500 text-slate-800 shadow-xs'
                 }`}
               >
-                <option value="" className={isDark ? 'bg-[#0F1412] text-slate-200' : 'bg-white text-slate-800'}>
+                <option value="" className={isDark ? 'bg-[var(--sr-bg-surface)] text-slate-200' : 'bg-white text-slate-800'}>
                   همه ماه‌ها
                 </option>
                 {monthList.map((m) => (
-                  <option key={m} value={m} className={isDark ? 'bg-[#0F1412] text-slate-200' : 'bg-white text-slate-800'}>
+                  <option key={m} value={m} className={isDark ? 'bg-[var(--sr-bg-surface)] text-slate-200' : 'bg-white text-slate-800'}>
                     {monthLabel(m)}
                   </option>
                 ))}
@@ -259,7 +259,7 @@ export function OverviewHeader({
                     transition={{ duration: 0.18, ease: 'easeOut' }}
                     className={`fixed inset-x-3 top-16 bottom-auto z-50 max-h-[82vh] overflow-y-auto exec-hover-scrollbar rounded-3xl p-4 sm:p-5 backdrop-blur-2xl border text-right shadow-2xl sm:inset-x-auto sm:top-full sm:absolute sm:left-0 sm:mt-2 sm:w-[560px] md:w-[680px] sm:max-h-[85vh] ${
                       isDark
-                        ? 'bg-[#0F1412]/95 border-white/[0.1] text-slate-100 shadow-[0_20px_60px_rgba(0,0,0,0.8)]'
+                        ? 'bg-[var(--sr-bg-surface)]/95 border-white/[0.1] text-slate-100 shadow-[0_20px_60px_rgba(0,0,0,0.8)]'
                         : 'bg-white/95 border-slate-200/90 text-slate-900 shadow-[0_20px_50px_rgba(15,23,42,0.15)]'
                     }`}
                   >
@@ -344,11 +344,11 @@ export function OverviewHeader({
                                         : 'bg-slate-50 border-slate-200 hover:border-slate-300 text-slate-800')
                                 }`}
                               >
-                                <option value="" className={isDark ? 'bg-[#0F1412] text-slate-200' : 'bg-white text-slate-800'}>
+                                <option value="" className={isDark ? 'bg-[var(--sr-bg-surface)] text-slate-200' : 'bg-white text-slate-800'}>
                                   همه
                                 </option>
                                 {options.map((opt) => (
-                                  <option key={opt} value={opt} className={isDark ? 'bg-[#0F1412] text-slate-200' : 'bg-white text-slate-800'}>
+                                  <option key={opt} value={opt} className={isDark ? 'bg-[var(--sr-bg-surface)] text-slate-200' : 'bg-white text-slate-800'}>
                                     {formatOptionLabel(key, opt)}
                                   </option>
                                 ))}

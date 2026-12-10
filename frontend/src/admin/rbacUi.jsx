@@ -207,7 +207,7 @@ export function ScopePicker({
           value={officeBranch}
           onChange={(e) => setOfficeBranch(e.target.value)}
           className={`rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/25 ${
-            isDark ? 'bg-[#0F1412] border border-white/10 text-slate-100' : 'bg-[#F5F5F7] border border-black/[0.06] text-[#1D1D1F]'
+            isDark ? 'bg-[var(--sr-bg-surface)] border border-white/10 text-slate-100' : 'bg-[#F5F5F7] border border-black/[0.06] text-[#1D1D1F]'
           }`}
         >
           <option value="">همهٔ شعبه‌ها</option>
@@ -239,7 +239,7 @@ export function ScopePicker({
           value={branchFilter}
           onChange={(e) => setBranchFilter(e.target.value)}
           className={`rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/25 ${
-            isDark ? 'bg-[#0F1412] border border-white/10 text-slate-100' : 'bg-[#F5F5F7] border border-black/[0.06] text-[#1D1D1F]'
+            isDark ? 'bg-[var(--sr-bg-surface)] border border-white/10 text-slate-100' : 'bg-[#F5F5F7] border border-black/[0.06] text-[#1D1D1F]'
           }`}
         >
           <option value="">همهٔ {branchNoun}‌ها</option>

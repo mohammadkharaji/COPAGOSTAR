@@ -270,7 +270,7 @@ export default function ChainAccessTab({ options, roles, ver, bump }) {
         {roleForm && (
           <form
             className={`mb-6 p-5 rounded-2xl border space-y-4 ${
-              isDark ? 'bg-[#0F1412] border-emerald-500/15' : 'bg-[#F5F5F7] border-black/[0.05]'
+              isDark ? 'bg-[var(--sr-bg-surface)] border-emerald-500/15' : 'bg-[#F5F5F7] border-black/[0.05]'
             }`}
             onSubmit={submitRole}
           >
@@ -318,7 +318,7 @@ export default function ChainAccessTab({ options, roles, ver, bump }) {
                   onChange={(e) => setRole({ scope_mode: e.target.value })}
                   disabled={lockedRole}
                   className={`w-full border rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/25 ${
-                    isDark ? 'bg-[#0F1412] border-white/10 text-slate-100' : 'bg-white border-black/[0.08] text-[#1D1D1F]'
+                    isDark ? 'bg-[var(--sr-bg-surface)] border-white/10 text-slate-100' : 'bg-white border-black/[0.08] text-[#1D1D1F]'
                   }`}
                 >
                   {chainScopeModes.map((m) => (
@@ -461,7 +461,7 @@ export default function ChainAccessTab({ options, roles, ver, bump }) {
         {userForm && (
           <form
             className={`mb-6 p-5 rounded-2xl border space-y-4 ${
-              isDark ? 'bg-[#0F1412] border-emerald-500/15' : 'bg-[#F5F5F7] border-black/[0.05]'
+              isDark ? 'bg-[var(--sr-bg-surface)] border-emerald-500/15' : 'bg-[#F5F5F7] border-black/[0.05]'
             }`}
             onSubmit={submitUser}
           >
@@ -516,7 +516,7 @@ export default function ChainAccessTab({ options, roles, ver, bump }) {
                   onChange={(e) => changeUserRole(e.target.value)}
                   required
                   className={`w-full border rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/25 ${
-                    isDark ? 'bg-[#0F1412] border-white/10 text-slate-100' : 'bg-white border-black/[0.08] text-[#1D1D1F]'
+                    isDark ? 'bg-[var(--sr-bg-surface)] border-white/10 text-slate-100' : 'bg-white border-black/[0.08] text-[#1D1D1F]'
                   }`}
                 >
                   <option value="">انتخاب نقش زنجیره‌ای…</option>

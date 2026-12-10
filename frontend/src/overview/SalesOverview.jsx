@@ -377,7 +377,7 @@ export default function SalesOverview({
         label: 'عنوان آمار فروش تعدادی',
         node: (
           <div className={`flex items-center justify-between gap-2 px-3 py-2 pl-10 rounded-2xl border ${
-            isDark ? 'bg-[#0F1412]/70 border-white/[0.06]' : 'bg-white/80 border-slate-200/80'
+            isDark ? 'bg-[var(--sr-bg-surface)]/70 border-white/[0.06]' : 'bg-white/80 border-slate-200/80'
           }`}>
             <div className="flex items-center gap-2">
               <Boxes size={18} className={isDark ? 'text-violet-400' : 'text-violet-600'} />
@@ -462,7 +462,7 @@ export default function SalesOverview({
         node: (
           <div className={`h-full rounded-[24px] p-5 sm:p-6 overflow-hidden w-full transition-colors border ${
             isDark
-              ? 'bg-[#0F1412] border-white/[0.06] shadow-[0_8px_30px_rgba(0,0,0,0.35)] text-slate-100'
+              ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] shadow-[0_8px_30px_rgba(0,0,0,0.35)] text-slate-100'
               : 'bg-white border-slate-200/90 shadow-[0_4px_24px_rgba(15,23,42,0.05)] text-slate-900'
           }`}>
             <div className={`flex items-center justify-between pb-3 mb-3 pl-9 border-b ${

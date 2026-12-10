@@ -11,7 +11,7 @@ import {
   Pie,
   Cell,
 } from 'recharts'
-import { motion, AnimatePresence } from 'motion/react'
+import { motion, AnimatePresence } from '../lib/motionShim'
 import {
   MapPin,
   Building2,
@@ -81,7 +81,7 @@ function BranchOffices({ branch, p }) {
   return (
     <div className={`rounded-2xl sm:rounded-3xl p-4 sm:p-6 border transition-colors ${
       isDark
-        ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
+        ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
         : 'bg-white border-slate-200/90 text-slate-900 shadow-sm'
     }`}>
       <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
@@ -153,7 +153,7 @@ function BranchChartTooltip({ active, payload, label, isDark, onNavigate, isVisi
       dir="rtl"
       className={`rounded-2xl p-3.5 shadow-2xl backdrop-blur-xl transition-all border text-right min-w-[230px] pointer-events-auto ${
         isDark
-          ? 'bg-[#0F1412]/95 border-white/10 text-slate-100 shadow-[0_16px_40px_rgba(0,0,0,0.6)]'
+          ? 'bg-[var(--sr-bg-surface)]/95 border-white/10 text-slate-100 shadow-[0_16px_40px_rgba(0,0,0,0.6)]'
           : 'bg-white/95 border-slate-200 text-slate-900 shadow-xl'
       }`}
     >
@@ -297,7 +297,7 @@ export default function BranchRegionPage({ p, openProfile, openVisitor }) {
       {/* ── 1. Top Geographical Dimension Selector ── */}
       <div className={`rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex items-center justify-between gap-4 flex-wrap transition-colors border ${
         isDark
-          ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
+          ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
           : 'bg-white border-slate-200/90 text-slate-900 shadow-sm'
       }`}>
         <div className="flex items-center gap-3 flex-wrap">
@@ -365,7 +365,7 @@ export default function BranchRegionPage({ p, openProfile, openVisitor }) {
       {/* Branch Target & Pace Comparison (BI-03) */}
       {by === 'branch' && (!sel || sel.by === 'branch') && branchTargets.length > 0 && (
         <div className={`rounded-2xl sm:rounded-3xl p-4 sm:p-5 border ${
-          isDark ? 'bg-[#0F1412] border-white/[0.06] text-slate-100' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
+          isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
         }`}>
           <div className="flex items-center justify-between gap-2 flex-wrap mb-3">
             <div>
@@ -475,7 +475,7 @@ export default function BranchRegionPage({ p, openProfile, openVisitor }) {
                 }}
                 className={`flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold transition-all shadow-sm cursor-pointer ${
                   isDark
-                    ? 'bg-[#0F1412] text-slate-200 border border-white/10 hover:bg-white/10'
+                    ? 'bg-[var(--sr-bg-surface)] text-slate-200 border border-white/10 hover:bg-white/10'
                     : 'bg-white text-slate-800 border border-slate-200 hover:bg-slate-100'
                 }`}
               >
@@ -491,7 +491,7 @@ export default function BranchRegionPage({ p, openProfile, openVisitor }) {
                   }}
                   className={`flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold transition-all shadow-sm cursor-pointer ${
                     isDark
-                      ? 'bg-[#0F1412] text-emerald-300 border border-emerald-500/30 hover:bg-white/10'
+                      ? 'bg-[var(--sr-bg-surface)] text-emerald-300 border border-emerald-500/30 hover:bg-white/10'
                       : 'bg-white text-emerald-800 border border-emerald-200 hover:bg-slate-100'
                   }`}
                 >
@@ -598,7 +598,7 @@ export default function BranchRegionPage({ p, openProfile, openVisitor }) {
               {/* Card 1: Total Sales */}
               <div className={`rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex flex-col justify-between transition-all border ${
                 isDark
-                  ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_4px_24px_rgba(0,0,0,0.3)]'
+                  ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-[0_4px_24px_rgba(0,0,0,0.3)]'
                   : 'bg-white border-slate-200/90 text-slate-900 shadow-sm'
               }`}>
                 <div className="flex items-center justify-between text-xs font-semibold">
@@ -630,7 +630,7 @@ export default function BranchRegionPage({ p, openProfile, openVisitor }) {
               {/* Card 2: Top Champion Unit */}
               <div className={`rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex flex-col justify-between transition-all border ${
                 isDark
-                  ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_4px_24px_rgba(0,0,0,0.3)]'
+                  ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-[0_4px_24px_rgba(0,0,0,0.3)]'
                   : 'bg-white border-slate-200/90 text-slate-900 shadow-sm'
               }`}>
                 <div className="flex items-center justify-between text-xs font-semibold">
@@ -666,7 +666,7 @@ export default function BranchRegionPage({ p, openProfile, openVisitor }) {
               {/* Card 3: Total Invoices and Coverage */}
               <div className={`rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex flex-col justify-between transition-all border ${
                 isDark
-                  ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_4px_24px_rgba(0,0,0,0.3)]'
+                  ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-[0_4px_24px_rgba(0,0,0,0.3)]'
                   : 'bg-white border-slate-200/90 text-slate-900 shadow-sm'
               }`}>
                 <div className="flex items-center justify-between text-xs font-semibold">
@@ -696,7 +696,7 @@ export default function BranchRegionPage({ p, openProfile, openVisitor }) {
               {/* Card 4: Average Revenue per Unit */}
               <div className={`rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex flex-col justify-between transition-all border ${
                 isDark
-                  ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_4px_24px_rgba(0,0,0,0.3)]'
+                  ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-[0_4px_24px_rgba(0,0,0,0.3)]'
                   : 'bg-white border-slate-200/90 text-slate-900 shadow-sm'
               }`}>
                 <div className="flex items-center justify-between text-xs font-semibold">
@@ -731,7 +731,7 @@ export default function BranchRegionPage({ p, openProfile, openVisitor }) {
               {/* 8 Cols: Ranked Bar Chart */}
               <div className={`lg:col-span-8 rounded-[24px] sm:rounded-[28px] p-5 sm:p-7 flex flex-col justify-between transition-colors border ${
                 isDark
-                  ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
+                  ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
                 : 'bg-white border-slate-200/90 text-slate-900 shadow-[0_4px_24px_rgba(15,23,42,0.05)]'
               }`}>
                 <div className="flex items-center justify-between flex-wrap gap-3 mb-4">
@@ -918,7 +918,7 @@ export default function BranchRegionPage({ p, openProfile, openVisitor }) {
               {/* 4 Cols: Share & Concentration Donut */}
               <div className={`lg:col-span-4 rounded-[24px] sm:rounded-[28px] p-5 sm:p-7 flex flex-col justify-between transition-colors border ${
                 isDark
-                  ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
+                  ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
                   : 'bg-white border-slate-200/90 text-slate-900 shadow-[0_4px_24px_rgba(15,23,42,0.05)]'
               }`}>
                 <div>
@@ -963,7 +963,7 @@ export default function BranchRegionPage({ p, openProfile, openVisitor }) {
                         <Tooltip
                           formatter={(v, n) => [`${fa(v)} ریال (${pct(v / totalGross)})`, n]}
                           contentStyle={{
-                            background: isDark ? '#0F1412' : '#FFFFFF',
+                            background: isDark ? 'var(--sr-bg-surface)' : '#FFFFFF',
                             borderRadius: '16px',
                             border: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid #E2E8F0',
                             color: isDark ? '#F1F5F9' : '#0F172A',
@@ -1029,7 +1029,7 @@ export default function BranchRegionPage({ p, openProfile, openVisitor }) {
             {/* ── 5. Detailed Territorial Ledger Table ── */}
             <div className={`rounded-[24px] sm:rounded-[28px] p-5 sm:p-7 overflow-hidden transition-colors border ${
               isDark
-                ? 'bg-[#0F1412] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
+                ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
                 : 'bg-white border-slate-200/90 text-slate-900 shadow-[0_4px_24px_rgba(15,23,42,0.05)]'
             }`}>
               <div className="flex items-center justify-between mb-4 flex-wrap gap-2">

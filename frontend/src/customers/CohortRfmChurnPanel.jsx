@@ -106,7 +106,7 @@ export default function CohortRfmChurnPanel({
   if (!cohortRetention.length && !rfmSegments.length && !earlyChurnRisk.length) return null
 
   const card = isDark
-    ? 'bg-[#0F1412] border-white/[0.06] text-slate-100'
+    ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100'
     : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
   const sub = isDark ? 'text-slate-400' : 'text-slate-600'
 

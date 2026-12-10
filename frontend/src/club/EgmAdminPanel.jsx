@@ -28,7 +28,7 @@ export default function EgmAdminPanel({ core = 'kg', kind = 'visitor' }) {
     ? 'bg-[#0B100E]/75 backdrop-blur-2xl border-emerald-500/15 text-slate-100'
     : 'bg-white/90 backdrop-blur-xl border-slate-200/80 text-slate-900'
   const input = isDark
-    ? 'w-full bg-[#0F1412] border-white/15 text-slate-100 rounded-xl px-3 py-2 text-xs border focus:outline-none focus:ring-2 focus:ring-emerald-500/25'
+    ? 'w-full bg-[var(--sr-bg-surface)] border-white/15 text-slate-100 rounded-xl px-3 py-2 text-xs border focus:outline-none focus:ring-2 focus:ring-emerald-500/25'
     : 'w-full bg-white border-slate-200 text-slate-900 rounded-xl px-3 py-2 text-xs border focus:outline-none focus:ring-2 focus:ring-emerald-500/25'
   const sub = isDark ? 'text-slate-400' : 'text-slate-500'
   const lbl = `block text-xs font-semibold mb-1 ${isDark ? 'text-slate-300' : 'text-slate-700'}`

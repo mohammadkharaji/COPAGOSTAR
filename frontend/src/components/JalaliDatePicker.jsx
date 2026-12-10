@@ -116,7 +116,7 @@ export default function JalaliDatePicker({ value, onChange, placeholder = '14050
         <div
           className={`absolute z-50 mt-1.5 w-64 rounded-2xl border p-3 shadow-2xl right-0 ${
             isDark
-              ? 'bg-[#0F1412] border-emerald-500/25 text-slate-100'
+              ? 'bg-[var(--sr-bg-surface)] border-emerald-500/25 text-slate-100'
               : 'bg-white border-slate-200 text-slate-900'
           }`}
           dir="rtl"

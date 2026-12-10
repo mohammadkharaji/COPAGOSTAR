@@ -24,7 +24,7 @@ import {
   RotateCcw,
   ShieldAlert,
 } from 'lucide-react'
-import { motion } from 'motion/react'
+import { motion } from './lib/motionShim'
 import { useApi } from './api'
 import { useAppearance } from './AppearanceContext'
 import { fa, monthName, monthLabel, billions1 } from './format'
