@@ -8,8 +8,8 @@ import {
 } from './useOverviewLayout'
 
 vi.mock('../api', () => ({
-  useApi: (path) => {
-    if (path === '/overview/bundle') {
+  useApi: (path, params) => {
+    if (path === '/overview/bundle' && params?.core !== 'ch') {
       return {
         loading: false,
         error: null,
@@ -163,5 +163,21 @@ describe('Overview floating drag-and-drop layout', () => {
 
     expect(forecastCard).toHaveAttribute('data-card-cols', '4')
     expect(window.localStorage.getItem(OVERVIEW_LAYOUT_STORAGE_KEY)).toBeNull()
+  })
+
+  it('renders cleanly while overview bundle is loading (overview is null)', () => {
+    render(
+      <AppearanceProvider>
+        <SalesOverview
+          p={{ core: 'ch' }}
+          cal={null}
+          month=""
+          setMonth={() => {}}
+          dims={{}}
+          filters={{}}
+        />
+      </AppearanceProvider>,
+    )
+    expect(screen.getByLabelText('خلاصه اجرایی ۵ ثانیه‌ای')).toBeInTheDocument()
   })
 })

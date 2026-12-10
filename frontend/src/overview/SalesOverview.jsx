@@ -559,47 +559,54 @@ export default function SalesOverview({
       />
 
       {/* 5-Second Executive Pulse Strip (4 core decision metrics) */}
-      <section
-        aria-label="خلاصه اجرایی ۵ ثانیه‌ای"
-        className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4"
-      >
-        <div className={`rounded-2xl border p-3.5 ${isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.06]' : 'bg-white border-slate-200/90 shadow-xs'}`}>
-          <span className={`text-[11px] font-semibold block ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>فروش خالص دوره</span>
-          <b className={`text-sm sm:text-base font-extrabold tabular-nums mt-1 block ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
-            {o.net_rial != null ? billions1(o.net_rial) : '—'}
-          </b>
-        </div>
-        <div className={`rounded-2xl border p-3.5 ${isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.06]' : 'bg-white border-slate-200/90 shadow-xs'}`}>
-          <span className={`text-[11px] font-semibold block ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>تحقق تارگت تا امروز</span>
-          <div className="flex items-baseline justify-between gap-2 mt-1">
-            <b className={`text-sm sm:text-base font-extrabold tabular-nums ${
-              pace?.achieved_pct == null ? (isDark ? 'text-slate-300' : 'text-slate-700')
-              : pace.achieved_pct >= (pace.expected_pct ?? 1) ? 'text-emerald-500'
-              : pace.achieved_pct >= (pace.expected_pct ?? 1) * 0.9 ? 'text-amber-500'
-              : 'text-rose-500'
-            }`}>
-              {pace?.achieved_pct != null ? pct(pace.achieved_pct) : '—'}
-            </b>
-            {pace?.expected_pct != null && (
-              <span className={`text-[11px] tabular-nums ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                انتظار: {pct(pace.expected_pct)}
-              </span>
-            )}
-          </div>
-        </div>
-        <div className={`rounded-2xl border p-3.5 ${isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.06]' : 'bg-white border-slate-200/90 shadow-xs'}`}>
-          <span className={`text-[11px] font-semibold block ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>حجم خالص (کارتن)</span>
-          <b className={`text-sm sm:text-base font-extrabold tabular-nums mt-1 block ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
-            {o.sum_qty_net != null || o.sum_qty != null ? fa(Math.round(o.sum_qty_net ?? o.sum_qty)) : '—'}
-          </b>
-        </div>
-        <div className={`rounded-2xl border p-3.5 ${isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.06]' : 'bg-white border-slate-200/90 shadow-xs'}`}>
-          <span className={`text-[11px] font-semibold block ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>سلامت فروش (پروموشن / برگشتی)</span>
-          <b className={`text-sm sm:text-base font-extrabold tabular-nums mt-1 block ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
-            {pct(o.promo_percent)} / {pct(b?.returns_summary?.total_return_pct ?? o.return_percent)}
-          </b>
-        </div>
-      </section>
+      {(() => {
+        const pacePct = pace?.data?.summary?.achieved_pct ?? pace?.data?.achieved_pct ?? null
+        const expPct = pace?.data?.expected_pct ?? pace?.data?.summary?.expected_pct ?? null
+        const returnPct = b?.returns_summary?.total_return_pct ?? o?.return_percent ?? null
+        return (
+          <section
+            aria-label="خلاصه اجرایی ۵ ثانیه‌ای"
+            className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4"
+          >
+            <div className={`rounded-2xl border p-3.5 ${isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.06]' : 'bg-white border-slate-200/90 shadow-xs'}`}>
+              <span className={`text-[11px] font-semibold block ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>فروش خالص دوره</span>
+              <b className={`text-sm sm:text-base font-extrabold tabular-nums mt-1 block ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
+                {o?.net_rial != null ? billions1(o.net_rial) : '—'}
+              </b>
+            </div>
+            <div className={`rounded-2xl border p-3.5 ${isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.06]' : 'bg-white border-slate-200/90 shadow-xs'}`}>
+              <span className={`text-[11px] font-semibold block ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>تحقق تارگت تا امروز</span>
+              <div className="flex items-baseline justify-between gap-2 mt-1">
+                <b className={`text-sm sm:text-base font-extrabold tabular-nums ${
+                  pacePct == null ? (isDark ? 'text-slate-300' : 'text-slate-700')
+                  : pacePct >= (expPct ?? 1) ? 'text-emerald-500'
+                  : pacePct >= (expPct ?? 1) * 0.9 ? 'text-amber-500'
+                  : 'text-rose-500'
+                }`}>
+                  {pacePct != null ? pct(pacePct) : '—'}
+                </b>
+                {expPct != null && (
+                  <span className={`text-[11px] tabular-nums ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                    انتظار: {pct(expPct)}
+                  </span>
+                )}
+              </div>
+            </div>
+            <div className={`rounded-2xl border p-3.5 ${isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.06]' : 'bg-white border-slate-200/90 shadow-xs'}`}>
+              <span className={`text-[11px] font-semibold block ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>حجم خالص (کارتن)</span>
+              <b className={`text-sm sm:text-base font-extrabold tabular-nums mt-1 block ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
+                {o?.sum_qty_net != null || o?.sum_qty != null ? fa(Math.round(o?.sum_qty_net ?? o?.sum_qty)) : '—'}
+              </b>
+            </div>
+            <div className={`rounded-2xl border p-3.5 ${isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.06]' : 'bg-white border-slate-200/90 shadow-xs'}`}>
+              <span className={`text-[11px] font-semibold block ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>سلامت فروش (پروموشن / برگشتی)</span>
+              <b className={`text-sm sm:text-base font-extrabold tabular-nums mt-1 block ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
+                {pct(o?.promo_percent ?? null)} / {pct(returnPct)}
+              </b>
+            </div>
+          </section>
+        )
+      })()}
 
       <div className="grid grid-cols-2 md:grid-cols-6 lg:grid-cols-12 gap-4 sm:gap-5 items-stretch">
         {order.map((cardId) => {
