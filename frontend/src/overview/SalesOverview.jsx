@@ -560,9 +560,9 @@ export default function SalesOverview({
 
       {/* 5-Second Executive Pulse Strip (4 core decision metrics) */}
       {(() => {
-        const pacePct = pace?.data?.summary?.achieved_pct ?? pace?.data?.achieved_pct ?? null
-        const expPct = pace?.data?.expected_pct ?? pace?.data?.summary?.expected_pct ?? null
-        const returnPct = b?.returns_summary?.total_return_pct ?? o?.return_percent ?? null
+        const pacePct = targetAchieved ?? target.data?.summary?.achieved_pct ?? null
+        const expPct = target.data?.expected_pct ?? target.data?.summary?.expected_pct ?? null
+        const returnPct = retTotal?.return_percent ?? o?.return_percent ?? null
         return (
           <section
             aria-label="خلاصه اجرایی ۵ ثانیه‌ای"
@@ -571,7 +571,7 @@ export default function SalesOverview({
             <div className={`rounded-2xl border p-3.5 ${isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.06]' : 'bg-white border-slate-200/90 shadow-xs'}`}>
               <span className={`text-[11px] font-semibold block ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>فروش خالص دوره</span>
               <b className={`text-sm sm:text-base font-extrabold tabular-nums mt-1 block ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
-                {o?.net_rial != null ? billions1(o.net_rial) : '—'}
+                {o?.net_rial != null ? `${billions1(o.net_rial)} میلیارد ریال` : '—'}
               </b>
             </div>
             <div className={`rounded-2xl border p-3.5 ${isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.06]' : 'bg-white border-slate-200/90 shadow-xs'}`}>

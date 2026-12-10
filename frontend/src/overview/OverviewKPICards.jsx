@@ -205,7 +205,7 @@ export function ForecastCard({ pace }) {
         <div className="relative w-24 h-24 sm:w-28 sm:h-28 shrink-0 flex items-center justify-center">
           <svg className="w-full h-full -rotate-90" viewBox="0 0 100 100">
             <circle cx="50" cy="50" r="40" stroke={isDark ? '#1E293B' : '#E2E8F0'} strokeWidth="10" fill="none" />
-            <motion.circle
+            <circle
               cx="50"
               cy="50"
               r="40"
@@ -214,9 +214,8 @@ export function ForecastCard({ pace }) {
               strokeLinecap="round"
               fill="none"
               strokeDasharray="251.2"
-              initial={{ strokeDashoffset: 251.2 }}
-              animate={{ strokeDashoffset: 251.2 * (1 - daysRatio) }}
-              transition={{ duration: 1.2, ease: [0.23, 1, 0.32, 1] }}
+              strokeDashoffset={251.2 * (1 - daysRatio)}
+              style={{ transition: 'stroke-dashoffset 0.6s ease' }}
             />
           </svg>
           <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
@@ -491,7 +490,7 @@ export function CartonForecastCard({ pace }) {
         <div className="relative w-24 h-24 sm:w-28 sm:h-28 shrink-0 flex items-center justify-center">
           <svg className="w-full h-full -rotate-90" viewBox="0 0 100 100">
             <circle cx="50" cy="50" r="40" stroke={isDark ? '#1E293B' : '#E2E8F0'} strokeWidth="10" fill="none" />
-            <motion.circle
+            <circle
               cx="50"
               cy="50"
               r="40"
@@ -500,9 +499,8 @@ export function CartonForecastCard({ pace }) {
               strokeLinecap="round"
               fill="none"
               strokeDasharray="251.2"
-              initial={{ strokeDashoffset: 251.2 }}
-              animate={{ strokeDashoffset: 251.2 * (1 - daysRatio) }}
-              transition={{ duration: 1.2, ease: [0.23, 1, 0.32, 1] }}
+              strokeDashoffset={251.2 * (1 - daysRatio)}
+              style={{ transition: 'stroke-dashoffset 0.6s ease' }}
             />
           </svg>
           <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
