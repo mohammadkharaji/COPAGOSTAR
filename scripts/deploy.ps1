@@ -12,6 +12,7 @@ param(
     [switch]$BackendOnly,
     [switch]$FrontendOnly,
     [switch]$SkipFetch,
+    [switch]$SkipTests,
     [switch]$DryRun
 )
 
@@ -67,8 +68,8 @@ if (-not $SkipFetch) {
     }
 }
 
-# 4. Run Backend Tests (unless FrontendOnly)
-if (-not $FrontendOnly) {
+# 4. Run Backend Tests (unless FrontendOnly or SkipTests)
+if (-not $FrontendOnly -and -not $SkipTests) {
     $PythonExe = Join-Path $RepoRoot "backend\.venv\Scripts\python.exe"
     $TestsDir = Join-Path $RepoRoot "backend\tests"
     Write-Host "Running backend tests..." -ForegroundColor Yellow
