@@ -146,6 +146,36 @@ def test_deactivation_invalidates_existing_session(client):
     assert c2.get("/api/auth/me").status_code == 401
 
 
+def test_delete_user_removes_account_and_sessions(client):
+    """Hard delete: the row disappears, the deleted user's session dies, the username is free again,
+    and the deletion is audited."""
+    role = _mkrole(client, "مدیر شعبه ۸", "branch")
+    user = _mkuser(client, "manager.gone", role, branches=["شعبه تهران"])
+    c2 = _login(client.app, "manager.gone")
+    assert c2.get("/api/auth/me").status_code == 200
+
+    assert client.delete(f"/api/admin/users/{user['id']}").status_code == 200
+    assert c2.get("/api/auth/me").status_code == 401                       # session is gone, not just inactive
+    assert all(u["id"] != user["id"] for u in client.get("/api/admin/users").json())
+    audit = client.get("/api/admin/audit", params={"action": "user.delete"}).json()
+    assert audit["rows"] and audit["rows"][0]["target"] == "manager.gone"
+    # The username is free: creating a user with the same name succeeds.
+    r = client.post("/api/admin/users", json={"username": "manager.gone", "password": TEST_PASSWORD, "role_id": role})
+    assert r.status_code == 201, r.text
+
+
+def test_delete_user_is_admin_only_and_404s_cleanly(client):
+    role = _mkrole(client, "مدیر شعبه ۹", "branch")
+    _mkuser(client, "manager.peek", role, branches=["شعبه تهران"])
+    c2 = _login(client.app, "manager.peek")
+    assert c2.delete("/api/admin/users/1").status_code == 403              # non-admin cannot delete
+    assert client.delete("/api/admin/users/99999").status_code == 404      # unknown id -> 404, not a silent ok
+    # Deleting the last active admin stays impossible (guard shared with deactivate/patch).
+    admins = [u for u in client.get("/api/admin/users").json() if u["is_admin"] and u["is_active"]]
+    if admins:
+        assert client.delete(f"/api/admin/users/{admins[0]['id']}").status_code == 409
+
+
 def test_second_device_signs_the_first_one_out(client):
     """One device per user: logging in elsewhere ends the earlier session at its next request."""
     role = _mkrole(client, "مدیرعامل", "all")

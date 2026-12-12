@@ -186,6 +186,12 @@ export default function ChainAccessTab({ options, roles, ver, bump }) {
     bump()
   }
 
+  const removeUser = async (u) => {
+    if (!window.confirm(`کاربر «${u.username}» برای همیشه حذف شود؟ این کار برگشت‌پذیر نیست و نشست‌ها و توکن‌های ویجت او هم پاک می‌شوند.`)) return
+    await userAct.run(() => send('DELETE', `/admin/users/${u.id}`), `کاربر «${u.username}» حذف شد.`)
+    bump()
+  }
+
   const needle = q.trim().toLowerCase()
   const chainUsers = useMemo(
     () => (users.data ?? []).filter((u) => isChainOnlyUser(u, roleOf)),
@@ -674,6 +680,14 @@ export default function ChainAccessTab({ options, roles, ver, bump }) {
                               فعال‌سازی
                             </button>
                           )}
+                          <button
+                            type="button"
+                            className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${isDark ? 'bg-rose-500/25 hover:bg-rose-500/35 text-rose-200' : 'bg-rose-500/15 hover:bg-rose-500/25 text-rose-800'}`}
+                            onClick={() => removeUser(u)}
+                            disabled={userAct.busy}
+                          >
+                            حذف
+                          </button>
                         </div>
                       </td>
                     </tr>

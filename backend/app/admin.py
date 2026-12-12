@@ -553,6 +553,18 @@ def deactivate_user(user_id: int, request: Request):
         return _user_dict(_get_user(con, user_id))
 
 
+@router.delete("/users/{user_id}")
+def delete_user(user_id: int, request: Request):
+    with _Tx() as con:
+        cur = _get_user(con, user_id)
+        widget_tokens._migrate(con)
+        con.execute("DELETE FROM sessions WHERE username=?", (cur["username"],))
+        con.execute("DELETE FROM widget_tokens WHERE username=?", (cur["username"],))
+        con.execute("DELETE FROM users WHERE id=?", (user_id,))
+        rbac.audit_row(con, _actor(), "user.delete", "user", cur["username"], {"user_id": user_id}, _ip(request))
+    return {"ok": True}
+
+
 @router.post("/users/{user_id}/reset-password")
 def reset_password(user_id: int, body: PasswordBody, request: Request):
     pw_hash = _password(body.password)

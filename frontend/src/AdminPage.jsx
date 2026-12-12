@@ -105,6 +105,11 @@ function UsersTab({ options, roles, ver, bump }) {
     await act.run(() => send('PATCH', `/admin/users/${u.id}`, { is_active: true }), `کاربر «${u.username}» دوباره فعال شد.`)
     bump()
   }
+  const remove = async (u) => {
+    if (!window.confirm(`کاربر «${u.username}» برای همیشه حذف شود؟ این کار برگشت‌پذیر نیست و نشست‌ها و توکن‌های ویجت او هم پاک می‌شوند.`)) return
+    await act.run(() => send('DELETE', `/admin/users/${u.id}`), `کاربر «${u.username}» حذف شد.`)
+    bump()
+  }
   const scopeText = (u) => (u.scope_mode === 'all' ? 'همهٔ داده‌ها' : u.scope_mode === 'branch' ? `${fa(u.branches.length)} شعبه` : u.scope_mode === 'office' ? `${fa((u.offices ?? []).length)} دفتر` : u.scope_mode === 'supervisor' ? `${fa(u.supervisors.length)} سرپرست` : '—')
   const emptyScope = (u) => (u.scope_mode === 'branch' && !u.branches.length) || (u.scope_mode === 'office' && !(u.offices ?? []).length) || (u.scope_mode === 'supervisor' && !u.supervisors.length)
   const needle = q.trim().toLowerCase()
@@ -419,6 +424,14 @@ function UsersTab({ options, roles, ver, bump }) {
                           فعال‌سازی
                         </button>
                       )}
+                      <button
+                        type="button"
+                        className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${isDark ? 'bg-rose-500/25 hover:bg-rose-500/35 text-rose-200' : 'bg-rose-500/15 hover:bg-rose-500/25 text-rose-800'}`}
+                        onClick={() => remove(u)}
+                        disabled={act.busy}
+                      >
+                        حذف
+                      </button>
                     </div>
                   </td>
                 </tr>
