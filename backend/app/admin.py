@@ -404,11 +404,13 @@ DEFAULT_ROLES = (
     ("دستیار VIP", "پایش و پیگیری مشتریان VIP در پنل VIP", ["vip_customers"], "all", _KG_CORES),
     ("سرپرست VIP", "پایش مشتریان VIP زیرمجموعه در پنل VIP (با محدودیت سرپرست ترید)", ["vip_customers"], "all", _KG_CORES),
     ("مدیر بیزینس", "گزارش اختصاصی مدیران بیزینس و گروه‌های کالایی تحت مدیریت", ["business_managers"], "all", _SHARED_CORES),
+    ("مدیر برنامه‌ریزی کوپا", "مدیر برنامه‌ریزی هستهٔ کوپا گستر (مویرگی): دسترسی به همهٔ گزارش‌های کوپا گستر", _FULL_REPORT_PAGES, "all", _KG_CORES),
 )
 CHAIN_DEFAULT_ROLES = (
     ("مدیر فروش زنجیره‌ای", "دسترسی کامل به گزارش‌های فروش زنجیره‌ای", _CHAIN_REPORT_PAGES, "all", _CH_CORES),
     ("مدیر واحد زنجیره‌ای", "گزارش‌های واحدهای (شعب) زنجیره‌ای واگذارشده", _CHAIN_REPORT_PAGES, "branch", _CH_CORES),
     ("سرپرست زنجیره‌ای", "گزارش‌های سرپرست‌های زنجیره‌ای واگذارشده", _CHAIN_REPORT_PAGES, "supervisor", _CH_CORES),
+    ("مدیر برنامه‌ریزی زنجیره‌ای", "مدیر برنامه‌ریزی هستهٔ زنجیره‌ای: دسترسی به همهٔ گزارش‌های فروش زنجیره‌ای", _CHAIN_REPORT_PAGES, "all", _CH_CORES),
 )
 
 
@@ -951,6 +953,7 @@ class LoginAlertsConfigBody(BaseModel):
     notify_on_new_ip: bool | None = None
     notify_on_failed_lockout: bool | None = None
     notify_on_blocked: bool | None = None
+    notify_on_failed_login: bool | None = None
 
 
 class TestEmailBody(BaseModel):

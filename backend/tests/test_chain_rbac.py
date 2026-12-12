@@ -144,12 +144,14 @@ def test_default_roles_assign_cores_per_domain_and_chain_defaults(dual_core_clie
     for kg_only in ("مدیر شعبه", "سرپرست شعبه", "CustomerClub", "Sales Power Club", "مدیر VIP", "دستیار VIP", "سرپرست VIP"):
         assert roles[kg_only]["cores"] == ["kg"]
 
+    assert roles["مدیر برنامه‌ریزی کوپا"]["cores"] == ["kg"]
+
     r_ch = c.post("/api/admin/roles/defaults?core=ch")
     assert r_ch.status_code == 200
-    assert set(r_ch.json()["created"]) == {"مدیر فروش زنجیره‌ای", "مدیر واحد زنجیره‌ای", "سرپرست زنجیره‌ای"}
+    assert set(r_ch.json()["created"]) == {"مدیر فروش زنجیره‌ای", "مدیر واحد زنجیره‌ای", "سرپرست زنجیره‌ای", "مدیر برنامه‌ریزی زنجیره‌ای"}
 
     roles_after = {r["name"]: r for r in c.get("/api/admin/roles").json()}
-    for ch_name in ("مدیر فروش زنجیره‌ای", "مدیر واحد زنجیره‌ای", "سرپرست زنجیره‌ای"):
+    for ch_name in ("مدیر فروش زنجیره‌ای", "مدیر واحد زنجیره‌ای", "سرپرست زنجیره‌ای", "مدیر برنامه‌ریزی زنجیره‌ای"):
         assert roles_after[ch_name]["cores"] == ["ch"]
         assert "club_b2b" not in roles_after[ch_name]["pages"]
         assert "club_visitor" not in roles_after[ch_name]["pages"]
