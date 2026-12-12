@@ -115,6 +115,8 @@ if ($DryRun) {
 # 6. Upload to Production Server (locked, staged, with automatic rollback)
 $SshOpts = @("-i", $SshKey, "-p", $Port, "-o", "ConnectTimeout=8", "-o", "BatchMode=yes")
 $ScpOpts = @("-i", $SshKey, "-P", $Port, "-o", "ConnectTimeout=8", "-o", "BatchMode=yes")
+# rsync carries its own -e transport; it is race-free against a just-created dir (unlike scp's remote realpath check).
+$RsyncOpts = @("-e", "ssh -i `"$SshKey`" -p $Port -o ConnectTimeout=8 -o BatchMode=yes")
 
 function Invoke-Remote([string]$Script) {
     $Script = $Script -replace "`r`n", "`n"
@@ -163,13 +165,13 @@ try {
     if (-not $BackendOnly) {
         Write-Host "Uploading frontend/dist to staging dir (dist.new)..." -ForegroundColor Yellow
         $DistSrc = Join-Path $RepoRoot "frontend/dist"
-        if ((Invoke-Remote "rm -rf /opt/sr/frontend/dist.new && mkdir -p /opt/sr/frontend/dist.new") -ne 0) {
+        if ((Invoke-Remote "rm -rf /opt/sr/frontend/dist.new /opt/sr/frontend/dist.tmp; mkdir -p /opt/sr/frontend/dist.new /opt/sr/frontend/dist.tmp") -ne 0) {
             Write-Error "Failed to prepare dist.new on server."
             exit 1
         }
-        scp @ScpOpts -r "$DistSrc/." "${Server}:/opt/sr/frontend/dist.new/"
+        rsync @RsyncOpts -a --delete "$DistSrc/." "${Server}:/opt/sr/frontend/dist.new/"
         if ($LASTEXITCODE -ne 0) {
-            Write-Error "Frontend SCP upload failed (live dist untouched)."
+            Write-Error "Frontend rsync upload failed (live dist untouched)."
             exit 1
         }
         # Atomic-ish swap: nginx never serves a half-uploaded bundle.
