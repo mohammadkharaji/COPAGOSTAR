@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { BarChart, Bar, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { BarChart3, CircleDollarSign, FileText, Layers, Package, TrendingUp } from 'lucide-react'
 import { useApi } from './api'
@@ -295,9 +294,7 @@ export function InvoiceLinesSection({ p, linesState }) {
 }
 
 export function InvoicePage({ p }) {
-  const { isDark } = useAppearance()
-  const [step, setStep] = useState('10000000')
-  const bandsApi = useApi('/invoice-bands', { ...p, step })
+  const bandsApi = useApi('/invoice-bands', { ...p, step: '10000000' })
   const linesApi = useApi('/invoice-lines', p)
 
   return (
@@ -329,134 +326,6 @@ export function InvoicePage({ p }) {
 
             {/* Invoice Lines Section (Distribution Chart + 2 Tables) */}
             <InvoiceLinesSection p={p} linesState={linesApi} />
-
-            {/* Invoice Bands Section (Kopa-only; hidden in Chain) */}
-            {p.core !== 'ch' && (
-            <AppleCard
-              title="تحلیل بازه‌های مبلغی فاکتور"
-              subtitle="توزیع تعداد و سهم فروش عادی فاکتورها در پله‌های مختلف ریالی"
-              badge="بازه مبالغ"
-              action={
-                <div className={`flex items-center gap-1.5 p-1 rounded-xl flex-wrap ${isDark ? 'bg-black/30' : 'bg-slate-100'}`}>
-                  <span className={`text-xs px-2 font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>عرض بازه:</span>
-                  {[
-                    ['5000000', '۵ م'],
-                    ['10000000', '۱۰ م'],
-                    ['20000000', '۲۰ م'],
-                    ['50000000', '۵۰ م'],
-                  ].map(([v, l]) => (
-                    <button
-                      key={v}
-                      type="button"
-                      onClick={() => setStep(v)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                        step === v
-                          ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-xs'
-                          : isDark ? 'text-slate-300 hover:text-white hover:bg-white/5' : 'text-slate-700 hover:bg-white'
-                      }`}
-                    >
-                      {l} ریال
-                    </button>
-                  ))}
-                </div>
-              }
-            >
-              <Table name="بازه-فاکتور" rows={j.bands} pageSize={50} columns={[
-                {
-                  label: 'بازه ریالی فاکتور',
-                  render: (b) => (
-                    <span className={`font-mono text-xs tabular-nums font-semibold ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
-                      {rial(b.from_rial)} تا {rial(b.to_rial)} ریال
-                    </span>
-                  ),
-                  value: (b) => b.from_rial,
-                },
-                {
-                  label: 'تعداد فاکتور',
-                  render: (b) => <span className="tabular-nums font-bold">{fa(b.invoices)}</span>,
-                  value: (b) => b.invoices,
-                },
-                {
-                  label: 'تعداد کالا',
-                  render: (b) => <span className={`tabular-nums font-bold ${isDark ? 'text-violet-400' : 'text-violet-700'}`}>{fa(Math.round(b.cartons || 0))}</span>,
-                  value: (b) => b.cartons || 0,
-                },
-                {
-                  label: 'سهم از فاکتورها',
-                  render: (b) => (
-                    <div className="flex items-center gap-2 min-w-[90px]">
-                      <div className={`flex-1 h-2 rounded-full overflow-hidden ${isDark ? 'bg-white/10' : 'bg-slate-200'}`}>
-                        <div
-                          className="h-full rounded-full bg-gradient-to-r from-blue-500 to-indigo-400"
-                          style={{ width: `${Math.min(100, Math.max(4, b.invoice_share * 100))}%` }}
-                        />
-                      </div>
-                      <span className="text-xs font-bold tabular-nums min-w-[34px] text-left">
-                        {pct(b.invoice_share, 1)}
-                      </span>
-                    </div>
-                  ),
-                  value: (b) => b.invoice_share * 100,
-                  unit: '٪',
-                },
-                {
-                  label: 'سهم تجمعی فاکتور',
-                  render: (b) => (
-                    <span className={`tabular-nums font-bold text-xs px-2 py-0.5 rounded-md ${
-                      isDark ? 'bg-sky-500/10 text-sky-300' : 'bg-sky-50 text-sky-700'
-                    }`}>
-                      {pct(b.cum_invoice_share, 1)}
-                    </span>
-                  ),
-                  value: (b) => b.cum_invoice_share * 100,
-                  unit: '٪',
-                },
-                {
-                  label: 'مبلغ فروش',
-                  render: (b) => (
-                    <div className="flex flex-col">
-                      <span className={`tabular-nums font-bold ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>{rial(b.sales_rial)}</span>
-                      <span className={`text-xs tabular-nums font-normal ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                        {billions(b.sales_rial).toFixed(1)} م.ر
-                      </span>
-                    </div>
-                  ),
-                  value: (b) => b.sales_rial,
-                  unit: 'ریال',
-                },
-                {
-                  label: 'سهم از کل فروش',
-                  render: (b) => (
-                    <div className="flex items-center gap-2 min-w-[90px]">
-                      <div className={`flex-1 h-2 rounded-full overflow-hidden ${isDark ? 'bg-white/10' : 'bg-slate-200'}`}>
-                        <div
-                          className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400"
-                          style={{ width: `${Math.min(100, Math.max(4, b.sales_share * 100))}%` }}
-                        />
-                      </div>
-                      <span className="text-xs font-bold tabular-nums min-w-[34px] text-left">
-                        {pct(b.sales_share, 1)}
-                      </span>
-                    </div>
-                  ),
-                  value: (b) => b.sales_share * 100,
-                  unit: '٪',
-                },
-                {
-                  label: 'سهم تجمعی فروش',
-                  render: (b) => (
-                    <span className={`tabular-nums font-bold text-xs px-2 py-0.5 rounded-md ${
-                      isDark ? 'bg-teal-500/10 text-teal-300' : 'bg-teal-50 text-teal-700'
-                    }`}>
-                      {pct(b.cum_sales_share, 1)}
-                    </span>
-                  ),
-                  value: (b) => b.cum_sales_share * 100,
-                  unit: '٪',
-                },
-              ]} />
-            </AppleCard>
-            )}
           </>
         )
       }}</Status>
