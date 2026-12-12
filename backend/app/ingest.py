@@ -137,6 +137,8 @@ def ingest_file(con, path: Path) -> dict:
     with tempfile.NamedTemporaryFile("w", suffix=".csv", delete=False, newline="", encoding="utf-8") as tmp:
         w = csv.writer(tmp)
         for r in _iter_rows(path):
+            if normalize_text(r.get("core")) == CORES["ch"] and normalize_text(r.get("branch")) == "داخلی":
+                continue
             src = r["source_table"]
             digits = (r["invoice_date"] or "").replace("/", "")
             row = [path.stem, digits if digits.isdigit() else "", "Promotion" in src, "Return" in src]
@@ -451,6 +453,8 @@ def ingest_returns(con, path: Path) -> dict:
         if len(vals) != len(cols):
             raise ValueError(f"{path.name}: row has {len(vals)} fields, expected {len(cols)}")
         r = {c: normalize_text(vals[idx[c]]) or "" for c in RETURN_TEXT}
+        if core == CORES["ch"] and r["branch"] == "داخلی":
+            continue
         try:
             n = {c: float(vals[idx[c]] or 0) for c in RETURN_NUMERIC}
         except ValueError:

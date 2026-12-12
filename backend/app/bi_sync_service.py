@@ -222,6 +222,18 @@ def _chain_spec(spec: dict, is_return: bool) -> dict:
     return {**spec, **{field: "NULL" for field in absent}}
 
 
+def _bi_where_clause(ym: str, table: str, promo_table: str, branch_col: str, core_key: str) -> str:
+    """Build SQL Server WHERE clause for BI extraction; chain (`ch`) excludes internal (`داخلی`) sales."""
+    where_clause = f"WHERE MonthOfInsert = '{ym}'"
+    if table == promo_table:
+        where_clause += f" AND Status <> N'{PROMO_EXCLUDED_STATUS}'"
+    if core_key == "ch":
+        where_clause += (
+            f" AND LTRIM(RTRIM(REPLACE(REPLACE(ISNULL({branch_col}, N''), N'ي', N'ی'), N'ى', N'ی'))) <> N'داخلی'"
+        )
+    return where_clause
+
+
 def _core_sources(kg_sources: dict, only: Optional[str] = None) -> list:
     """(core name, chunk key, engine, sources) per BI source: kg and chain, or just `only` ('kg' / 'ch')."""
     chain_on = chain_configured()
@@ -573,9 +585,7 @@ def execute_bi_sync(months: Optional[List[str]] = None, only: Optional[str] = No
                     select_sql = ", ".join(select_exprs)
 
                     for ym in months:
-                        where_clause = f"WHERE MonthOfInsert = '{ym}'"
-                        if table == promo_table:
-                            where_clause += f" AND Status <> N'{PROMO_EXCLUDED_STATUS}'"
+                        where_clause = _bi_where_clause(ym, table, promo_table, spec["branch"], core_key)
 
                         query = f"SELECT {select_sql} FROM dbo.{table} {where_clause}"
                         cursor.execute(query)
@@ -779,6 +789,11 @@ def execute_bi_sync(months: Optional[List[str]] = None, only: Optional[str] = No
                 f"DELETE FROM fact_sales WHERE core = ? AND year_month IN ({placeholders});",
                 [core_name, *months],
             )
+            if core_name == CORE_CH:
+                staging_duck_con.execute(
+                    "DELETE FROM fact_sales WHERE core = ? AND branch = 'داخلی';",
+                    [CORE_CH],
+                )
         staging_duck_con.execute(
             "INSERT INTO fact_sales SELECT * FROM fact_sales_staging "
             "ORDER BY core, year_month, branch, visitor_code, customer_code, jdate_key;"

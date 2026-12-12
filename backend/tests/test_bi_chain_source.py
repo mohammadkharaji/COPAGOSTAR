@@ -120,3 +120,57 @@ def test_chain_only_run_fails_clearly_when_chain_is_not_configured(monkeypatch):
 
     with pytest.raises(RuntimeError, match="CHAIN_BI_DB_HOST"):
         bss._core_sources(KG_SOURCES, "ch")
+
+
+def test_chain_where_clause_excludes_internal_branch_only_for_chain():
+    ch_sales = bss._bi_where_clause("140509", bss.SALES_TABLE, bss.PROMO_TABLE, "Branch", "ch")
+    ch_ret = bss._bi_where_clause("140509", bss.RETURNS_TABLE, bss.PROMO_TABLE, "OperationBranches", "ch")
+    kg_sales = bss._bi_where_clause("140509", bss.SALES_TABLE, bss.PROMO_TABLE, "Branch", "kg")
+
+    assert "ISNULL(Branch, N'')" in ch_sales
+    assert "<> N'داخلی'" in ch_sales
+    assert "ISNULL(OperationBranches, N'')" in ch_ret
+    assert "<> N'داخلی'" in ch_ret
+    assert "داخلی" not in kg_sales
+
+
+def test_ingest_file_drops_internal_branch_from_chain_only(tmp_path):
+    import duckdb
+    try:
+        from app import ingest
+    except ImportError:
+        from backend.app import ingest
+
+    cols = list(ingest.COLUMN_MAP.keys())
+    base_row = {c: "" for c in cols}
+    base_row.update({
+        "SR[MonthOfInsert]": "140509",
+        "SR[InvoiceInvsertDateTime]": "1405/09/01",
+        "SR[InvoiceCode]": "INV-1",
+        "SR[CustomerCode]": "C-1",
+        "SR[ProductCode]": "P-1",
+        "SR[SourceTable]": "SRSalesProcedure1405",
+        "SR[Rial+Vat]": "1000",
+        "SR[Qty]": "1",
+    })
+    rows = [
+        {**base_row, "SR[Core]": config.CORES["ch"], "SR[Branch]": "داخلي", "SR[InvoiceCode]": "INV-DROP"},
+        {**base_row, "SR[Core]": config.CORES["ch"], "SR[Branch]": "زنجیره ای آماده لذیذ", "SR[InvoiceCode]": "INV-KEEP-CH"},
+        {**base_row, "SR[Core]": config.CORES["kg"], "SR[Branch]": "داخلی", "SR[InvoiceCode]": "INV-KEEP-KG"},
+    ]
+    tsv = tmp_path / "sr_ch_140509.tsv"
+    header = "\x1f".join(cols)
+    body = "".join("\x1f".join(r[c] for c in cols) + "\x1e" for r in rows)
+    tsv.write_text(header + "\x1e" + body, encoding="utf-8")
+
+    con = duckdb.connect(":memory:")
+    ingest.initialize(con)
+    res = ingest.ingest_file(con, tsv)
+    kept = con.execute("SELECT core, branch, invoice_code FROM fact_sales ORDER BY invoice_code").fetchall()
+    con.close()
+
+    assert res["rows"] == 2
+    assert kept == [
+        (config.CORES["ch"], "زنجیره ای آماده لذیذ", "INV-KEEP-CH"),
+        (config.CORES["kg"], "داخلی", "INV-KEEP-KG"),
+    ]
