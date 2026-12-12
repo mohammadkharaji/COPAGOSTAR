@@ -171,8 +171,9 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
     }
   }, [summaryParams, searchQuery, page, sortBy, sortDir])
 
-  const summary = useApi('/customer_status/summary', summaryParams)
-  const list = useApi('/customer_status/list', listParams)
+  const isChain = p.core === 'ch'
+  const summary = useApi('/customer_status/summary', summaryParams, !isChain)
+  const list = useApi('/customer_status/list', listParams, !isChain)
 
   const handleResetFilters = () => {
     setSelectedMonth('')
@@ -198,6 +199,24 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
       setSortDir('desc')
     }
     setPage(1)
+  }
+
+  if (isChain || (summary.data && summary.data.available === false)) {
+    return (
+      <div className="w-full max-w-[1600px] mx-auto space-y-6" dir="rtl">
+        <div className={`rounded-3xl p-8 border text-center space-y-3 ${
+          isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-200' : 'bg-white border-slate-200/90 text-slate-800 shadow-xs'
+        }`}>
+          <div className="w-12 h-12 rounded-2xl mx-auto bg-amber-500/15 text-amber-400 flex items-center justify-center">
+            <Database className="w-6 h-6" />
+          </div>
+          <h2 className="text-base font-extrabold">پایگاه داده مشتریان کوپا گستر</h2>
+          <p className={`text-xs sm:text-sm max-w-xl mx-auto ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+            {summary.data?.reason || 'آمار پایگاه داده مشتریان مربوط به هستهٔ کوپا گستر (مویرگی) است و در هستهٔ زنجیره‌ای نمایش داده نمی‌شود.'}
+          </p>
+        </div>
+      </div>
+    )
   }
 
   return (

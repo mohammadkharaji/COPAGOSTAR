@@ -297,7 +297,7 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
                     onChange={(e) => setBranch(e.target.value)}
                     className={`appearance-none text-xs font-bold pr-3 pl-8 py-1.5 rounded-xl outline-none cursor-pointer border ${glassPill}`}
                   >
-                    <option value="">همه شعب ({data.available_branches.length} شعبه)</option>
+                    <option value="">{core === 'ch' ? `همه مناطق (${fa(data.available_branches.length)} منطقه)` : `همه شعب (${data.available_branches.length} شعبه)`}</option>
                     {data.available_branches.map((b) => (
                       <option key={b} value={b}>{b}</option>
                     ))}
@@ -338,7 +338,9 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
           </span>
         </div>
         <div className="flex items-center gap-4 text-xs tabular-nums flex-wrap">
-          <span>کل پایگاه داده: <b className={isDark ? 'text-slate-100' : 'text-slate-900'}>{fa(metrics.db_total_customers || metrics.total_customers || 0)}</b> مشتری ({fa(metrics.db_active_customers || 0)} فعال)</span>
+          {core !== 'ch' && (
+            <span>کل پایگاه داده: <b className={isDark ? 'text-slate-100' : 'text-slate-900'}>{fa(metrics.db_total_customers || metrics.total_customers || 0)}</b> مشتری ({fa(metrics.db_active_customers || 0)} فعال)</span>
+          )}
           <span>خریداران دوره: <b className={isDark ? 'text-slate-100' : 'text-slate-900'}>{fa(metrics.total_customers || 0)}</b> مشتری</span>
           <span>کل فاکتورها: <b className={isDark ? 'text-slate-100' : 'text-slate-900'}>{fa(metrics.total_invoices || 0)}</b> فقره</span>
           <span>حجم کل: <b className={isDark ? 'text-slate-100' : 'text-slate-900'}>{fa(Math.round(metrics.total_qty || 0))}</b> قلم کالا</span>
@@ -362,9 +364,10 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
           </span>
         </div>
 
-        {/* 5 Balanced Bento KPI Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
-          {/* Card 0: Master Database Customers */}
+        {/* 5 Balanced Bento KPI Cards (4 for Chain without Kopa DB card) */}
+        <div className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 ${core === 'ch' ? 'xl:grid-cols-4' : 'xl:grid-cols-5'} gap-4`}>
+          {/* Card 0: Master Database Customers (Kopa-only) */}
+          {core !== 'ch' && (
           <motion.div  className={`rounded-2xl p-4 sm:p-5 flex flex-col justify-between transition-colors ${glassCard}`}>
             <div>
               <div className="flex items-center justify-between mb-3">
@@ -403,6 +406,7 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
               </div>
             </div>
           </motion.div>
+          )}
           {/* Card 1: Active Customers */}
           <motion.div  className={`rounded-2xl p-4 sm:p-5 flex flex-col justify-between transition-colors ${glassCard}`}>
             <div>
@@ -422,7 +426,7 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
             <div className={`mt-4 pt-3 border-t flex items-center justify-between text-xs ${
               isDark ? 'border-white/5' : 'border-slate-100'
             }`}>
-              <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>پوشش از کل پایگاه</span>
+              <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>{core === 'ch' ? 'سهم از خریداران کل' : 'پوشش از کل پایگاه'}</span>
               <span className="px-2 py-0.5 rounded-md text-xs font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/25 tabular-nums">
                 {faDigits(activationPct)}٪ فعال
               </span>

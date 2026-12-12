@@ -68,6 +68,10 @@ def _filters(request: Request, core: str = "kg") -> dict[str, set[str]]:
         vals = {v for v in request.query_params.getlist(k) if v}
         if vals:
             out[k] = vals
+    if core == "ch":
+        branch_vals = {v for v in request.query_params.getlist("branch") if v}
+        if branch_vals:
+            out.setdefault("region", set()).update(branch_vals)
     return out
 
 

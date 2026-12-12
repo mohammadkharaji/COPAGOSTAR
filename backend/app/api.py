@@ -351,7 +351,7 @@ CONSOLIDATION_STATUS = {
 }
 
 from .queries import METRICS_SQL, metrics_dict as _metrics, distinct_months as _distinct_months
-from .query_helpers import _con, _core, DIMS, _dims, _jdate, _range, BREAKDOWN_BY, SALES_ONLY, cache_key, cache_get, cache_set, db_version, scope_signature, require_kg_core
+from .query_helpers import _con, _core, DIMS, _dims, _jdate, _range, BREAKDOWN_BY, SALES_ONLY, CHAIN_REGIONS, cache_key, cache_get, cache_set, db_version, scope_signature, require_kg_core
 
 
 @app.get("/health/live")
@@ -615,7 +615,7 @@ def overview_bundle(
         core=core,
         month=month,
         include_target=has_page("target"),
-        include_vip=has_page("vip_customers"),
+        include_vip=(core == "kg" and has_page("vip_customers")),
     )
     return {
         "overview": overview(req_ranged, core=core, start=start, end=end),
@@ -716,6 +716,9 @@ def filters(request: Request, core: str = DEFAULT_CORE):
         out = {}
         for key, col in DIMS.items():
             if key == "visitor":
+                continue
+            if core == "ch" and key == "branch":
+                out[key] = list(CHAIN_REGIONS)
                 continue
             dim_where, dim_args = _dims(request, skip=(key,))
             where = f" AND (guild IS NULL OR guild <> '{PERSONNEL_GUILD}')"

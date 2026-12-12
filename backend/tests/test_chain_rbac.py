@@ -165,7 +165,7 @@ def test_options_and_user_scope_validation_are_separated_by_core(dual_core_clien
     c = dual_core_client
     opts = c.get("/api/admin/options").json()
     assert opts["chain_scope_modes"] == ["all", "branch", "supervisor"]
-    assert set(opts["kg_only_pages"]) == {"club_b2b", "club_visitor", "visitor"}
+    assert set(opts["kg_only_pages"]) == {"club_b2b", "club_visitor", "visitor", "vip_customers", "potential"}
     assert opts["scopes_by_core"]["kg"]["branches"] == ["شعبه تهران", "شعبه کرج"]
     assert opts["scopes_by_core"]["ch"]["branches"] == ["زنجیره ای آماده لذیذ", "زنجیره ای تژبهدان"]
     assert opts["scopes_by_core"]["ch"]["offices"] == []
@@ -241,3 +241,45 @@ def test_runtime_core_and_scope_isolation_for_chain_kg_and_shared_users(dual_cor
     bm_client = _login(c.app, "bm.shared")
     assert bm_client.get("/api/business-managers/report", params={"core": "kg"}).status_code == 200
     assert bm_client.get("/api/business-managers/report", params={"core": "ch"}).status_code == 200
+
+
+def test_chain_excludes_kopa_customer_db_vip_potential_and_uses_chain_regions(dual_core_client):
+    c = dual_core_client
+
+    # 1. Chain role cannot include vip_customers or potential
+    for kg_page in ("vip_customers", "potential"):
+        bad = c.post("/api/admin/roles", json={
+            "name": f"نقش زنجیره نامعتبر {kg_page}",
+            "pages": ["overview", kg_page],
+            "cores": ["ch"],
+            "scope_mode": "all",
+        })
+        assert bad.status_code == 400
+
+    # 2. VIP endpoints reject ch core
+    assert c.get("/api/vip/filters", params={"core": "ch"}).status_code == 400
+    assert c.get("/api/vip/summary", params={"core": "ch"}).status_code == 400
+    assert c.get("/api/vip/customers", params={"core": "ch"}).status_code == 400
+
+    # 3. Customer status (Kopa dim_customer DB) is disabled for ch core
+    cs = c.get("/api/customer_status/summary", params={"core": "ch"})
+    assert cs.status_code == 200
+    assert cs.json()["available"] is False
+
+    # 4. /api/filters?core=ch returns the 12 Chain regions under branch
+    flt = c.get("/api/filters", params={"core": "ch"})
+    assert flt.status_code == 200
+    assert flt.json()["branch"] == [
+        "آذربایجان",
+        "البرز و حومه",
+        "تهران",
+        "جنوب/بخش پاسارگاد",
+        "جنوب/بخش ماهان",
+        "شرق ایران",
+        "شمال ایران",
+        "غرب ایران/ اورامان",
+        "غرب ایران/ بیستون",
+        "مرکز ایران",
+        "دیسکانت",
+        "سایر",
+    ]

@@ -154,3 +154,17 @@ describe('health page core switch', () => {
     expect(screen.queryByText('گزارش سلامت داده زنجیره‌ای')).not.toBeInTheDocument()
   })
 })
+
+describe('chain VIP, potential, and region filter rules', () => {
+  it('excludes vip_customers and potential from ch pages while keeping them for kg', () => {
+    const pages = ['overview', 'vip_customers', 'potential', 'customer_status', 'visitor', 'club_b2b']
+    expect(pagesForCore(pages, 'ch')).toEqual(['overview', 'customer_status'])
+    expect(pagesForCore(pages, 'kg')).toEqual(pages)
+  })
+
+  it('shows همه مناطق instead of همه شعب و مناطق in OverviewHeader for ch', () => {
+    render(<AppearanceProvider><OverviewHeader core="ch" filters={{ branch: ['تهران', 'آذربایجان', 'دیسکانت'] }} dims={{}} /></AppearanceProvider>)
+    expect(screen.getByText('همه مناطق')).toBeInTheDocument()
+    expect(screen.queryByText('همه شعب و مناطق')).not.toBeInTheDocument()
+  })
+})

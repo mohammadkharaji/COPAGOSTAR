@@ -21,7 +21,7 @@ from fastapi import APIRouter, HTTPException, Query, Request, Response
 from . import config, rbac
 from .config import DEFAULT_CORE
 from .db import staged_connect
-from .query_helpers import _CACHE_LOCK, _READ_CACHE, _con, _core, _range, cache_get, cache_key, cache_set
+from .query_helpers import _CACHE_LOCK, _READ_CACHE, _con, _core, _range, cache_get, cache_key, cache_set, require_kg_core
 from .xlsx import build_xlsx
 
 router = APIRouter(prefix="/api/vip", tags=["vip"])
@@ -270,6 +270,7 @@ def _pct(num: float, den: float) -> float:
 
 @router.get("/filters")
 def vip_filters(request: Request, core: str = DEFAULT_CORE):
+    require_kg_core(core)
     core_val = _core(core)
     p = rbac.require()
     key = cache_key("vip_filters", request, core_val, (p.trade_supervisors,))
@@ -323,6 +324,7 @@ def vip_summary(
     group_by: str = Query("trade_supervisor", pattern="^(trade_supervisor|branch|sales_supervisor)$"),
 ):
     core_val = _core(core)
+    require_kg_core(core)
     p = rbac.require()
     key = cache_key(
         "vip_summary",
@@ -626,6 +628,7 @@ def vip_customers(
     offset: int = Query(0, ge=0),
 ):
     core_val = _core(core)
+    require_kg_core(core)
     p = rbac.require()
     key = cache_key(
         "vip_customers",

@@ -16,7 +16,7 @@ def _jdate_span(min_jk: int | None, max_jk: int | None) -> int:
     d2 = jalali_to_gregorian(max_jk // 10000, (max_jk // 100) % 100, max_jk % 100)
     return max(0, (d2 - d1).days)
 from .queries import distinct_branches as _distinct_branches, distinct_months as _distinct_months
-from .query_helpers import _con, _core, _dims, _range, BREAKDOWN_BY, SALES_ONLY, cache_key, cache_get, cache_set
+from .query_helpers import _con, _core, _dims, _range, BREAKDOWN_BY, SALES_ONLY, CHAIN_REGIONS, branch_filter_sql, cache_key, cache_get, cache_set
 
 router = APIRouter()
 
@@ -169,8 +169,9 @@ def customer_metrics(request: Request, core: str = DEFAULT_CORE, target_month: s
         return cached
     dim, dargs = _dims(request)
     if branch:
-        dim += " AND branch = ?"
-        dargs = list(dargs) + [branch]
+        cond, bargs = branch_filter_sql(core, [branch])
+        dim += f" AND {cond}"
+        dargs = list(dargs) + bargs
 
     con = _con()
     try:
@@ -213,14 +214,14 @@ def customer_metrics(request: Request, core: str = DEFAULT_CORE, target_month: s
         ).fetchone()
         total_customers = total_cust_row[0] if total_cust_row and total_cust_row[0] else 0
 
-        # Master customer database stats (from dim_customer)
+        # Master customer database stats (from dim_customer; Kopa-only)
         has_dim_cust = con.execute("SELECT 1 FROM information_schema.tables WHERE table_name='dim_customer'").fetchone()
         db_total_customers = 0
         db_active_customers = 0
         db_inactive_customers = 0
         db_temp_customers = 0
         db_editing_customers = 0
-        if has_dim_cust:
+        if has_dim_cust and core == "kg":
             cust_scope, cust_sargs = rbac.customer_scope_clause("")
             dim_c_where = [f"1=1{cust_scope}"]
             dim_c_params = list(cust_sargs)
@@ -681,7 +682,7 @@ def customer_metrics(request: Request, core: str = DEFAULT_CORE, target_month: s
             {"value": m, "label": format_month_label(m)} for m in reversed(all_months)
         ]
 
-        available_branches = _distinct_branches(con, name, l_scope, l_args)
+        available_branches = list(CHAIN_REGIONS) if core == "ch" else _distinct_branches(con, name, l_scope, l_args)
 
         # Phase 4: Cohort Retention Matrix, RFM Segments & Personal-Cycle Early Churn Risk (R06 / N05)
         cohort_rows = con.execute(
@@ -841,8 +842,9 @@ def rfm_customers(
     if rfm_by_segment is None:
         dim, dargs = _dims(request)
         if branch:
-            dim += " AND branch = ?"
-            dargs = list(dargs) + [branch]
+            cond, bargs = branch_filter_sql(core, [branch])
+            dim += f" AND {cond}"
+            dargs = list(dargs) + bargs
         con = _con()
         try:
             _, _, rfm_by_segment = _compute_rfm_and_churn(con, name, dim, dargs)

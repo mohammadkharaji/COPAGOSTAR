@@ -121,6 +121,12 @@ def customer_status_summary(
     buying_status: str | None = None,
 ):
     name = _core(core)
+    if core != "kg":
+        return {
+            "available": False,
+            "core": core,
+            "reason": "آمار پایگاه داده مشتریان فقط مربوط به هستهٔ کوپا گستر (مویرگی) است و در هستهٔ زنجیره‌ای نمایش داده نمی‌شود.",
+        }
     ck = cache_key("customer_status_summary", request, core)
     if (cached := cache_get(ck)) is not None:
         return cached
@@ -433,6 +439,8 @@ def customer_status_list(
     sort_dir: str = "desc",
 ):
     name = _core(core)
+    if core != "kg":
+        return {"available": False, "items": [], "total_count": 0, "page": page, "page_size": page_size, "total_pages": 0}
     scope, sargs = rbac.scope_clause()
     cust_scope, cust_sargs = rbac.customer_scope_clause("d")
     con = _con()

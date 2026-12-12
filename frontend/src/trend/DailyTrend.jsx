@@ -509,7 +509,7 @@ export default function TrendPage({ p, branch = '', branches = [], onBranchChang
                           : (isDark ? 'bg-white/[0.04] border-white/[0.08] text-slate-200' : 'bg-slate-100 border-slate-200 text-slate-700')
                       }`}
                     >
-                      <option value="" className={isDark ? 'bg-[var(--sr-bg-surface)] text-slate-200' : 'bg-white text-slate-800'}>همه شعب</option>
+                      <option value="" className={isDark ? 'bg-[var(--sr-bg-surface)] text-slate-200' : 'bg-white text-slate-800'}>{p.core === 'ch' ? 'همه مناطق' : 'همه شعب'}</option>
                       {branches.map((b) => (
                         <option key={b} value={b} className={isDark ? 'bg-[var(--sr-bg-surface)] text-slate-200' : 'bg-white text-slate-800'}>{b}</option>
                       ))}

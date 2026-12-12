@@ -50,7 +50,7 @@ USERNAME_RE = re.compile(r"^[A-Za-z0-9_.@-]{3,64}$")
 MIN_PASSWORD = 8
 SCOPE_MODES = ("all", "branch", "office", "supervisor")
 SHARED_CORE_ROLES = frozenset({"مدیرعامل", "مدیر عامل", "معاونت فروش", "مدیر بیزینس"})
-KG_ONLY_PAGES = frozenset({"club_b2b", "club_visitor", "visitor"})
+KG_ONLY_PAGES = frozenset({"club_b2b", "club_visitor", "visitor", "vip_customers", "potential"})
 CHAIN_SCOPE_MODES = ("all", "branch", "supervisor")
 
 

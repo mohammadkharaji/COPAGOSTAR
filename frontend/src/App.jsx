@@ -44,8 +44,8 @@ const LEGACY_HASH_REDIRECTS = {
 }
 const PAGE_IDS = [...NAV.map(([k]) => k), 'admin', 'widget', ...WORKSPACES.map((w) => w.alias).filter(Boolean), ...Object.keys(LEGACY_HASH_REDIRECTS)]
 const CLUB_KIND = { club_b2b: 'b2b', club_visitor: 'visitor' }
-// The chain core (ch) is a separate unit: no club, no visitor/seller pages, no personnel hierarchy filters.
-const KG_ONLY_PAGES = ['club_b2b', 'club_visitor', 'visitor']
+// The chain core (ch) is a separate unit: no club, no visitor/seller pages, no VIP or potential customer pages, no personnel hierarchy filters.
+const KG_ONLY_PAGES = ['club_b2b', 'club_visitor', 'visitor', 'vip_customers', 'potential']
 const KG_ONLY_DIMS = ['regional_manager', 'manager', 'visitor']
 export const pagesForCore = (pages = [], core = 'kg') => (core === 'ch' ? pages.filter((pg) => !KG_ONLY_PAGES.includes(pg)) : pages)
 export const dimsForCore = (dims = {}, core = 'kg') => (

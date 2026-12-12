@@ -170,6 +170,35 @@ def require_kg_core(core: str) -> None:
         raise HTTPException(400, KG_ONLY_DETAIL)
 
 
+CHAIN_REGIONS = (
+    "آذربایجان",
+    "البرز و حومه",
+    "تهران",
+    "جنوب/بخش پاسارگاد",
+    "جنوب/بخش ماهان",
+    "شرق ایران",
+    "شمال ایران",
+    "غرب ایران/ اورامان",
+    "غرب ایران/ بیستون",
+    "مرکز ایران",
+    "دیسکانت",
+    "سایر",
+)
+CHAIN_REGIONS_SET = frozenset(CHAIN_REGIONS)
+
+
+def branch_filter_sql(core: str, vals: list[str]) -> tuple[str, list]:
+    """Return (SQL predicate without leading AND, params) for filtering `branch` in `fact_sales`."""
+    placeholders = ",".join("?" * len(vals))
+    if core == "ch" and any(v in CHAIN_REGIONS_SET for v in vals):
+        return (
+            f"sales_point_name IN (SELECT DISTINCT csp_name FROM fact_target_chain "
+            f"WHERE region IN ({placeholders}) AND csp_name IS NOT NULL)",
+            list(vals),
+        )
+    return f"branch IN ({placeholders})", list(vals)
+
+
 # Query-parameter name -> fact_sales column. Only these may be used as filters (allow-list; values are bound params).
 DIMS = {
     "sales_type": "sales_type", "region": "region", "state": "state", "city": "city_name", "branch": "branch",
@@ -181,6 +210,7 @@ DIMS = {
 
 def _dims(request: Request, skip: tuple[str, ...] = ()) -> tuple[str, list]:
     sql, args = "", []
+    req_core = request.query_params.get("core") or DEFAULT_CORE
     for key, col in DIMS.items():
         if key in skip:
             continue
@@ -190,6 +220,10 @@ def _dims(request: Request, skip: tuple[str, ...] = ()) -> tuple[str, list]:
                 placeholders = ",".join("?" * len(vals))
                 sql += f" AND (state IN ({placeholders}) OR region IN ({placeholders}))"
                 args += vals + vals
+            elif key == "branch":
+                cond, bargs = branch_filter_sql(req_core, vals)
+                sql += f" AND {cond}"
+                args += bargs
             else:
                 sql += f" AND {col} IN ({','.join('?' * len(vals))})"
                 args += vals

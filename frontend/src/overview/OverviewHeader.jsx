@@ -135,7 +135,7 @@ export function OverviewHeader({
               aria-expanded={dropdownOpen}
             >
               <Building size={14} className={isDark ? 'text-emerald-400' : 'text-emerald-600'} />
-              <span>{branch || 'همه شعب و مناطق'}</span>
+              <span>{branch || (core === 'ch' ? 'همه مناطق' : 'همه شعب و مناطق')}</span>
               <ChevronDown size={14} className={`transition-transform duration-200 ${isDark ? 'text-slate-400' : 'text-slate-500'} ${dropdownOpen ? 'rotate-180' : ''}`} />
             </button>
 
@@ -161,7 +161,7 @@ export function OverviewHeader({
                         : (isDark ? 'text-slate-300 hover:bg-white/[0.05]' : 'text-slate-700 hover:bg-slate-100')
                     }`}
                   >
-                    <span>همه شعب</span>
+                    <span>{core === 'ch' ? 'همه مناطق' : 'همه شعب'}</span>
                     {!branch && <Check size={13} className={isDark ? 'text-emerald-400' : 'text-emerald-700'} />}
                   </button>
                   {branchList.map((b) => (
