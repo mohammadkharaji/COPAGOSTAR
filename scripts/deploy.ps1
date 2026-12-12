@@ -115,8 +115,6 @@ if ($DryRun) {
 # 6. Upload to Production Server (locked, staged, with automatic rollback)
 $SshOpts = @("-i", $SshKey, "-p", $Port, "-o", "ConnectTimeout=8", "-o", "BatchMode=yes")
 $ScpOpts = @("-i", $SshKey, "-P", $Port, "-o", "ConnectTimeout=8", "-o", "BatchMode=yes")
-# rsync carries its own -e transport; it is race-free against a just-created dir (unlike scp's remote realpath check).
-$RsyncOpts = @("-e", "ssh -i `"$SshKey`" -p $Port -o ConnectTimeout=8 -o BatchMode=yes")
 
 function Invoke-Remote([string]$Script) {
     $Script = $Script -replace "`r`n", "`n"
@@ -165,13 +163,17 @@ try {
     if (-not $BackendOnly) {
         Write-Host "Uploading frontend/dist to staging dir (dist.new)..." -ForegroundColor Yellow
         $DistSrc = Join-Path $RepoRoot "frontend/dist"
-        if ((Invoke-Remote "rm -rf /opt/sr/frontend/dist.new /opt/sr/frontend/dist.tmp; mkdir -p /opt/sr/frontend/dist.new /opt/sr/frontend/dist.tmp") -ne 0) {
-            Write-Error "Failed to prepare dist.new on server."
+        # Remove any stale staging dir, then let scp -O create it as part of the upload. Two OpenSSH
+        # behaviours bite here: (1) plain scp canonicalizes the remote path before it exists and fails;
+        # (2) "src/." with -O is rejected ("unexpected filename: ."). Uploading the dir itself with no
+        # trailing slash lets scp -O create dist.new and drop the contents straight into it.
+        if ((Invoke-Remote "rm -rf /opt/sr/frontend/dist.new") -ne 0) {
+            Write-Error "Failed to clear dist.new on server."
             exit 1
         }
-        rsync @RsyncOpts -a --delete "$DistSrc/." "${Server}:/opt/sr/frontend/dist.new/"
+        scp @ScpOpts -O -r "$DistSrc" "${Server}:/opt/sr/frontend/dist.new"
         if ($LASTEXITCODE -ne 0) {
-            Write-Error "Frontend rsync upload failed (live dist untouched)."
+            Write-Error "Frontend SCP upload failed (live dist untouched)."
             exit 1
         }
         # Atomic-ish swap: nginx never serves a half-uploaded bundle.
