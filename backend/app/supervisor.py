@@ -117,6 +117,8 @@ def supervisors(request: Request, core: str = DEFAULT_CORE, start: str | None = 
 def trade_supervisors(core: str = DEFAULT_CORE, start: str | None = None, end: str | None = None):
     """Trade supervisors from the VIP roster, ranked by net sales. Follows the VIP menu's scope and definitions."""
     name = _core(core)
+    if core != "kg":
+        return {"trade": []}
     rng, args = _range(start, end)
     con = _con()
     try:

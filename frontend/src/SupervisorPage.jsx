@@ -13,7 +13,7 @@ const billions = (v) => v / 1e9
 export function SupervisorList({ p, openSupervisor }) {
   const { isDark } = useAppearance()
   const r = useApi('/supervisor/list', p)
-  const trade = useApi('/supervisor/vip-list', p)
+  const trade = useApi('/supervisor/vip-list', p, p.core !== 'ch')
   return (
     <div className="w-full max-w-[1600px] mx-auto space-y-5">
       <Status state={r}>{(j) => {
@@ -73,7 +73,7 @@ export function SupervisorList({ p, openSupervisor }) {
         )
       }}</Status>
 
-      {trade.data?.trade?.length ? (
+      {p.core !== 'ch' && trade.data?.trade?.length ? (
         <AppleCard title="سرپرستان ترید (فهرست VIP)" subtitle="از فایل VIP؛ با کلیک روی هر ردیف پروفایل سرپرست باز می‌شود" badge={`${fa(trade.data.trade.length)} سرپرست`}>
           <MiniTable rows={trade.data.trade} columns={tradeColumns} onRow={(x) => openSupervisor('vip', x.name)} empty="سرپرست ترید در فهرست VIP ثبت نشده است." />
         </AppleCard>

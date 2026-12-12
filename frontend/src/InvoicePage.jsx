@@ -330,7 +330,8 @@ export function InvoicePage({ p }) {
             {/* Invoice Lines Section (Distribution Chart + 2 Tables) */}
             <InvoiceLinesSection p={p} linesState={linesApi} />
 
-            {/* Invoice Bands Section */}
+            {/* Invoice Bands Section (Kopa-only; hidden in Chain) */}
+            {p.core !== 'ch' && (
             <AppleCard
               title="تحلیل بازه‌های مبلغی فاکتور"
               subtitle="توزیع تعداد و سهم فروش عادی فاکتورها در پله‌های مختلف ریالی"
@@ -455,6 +456,7 @@ export function InvoicePage({ p }) {
                 },
               ]} />
             </AppleCard>
+            )}
           </>
         )
       }}</Status>
