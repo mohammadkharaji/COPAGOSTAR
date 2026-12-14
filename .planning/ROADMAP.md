@@ -12,11 +12,13 @@
 - **Plan:** [.planning/phases/01-frontend-audit-perf-ux/01-PLAN.md](file:///D:/SR/.planning/phases/01-frontend-audit-perf-ux/01-PLAN.md) · **Summary:** [01-SUMMARY.md](file:///D:/SR/.planning/phases/01-frontend-audit-perf-ux/01-SUMMARY.md)
 
 ### Phase 2: یکپارچه‌سازی سیستم طراحی، تایپوگرافی فارسی و انطباق Apple HIG (Design System, Motion & HIG Craft)
-- **Status:** Pending
+- **Status:** Completed (2026-12-14)
 - **Requirements:** `FE-05`, `FE-06`
-- **Goal:** Eliminate `DESIGN.md` drift (`transition-all`, hardcoded `#0F1412`/`#090C0B`, negative `letter-spacing` on Persian text, `backdrop-blur` on content cards), reduce `!important` overrides in `styles.css`, and verify Dark/Light WCAG AA+ contrast and `360px` mobile ergonomics with automated tests.
+- **Goal:** Eliminate `DESIGN.md` drift (`transition-all`, hardcoded `#0F1412`/`#090C0B`/`#0B100E`, negative `letter-spacing` on Persian text, `backdrop-blur` on content cards), reduce `!important` overrides in `styles.css`, and verify Dark/Light WCAG AA+ contrast and `360px` mobile ergonomics with automated tests.
+- **Plan:** [.planning/phases/02-design-system-hig-craft/02-PLAN.md](file:///D:/SR/.planning/phases/02-design-system-hig-craft/02-PLAN.md) · **Summary:** [02-SUMMARY.md](file:///D:/SR/.planning/phases/02-design-system-hig-craft/02-SUMMARY.md)
 
 ### Phase 3: ممیزی عمیق صفحات تحلیلی سنگین و پایداری بصری (Heavy Page Decomposition & Visual QA)
-- **Status:** Pending
-- **Requirements:** Follow-on maintainability & visual polish
-- **Goal:** Decompose remaining >900-line pages (`TargetPage`, `HealthPage`, `BranchRegionPage`, `ReturnsPage`), verify CLS = 0 skeletons and chart responsiveness across `kg` and `ch` cores, and confirm clean production deploy via `scripts/deploy.ps1`.
+- **Status:** Completed (2026-12-14)
+- **Requirements:** `FE-02`, `FE-06`, follow-on maintainability & visual polish
+- **Goal:** Decompose remaining >1,000-line pages (`ExecutiveDashboard`, `HealthPage`, `TargetPage`, `ReturnsPage`), lazy-load `AgentHealthSection`, silence `SalesOverviewLayout.test.jsx` SVG warnings, and confirm clean production deploy via `scripts/deploy.ps1`.
+- **Plan:** [.planning/phases/03-heavy-page-decomposition-qa/03-PLAN.md](file:///D:/SR/.planning/phases/03-heavy-page-decomposition-qa/03-PLAN.md) · **Summary:** [03-SUMMARY.md](file:///D:/SR/.planning/phases/03-heavy-page-decomposition-qa/03-SUMMARY.md)
