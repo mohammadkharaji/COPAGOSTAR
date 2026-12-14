@@ -10,6 +10,9 @@ import {
   CartesianGrid,
   Tooltip,
   Legend,
+  PieChart,
+  Pie,
+  Cell,
 } from 'recharts'
 import ShareHorizontalBarCard from '../components/ShareHorizontalBarCard'
 import { motion, AnimatePresence } from '../lib/motionShim'
