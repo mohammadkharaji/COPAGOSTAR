@@ -106,7 +106,8 @@ export default function SalesOverview({
   const lastPeriod = growth.data?.periods?.at(-1)
   const selectedPeriod = growth.data?.periods?.find((r) => r.key === month)
   const invoiceGrowth = (month ? selectedPeriod : lastPeriod)?.compare?.growth?.invoice_count
-  const netGrowth = (month ? selectedPeriod : lastPeriod)?.compare?.growth?.net_rial
+  const grossGrowth = (month ? selectedPeriod : lastPeriod)?.compare?.growth?.sum_rial_vat
+    ?? (month ? selectedPeriod : lastPeriod)?.compare?.growth?.net_rial
   const cartonGrowth = (month ? selectedPeriod : lastPeriod)?.compare?.growth?.sum_qty_net
   const growthLabel = (month ? selectedPeriod : lastPeriod)?.label
 
@@ -357,13 +358,13 @@ export default function SalesOverview({
       hero_sales: {
         defaultCols: 8,
         span: 'h-full',
-        label: 'فروش خالص',
+        label: 'فروش ناخالص',
         node: (
           <HeroSalesCard
             rows={rows}
             period={month ? monthLabel(month) : 'همه ماه‌ها'}
             o={o}
-            growth={netGrowth}
+            growth={grossGrowth}
             growthLabel={growthLabel}
           />
         ),
@@ -535,7 +536,7 @@ export default function SalesOverview({
 
     return map
   }, [
-    cal, rows, month, o, netGrowth, growthLabel, pace, b, onNavigate, isDark,
+    cal, rows, month, o, grossGrowth, growthLabel, pace, b, onNavigate, isDark,
     cartonGrowth, p, dims, days, cartonKpiItems, kpiItems, toggle,
   ])
 

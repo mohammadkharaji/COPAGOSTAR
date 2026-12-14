@@ -21,12 +21,13 @@ describe('Phase 1 Frontend Critical Fixes', () => {
   it('HeroSalesCard and CartonHeroCard do not render fabricated sparkline paths when fewer than 2 rows exist', () => {
     const { container } = render(
       <AppearanceProvider>
-        <HeroSalesCard rows={[]} period="کل دوره" o={{ net_rial: 1000 }} />
+        <HeroSalesCard rows={[]} period="کل دوره" o={{ sum_rial_vat: 1100, net_rial: 1000 }} />
         <CartonHeroCard rows={[{ sum_qty_net: 10 }]} period="کل دوره" o={{ sum_qty_net: 10 }} />
       </AppearanceProvider>,
     )
     expect(container.querySelector('#heroSparklineGrad')).toBeNull()
     expect(container.querySelector('#cartonSparklineGrad')).toBeNull()
-    expect(screen.getByText(/فروش خالص/)).toBeInTheDocument()
+    expect(screen.getByText(/فروش ناخالص · کل دوره/)).toBeInTheDocument()
+    expect(screen.getByText(/فروش خالص \(پس از کسر پروموشن\)/)).toBeInTheDocument()
   })
 })

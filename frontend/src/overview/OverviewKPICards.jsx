@@ -80,7 +80,7 @@ export function HeroSalesCard({ rows = [], period, o, growth, growthLabel }) {
 
   const sparklineData = useMemo(() => {
     if (!rows || rows.length < 2) return null
-    const raw = rows.map((r) => Number(r.net_rial ?? r.sum_rial_vat ?? 0))
+    const raw = rows.map((r) => Number(r.sum_rial_vat ?? r.net_rial ?? 0))
     return buildSparklinePath(raw)
   }, [rows])
 
@@ -111,7 +111,7 @@ export function HeroSalesCard({ rows = [], period, o, growth, growthLabel }) {
             ? 'backdrop-blur-md bg-white/[0.06] border-white/[0.08] text-emerald-400'
             : 'bg-emerald-50 border-emerald-200 text-emerald-800'
         }`}>
-          فروش خالص (پس از کسر پروموشن) · {period}
+          فروش ناخالص · {period}
         </span>
         {growth != null && (
           <span className={`px-2.5 py-1 rounded-full text-xs font-bold tabular-nums border ${
@@ -126,12 +126,12 @@ export function HeroSalesCard({ rows = [], period, o, growth, growthLabel }) {
 
       <div className="relative z-10 my-4 sm:my-6">
         <div
-          title={o ? `${fa(o.net_rial)} ریال خالص` : undefined}
+          title={o?.sum_rial_vat != null ? `${fa(o.sum_rial_vat)} ریال ناخالص` : undefined}
           className={`text-2xl sm:text-4xl lg:text-5xl font-black tracking-tight tabular-nums whitespace-nowrap overflow-hidden font-sans py-0.5 ${
             isDark ? 'text-slate-100' : 'text-slate-900'
           }`}
         >
-          {o ? fa(o.net_rial) : '—'} <span className={`text-xs sm:text-base font-bold mr-1 sm:mr-2 ${
+          {o?.sum_rial_vat != null ? fa(o.sum_rial_vat) : '—'} <span className={`text-xs sm:text-base font-bold mr-1 sm:mr-2 ${
             isDark ? 'text-emerald-400' : 'text-emerald-600'
           }`}>ریال</span>
         </div>
@@ -143,9 +143,9 @@ export function HeroSalesCard({ rows = [], period, o, growth, growthLabel }) {
             ? 'bg-white/[0.045] hover:bg-white/[0.07]'
             : 'bg-black/[0.035] hover:bg-black/[0.055]'
         }`}>
-          <span className="text-xs font-medium block truncate text-[var(--sr-text-secondary)]">فروش ناخالص</span>
+          <span className="text-xs font-medium block truncate text-[var(--sr-text-secondary)]">فروش خالص (پس از کسر پروموشن)</span>
           <div className={`text-xs sm:text-sm font-bold tabular-nums font-sans mt-1 truncate ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
-            {o?.sum_rial_vat != null ? `${billions1(o.sum_rial_vat)} م. ریال` : '—'}
+            {o?.net_rial != null ? `${billions1(o.net_rial)} م. ریال` : '—'}
           </div>
         </div>
 
