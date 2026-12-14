@@ -102,7 +102,11 @@ export default function HoldingAndAlertsSection({ branchTargets, alerts, onNavig
             const barW = Math.min(100, Math.max(0, tab === 'standard' ? achExact : ach))
             const isAhead = b.status === 'ahead' || b.status === 'on_track'
             const isNear = b.status === 'near' || b.status === 'watch'
-            const barClr = isAhead ? 'bg-emerald-600' : isNear ? 'bg-amber-500' : 'bg-rose-600'
+            const barClr = isAhead
+              ? 'bg-emerald-600/90 dark:bg-emerald-500/85'
+              : isNear
+              ? 'bg-amber-500/90'
+              : 'bg-rose-500/80 dark:bg-rose-400/80'
 
             if (tab === 'standard') {
               const expRial = b.expected_rial ?? (expectedPct != null ? (b.target_rial || 0) * expectedPct : null)

@@ -724,11 +724,11 @@ tbody tr:hover, tbody tr.sel { background: #fbf3e0; }
 /* Dark Mode Sidebar Overrides */
 [data-appearance="dark"] .exec-sidebar,
 .dark .exec-sidebar {
-  background: rgba(22, 27, 38, 0.68) !important;
-  border-left-color: rgba(255, 255, 255, 0.09) !important;
-  border-color: rgba(255, 255, 255, 0.09) !important;
-  color: #F5F5F7 !important;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45) !important;
+  background: var(--sr-glass-bg) !important;
+  border-left-color: var(--sr-glass-border) !important;
+  border-color: var(--sr-glass-border) !important;
+  color: var(--sr-text-primary) !important;
+  box-shadow: var(--sr-glass-shadow) !important;
   backdrop-filter: blur(20px) !important;
   -webkit-backdrop-filter: blur(20px) !important;
 }

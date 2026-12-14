@@ -296,7 +296,7 @@ export default function MobileMenuSheet({
             }`}
           >
             <div className="flex items-center gap-2.5 min-w-0">
-              <span className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#FF9500] to-[#FFB340] text-white flex items-center justify-center shadow-md shadow-orange-500/25 shrink-0">
+              <span className="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-700 to-teal-600 text-white flex items-center justify-center shadow-md shadow-emerald-900/20 shrink-0">
                 <UserRound size={16} />
               </span>
               <div className="min-w-0">

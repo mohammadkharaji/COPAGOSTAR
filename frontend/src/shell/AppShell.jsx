@@ -375,6 +375,7 @@ export default function AppShell({
   return (
     <div
       data-shell-mode={isRoleFocusedApp ? 'focused-app' : 'analytics'}
+      data-core={core || 'kg'}
       className="exec-root transition-colors duration-300 min-h-dvh"
       style={{
         backgroundColor: 'var(--sr-bg-canvas)',
@@ -607,9 +608,13 @@ export default function AppShell({
                       onClick={() => onNavigate(tabId)}
                       className={`sr-pressable sr-focus-ring flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-colors shrink-0 ${
                         tabActive
-                          ? isDark
-                            ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 shadow-xs'
-                            : 'bg-emerald-700 text-white border border-emerald-700 shadow-xs'
+                          ? core === 'ch'
+                            ? isDark
+                              ? 'bg-sky-500/20 text-sky-300 border border-sky-500/30 shadow-xs'
+                              : 'bg-sky-700 text-white border border-sky-700 shadow-xs'
+                            : isDark
+                              ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 shadow-xs'
+                              : 'bg-emerald-700 text-white border border-emerald-700 shadow-xs'
                           : isDark
                             ? 'text-slate-300 hover:text-white hover:bg-white/[0.05] border border-transparent'
                             : 'text-slate-700 hover:text-slate-900 hover:bg-slate-100 border border-transparent'

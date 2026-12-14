@@ -285,7 +285,7 @@ export function KpiCard({ m, idx = 0 }) {
           isClickable ? 'cursor-pointer' : ''
         } ${
           isDark
-            ? `bg-[var(--sr-bg-surface)] hover:bg-[#131A17] border-white/[0.06] ${toneStyle.border} shadow-[0_8px_28px_rgba(0,0,0,0.4)] hover:shadow-[0_14px_34px_rgba(0,0,0,0.55)] text-slate-100`
+            ? `bg-[var(--sr-bg-surface)] hover:bg-[var(--sr-bg-surface-hover)] border-white/[0.06] ${toneStyle.border} shadow-[0_8px_28px_rgba(0,0,0,0.4)] hover:shadow-[0_14px_34px_rgba(0,0,0,0.55)] text-slate-100`
             : `bg-white hover:bg-slate-50/80 border-slate-200/90 hover:border-emerald-400 shadow-[0_4px_16px_rgba(15,23,42,0.04)] hover:shadow-[0_12px_28px_rgba(15,23,42,0.09)] text-slate-900`
         }`}
       >

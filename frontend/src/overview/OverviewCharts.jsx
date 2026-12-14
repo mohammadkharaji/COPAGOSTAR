@@ -19,9 +19,14 @@ import { FocusLensModal, FocusLensTrigger } from '../components/CardFocusLens'
 
 const pct = (v) => (v == null ? '—' : `${new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 1 }).format(v * 100)}٪`)
 
-export function MonthlySalesChart({ rows = [] }) {
+export function MonthlySalesChart({ rows = [], core = 'kg' }) {
   const { isDark } = useAppearance()
   const [lensOpen, setLensOpen] = useState(false)
+  const isCh = core === 'ch'
+  const netTop = isCh ? '#38BDF8' : '#10B981'
+  const netBot = isCh ? '#0284C7' : '#059669'
+  const promoTop = isCh ? '#818CF8' : '#22D3EE'
+  const promoBot = isCh ? '#4F46E5' : '#0891B2'
   const data = rows.map((r) => {
     const gross = (r.sum_rial_vat || 0) / 1e9
     const net = (r.net_rial || 0) / 1e9
@@ -39,30 +44,30 @@ export function MonthlySalesChart({ rows = [] }) {
         <BarChart data={data} margin={{ top: 12, right: 10, left: -10, bottom: 0 }} barGap={6}>
           <defs>
             <linearGradient id="barNetGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#10B981" />
-              <stop offset="100%" stopColor="#059669" />
+              <stop offset="0%" stopColor={netTop} />
+              <stop offset="100%" stopColor={netBot} />
             </linearGradient>
             <linearGradient id="barGrossGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#22D3EE" />
-              <stop offset="100%" stopColor="#0891B2" />
+              <stop offset="0%" stopColor={promoTop} />
+              <stop offset="100%" stopColor={promoBot} />
             </linearGradient>
           </defs>
           <CartesianGrid vertical={false} stroke={isDark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.06)'} strokeDasharray="3 3" />
-          <XAxis dataKey="year_month" reversed tickFormatter={monthName} axisLine={false} tickLine={false} tick={{ fill: isDark ? '#64748B' : '#475569', fontSize: 11, fontFamily: 'Vazirmatn' }} />
-          <YAxis orientation="right" axisLine={false} tickLine={false} tickFormatter={(v) => fa(v)} width={50} tick={{ fill: isDark ? '#64748B' : '#475569', fontSize: 11, fontFamily: 'Vazirmatn' }} />
+          <XAxis dataKey="year_month" reversed tickFormatter={monthName} axisLine={false} tickLine={false} tick={{ fill: isDark ? '#94A3B8' : '#475569', fontSize: 11, fontFamily: 'Vazirmatn' }} />
+          <YAxis orientation="right" axisLine={false} tickLine={false} tickFormatter={(v) => fa(v)} width={50} tick={{ fill: isDark ? '#94A3B8' : '#475569', fontSize: 11, fontFamily: 'Vazirmatn' }} />
           <Tooltip
             formatter={(v, n) => [`${fa(v)} میلیارد ریال`, n]}
             labelFormatter={monthLabel}
             cursor={{ fill: isDark ? 'rgba(255, 255, 255, 0.04)' : 'rgba(0, 0, 0, 0.03)', radius: 8 }}
             contentStyle={{
-              backgroundColor: isDark ? 'rgba(15, 20, 18, 0.95)' : '#FFFFFF',
-              border: isDark ? '1px solid rgba(255, 255, 255, 0.1)' : '1px solid #E2E8F0',
+              backgroundColor: isDark ? 'var(--sr-glass-bg-heavy)' : '#FFFFFF',
+              border: isDark ? '1px solid rgba(255, 255, 255, 0.12)' : '1px solid #E2E8F0',
               borderRadius: '12px',
-              color: isDark ? '#F1F5F9' : '#0F172A',
+              color: isDark ? '#F5F5F7' : '#0F172A',
               fontSize: '12px',
               direction: 'rtl',
               fontFamily: 'Vazirmatn',
-              boxShadow: isDark ? 'none' : '0 10px 25px -5px rgba(0,0,0,0.1)',
+              boxShadow: isDark ? '0 12px 32px rgba(0,0,0,0.45)' : '0 10px 25px -5px rgba(0,0,0,0.1)',
             }}
           />
           <Bar stackId="sales" dataKey="net" name="ریال خالص" fill="url(#barNetGrad)" radius={[0, 0, 2, 2]} maxBarSize={32} />
@@ -82,18 +87,18 @@ export function MonthlySalesChart({ rows = [] }) {
         <div className={`flex items-center justify-between pb-3 border-b gap-2 flex-wrap ${isDark ? 'border-white/[0.06]' : 'border-slate-100'}`}>
           <div>
             <div className="flex items-center gap-2">
-              <BarChart3 size={16} className={isDark ? 'text-emerald-400' : 'text-emerald-600'} />
+              <BarChart3 size={16} className={isCh ? (isDark ? 'text-sky-400' : 'text-sky-600') : (isDark ? 'text-emerald-400' : 'text-emerald-600')} />
               <h2 className={`text-base font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>روند فروش ماهانه</h2>
             </div>
             <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>ریال خالص و فروش ناخالص · میلیارد ریال</p>
           </div>
           <div className="flex items-center gap-3 text-xs">
             <div className="flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#10B981]" />
+              <span className={`w-2.5 h-2.5 rounded-full ${isCh ? 'bg-sky-400' : 'bg-[#10B981]'}`} />
               <span className={isDark ? 'text-slate-300' : 'text-slate-700'}>ریال خالص</span>
             </div>
             <div className="flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#06B6D4]" />
+              <span className={`w-2.5 h-2.5 rounded-full ${isCh ? 'bg-indigo-400' : 'bg-[#06B6D4]'}`} />
               <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>فروش ناخالص</span>
             </div>
             <FocusLensTrigger onClick={() => setLensOpen(true)} />
@@ -211,8 +216,10 @@ export function MonthCompareCard({ dims, month, pace, months = [] }) {
   )
 }
 
-export function DailyTrendCard({ days = [], month }) {
+export function DailyTrendCard({ days = [], month, core = 'kg' }) {
   const { isDark } = useAppearance()
+  const isCh = core === 'ch'
+  const lineClr = isCh ? '#0EA5E9' : '#10B981'
   const data = days.map((r) => ({ ...r, value: (r.sum_rial_vat || 0) / 1e9 }))
 
   return (
@@ -224,7 +231,7 @@ export function DailyTrendCard({ days = [], month }) {
       <div className={`flex items-center justify-between pb-3 border-b ${isDark ? 'border-white/[0.06]' : 'border-slate-100'}`}>
         <div>
           <div className="flex items-center gap-2">
-            <Activity size={16} className={isDark ? 'text-emerald-400' : 'text-emerald-600'} />
+            <Activity size={16} className={isCh ? (isDark ? 'text-sky-400' : 'text-sky-600') : (isDark ? 'text-emerald-400' : 'text-emerald-600')} />
             <h2 className={`text-base font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>روند فروش روزانه</h2>
           </div>
           <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
@@ -243,35 +250,35 @@ export function DailyTrendCard({ days = [], month }) {
           <AreaChart data={data} margin={{ top: 12, right: 10, left: -10, bottom: 0 }}>
             <defs>
               <linearGradient id="dailyAreaGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#10B981" stopOpacity="0.35" />
-                <stop offset="100%" stopColor="#10B981" stopOpacity="0.01" />
+                <stop offset="0%" stopColor={lineClr} stopOpacity="0.35" />
+                <stop offset="100%" stopColor={lineClr} stopOpacity="0.01" />
               </linearGradient>
             </defs>
             <CartesianGrid vertical={false} stroke={isDark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.06)'} strokeDasharray="3 3" />
-            <XAxis dataKey="date" reversed tickFormatter={dayLabel} axisLine={false} tickLine={false} minTickGap={30} tick={{ fill: isDark ? '#64748B' : '#475569', fontSize: 11, fontFamily: 'Vazirmatn' }} />
-            <YAxis orientation="right" axisLine={false} tickLine={false} tickFormatter={(v) => fa(v)} width={50} tick={{ fill: isDark ? '#64748B' : '#475569', fontSize: 11, fontFamily: 'Vazirmatn' }} />
+            <XAxis dataKey="date" reversed tickFormatter={dayLabel} axisLine={false} tickLine={false} minTickGap={30} tick={{ fill: isDark ? '#94A3B8' : '#475569', fontSize: 11, fontFamily: 'Vazirmatn' }} />
+            <YAxis orientation="right" axisLine={false} tickLine={false} tickFormatter={(v) => fa(v)} width={50} tick={{ fill: isDark ? '#94A3B8' : '#475569', fontSize: 11, fontFamily: 'Vazirmatn' }} />
             <Tooltip
               formatter={(v) => [`${fa(v)} میلیارد ریال`, 'فروش']}
               labelFormatter={dayLabel}
               contentStyle={{
-                backgroundColor: isDark ? 'rgba(15, 20, 18, 0.95)' : '#FFFFFF',
-                border: isDark ? '1px solid rgba(255, 255, 255, 0.1)' : '1px solid #E2E8F0',
+                backgroundColor: isDark ? 'var(--sr-glass-bg-heavy)' : '#FFFFFF',
+                border: isDark ? '1px solid rgba(255, 255, 255, 0.12)' : '1px solid #E2E8F0',
                 borderRadius: '12px',
-                color: isDark ? '#F1F5F9' : '#0F172A',
+                color: isDark ? '#F5F5F7' : '#0F172A',
                 fontSize: '12px',
                 direction: 'rtl',
                 fontFamily: 'Vazirmatn',
-                boxShadow: isDark ? 'none' : '0 10px 25px -5px rgba(0,0,0,0.1)',
+                boxShadow: isDark ? '0 12px 32px rgba(0,0,0,0.45)' : '0 10px 25px -5px rgba(0,0,0,0.1)',
               }}
             />
             <Area
               type="monotone"
               dataKey="value"
-              stroke="#10B981"
+              stroke={lineClr}
               fill="url(#dailyAreaGrad)"
               strokeWidth={2.5}
               strokeLinejoin="round"
-              activeDot={{ r: 5, fill: '#10B981', stroke: isDark ? '#090B0E' : '#FFFFFF', strokeWidth: 2 }}
+              activeDot={{ r: 5, fill: lineClr, stroke: isDark ? '#090B0E' : '#FFFFFF', strokeWidth: 2 }}
             />
           </AreaChart>
         </ResponsiveContainer>

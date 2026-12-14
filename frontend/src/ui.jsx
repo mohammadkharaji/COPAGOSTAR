@@ -135,10 +135,10 @@ export function ChartTip({ active, payload, label, labelFn, unit, valueFn }) {
   if (!active || !payload?.length) return null
   return (
     <div
-      className={`tip ${
+      className={`tip sr-liquid-glass-heavy ${
         isDark
-          ? 'backdrop-blur-[20px] border border-white/[0.12] bg-[#161B26]/85 text-[#F5F5F7]'
-          : 'backdrop-blur-[20px] border border-white/90 bg-white/85 text-slate-900'
+          ? 'border border-white/[0.12] text-slate-100'
+          : 'border border-white/90 text-slate-900'
       }`}
     >
       <b className="block mb-1 font-bold">{labelFn ? labelFn(label) : label}</b>

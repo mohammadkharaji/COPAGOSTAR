@@ -452,7 +452,7 @@ export default function SalesOverview({
         defaultCols: 8,
         span: 'h-full',
         label: 'روند فروش ماهانه',
-        node: <MonthlySalesChart rows={rows} />,
+        node: <MonthlySalesChart rows={rows} core={p?.core || 'kg'} />,
       },
       sales_share: {
         defaultCols: 4,
@@ -477,7 +477,7 @@ export default function SalesOverview({
         defaultCols: 5,
         span: 'h-full',
         label: 'روند فروش روزانه',
-        node: <DailyTrendCard days={days} month={month} />,
+        node: <DailyTrendCard days={days} month={month} core={p?.core || 'kg'} />,
       },
       monthly_table: {
         defaultCols: 12,
@@ -574,13 +574,19 @@ export default function SalesOverview({
             data-tour="overview-hero"
             className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4"
           >
-            <div className={`rounded-2xl border p-3.5 ${isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.06]' : 'bg-white border-slate-200/90 shadow-xs'}`}>
+            <div className={`rounded-2xl border p-3.5 relative overflow-hidden ${
+              isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.08]' : 'bg-white border-slate-200/90 shadow-xs'
+            }`}>
+              <div className={`absolute top-0 inset-x-4 h-[2px] ${p?.core === 'ch' ? 'bg-sky-500/70' : 'bg-emerald-500/70'}`} aria-hidden="true" />
               <span className={`text-xs font-semibold block ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>فروش خالص دوره</span>
               <b className={`text-sm sm:text-base font-extrabold tabular-nums mt-1 block ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
                 {o?.net_rial != null ? `${billions1(o.net_rial)} میلیارد ریال` : '—'}
               </b>
             </div>
-            <div className={`rounded-2xl border p-3.5 ${isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.06]' : 'bg-white border-slate-200/90 shadow-xs'}`}>
+            <div className={`rounded-2xl border p-3.5 relative overflow-hidden ${
+              isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.08]' : 'bg-white border-slate-200/90 shadow-xs'
+            }`}>
+              <div className="absolute top-0 inset-x-4 h-[2px] bg-amber-500/70" aria-hidden="true" />
               <span className={`text-xs font-semibold block ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>نبض تحقق تارگت (Pace Rail)</span>
               <div className="flex items-baseline justify-between gap-2 mt-1">
                 <b className={`text-sm sm:text-base font-extrabold tabular-nums ${
@@ -601,9 +607,9 @@ export default function SalesOverview({
                 <div
                   className={`h-full rounded-full transition-[width] duration-500 ease-[var(--ease-out)] ${
                     pacePct == null ? 'bg-slate-400'
-                    : pacePct >= (expPct ?? 1) ? 'bg-emerald-600'
-                    : pacePct >= (expPct ?? 1) * 0.9 ? 'bg-amber-500'
-                    : 'bg-rose-600'
+                    : pacePct >= (expPct ?? 1) ? 'bg-emerald-600/90 dark:bg-emerald-500/85'
+                    : pacePct >= (expPct ?? 1) * 0.9 ? 'bg-amber-500/90'
+                    : 'bg-rose-500/80 dark:bg-rose-400/80'
                   }`}
                   style={{ width: `${paceFill}%` }}
                 />
@@ -615,13 +621,19 @@ export default function SalesOverview({
                 )}
               </div>
             </div>
-            <div className={`rounded-2xl border p-3.5 ${isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.06]' : 'bg-white border-slate-200/90 shadow-xs'}`}>
+            <div className={`rounded-2xl border p-3.5 relative overflow-hidden ${
+              isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.08]' : 'bg-white border-slate-200/90 shadow-xs'
+            }`}>
+              <div className="absolute top-0 inset-x-4 h-[2px] bg-violet-500/70" aria-hidden="true" />
               <span className={`text-xs font-semibold block ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>حجم خالص (کارتن)</span>
               <b className={`text-sm sm:text-base font-extrabold tabular-nums mt-1 block ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
                 {o?.sum_qty_net != null || o?.sum_qty != null ? fa(Math.round(o?.sum_qty_net ?? o?.sum_qty)) : '—'}
               </b>
             </div>
-            <div className={`rounded-2xl border p-3.5 ${isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.06]' : 'bg-white border-slate-200/90 shadow-xs'}`}>
+            <div className={`rounded-2xl border p-3.5 relative overflow-hidden ${
+              isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.08]' : 'bg-white border-slate-200/90 shadow-xs'
+            }`}>
+              <div className="absolute top-0 inset-x-4 h-[2px] bg-cyan-500/70" aria-hidden="true" />
               <span className={`text-xs font-semibold block ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>سلامت فروش (پروموشن / برگشتی)</span>
               <b className={`text-sm sm:text-base font-extrabold tabular-nums mt-1 block ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
                 {pct(o?.promo_percent ?? null)} / {pct(returnPct)}

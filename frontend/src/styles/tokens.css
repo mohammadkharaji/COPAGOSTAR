@@ -110,6 +110,15 @@
   --muted: var(--sr-text-secondary);
 }
 
+:root,
+[data-core="kg"] {
+  --sr-accent-active: var(--sr-accent);
+}
+
+[data-core="ch"] {
+  --sr-accent-active: var(--sr-accent-ch);
+}
+
 /* ==========================================================================
    Accessibility: Reduced Transparency & Increased Contrast
    ========================================================================== */
