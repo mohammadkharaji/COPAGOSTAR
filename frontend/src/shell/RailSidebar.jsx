@@ -478,13 +478,13 @@ export default function RailSidebar({
                     <div
                       className={
                         isExpanded
-                          ? `grid transition-[grid-template-rows,opacity] duration-200 ease-[var(--ease-out)] ${
+                          ? `grid grid-cols-1 transition-[grid-template-rows,opacity] duration-200 ease-[var(--ease-out)] ${
                               isOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
                             }`
                           : 'block'
                       }
                     >
-                      <div className="overflow-hidden">
+                      <div className="overflow-hidden min-w-0">
                         <div className={isExpanded ? 'px-2 pb-2 pt-0.5 space-y-0.5' : 'space-y-1.5 flex flex-col items-center'}>
                           {pillar.id === 'sales'
                             ? resolvedWorkspaces.map((ws) => renderMenuItem(ws, pillar))
@@ -546,13 +546,13 @@ export default function RailSidebar({
                   <div
                     className={
                       isExpanded
-                        ? `grid transition-[grid-template-rows,opacity] duration-200 ease-[var(--ease-out)] ${
+                        ? `grid grid-cols-1 transition-[grid-template-rows,opacity] duration-200 ease-[var(--ease-out)] ${
                             openPillars.utility ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
                           }`
                         : 'block'
                     }
                   >
-                    <div className="overflow-hidden">
+                    <div className="overflow-hidden min-w-0">
                       <div className={isExpanded ? 'px-2 pb-2 pt-0.5 space-y-0.5' : 'space-y-1.5 flex flex-col items-center'}>
                         {filteredUtility.items.map((item) => renderMenuItem(item, filteredUtility))}
                       </div>
