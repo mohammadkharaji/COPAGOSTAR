@@ -10,20 +10,21 @@ function wrap(ui) {
 }
 
 describe('Phases 1, 2 & 3 Spatial & Intelligence Components', () => {
-  it('renders AnimatedNumber and BoardroomBar with auto-cycle toggle', () => {
-    const onToggle = vi.fn()
+  it('renders AnimatedNumber and BoardroomBar with page switcher and exit', () => {
+    const onSelect = vi.fn()
     const onExit = vi.fn()
     render(
       wrap(
         <>
           <div data-testid="num"><AnimatedNumber value={12500} /></div>
-          <BoardroomBar active autoCycle={false} onToggleCycle={onToggle} onExit={onExit} currentPage="overview" isAdmin />
+          <BoardroomBar active onSelectPage={onSelect} onExit={onExit} currentPage="overview" isAdmin />
         </>,
       ),
     )
     expect(screen.getByTestId('num').textContent).toBeTruthy()
-    fireEvent.click(screen.getByText('چرخش ۳۰ث'))
-    expect(onToggle).toHaveBeenCalled()
+    expect(screen.queryByText('چرخش ۳۰ث')).toBeNull()
+    fireEvent.click(screen.getByText('تارگت و بودجه'))
+    expect(onSelect).toHaveBeenCalledWith('target')
     fireEvent.click(screen.getByRole('button', { name: 'خروج از حالت ارائه' }))
     expect(onExit).toHaveBeenCalled()
   })

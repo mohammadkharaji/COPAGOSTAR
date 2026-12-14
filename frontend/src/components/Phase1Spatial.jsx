@@ -126,21 +126,6 @@ export function BoardroomBar({
 
         <button
           type="button"
-          onClick={onToggleCycle}
-          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold cursor-pointer transition-colors ${
-            autoCycle
-              ? 'bg-amber-500/20 text-amber-300 border border-amber-500/35'
-              : isDark
-              ? 'bg-white/[0.06] text-slate-300 hover:bg-white/10'
-              : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-          }`}
-        >
-          {autoCycle ? <Pause size={12} /> : <Play size={12} />}
-          <span>{autoCycle ? 'چرخش خودکار فعال' : 'چرخش ۳۰ث'}</span>
-        </button>
-
-        <button
-          type="button"
           onClick={onExit}
           aria-label="خروج از حالت ارائه"
           className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold cursor-pointer transition-colors ${
