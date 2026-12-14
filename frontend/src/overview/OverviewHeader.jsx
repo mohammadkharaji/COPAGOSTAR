@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useRef } from 'react'
+import { createContext, useContext, useState, useMemo, useEffect, useRef } from 'react'
 import {
   Building,
   ChevronDown,
@@ -10,6 +10,8 @@ import {
 import { motion, AnimatePresence } from '../lib/motionShim'
 import { useAppearance } from '../AppearanceContext'
 import { fa, monthLabel } from '../format'
+
+export const HeaderSlotContext = createContext(null)
 
 export const ADVANCED_FILTER_KEYS = [
   { key: 'office', label: 'دفتر' },
@@ -97,31 +99,35 @@ export function OverviewHeader({
   const hasAnyFilter = Boolean(month) || Boolean(branch) || activeFilterCount > 0
   const branchList = branches.length > 0 ? branches : (filters.branch ?? [])
   const monthList = months.length > 0 ? months : (filters.month ?? [])
+  const savedViewsSlot = useContext(HeaderSlotContext)
 
   return (
-    <header className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-4 border-b border-[var(--sr-border-subtle)] mb-6 transition-colors">
-      {/* Right side: Page title + contextual subtitle */}
-      <div className="space-y-1.5">
-        <div className="flex items-center gap-2.5">
-          <h1 className="text-2xl sm:text-3xl font-black font-sans text-[var(--sr-text-primary)]">
-            {title}
-          </h1>
-          <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full border ${
-            isDark
-              ? 'text-emerald-300 bg-emerald-500/12 border-emerald-500/25'
-              : 'text-emerald-800 bg-emerald-50 border-emerald-200'
-          }`}>
-            زنده · سال ۱۴۰۵
-          </span>
+    <header className="flex flex-col gap-3 pb-4 border-b border-[var(--sr-border-subtle)] mb-5 transition-colors">
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        {/* Right side: Page title + contextual subtitle (never squeezed onto 2 lines) */}
+        <div className="space-y-1.5 min-w-0 shrink-0">
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <h1 className="text-2xl sm:text-3xl font-black font-sans whitespace-nowrap text-[var(--sr-text-primary)]">
+              {title}
+            </h1>
+            <span className={`whitespace-nowrap shrink-0 text-xs font-bold px-2.5 py-0.5 rounded-full border ${
+              isDark
+                ? 'text-emerald-300 bg-emerald-500/12 border-emerald-500/25'
+                : 'text-emerald-800 bg-emerald-50 border-emerald-200'
+            }`}>
+              زنده · سال ۱۴۰۵
+            </span>
+          </div>
+          {subtitle && (
+            <p className="text-xs sm:text-sm leading-relaxed text-[var(--sr-text-secondary)]">
+              {subtitle}
+            </p>
+          )}
         </div>
-        <p className="text-xs sm:text-sm leading-relaxed max-w-2xl text-[var(--sr-text-secondary)]">
-          {subtitle}
-        </p>
-      </div>
 
-      {/* Left side: Branch filter + Month switcher + Floating Advanced Filter Popover */}
-      {showFilters && (
-        <div className="flex items-center flex-wrap gap-2.5 pt-1 lg:pt-0">
+        {/* Left side: Primary Branch filter + Month switcher + Floating Advanced Filter Popover */}
+        {showFilters && (
+          <div className="flex items-center flex-wrap gap-2 lg:justify-end">
           {/* Branch / Supervisor Filter Dropdown */}
           <div className="relative" ref={dropdownRef}>
             <button
@@ -419,7 +425,20 @@ export function OverviewHeader({
               <span className="hidden sm:inline">پاک کردن فیلترها</span>
             </button>
           )}
-          {extraActions}
+          </div>
+        )}
+      </div>
+
+      {(savedViewsSlot || extraActions) && (
+        <div className="flex items-center justify-between flex-wrap gap-2.5 pt-2.5 border-t border-[var(--sr-border-subtle)]">
+          <div className="flex items-center gap-2 flex-wrap">
+            {savedViewsSlot}
+          </div>
+          {extraActions && (
+            <div className="flex items-center gap-2 flex-wrap mr-auto">
+              {extraActions}
+            </div>
+          )}
         </div>
       )}
     </header>

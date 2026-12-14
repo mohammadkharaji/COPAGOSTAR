@@ -213,9 +213,17 @@ export function ChurnAndNboCard({ core = 'kg', customerCode = null, onOpenCustom
 }
 
 /* ==========================================================================
-   3. Saved Views & Personal Watchlist Bar (ExecutiveDashboard)
+   3. Saved Views & Personal Watchlist Bar (ExecutiveDashboard / OverviewHeader)
    ========================================================================== */
-export function SavedViewsBar({ username = 'user', core = 'kg', page, month, dims = {}, onApplyView }) {
+export function SavedViewsBar({
+  username = 'user',
+  core = 'kg',
+  page,
+  month,
+  dims = {},
+  onApplyView,
+  inline = false,
+}) {
   const { isDark } = useAppearance()
   const storageKey = `sr_saved_views_v1_${username}_${core}`
   const [views, setViews] = useState(() => {
@@ -255,25 +263,31 @@ export function SavedViewsBar({ username = 'user', core = 'kg', page, month, dim
   const removeView = (id) => persist(views.filter((v) => v.id !== id))
 
   return (
-    <div className="w-full max-w-[1600px] mx-auto px-2 sm:px-6 mb-2 flex items-center gap-1.5 flex-wrap">
+    <div
+      className={
+        inline
+          ? 'flex items-center gap-2 flex-wrap'
+          : 'w-full max-w-[1600px] mx-auto px-2 sm:px-6 mb-2 flex items-center gap-2 flex-wrap'
+      }
+    >
       <button
         type="button"
         onClick={saveCurrent}
         title="ذخیره فیلترها و صفحه فعلی در نماهای من"
-        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold border cursor-pointer transition-colors ${
+        className={`sr-pressable h-10 inline-flex items-center gap-1.5 px-3.5 rounded-xl text-xs font-bold border cursor-pointer transition-colors whitespace-nowrap ${
           isDark
-            ? 'bg-white/[0.04] hover:bg-white/10 border-white/10 text-slate-300'
-            : 'bg-white hover:bg-slate-100 border-slate-200 text-slate-700'
+            ? 'bg-[var(--sr-bg-surface)] hover:bg-[var(--sr-bg-surface-2)] border-[var(--sr-border-subtle)] text-slate-200'
+            : 'bg-white hover:bg-slate-50 border-slate-200/90 text-slate-700 shadow-xs'
         }`}
       >
-        <BookmarkPlus size={12} className="text-emerald-400" />
+        <BookmarkPlus size={14} className="text-emerald-400" />
         <span>ذخیره نمای فعلی</span>
       </button>
 
       {views.map((v) => (
         <span
           key={v.id}
-          className={`inline-flex items-center gap-1 pr-2.5 pl-1.5 py-1 rounded-full text-[11px] font-bold border ${
+          className={`h-9 inline-flex items-center gap-1.5 pr-3 pl-2 rounded-xl text-xs font-bold border ${
             isDark
               ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-300'
               : 'bg-emerald-50 border-emerald-200 text-emerald-800'
@@ -282,9 +296,9 @@ export function SavedViewsBar({ username = 'user', core = 'kg', page, month, dim
           <button
             type="button"
             onClick={() => onApplyView?.(v)}
-            className="inline-flex items-center gap-1 cursor-pointer"
+            className="inline-flex items-center gap-1.5 cursor-pointer"
           >
-            <Bookmark size={11} />
+            <Bookmark size={12} />
             <span>{v.label}</span>
           </button>
           <button
@@ -293,7 +307,7 @@ export function SavedViewsBar({ username = 'user', core = 'kg', page, month, dim
             aria-label={`حذف نمای ${v.label}`}
             className="opacity-65 hover:opacity-100 cursor-pointer"
           >
-            <Trash2 size={11} />
+            <Trash2 size={12} />
           </button>
         </span>
       ))}

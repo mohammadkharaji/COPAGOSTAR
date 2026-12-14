@@ -296,12 +296,12 @@ export default function SalesOverview({
   const dragHandlers = { dragState, onDragStart, onDragOver, onDrop, onDragEnd, onResize: onResizeCard, editMode }
 
   const layoutActions = (
-    <div className="flex items-center gap-2.5 flex-wrap">
+    <>
       <button
         type="button"
         onClick={() => setCompactMode((v) => !v)}
         aria-pressed={compactMode}
-        className={`sr-pressable h-10 inline-flex items-center gap-1.5 text-xs font-bold px-3.5 rounded-xl transition-colors cursor-pointer border ${
+        className={`sr-pressable h-10 inline-flex items-center gap-1.5 text-xs font-bold px-3.5 rounded-xl transition-colors cursor-pointer border whitespace-nowrap ${
           compactMode
             ? 'bg-sky-500/15 border-sky-500/35 text-sky-400'
             : isDark
@@ -315,7 +315,7 @@ export default function SalesOverview({
         type="button"
         onClick={() => setEditMode((v) => !v)}
         aria-pressed={editMode}
-        className={`sr-pressable h-10 inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold px-3.5 rounded-xl transition-colors cursor-pointer border ${
+        className={`sr-pressable h-10 inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold px-3.5 rounded-xl transition-colors cursor-pointer border whitespace-nowrap ${
           editMode
             ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-400'
             : isDark
@@ -332,7 +332,7 @@ export default function SalesOverview({
         type="button"
         onClick={resetLayout}
         disabled={!isCustomized}
-        className={`sr-pressable h-10 inline-flex items-center gap-1.5 text-xs font-bold px-3 rounded-xl transition-colors border ${
+        className={`sr-pressable h-10 inline-flex items-center gap-1.5 text-xs font-bold px-3 rounded-xl transition-colors border whitespace-nowrap ${
           isCustomized
             ? isDark
               ? 'cursor-pointer border-amber-500/40 text-amber-300 bg-amber-500/10 hover:bg-amber-500/20'
@@ -346,7 +346,7 @@ export default function SalesOverview({
         <RotateCcw size={13} />
         <span>ریست چیدمان</span>
       </button>
-    </div>
+    </>
   )
 
   const cardRegistry = useMemo(() => {
@@ -558,7 +558,7 @@ export default function SalesOverview({
         onFilterChange={onFilterChange}
         onReset={onReset}
         extraActions={
-          <div className="flex items-center gap-2 flex-wrap">
+          <>
             <ExecutiveSnapshotButton
               title="نمای کلی فروش"
               subtitle={contextualSubtitle}
@@ -570,7 +570,7 @@ export default function SalesOverview({
               ]}
             />
             {layoutActions}
-          </div>
+          </>
         }
         core={p?.core}
       />

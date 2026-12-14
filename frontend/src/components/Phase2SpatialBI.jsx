@@ -667,13 +667,13 @@ export function ExecutiveSnapshotButton({ title, subtitle = '', metrics = [] }) 
       type="button"
       onClick={handleExport}
       title="ذخیره کارت خلاصه تصویری (PNG)"
-      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border cursor-pointer transition-colors ${
+      className={`sr-pressable h-10 inline-flex items-center gap-1.5 px-3.5 rounded-xl text-xs font-bold border cursor-pointer transition-colors whitespace-nowrap ${
         isDark
-          ? 'bg-white/[0.05] hover:bg-white/10 border-white/10 text-emerald-300'
-          : 'bg-emerald-50 hover:bg-emerald-100 border-emerald-200 text-emerald-800'
+          ? 'bg-[var(--sr-bg-surface)] hover:bg-[var(--sr-bg-surface-2)] border-[var(--sr-border-subtle)] text-emerald-300'
+          : 'bg-white hover:bg-slate-50 border-slate-200/90 text-emerald-800 shadow-xs'
       }`}
     >
-      <Camera size={13} />
+      <Camera size={14} className="text-emerald-400" />
       <span>اسنپ‌شات تصویری</span>
     </button>
   )

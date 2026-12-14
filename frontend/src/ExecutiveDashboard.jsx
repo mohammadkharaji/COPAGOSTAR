@@ -51,7 +51,7 @@ import { postJson, useApi } from './api'
 import { billions1, dayLabel, fa, fa2, faDigits, monthLabel, monthName } from './format'
 import { Table } from './ui'
 import { motion, AnimatePresence, animate, useDragControls, useMotionValue, useTransform } from './lib/motionShim'
-import OverviewHeader from './overview/OverviewHeader'
+import OverviewHeader, { HeaderSlotContext } from './overview/OverviewHeader'
 import { useAppearance } from './AppearanceContext'
 import AppearanceSwitcher from './AppearanceSwitcher'
 import DynamicIslandHeader from './DynamicIslandHeader'
@@ -976,7 +976,26 @@ export function ExecShell({
           rightSlot={isAdmin ? <AdminLoginAlerts currentUser={user} onNavigate={onNavigate} isAdmin={isAdmin} /> : null}
         />
 
-        {/* Unified Apple-style header with filters for analytical pages */}
+        {/* Unified Apple-style header with integrated Saved Views slot */}
+        <HeaderSlotContext.Provider
+          value={
+            !boardroom ? (
+              <SavedViewsBar
+                inline
+                username={user?.username || 'user'}
+                core={core}
+                page={page}
+                month={month}
+                dims={dims}
+                onApplyView={(v) => {
+                  if (v.page && v.page !== page) onNavigate?.(v.page)
+                  if (v.month !== undefined) setMonth?.(v.month)
+                  Object.entries(v.dims || {}).forEach(([k, val]) => onFilterChange?.(k, val))
+                }}
+              />
+            ) : null
+          }
+        >
         {page !== 'overview' && page !== 'club_b2b' && page !== 'club_visitor' && page !== 'health' && (
           <div className="w-full max-w-[1600px] mx-auto px-2 sm:px-6">
             <OverviewHeader
@@ -1006,22 +1025,6 @@ export function ExecShell({
             <span><Sparkles size={16} />{syncNotice}</span>
             <button type="button" onClick={onDismissNotice} aria-label="بستن"><X size={16} /></button>
           </div>
-        )}
-
-        {/* Personal Saved Views & Watchlist Bar */}
-        {!boardroom && (
-          <SavedViewsBar
-            username={user?.username || 'user'}
-            core={core}
-            page={page}
-            month={month}
-            dims={dims}
-            onApplyView={(v) => {
-              if (v.page && v.page !== page) onNavigate?.(v.page)
-              if (v.month !== undefined) setMonth?.(v.month)
-              Object.entries(v.dims || {}).forEach(([k, val]) => onFilterChange?.(k, val))
-            }}
-          />
         )}
 
         {/* Workspace Sub-Tab Bar: lets users switch related reports in 1 click without cluttering the sidebar */}
@@ -1069,6 +1072,7 @@ export function ExecShell({
         )}
 
         <div className="exec-page w-full max-w-[1600px] mx-auto px-2 sm:px-6 pb-24 lg:pb-6">{children}</div>
+        </HeaderSlotContext.Provider>
       </main>
 
       {/* ── 2. Floating iOS Glass Bottom Dock (Mobile / Tablet < 1024px) ── */}
