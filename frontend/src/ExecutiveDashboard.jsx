@@ -24,6 +24,7 @@ import {
   Menu,
   PackageSearch,
   Percent,
+  Pin,
   Printer,
   Receipt,
   RefreshCw,
@@ -82,6 +83,40 @@ export const WORKSPACES = [
   { id: 'clubs_ws', alias: 'clubs', label: 'باشگاه مشتریان و فروش', tabs: ['club_b2b', 'club_visitor'] },
   { id: 'system_ws', alias: 'system', label: 'امکانات و سامانه', tabs: ['knowledge_base', 'tickets', 'chat', 'admin', 'health'] },
 ]
+
+export const SIDEBAR_WORKSPACES = [
+  { id: 'overview', label: 'نمای کلی', icon: LayoutDashboard, tabs: ['overview'] },
+  { id: 'sales_ws', label: 'روند و رشد فروش', icon: TrendingUp, tabs: ['trend', 'monthly', 'growth', 'invoice'] },
+  { id: 'target_ws', label: 'بودجه و تارگت', icon: Target, tabs: ['target'] },
+  { id: 'org_ws', label: 'شعب و کادر فروش', icon: MapPin, tabs: ['branch', 'profile', 'supervisor', 'visitor'] },
+  { id: 'products_ws', label: 'کالا و سبد فروش', icon: ShoppingBag, tabs: ['product', 'business_managers', 'quantity', 'pareto'] },
+  { id: 'customers_ws', label: 'مرکز مشتریان', icon: Users, tabs: ['customer_status', 'customer_metrics', 'vip_customers', 'inactive', 'potential', 'customer'] },
+  { id: 'inventory_ws', label: 'موجودی انبارها', icon: PackageSearch, tabs: ['inventory'] },
+  { id: 'returns_ws', label: 'برگشتی حواله', icon: Undo2, tabs: ['returns'] },
+]
+
+const TAB_SHORT_LABEL = {
+  trend: 'روند روزانه',
+  monthly: 'روند ماهانه',
+  growth: 'رشد و افت',
+  invoice: 'تحلیل فاکتور',
+  branch: 'شعب و مناطق',
+  profile: 'شعبه و برند',
+  supervisor: 'پروفایل سرپرست',
+  visitor: 'پروفایل ویزیتور',
+  product: 'کالا و برند',
+  business_managers: 'مدیران بیزینس',
+  quantity: 'تعداد کالا',
+  pareto: 'تحلیل پارتو',
+  customer_status: 'وضعیت دیتابیس',
+  customer_metrics: 'شاخص‌های خرید',
+  vip_customers: 'مشتریان VIP',
+  inactive: 'غیرفعال',
+  potential: 'بالقوه',
+  customer: 'پروفایل مشتری',
+}
+
+const NAV_MAP = Object.fromEntries(NAV.map(([id, label, icon]) => [id, { id, label, icon }]))
 
 export function getDockTabs(allowedPages = [], isAdmin = false, scopeMode = 'all') {
   const can = (id) => (id === 'admin' ? isAdmin : isAdmin || allowedPages.includes(id))
@@ -296,18 +331,101 @@ export function ExecShell({
   // Accordion state for the 3 independent subgroups under 'sales'
   const [openSubgroups, setOpenSubgroups] = useState(() => ({
     sales_perf: !page || ['overview', 'trend', 'monthly', 'growth', 'target'].includes(page),
-    branches_products: ['branch', 'product', 'profile', 'pareto', 'returns', 'quantity', 'inventory'].includes(page),
+    branches_products: ['branch', 'product', 'business_managers', 'profile', 'pareto', 'returns', 'quantity', 'inventory'].includes(page),
     customers_invoices: ['customer_status', 'customer_metrics', 'vip_customers', 'inactive', 'potential', 'invoice', 'customer', 'visitor', 'supervisor'].includes(page),
   }))
 
   // Auto-expand pillar and the specific subgroup that contains the active page
   const [menuQuery, setMenuQuery] = useState('')
 
+  // Compact 2-level workspace items for the 'sales' pillar (reduces 22 items -> max 8)
+  const resolvedWorkspaces = useMemo(() => {
+    const can = (id) => (!allowedPages ? true : allowedPages.includes(id))
+    return SIDEBAR_WORKSPACES.map((ws) => {
+      const tabs = ws.tabs.filter(can)
+      if (tabs.length === 0) return null
+      if (tabs.length === 1) {
+        const single = NAV_MAP[tabs[0]]
+        return {
+          id: tabs[0],
+          wsId: ws.id,
+          label: single?.label || ws.label,
+          icon: single?.icon || ws.icon,
+          tabs,
+          targetPage: tabs[0],
+        }
+      }
+      return {
+        id: ws.id,
+        wsId: ws.id,
+        label: ws.label,
+        icon: ws.icon,
+        tabs,
+        targetPage: tabs[0],
+      }
+    }).filter(Boolean)
+  }, [allowedPages])
+
+  const activeWorkspace = useMemo(
+    () => resolvedWorkspaces.find((ws) => ws.tabs.includes(page)) || null,
+    [resolvedWorkspaces, page],
+  )
+
+  // User-pinned favorite shortcuts (stored per user in localStorage, max 5)
+  const pinStorageKey = `sr_pinned_nav_v1_${user || 'default'}`
+  const [pinnedIds, setPinnedIds] = useState(() => {
+    try {
+      const raw = localStorage.getItem(pinStorageKey)
+      const parsed = raw ? JSON.parse(raw) : []
+      return Array.isArray(parsed) ? parsed.slice(0, 5) : []
+    } catch {
+      return []
+    }
+  })
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(pinStorageKey)
+      const parsed = raw ? JSON.parse(raw) : []
+      setPinnedIds(Array.isArray(parsed) ? parsed.slice(0, 5) : [])
+    } catch {
+      setPinnedIds([])
+    }
+  }, [pinStorageKey])
+
+  const togglePin = (entryId) => {
+    setPinnedIds((prev) => {
+      const next = prev.includes(entryId)
+        ? prev.filter((id) => id !== entryId)
+        : [entryId, ...prev].slice(0, 5)
+      try {
+        localStorage.setItem(pinStorageKey, JSON.stringify(next))
+      } catch {
+        // Ignore storage quota or private-mode errors
+      }
+      return next
+    })
+  }
+
+  const pinnedEntries = useMemo(() => {
+    const salesPillar = filteredPillars.find((p) => p.id === 'sales')
+    const clubPillar = filteredPillars.find((p) => p.id === 'club')
+    const catalog = new Map()
+    if (salesPillar) {
+      resolvedWorkspaces.forEach((ws) => catalog.set(ws.id, { item: ws, pillar: salesPillar, isWorkspace: true }))
+    }
+    if (clubPillar) {
+      clubPillar.items.forEach((item) => catalog.set(item.id, { item, pillar: clubPillar, isWorkspace: false }))
+    }
+    filteredUtility.items.forEach((item) => catalog.set(item.id, { item, pillar: filteredUtility, isWorkspace: false }))
+    return pinnedIds.map((id) => catalog.get(id)).filter(Boolean)
+  }, [pinnedIds, resolvedWorkspaces, filteredPillars, filteredUtility])
+
   useEffect(() => {
     if (['overview', 'trend', 'monthly', 'growth', 'target'].includes(page) || !page) {
       setOpenPillars((s) => ({ ...s, sales: true }))
       setOpenSubgroups((s) => ({ ...s, sales_perf: true }))
-    } else if (['branch', 'product', 'profile', 'pareto', 'returns', 'quantity', 'inventory'].includes(page)) {
+    } else if (['branch', 'product', 'business_managers', 'profile', 'pareto', 'returns', 'quantity', 'inventory'].includes(page)) {
       setOpenPillars((s) => ({ ...s, sales: true }))
       setOpenSubgroups((s) => ({ ...s, branches_products: true }))
     } else if (['customer_status', 'customer_metrics', 'vip_customers', 'inactive', 'potential', 'invoice', 'customer', 'visitor', 'supervisor'].includes(page)) {
@@ -355,14 +473,20 @@ export function ExecShell({
     },
   }
 
-  // Render individual navigation menu item with sleek modern active state
-  const renderMenuItem = (item, pillar, isCollapsed) => {
-    const active = isItemActive(item, page, arg)
+  // Render individual navigation menu item (single page or consolidated workspace)
+  const renderMenuItem = (item, pillar, isCollapsed, { allowPin = true, keyPrefix = '' } = {}) => {
+    const isWs = Array.isArray(item.tabs)
+    const active = isWs ? item.tabs.includes(page) : isItemActive(item, page, arg)
     const Icon = item.icon
     const theme = PILLAR_THEMES[pillar.id] || PILLAR_THEMES.sales
+    const pinId = item.id
+    const isPinned = pinnedIds.includes(pinId)
+    const tabCount = isWs && item.tabs.length > 1 ? item.tabs.length : 0
 
     const handleClick = () => {
-      if (item.arg) {
+      if (isWs) {
+        onNavigate(item.tabs.includes(page) ? page : item.targetPage)
+      } else if (item.arg) {
         onNavigate(item.id, item.arg === 'dashboard' ? '' : item.arg)
       } else {
         onNavigate(item.id)
@@ -373,7 +497,7 @@ export function ExecShell({
       return (
         <button
           type="button"
-          key={`${item.id}-${item.arg || ''}`}
+          key={`${keyPrefix}${item.id}-${item.arg || ''}`}
           className={`sr-pressable relative w-11 h-11 mx-auto rounded-xl flex items-center justify-center select-none border outline-none ${
             active
               ? (isDark ? theme.activeClassDark : theme.activeClassLight)
@@ -395,39 +519,76 @@ export function ExecShell({
     }
 
     return (
-      <button
-        type="button"
-        key={`${item.id}-${item.arg || ''}`}
-        className={`sr-pressable group relative flex items-center gap-2.5 w-full min-h-[38px] px-2.5 py-1.5 rounded-xl text-xs text-right select-none border outline-none ${
-          active
-            ? (isDark ? theme.activeClassDark : theme.activeClassLight)
-            : (isDark
-                ? 'border-transparent text-slate-400 hover:text-slate-100 hover:bg-white/[0.04] font-medium'
-                : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100/70 font-medium')
-        }`}
-        onClick={handleClick}
-        title={item.label}
-        aria-current={active ? 'page' : undefined}
+      <div
+        key={`${keyPrefix}${item.id}-${item.arg || ''}`}
+        className="group relative flex items-center"
       >
-        {active && (
-          <span className={`absolute start-0 top-1.5 bottom-1.5 w-1 rounded-e-full ${theme.indicator}`} />
-        )}
-        <div
-          className={`w-7 h-7 rounded-lg flex items-center justify-center transition-colors shrink-0 ${
+        <button
+          type="button"
+          className={`sr-pressable relative flex items-center gap-2.5 w-full min-h-[38px] px-2.5 py-1.5 rounded-xl text-xs text-right select-none border outline-none ${
+            allowPin ? 'pe-8' : ''
+          } ${
             active
-              ? (isDark ? theme.iconActiveDark : theme.iconActiveLight)
+              ? (isDark ? theme.activeClassDark : theme.activeClassLight)
               : (isDark
-                  ? 'bg-white/[0.03] text-slate-400 group-hover:bg-white/[0.06] group-hover:text-slate-200'
-                  : 'bg-slate-100 text-slate-500 group-hover:bg-slate-200/80 group-hover:text-slate-800')
+                  ? 'border-transparent text-slate-400 hover:text-slate-100 hover:bg-white/[0.04] font-medium'
+                  : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100/70 font-medium')
           }`}
-          aria-hidden="true"
+          onClick={handleClick}
+          title={item.label}
+          aria-current={active ? 'page' : undefined}
         >
-          <Icon size={14} />
-        </div>
-        <span className="truncate flex-1 text-[12px] font-sans">
-          {item.label}
-        </span>
-      </button>
+          {active && (
+            <span className={`absolute start-0 top-1.5 bottom-1.5 w-1 rounded-e-full ${theme.indicator}`} />
+          )}
+          <div
+            className={`w-7 h-7 rounded-lg flex items-center justify-center transition-colors shrink-0 ${
+              active
+                ? (isDark ? theme.iconActiveDark : theme.iconActiveLight)
+                : (isDark
+                    ? 'bg-white/[0.03] text-slate-400 group-hover:bg-white/[0.06] group-hover:text-slate-200'
+                    : 'bg-slate-100 text-slate-500 group-hover:bg-slate-200/80 group-hover:text-slate-800')
+            }`}
+            aria-hidden="true"
+          >
+            <Icon size={14} />
+          </div>
+          <span className="truncate flex-1 text-[12px] font-sans">
+            {item.label}
+          </span>
+          {tabCount > 0 && (
+            <span
+              className={`text-[10px] px-1.5 py-0.5 rounded-md font-bold tabular-nums shrink-0 ${
+                active
+                  ? (isDark ? 'bg-emerald-500/20 text-emerald-300' : 'bg-emerald-200/70 text-emerald-900')
+                  : (isDark ? 'bg-white/[0.06] text-slate-400' : 'bg-slate-200/70 text-slate-500')
+              }`}
+            >
+              {fa(tabCount)}
+            </span>
+          )}
+        </button>
+        {allowPin && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation()
+              togglePin(pinId)
+            }}
+            aria-label={isPinned ? `برداشتن پین ${item.label}` : `پین کردن ${item.label}`}
+            title={isPinned ? 'برداشتن از پین‌شده‌ها' : 'پین به بالای منو'}
+            className={`absolute end-1.5 w-6 h-6 rounded-lg flex items-center justify-center transition-opacity outline-none ${
+              isPinned
+                ? 'opacity-100 text-amber-400 hover:bg-amber-500/15'
+                : `opacity-0 group-hover:opacity-100 focus:opacity-100 ${
+                    isDark ? 'text-slate-500 hover:text-slate-200 hover:bg-white/10' : 'text-slate-400 hover:text-slate-700 hover:bg-slate-200/70'
+                  }`
+            }`}
+          >
+            <Pin size={12} className={isPinned ? 'fill-current' : ''} />
+          </button>
+        )}
+      </div>
     )
   }
 
@@ -609,7 +770,7 @@ export function ExecShell({
                 >
                   <div className="space-y-1.5 flex flex-col items-center">
                     {pillar.id === 'sales'
-                      ? pillar.subgroups.flatMap((sg) => sg.items).map((item) => renderMenuItem(item, pillar, true))
+                      ? resolvedWorkspaces.map((ws) => renderMenuItem(ws, pillar, true))
                       : pillar.items.map((item) => renderMenuItem(item, pillar, true))}
                   </div>
                 </div>
@@ -652,18 +813,39 @@ export function ExecShell({
                   <div className={`px-2 pb-1 text-xs font-bold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                     نتایج جستجو ({fa(matches.length)})
                   </div>
-                  {matches.map(({ item, pillar }) => renderMenuItem(item, pillar, false))}
+                  {matches.map(({ item, pillar }) => renderMenuItem(item, pillar, false, { allowPin: false, keyPrefix: 'search-' }))}
                 </div>
               )
             })()
           ) : (
-            /* Expanded view: Elevated modular accordion containers */
+            /* Expanded view: Clean 2-level workspace navigation + optional pinned shortcuts */
             <div className="space-y-2 px-0.5">
+              {pinnedEntries.length > 0 && (
+                <div
+                  data-pinned-section
+                  className={`rounded-2xl border px-2 py-2 space-y-0.5 ${
+                    isDark
+                      ? 'bg-amber-500/[0.04] border-amber-500/15'
+                      : 'bg-amber-50/70 border-amber-200/70'
+                  }`}
+                >
+                  <div className="flex items-center gap-1.5 px-1.5 pb-1">
+                    <Pin size={11} className="text-amber-400 fill-current" />
+                    <span className={`text-[11px] font-bold ${isDark ? 'text-amber-300/90' : 'text-amber-800'}`}>
+                      پین‌شده‌ها
+                    </span>
+                  </div>
+                  {pinnedEntries.map(({ item, pillar }) =>
+                    renderMenuItem(item, pillar, false, { allowPin: true, keyPrefix: 'pin-' }),
+                  )}
+                </div>
+              )}
+
               {filteredPillars.map((pillar) => {
                 const isOpen = !!openPillars[pillar.id]
                 const PillarIcon = pillar.icon
                 const hasActiveItem = pillar.id === 'sales'
-                  ? pillar.subgroups.some((sg) => sg.items.some((item) => isItemActive(item, page, arg)))
+                  ? resolvedWorkspaces.some((ws) => ws.tabs.includes(page))
                   : pillar.items.some((item) => isItemActive(item, page, arg))
 
                 return (
@@ -740,75 +922,11 @@ export function ExecShell({
                           transition={{ duration: 0.2, ease: 'easeOut' }}
                           className="overflow-hidden"
                         >
-                          <div className="px-2 pb-2 pt-0.5 space-y-1">
+                          <div className="px-2 pb-2 pt-0.5 space-y-0.5">
                             {pillar.id === 'sales' ? (
-                              <div className="space-y-1.5">
-                                {pillar.subgroups.map((sg) => {
-                                  const isSubOpen = !!openSubgroups[sg.id]
-                                  const SgIcon = sg.icon || BarChart3
-                                  const hasActive = sg.items.some((item) => isItemActive(item, page, arg))
-
-                                  return (
-                                    <div key={sg.id} className="rounded-xl transition-colors">
-                                      {/* Subgroup Accordion Header */}
-                                      <button
-                                        type="button"
-                                        onClick={() => setOpenSubgroups((prev) => ({ ...prev, [sg.id]: !isSubOpen }))}
-                                        className={`w-full flex items-center justify-between px-2 py-1.5 rounded-xl text-xs font-bold transition-colors select-none outline-none focus:outline-none ${
-                                          isSubOpen || hasActive
-                                            ? isDark
-                                              ? 'text-slate-200 bg-white/[0.03]'
-                                              : 'text-slate-800 bg-white/80'
-                                            : isDark
-                                            ? 'text-slate-400 hover:text-slate-200 hover:bg-white/[0.03]'
-                                            : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/70'
-                                        }`}
-                                        aria-expanded={isSubOpen}
-                                      >
-                                        <div className="flex items-center gap-2 min-w-0">
-                                          <span
-                                            className="w-5 h-5 rounded-lg flex items-center justify-center shrink-0"
-                                            style={{ backgroundColor: `${pillar.accentColor}16`, color: pillar.accentColor }}
-                                          >
-                                            <SgIcon size={12} />
-                                          </span>
-                                          <span className="font-bold tracking-tight truncate text-xs">
-                                            {sg.label}
-                                          </span>
-                                        </div>
-                                        <div className="flex items-center gap-1.5 shrink-0">
-                                          {!isSubOpen && hasActive && (
-                                            <span
-                                              className="w-1.5 h-1.5 rounded-full animate-pulse shadow-xs"
-                                              style={{ backgroundColor: pillar.accentColor }}
-                                            />
-                                          )}
-                                          <ChevronDown
-                                            size={12}
-                                            className={`transition-transform duration-200 text-slate-400 ${
-                                              isSubOpen ? 'rotate-180' : ''
-                                            }`}
-                                          />
-                                        </div>
-                                      </button>
-
-                                      {/* Subgroup Accordion Content with glowing vertical rail */}
-                                      {isSubOpen && (
-                                        <div
-                                          className="ms-3 ps-2 border-s-2 space-y-0.5 mt-1"
-                                          style={{ borderColor: `${pillar.accentColor}35` }}
-                                        >
-                                          {sg.items.map((item) => renderMenuItem(item, pillar, false))}
-                                        </div>
-                                      )}
-                                    </div>
-                                  )
-                                })}
-                              </div>
+                              resolvedWorkspaces.map((ws) => renderMenuItem(ws, pillar, false))
                             ) : (
-                              <div className="space-y-0.5">
-                                {pillar.items.map((item) => renderMenuItem(item, pillar, false))}
-                              </div>
+                              pillar.items.map((item) => renderMenuItem(item, pillar, false))
                             )}
                           </div>
                         </motion.div>
@@ -1021,6 +1139,50 @@ export function ExecShell({
           </div>
         )}
 
+        {/* Workspace Sub-Tab Bar: lets users switch related reports in 1 click without cluttering the sidebar */}
+        {activeWorkspace && activeWorkspace.tabs.length > 1 && (
+          <div className="w-full max-w-[1600px] mx-auto px-2 sm:px-6 mb-3">
+            <div
+              role="tablist"
+              aria-label={`بخش‌های ${activeWorkspace.label}`}
+              data-workspace-tabs
+              className={`flex items-center gap-1.5 overflow-x-auto p-1.5 rounded-2xl border [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] ${
+                isDark
+                  ? 'bg-[#0F1412]/80 border-white/[0.07]'
+                  : 'bg-white/90 border-slate-200/80 shadow-xs'
+              }`}
+            >
+              {activeWorkspace.tabs.map((tabId) => {
+                const meta = NAV_MAP[tabId]
+                const TabIcon = meta?.icon || LayoutDashboard
+                const tabActive = page === tabId
+                const tabLabel = TAB_SHORT_LABEL[tabId] || meta?.label || tabId
+                return (
+                  <button
+                    key={tabId}
+                    type="button"
+                    role="tab"
+                    aria-selected={tabActive}
+                    onClick={() => onNavigate(tabId)}
+                    className={`sr-pressable flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-colors shrink-0 outline-none ${
+                      tabActive
+                        ? isDark
+                          ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 shadow-xs'
+                          : 'bg-emerald-600 text-white border border-emerald-600 shadow-xs'
+                        : isDark
+                          ? 'text-slate-400 hover:text-slate-100 hover:bg-white/[0.05] border border-transparent'
+                          : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-transparent'
+                    }`}
+                  >
+                    <TabIcon size={13} />
+                    <span>{tabLabel}</span>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        )}
+
         <div className="exec-page w-full max-w-[1600px] mx-auto px-2 sm:px-6 pb-24 lg:pb-6">{children}</div>
       </main>
 
@@ -1185,7 +1347,7 @@ export function ExecShell({
                 {filteredPillars.map((pillar) => {
                   const PillarIcon = pillar.icon
                   const items = pillar.id === 'sales'
-                    ? pillar.subgroups.flatMap((sg) => sg.items)
+                    ? resolvedWorkspaces
                     : pillar.items
 
                   return (
@@ -1215,7 +1377,8 @@ export function ExecShell({
                         isDark ? 'bg-white/[0.03] border-white/[0.06]' : 'bg-white border-slate-200/80'
                       }`}>
                         {items.map((item) => {
-                          const active = isItemActive(item, page, arg)
+                          const isWs = Array.isArray(item.tabs)
+                          const active = isWs ? item.tabs.includes(page) : isItemActive(item, page, arg)
                           const Icon = item.icon
                           const theme = PILLAR_THEMES[pillar.id] || PILLAR_THEMES.sales
 
@@ -1224,7 +1387,9 @@ export function ExecShell({
                               key={`${item.id}-${item.arg || ''}`}
                               type="button"
                               onClick={() => {
-                                if (item.arg) {
+                                if (isWs) {
+                                  onNavigate(item.tabs.includes(page) ? page : item.targetPage)
+                                } else if (item.arg) {
                                   onNavigate(item.id, item.arg === 'dashboard' ? '' : item.arg)
                                 } else {
                                   onNavigate(item.id)

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { AppearanceProvider } from './AppearanceContext'
 import { getDefaultLandingPage, resolveWorkspaceRoute } from './App'
 import CohortRfmChurnPanel from './customers/CohortRfmChurnPanel'
-import { getDockTabs, WORKSPACES } from './ExecutiveDashboard'
+import { ExecShell, getDockTabs, SIDEBAR_WORKSPACES, WORKSPACES } from './ExecutiveDashboard'
 import HoldingAndAlertsSection from './overview/HoldingAndAlertsSection'
 import EgmClubPanel from './club/EgmClubPanel'
 import { VisitorProfile } from './VisitorPage'
@@ -42,6 +42,61 @@ describe('Phase 3 & 4 Workspaces, Role Landing & Dock', () => {
 
     const supDock = getDockTabs(['supervisor', 'target', 'inactive', 'returns'], false, 'supervisor')
     expect(supDock.map((t) => t.id)).toEqual(['supervisor', 'target', 'inactive', 'returns'])
+  })
+
+  it('consolidates 22 sales pages into 8 sidebar workspaces including dedicated inventory entry', () => {
+    expect(SIDEBAR_WORKSPACES).toHaveLength(8)
+    const inv = SIDEBAR_WORKSPACES.find((w) => w.id === 'inventory_ws')
+    expect(inv).toBeDefined()
+    expect(inv.tabs).toEqual(['inventory'])
+    const allTabs = SIDEBAR_WORKSPACES.flatMap((w) => w.tabs)
+    expect(allTabs).toHaveLength(22)
+    expect(allTabs).toContain('business_managers')
+    expect(allTabs).toContain('inventory')
+  })
+
+  it('renders workspace sub-tab bar for multi-tab workspaces and hides it for single-tab workspaces', () => {
+    const onNav = vi.fn()
+    const { container, rerender } = render(
+      <AppearanceProvider>
+        <ExecShell
+          page="trend"
+          onNavigate={onNav}
+          core="kg"
+          cores={{ kg: 'کوپا گستر', ch: 'زنجیره‌ای' }}
+          setCore={() => {}}
+          title="روند روزانه"
+          allowedPages={['overview', 'trend', 'monthly', 'growth', 'invoice', 'inventory']}
+          user="tester"
+        >
+          <div>content</div>
+        </ExecShell>
+      </AppearanceProvider>,
+    )
+    const tablist = container.querySelector('[data-workspace-tabs]')
+    expect(tablist).not.toBeNull()
+    const monthlyTab = screen.getByRole('tab', { name: 'روند ماهانه' })
+    fireEvent.click(monthlyTab)
+    expect(onNav).toHaveBeenCalledWith('monthly')
+
+    // Single-tab workspace (inventory) must NOT show a redundant sub-tab bar
+    rerender(
+      <AppearanceProvider>
+        <ExecShell
+          page="inventory"
+          onNavigate={onNav}
+          core="kg"
+          cores={{ kg: 'کوپا گستر', ch: 'زنجیره‌ای' }}
+          setCore={() => {}}
+          title="موجودی انبارها"
+          allowedPages={['overview', 'trend', 'monthly', 'growth', 'invoice', 'inventory']}
+          user="tester"
+        >
+          <div>inventory content</div>
+        </ExecShell>
+      </AppearanceProvider>,
+    )
+    expect(container.querySelector('[data-workspace-tabs]')).toBeNull()
   })
 })
 
