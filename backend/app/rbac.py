@@ -1005,7 +1005,7 @@ EXACT = {
     "/api/overview": ("overview", "visitor"), "/api/overview/bundle": ("overview",), "/api/holding/summary": ("overview",), "/api/alerts/center": ("overview",), "/api/monthly": ("monthly", "overview"), "/api/growth": ("growth", "overview"),
     "/api/trend": ("trend",), "/api/pace": ("overview",), "/api/pareto": ("pareto",), "/api/visitors": ("visitor",),
     "/api/breakdown": ("overview", "branch", "product", "profile"),
-    "/api/branch-offices": ("branch", "overview"),
+    "/api/branch-offices": ("branch", "overview", "profile"),
     "/api/invoice-bands": ("invoice",), "/api/invoice-lines": ("invoice",), "/api/invoice-compare": ("invoice",),
     "/api/quantity": ("quantity",), "/api/quantity-monthly": ("quantity",), "/api/quantity-split": ("quantity",),
     "/api/tickets": ("tickets",), "/api/chat": ("chat",), "/api/chat/models": ("chat",), "/api/knowledge-base": ("knowledge_base",), "/api/data-health": ("health",),
@@ -1022,6 +1022,7 @@ PREFIX = (("/api/visitor", ("visitor",)), ("/api/supervisor/vip", ("vip_customer
           ("/api/analytics/rfm-customers", ("customer_metrics", "overview")),
           ("/api/analytics/product-metrics", ("product", "overview")), ("/api/vip", ("vip_customers",)), ("/api/club/b2b", ("club_b2b",)),
           ("/api/club/visitor", ("club_visitor",)), ("/api/club/me", ("club_b2b", "club_visitor")), ("/api/club/visitor/team", ("club_visitor",)),
+          ("/api/notifications", ("overview", "target", "inventory", "branch", "supervisor")),
           ("/api/tickets", ("tickets",)), ("/api/knowledge-base", ("knowledge_base",)))
 
 
