@@ -238,8 +238,7 @@ def stage_inventory_rows(
                         ANY_VALUE(brand) AS brand,
                         ANY_VALUE(main_group) AS main_group,
                         ANY_VALUE(sub_group) AS sub_group,
-                        ANY_VALUE(target_category) AS target_category,
-                        MAX(TRY_CAST(sales_unit_multiplier AS DOUBLE)) AS mult
+                        ANY_VALUE(target_category) AS target_category
                     FROM dim_product
                     WHERE product_code IS NOT NULL
                     GROUP BY product_code
@@ -256,7 +255,7 @@ def stage_inventory_rows(
                         COALESCE(de.main_group, dc.main_group) AS main_group,
                         COALESCE(de.sub_group, dc.sub_group) AS sub_group,
                         COALESCE(de.target_category, dc.target_category) AS target_category,
-                        COALESCE(de.mult, dc.mult) AS raw_mult
+                        de.mult AS raw_mult
                     FROM inv_raw_arrow r
                     LEFT JOIN su ON r.main_unit = su.unit_name
                     LEFT JOIN dp_exact de ON (r.product_code || COALESCE(su.unit_code, '')) = de.unique_product_code
