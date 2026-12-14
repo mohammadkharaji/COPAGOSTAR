@@ -244,7 +244,7 @@ def test_default_roles_are_created_once(client):
     r = client.post("/api/admin/roles/defaults")
     assert r.status_code == 200
     created = set(r.json()["created"])
-    assert created == {"مدیرعامل", "معاونت فروش", "مدیر شعبه", "سرپرست شعبه", "CustomerClub", "Sales Power Club", "مدیر VIP", "دستیار VIP", "سرپرست VIP", "مدیر بیزینس", "مدیر برنامه‌ریزی کوپا"}
+    assert created == {"مدیرعامل", "معاونت فروش", "مدیر ناحیه", "مدیر شعبه", "سرپرست شعبه", "CustomerClub", "Sales Power Club", "مدیر VIP", "دستیار VIP", "سرپرست VIP", "مدیر بیزینس", "مدیر برنامه‌ریزی کوپا"}
     roles = {r["name"]: r for r in client.get("/api/admin/roles").json()}
     assert roles["مدیر VIP"]["pages"] == ["vip_customers"]
     assert roles["دستیار VIP"]["pages"] == ["vip_customers"]
@@ -414,3 +414,38 @@ def test_failed_migration_raises(tmp_path, monkeypatch):
         rbac.ensure_store()
     # and the store must NOT be marked ready after a failed migration
     assert str(path) not in rbac._ready
+
+
+def test_regional_manager_default_role_in_kg(client):
+    """Default roles for kg core include مدیر ناحیه with branch scope, kg-only core, and inventory access."""
+    res = client.post("/api/admin/roles/defaults")
+    assert res.status_code == 200
+    roles = {r["name"]: r for r in client.get("/api/admin/roles").json()}
+    assert "مدیر ناحیه" in roles
+    rm = roles["مدیر ناحیه"]
+    assert rm["cores"] == ["kg"]
+    assert rm["scope_mode"] == "branch"
+    assert rm["is_admin"] is False
+    assert "inventory" in rm["pages"]
+    assert "overview" in rm["pages"]
+    assert "club_b2b" not in rm["pages"]
+    assert "health" not in rm["pages"]
+
+    # Creating a scoped regional manager user with known branch(es) works and enforces branch scope
+    kg_branches = client.get("/api/admin/options").json()["scopes_by_core"]["kg"]["branches"]
+    assigned = kg_branches[:1]
+    u = client.post(
+        "/api/admin/users",
+        json={
+            "username": "regional.north",
+            "password": "StrongPassword123",
+            "display_name": "مدیر ناحیه شمال",
+            "role_id": rm["id"],
+            "branches": assigned,
+        },
+    )
+    assert u.status_code == 201
+    assert u.json()["role"] == "مدیر ناحیه"
+    assert u.json()["cores"] == ["kg"]
+    assert u.json()["branches"] == assigned
+

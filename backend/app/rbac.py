@@ -483,6 +483,25 @@ def _migrate(con: sqlite3.Connection) -> None:
                             (json.dumps(p_list), now_v5, rid),
                         )
             con.execute("INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (5, ?)", (now_v5,))
+        if not con.execute("SELECT 1 FROM schema_migrations WHERE version=6").fetchone():
+            now_v6 = now_iso()
+            has_roles = bool(con.execute("SELECT 1 FROM roles LIMIT 1").fetchone())
+            if has_roles and not con.execute("SELECT 1 FROM roles WHERE name=?", ("مدیر ناحیه",)).fetchone():
+                scoped_pages = [p for p in PAGES if p not in ADMIN_ONLY_PAGES and p not in ("club_b2b", "club_visitor")]
+                con.execute(
+                    "INSERT INTO roles(name, description, pages, cores, scope_mode, is_admin, created_at, updated_at) "
+                    "VALUES (?,?,?,?,?,0,?,?)",
+                    (
+                        "مدیر ناحیه",
+                        "گزارش‌های شعبه‌های تحت مدیریت ناحیه در هستهٔ کوپا گستر",
+                        json.dumps(scoped_pages),
+                        json.dumps(["kg"]),
+                        "branch",
+                        now_v6,
+                        now_v6,
+                    ),
+                )
+            con.execute("INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (6, ?)", (now_v6,))
     except Exception:
         # a silent failure here leaves roles without new pages or skips scope backfill,
         # and ensure_store still marks the store ready — surface it, never swallow

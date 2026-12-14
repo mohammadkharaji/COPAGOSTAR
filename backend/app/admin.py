@@ -396,6 +396,7 @@ _CH_CORES = ["ch"]
 DEFAULT_ROLES = (
     ("مدیرعامل", "دسترسی به همهٔ گزارش‌ها و هسته‌ها", _FULL_REPORT_PAGES, "all", _SHARED_CORES),
     ("معاونت فروش", "دسترسی به همهٔ گزارش‌ها و هسته‌ها", _FULL_REPORT_PAGES, "all", _SHARED_CORES),
+    ("مدیر ناحیه", "گزارش‌های شعبه‌های تحت مدیریت ناحیه در هستهٔ کوپا گستر", _SCOPED_PAGES, "branch", _KG_CORES),
     ("مدیر شعبه", "گزارش‌های شعبه‌های واگذارشده", _SCOPED_PAGES, "branch", _KG_CORES),
     ("سرپرست شعبه", "گزارش‌های سرپرست‌های زیرمجموعه", _SCOPED_PAGES, "supervisor", _KG_CORES),
     ("CustomerClub", "Customer Club: مشاهدهٔ امتیاز و طرح‌های فعال خود", ["club_b2b"], "all", _KG_CORES),
