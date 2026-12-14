@@ -56,6 +56,7 @@ import { useAppearance } from './AppearanceContext'
 import AppearanceSwitcher from './AppearanceSwitcher'
 import DynamicIslandHeader from './DynamicIslandHeader'
 import AdminLoginAlerts from './admin/AdminLoginAlerts'
+import { CoreHorizonGlow, SpatialCommandPalette } from './components/AntigravityPrimitives'
 
 const SalesOverview = lazy(() => import('./overview/SalesOverview'))
 
@@ -91,12 +92,34 @@ export function ExecShell({
 }) {
   const { mode, isDark, isSolid, isLight } = useAppearance()
   const [pwOpen, setPwOpen] = useState(false)
+  const [commandOpen, setCommandOpen] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
   const [advanced, setAdvanced] = useState(false)
   const sheetY = useMotionValue(0)
   const overlayOpacity = useTransform(sheetY, [0, 320], [1, 0])
   const sheetDragControls = useDragControls()
+
+  useEffect(() => {
+    const onGlobalKey = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setCommandOpen((prev) => !prev)
+      }
+    }
+    document.addEventListener('keydown', onGlobalKey)
+    return () => document.removeEventListener('keydown', onGlobalKey)
+  }, [])
+
+  const commandNavItems = useMemo(() => {
+    const base = NAV.map(([id, label, icon]) => ({ id, label, icon })).filter(
+      (item) => isAdmin || !allowedPages || allowedPages.includes(item.id),
+    )
+    if (isAdmin && !base.some((i) => i.id === 'admin')) {
+      base.push({ id: 'admin', label: 'مدیریت سامانه', icon: ShieldCheck })
+    }
+    return base
+  }, [allowedPages, isAdmin])
 
   useEffect(() => {
     if (!mobileMenuOpen) return
@@ -911,7 +934,8 @@ export function ExecShell({
       </aside>
     </div>
 
-      <main className="exec-main min-w-0 flex-1 overflow-x-hidden transition-colors duration-300">
+      <main className="exec-main relative min-w-0 flex-1 overflow-x-hidden transition-colors duration-300">
+        <CoreHorizonGlow core={core} />
         {/* ── Top Smart Dynamic Island Bar ── */}
         <DynamicIslandHeader
           core={core}
@@ -925,6 +949,7 @@ export function ExecShell({
           canSync={canSync}
           allowedPages={allowedPages}
           page={page}
+          onOpenCommand={() => setCommandOpen(true)}
           rightSlot={isAdmin ? <AdminLoginAlerts currentUser={user} onNavigate={onNavigate} isAdmin={isAdmin} /> : null}
         />
 
@@ -1350,6 +1375,15 @@ export function ExecShell({
       </AnimatePresence>
 
       {pwOpen && <PasswordDialog onClose={() => setPwOpen(false)} />}
+      <SpatialCommandPalette
+        open={commandOpen}
+        onClose={() => setCommandOpen(false)}
+        items={commandNavItems}
+        onNavigate={onNavigate}
+        core={core}
+        cores={cores}
+        onSwitchCore={page === 'admin' ? undefined : setCore}
+      />
     </div>
   )
 }

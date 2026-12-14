@@ -1,6 +1,7 @@
 import { useAppearance } from '../AppearanceContext'
 import { fa, faDigits, monthLabel } from '../format'
 import { Table } from '../ui'
+import { FloatingPodium } from '../components/AntigravityPrimitives'
 
 // The leaderboard the ladder plan returns: one row per visitor, one column per month of the plan.
 export default function LadderLeaderboard({ data, onSelect }) {
@@ -30,5 +31,10 @@ export default function LadderLeaderboard({ data, onSelect }) {
     { label: 'جایزه برآوردی (ریال)', render: (r) => (r.prize ? fa(r.prize) : '—'), value: (r) => r.prize ?? 0 },
   ]
 
-  return <Table name="جدول رتبه‌بندی نردبان" rows={rows} columns={columns} onRow={onSelect ? (r) => onSelect(r.code) : undefined} />
+  return (
+    <div>
+      <FloatingPodium rows={rows} onSelect={onSelect} />
+      <Table name="جدول رتبه‌بندی نردبان" rows={rows} columns={columns} onRow={onSelect ? (r) => onSelect(r.code) : undefined} />
+    </div>
+  )
 }

@@ -1,0 +1,242 @@
+/* ==========================================================================
+   Antigravity Spatial Design Layer — 3D Depth, Weightlessness & Motion
+   Respects Apple HIG Layer Discipline (no blur on content cards) & a11y.
+   ========================================================================== */
+
+/* 1. Spatial 3D Tilt Card + Pointer-Tracked Specular Glare */
+.ag-spatial-card {
+  position: relative;
+  transform-style: preserve-3d;
+  transform: perspective(1200px) rotateX(var(--ag-rx, 0deg)) rotateY(var(--ag-ry, 0deg)) translateY(var(--ag-ty, 0px));
+  transition: transform 260ms cubic-bezier(0.23, 1, 0.32, 1), box-shadow 260ms cubic-bezier(0.23, 1, 0.32, 1), border-color 220ms ease;
+}
+
+.ag-spatial-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: var(--ag-glare-op, 0);
+  background: radial-gradient(
+    420px circle at var(--ag-gx, 50%) var(--ag-gy, 50%),
+    var(--ag-glare-color, rgba(16, 185, 129, 0.14)),
+    transparent 62%
+  );
+  transition: opacity 220ms ease;
+  z-index: 2;
+}
+
+.ag-depth-layer {
+  transform: translateZ(18px);
+}
+
+.ag-depth-layer-sm {
+  transform: translateZ(10px);
+}
+
+/* 2. Staggered Weightless Domino Entrance */
+@keyframes agDominoIn {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.ag-stagger-item {
+  animation: agDominoIn 420ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  animation-delay: calc(var(--ag-i, 0) * 55ms);
+}
+
+/* 3. Core Horizon Ambient Glow (kg = Emerald, ch = Cyan/Sky) */
+.ag-core-horizon {
+  position: fixed;
+  top: -140px;
+  inset-inline: 0;
+  height: 300px;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.55;
+  transition: opacity 500ms ease, background 650ms cubic-bezier(0.23, 1, 0.32, 1);
+  background: radial-gradient(
+    56% 85% at 50% 0%,
+    var(--ag-horizon-primary, rgba(16, 185, 129, 0.14)),
+    var(--ag-horizon-secondary, rgba(20, 184, 166, 0.05)) 52%,
+    transparent 82%
+  );
+}
+
+.ag-core-horizon[data-core="ch"] {
+  --ag-horizon-primary: rgba(14, 165, 233, 0.16);
+  --ag-horizon-secondary: rgba(6, 182, 212, 0.06);
+}
+
+[data-resolved-theme="light"] .ag-core-horizon {
+  opacity: 0.38;
+}
+
+/* 4. Dynamic Island Core Morph Spring & Live BI Pulse Ring */
+@keyframes agIslandMorph {
+  0% {
+    transform: scale(0.975);
+  }
+  55% {
+    transform: scale(1.02);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.ag-island-morph {
+  animation: agIslandMorph 360ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes agPulseRing {
+  0% {
+    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.45);
+  }
+  70% {
+    box-shadow: 0 0 0 10px rgba(245, 158, 11, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0);
+  }
+}
+
+.ag-sync-pulse {
+  animation: agPulseRing 1.8s cubic-bezier(0.23, 1, 0.32, 1) infinite;
+}
+
+/* 5. Isometric 3D Warehouse Stack (InventoryPage) */
+.ag-iso-stage {
+  perspective: 1100px;
+  overflow: visible;
+}
+
+.ag-iso-grid {
+  transform: rotateX(48deg) rotateZ(-28deg);
+  transform-style: preserve-3d;
+  transition: transform 380ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.ag-iso-column {
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 240ms cubic-bezier(0.23, 1, 0.32, 1), filter 200ms ease;
+}
+
+.ag-iso-column:hover,
+.ag-iso-column[data-selected="true"] {
+  transform: translateZ(16px);
+}
+
+.ag-iso-prism {
+  position: relative;
+  border-radius: 10px 10px 6px 6px;
+  transform-style: preserve-3d;
+  box-shadow:
+    -6px 10px 18px rgba(0, 0, 0, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  transition: height 420ms cubic-bezier(0.23, 1, 0.32, 1), transform 240ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+/* 6. Holographic Iridescent Collector Card (Sales Power Club) */
+.ag-holo-card {
+  position: relative;
+  overflow: hidden;
+  transform-style: preserve-3d;
+}
+
+.ag-holo-foil {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: var(--ag-glare-op, 0.25);
+  background: linear-gradient(
+    125deg,
+    transparent 18%,
+    rgba(16, 185, 129, 0.16) 36%,
+    rgba(56, 189, 248, 0.18) 50%,
+    rgba(168, 85, 247, 0.16) 64%,
+    transparent 82%
+  );
+  background-size: 220% 220%;
+  background-position: var(--ag-gx, 50%) var(--ag-gy, 50%);
+  transition: opacity 240ms ease;
+  z-index: 1;
+}
+
+/* 7. Floating Podium Elevation */
+.ag-podium-slot {
+  transition: transform 260ms cubic-bezier(0.23, 1, 0.32, 1), box-shadow 260ms ease;
+}
+
+.ag-podium-slot:hover {
+  transform: translateY(-6px);
+}
+
+/* 8. AI Chat Breathing Aura (ChatPage) */
+@keyframes agAuraBreathe {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.85;
+    transform: scale(1.06);
+  }
+}
+
+.ag-chat-aura {
+  position: absolute;
+  top: -70px;
+  inset-inline: 18%;
+  height: 140px;
+  border-radius: 9999px;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(16, 185, 129, 0.22),
+    rgba(20, 184, 166, 0.08) 55%,
+    transparent 78%
+  );
+  transition: opacity 320ms ease;
+}
+
+.ag-chat-aura[data-busy="true"] {
+  animation: agAuraBreathe 2.1s ease-in-out infinite;
+}
+
+/* 9. Spatial Target Pace Track Glow */
+.ag-pace-bar {
+  box-shadow: 0 0 12px var(--ag-pace-glow, rgba(16, 185, 129, 0.35));
+  transition: width 460ms cubic-bezier(0.23, 1, 0.32, 1), background-color 240ms ease;
+}
+
+/* 10. Reduced Motion Accessibility Override (Mandatory) */
+@media (prefers-reduced-motion: reduce) {
+  .ag-spatial-card,
+  .ag-spatial-card::after,
+  .ag-stagger-item,
+  .ag-island-morph,
+  .ag-sync-pulse,
+  .ag-iso-grid,
+  .ag-iso-column,
+  .ag-iso-prism,
+  .ag-holo-foil,
+  .ag-podium-slot,
+  .ag-chat-aura,
+  .ag-pace-bar {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+  .ag-iso-grid {
+    transform: none !important;
+  }
+}

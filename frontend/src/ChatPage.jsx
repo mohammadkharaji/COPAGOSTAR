@@ -24,7 +24,7 @@ function Bubble({ role, text }) {
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.2 }}
-      className={`flex items-start gap-3 w-full ${isUser ? 'justify-start flex-row-reverse' : 'justify-start'}`}
+      className={`ag-stagger-item flex items-start gap-3 w-full ${isUser ? 'justify-start flex-row-reverse' : 'justify-start'}`}
     >
       {!isUser && (
         <span className="w-8 h-8 rounded-xl bg-gradient-to-tr from-emerald-500 to-teal-400 text-white flex items-center justify-center shrink-0 shadow-sm shadow-emerald-500/25" aria-hidden="true">
@@ -118,13 +118,14 @@ export default function ChatPage() {
 
   return (
     <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6">
-      <div className={`apple-card border rounded-2xl sm:rounded-3xl p-4 sm:p-6 max-w-4xl mx-auto flex flex-col h-[calc(100vh-200px)] min-h-[580px] transition-colors ${
+      <div className={`apple-card relative overflow-hidden border rounded-2xl sm:rounded-3xl p-4 sm:p-6 max-w-4xl mx-auto flex flex-col h-[calc(100vh-200px)] min-h-[580px] transition-colors ${
         isDark
           ? 'bg-[var(--sr-bg-surface)] border-emerald-500/20 text-[#F5F5F7] shadow-[0_8px_30px_rgba(0,0,0,0.5)]'
           : isSolid
           ? 'bg-white border-slate-200 text-[#1D1D1F] shadow-xs'
           : 'bg-white/85 border-black/[0.04] text-[#1D1D1F] shadow-[0_8px_30px_rgb(0,0,0,0.04)]'
       }`}>
+        <div aria-hidden="true" className="ag-chat-aura" data-busy={busy ? 'true' : 'false'} />
         {/* Apple Header */}
         <div className={`flex items-center justify-between pb-4 border-b shrink-0 flex-wrap gap-3 ${
           isDark ? 'border-emerald-500/15' : 'border-black/[0.05]'

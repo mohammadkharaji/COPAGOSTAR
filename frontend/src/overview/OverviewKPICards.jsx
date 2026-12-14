@@ -3,6 +3,7 @@ import { Calendar, Boxes } from 'lucide-react'
 import { motion } from '../lib/motionShim'
 import { useAppearance } from '../AppearanceContext'
 import { fa, fa2, billions1, monthLabel } from '../format'
+import { SpatialTiltCard } from '../components/AntigravityPrimitives'
 
 const pct = (v) => (v == null ? '—' : `${new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 1 }).format(v * 100)}٪`)
 
@@ -85,11 +86,15 @@ export function HeroSalesCard({ rows = [], period, o, growth, growthLabel }) {
   }, [rows])
 
   return (
-    <div className={`lg:col-span-8 h-full flex flex-col justify-between relative overflow-hidden rounded-[24px] sm:rounded-[28px] p-5 sm:p-7 min-h-[280px] transition-colors border ${
-      isDark
-        ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] shadow-[0_8px_32px_rgba(0,0,0,0.4)] text-slate-100'
-        : 'bg-white border-slate-200/90 shadow-[0_4px_24px_rgba(15,23,42,0.05)] text-slate-900'
-    }`}>
+    <SpatialTiltCard
+      glare="emerald"
+      maxTilt={3.8}
+      className={`lg:col-span-8 h-full flex flex-col justify-between relative overflow-hidden rounded-[24px] sm:rounded-[28px] p-5 sm:p-7 min-h-[280px] transition-colors border ${
+        isDark
+          ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] shadow-[0_8px_32px_rgba(0,0,0,0.4)] text-slate-100'
+          : 'bg-white border-slate-200/90 shadow-[0_4px_24px_rgba(15,23,42,0.05)] text-slate-900'
+      }`}
+    >
       {sparklineData && (
         <div className={`absolute inset-x-0 bottom-0 h-24 sm:h-28 pointer-events-none z-0 ${isDark ? 'opacity-50' : 'opacity-35'}`}>
           <svg className="w-full h-full" viewBox="0 0 300 70" preserveAspectRatio="none">
@@ -105,7 +110,7 @@ export function HeroSalesCard({ rows = [], period, o, growth, growthLabel }) {
         </div>
       )}
 
-      <div className="relative z-10 flex items-center justify-between flex-wrap gap-2">
+      <div className="relative z-10 ag-depth-layer-sm flex items-center justify-between flex-wrap gap-2">
         <span className={`font-bold px-3.5 py-1 rounded-full text-xs border ${
           isDark
             ? ' bg-white/[0.06] border-white/[0.08] text-emerald-400'
@@ -124,10 +129,10 @@ export function HeroSalesCard({ rows = [], period, o, growth, growthLabel }) {
         )}
       </div>
 
-      <div className="relative z-10 my-4 sm:my-6">
+      <div className="relative z-10 ag-depth-layer my-4 sm:my-6">
         <div
           title={o?.sum_rial_vat != null ? `${fa(o.sum_rial_vat)} ریال ناخالص` : undefined}
-          className={`text-2xl sm:text-4xl lg:text-5xl font-black tracking-tight tabular-nums whitespace-nowrap overflow-hidden font-sans py-0.5 ${
+          className={`text-2xl sm:text-4xl lg:text-5xl font-black tabular-nums whitespace-nowrap overflow-hidden font-sans py-0.5 ${
             isDark ? 'text-slate-100' : 'text-slate-900'
           }`}
         >
@@ -137,7 +142,7 @@ export function HeroSalesCard({ rows = [], period, o, growth, growthLabel }) {
         </div>
       </div>
 
-      <div className="relative z-10 grid grid-cols-3 gap-2 sm:gap-3 w-full">
+      <div className="relative z-10 ag-depth-layer-sm grid grid-cols-3 gap-2 sm:gap-3 w-full">
         <div className={`rounded-2xl p-3 sm:px-4 sm:py-3.5 min-w-0 transition-colors ${
           isDark
             ? 'bg-white/[0.045] hover:bg-white/[0.07]'
@@ -171,7 +176,7 @@ export function HeroSalesCard({ rows = [], period, o, growth, growthLabel }) {
           </div>
         </div>
       </div>
-    </div>
+    </SpatialTiltCard>
   )
 }
 
@@ -291,7 +296,8 @@ export function KpiCard({ m, idx = 0 }) {
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.35, delay: idx * 0.02 }}
       whileHover={{ y: -3 }}
-      className="h-full"
+      style={{ '--ag-i': idx }}
+      className="h-full ag-stagger-item"
     >
       <Tag
         type={isClickable ? 'button' : undefined}
@@ -363,11 +369,15 @@ export function CartonHeroCard({ rows = [], period, o, growth, growthLabel }) {
     : null
 
   return (
-    <div className={`lg:col-span-8 h-full flex flex-col justify-between relative overflow-hidden rounded-[24px] sm:rounded-[28px] p-5 sm:p-7 min-h-[260px] transition-colors border ${
-      isDark
-        ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] shadow-[0_8px_32px_rgba(0,0,0,0.4)] text-slate-100'
-        : 'bg-white border-slate-200/90 shadow-[0_4px_24px_rgba(15,23,42,0.05)] text-slate-900'
-    }`}>
+    <SpatialTiltCard
+      glare="violet"
+      maxTilt={3.8}
+      className={`lg:col-span-8 h-full flex flex-col justify-between relative overflow-hidden rounded-[24px] sm:rounded-[28px] p-5 sm:p-7 min-h-[260px] transition-colors border ${
+        isDark
+          ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] shadow-[0_8px_32px_rgba(0,0,0,0.4)] text-slate-100'
+          : 'bg-white border-slate-200/90 shadow-[0_4px_24px_rgba(15,23,42,0.05)] text-slate-900'
+      }`}
+    >
       {sparklineData && (
         <div className={`absolute inset-x-0 bottom-0 h-24 sm:h-28 pointer-events-none z-0 ${isDark ? 'opacity-50' : 'opacity-35'}`}>
           <svg className="w-full h-full" viewBox="0 0 300 70" preserveAspectRatio="none">
@@ -383,7 +393,7 @@ export function CartonHeroCard({ rows = [], period, o, growth, growthLabel }) {
         </div>
       )}
 
-      <div className="relative z-10 flex items-center justify-between flex-wrap gap-2">
+      <div className="relative z-10 ag-depth-layer-sm flex items-center justify-between flex-wrap gap-2">
         <span className={`inline-flex items-center gap-1.5 font-bold px-3.5 py-1 rounded-full text-xs border ${
           isDark
             ? ' bg-white/[0.06] border-white/[0.08] text-violet-400'
@@ -403,10 +413,10 @@ export function CartonHeroCard({ rows = [], period, o, growth, growthLabel }) {
         )}
       </div>
 
-      <div className="relative z-10 my-4 sm:my-6">
+      <div className="relative z-10 ag-depth-layer my-4 sm:my-6">
         <div
           title={netCartons != null ? `${fa2(netCartons)} قلم کالا خالص` : undefined}
-          className={`text-2xl sm:text-4xl lg:text-5xl font-black tracking-tight tabular-nums whitespace-nowrap overflow-hidden font-sans py-0.5 ${
+          className={`text-2xl sm:text-4xl lg:text-5xl font-black tabular-nums whitespace-nowrap overflow-hidden font-sans py-0.5 ${
             isDark ? 'text-slate-100' : 'text-slate-900'
           }`}
         >
@@ -416,7 +426,7 @@ export function CartonHeroCard({ rows = [], period, o, growth, growthLabel }) {
         </div>
       </div>
 
-      <div className="relative z-10 grid grid-cols-3 gap-2 sm:gap-3 w-full">
+      <div className="relative z-10 ag-depth-layer-sm grid grid-cols-3 gap-2 sm:gap-3 w-full">
         <div className={`rounded-2xl p-3 sm:px-4 sm:py-3.5 min-w-0 transition-colors ${
           isDark
             ? 'bg-white/[0.045] hover:bg-white/[0.07]'
@@ -450,7 +460,7 @@ export function CartonHeroCard({ rows = [], period, o, growth, growthLabel }) {
           </div>
         </div>
       </div>
-    </div>
+    </SpatialTiltCard>
   )
 }
 

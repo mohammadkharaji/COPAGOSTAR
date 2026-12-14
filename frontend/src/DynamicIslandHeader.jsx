@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   X,
   Activity,
+  Command,
 } from 'lucide-react'
 import { useAppearance } from './AppearanceContext'
 import { useApi } from './api'
@@ -28,10 +29,22 @@ export default function DynamicIslandHeader({
   onRefresh,
   canSync = false,
   rightSlot = null,
+  onOpenCommand = null,
 }) {
   const { isDark, isSolid } = useAppearance()
   const [expanded, setExpanded] = useState(false)
+  const [morphing, setMorphing] = useState(false)
   const containerRef = useRef(null)
+  const prevCoreRef = useRef(core)
+
+  useEffect(() => {
+    if (prevCoreRef.current !== core) {
+      prevCoreRef.current = core
+      setMorphing(true)
+      const t = setTimeout(() => setMorphing(false), 380)
+      return () => clearTimeout(t)
+    }
+  }, [core])
 
   const running = syncState === 'running'
   const isChain = core === 'ch'
@@ -77,6 +90,8 @@ export default function DynamicIslandHeader({
       <div
         onClick={() => !expanded && setExpanded(true)}
         className={`pointer-events-auto relative overflow-hidden select-none transition-colors duration-200 sr-liquid-glass-heavy ${
+          morphing ? 'ag-island-morph' : ''
+        } ${
           expanded
             ? 'w-full max-w-3xl rounded-3xl p-5 shadow-[0_24px_70px_rgba(0,0,0,0.45)]'
             : 'min-h-[44px] rounded-full px-3.5 py-1.5 cursor-pointer flex items-center'
@@ -88,6 +103,14 @@ export default function DynamicIslandHeader({
             : ''
         }`}
       >
+        {running && !expanded && (
+          <div aria-hidden="true" className="absolute inset-x-4 top-0 h-[2px] bg-amber-500/20 overflow-hidden rounded-full">
+            <div
+              className="h-full bg-gradient-to-l from-amber-400 to-emerald-400 transition-[width] duration-300"
+              style={{ width: `${Math.max(syncProgress || 18, 18)}%` }}
+            />
+          </div>
+        )}
         {!expanded ? (
           <div className="flex items-center justify-between gap-2.5 sm:gap-3 text-xs">
             <div
@@ -106,7 +129,9 @@ export default function DynamicIslandHeader({
                       onClick={(e) => handleCoreSwitch(e, k)}
                       className={`sr-pressable min-h-[34px] px-3 py-1 rounded-full text-xs font-bold cursor-pointer flex items-center ${
                         active
-                          ? 'bg-emerald-700 text-white shadow-sm shadow-emerald-500/25'
+                          ? k === 'ch'
+                            ? 'bg-sky-600 text-white shadow-sm shadow-sky-500/30'
+                            : 'bg-emerald-700 text-white shadow-sm shadow-emerald-500/25'
                           : isDark
                           ? 'text-slate-400 hover:text-white'
                           : 'text-slate-500 hover:text-slate-900'
@@ -128,7 +153,7 @@ export default function DynamicIslandHeader({
             <div className="flex items-center gap-2">
               <span
                 className={`inline-flex rounded-full h-2 w-2 shrink-0 ${
-                  running ? 'bg-amber-500' : isHealthy ? 'bg-emerald-500' : 'bg-rose-500'
+                  running ? 'bg-amber-500 ag-sync-pulse' : isHealthy ? 'bg-emerald-500' : 'bg-rose-500'
                 }`}
               />
               <span className="text-xs font-semibold whitespace-nowrap">
@@ -160,6 +185,22 @@ export default function DynamicIslandHeader({
             </div>
 
             <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+              {onOpenCommand && (
+                <button
+                  type="button"
+                  title="فرمان سریع (Ctrl+K)"
+                  aria-label="فرمان سریع"
+                  onClick={onOpenCommand}
+                  className={`sr-pressable hidden sm:inline-flex items-center gap-1 px-2.5 min-h-[32px] rounded-full text-[11px] font-bold cursor-pointer border ${
+                    isDark
+                      ? 'bg-white/[0.05] hover:bg-white/10 border-white/10 text-slate-300'
+                      : 'bg-slate-100 hover:bg-slate-200/70 border-slate-200 text-slate-600'
+                  }`}
+                >
+                  <Command size={12} />
+                  <span className="font-mono">K</span>
+                </button>
+              )}
               {canSync && (
                 <button
                   type="button"

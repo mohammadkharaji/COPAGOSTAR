@@ -9,6 +9,7 @@ import ReportCard, { linearRings, ringsFromScorecard } from './ReportCard'
 import LadderLeaderboard from './LadderLeaderboard'
 import EgmClubPanel from './EgmClubPanel'
 import { PointsChart, Progress, TierBadge } from './clubShared'
+import { HolographicCollectorCard } from '../components/AntigravityPrimitives'
 
 export function MyVisitorClub({ arg }) {
   const { isDark } = useAppearance()
@@ -52,25 +53,16 @@ export function MyVisitorClub({ arg }) {
 
   return (
     <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 space-y-6" dir="rtl">
-      {/* Visitor Header Bento */}
-      <div className="sr-surface-card relative overflow-hidden rounded-2xl sm:rounded-3xl p-4 sm:p-6 flex items-center justify-between flex-wrap gap-4">
-        <div className="absolute top-0 inset-x-6 h-[2px] bg-gradient-to-l from-teal-500/0 via-emerald-400/80 to-sky-400/60 pointer-events-none" />
-        <div className="flex items-center gap-4">
-          <span className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-emerald-500 to-teal-400 text-white flex items-center justify-center shadow-md shadow-emerald-500/25">
-            <Medal size={24} />
-          </span>
-          <div>
-            <h1 className={`text-lg font-black ${isDark ? 'text-white' : 'text-slate-900'}`}>Sales Power Club — کارنامه و پرتفوی فروش</h1>
-            <p className={`text-xs mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{summary.name ? `${summary.name} (کد ویزیتور: ${summary.code})` : `کد ویزیتور: ${summary.code}`}</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          {summary.tier && <TierBadge tier={summary.tier} />}
-          <span className="px-3.5 py-1.5 rounded-full text-xs font-bold bg-teal-500/15 text-teal-400 border border-teal-500/25">
-            پرتفوی رسمی فروش
-          </span>
-        </div>
-      </div>
+      {/* Visitor Header — 3D Holographic Collector Card */}
+      <HolographicCollectorCard
+        title="Sales Power Club — کارنامه و پرتفوی فروش"
+        subtitle={summary.name ? `${summary.name} (کد ویزیتور: ${summary.code})` : `کد ویزیتور: ${summary.code}`}
+        code={summary.code}
+        rank={sc.data?.rank_national ?? null}
+        points={isLadder && sc.data?.month_provisional && !(summary.points > 0) && sc.data?.month_score != null ? Math.round(sc.data.month_score * 10) / 10 : summary.points}
+        extraRight={summary.tier ? <TierBadge tier={summary.tier} /> : null}
+        badgeText="پرتفوی رسمی فروش"
+      />
 
       {/* Visitor Plan Selector & Status */}
       <AppleCard

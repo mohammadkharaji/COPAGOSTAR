@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { useApi } from './api'
 import { billions1, fa, fa1 } from './format'
+import { IsometricWarehouseDeck } from './components/AntigravityPrimitives'
 
 const CARD = 'bg-[var(--sr-bg-surface)] border border-white/[0.06] shadow-[0_8px_32px_rgba(0,0,0,0.36)] rounded-2xl p-4'
 
@@ -274,6 +275,14 @@ export default function InventoryPage({ core = 'kg' }) {
               </>
             )}
           </div>
+
+          {/* Isometric 3D Warehouse Stack */}
+          <IsometricWarehouseDeck
+            warehouses={data?.by_warehouse ?? []}
+            selectedCode={warehouseCode}
+            onSelect={setWarehouseCode}
+            kindLabels={KIND_LABELS}
+          />
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             {/* Warehouses Table */}

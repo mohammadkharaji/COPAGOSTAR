@@ -282,14 +282,21 @@ export function TargetProgressBar({ value, expected, isDark }) {
         <div className={`absolute inset-y-0 right-0 ${isDark ? 'bg-white/[0.04]' : 'bg-slate-300/40'}`} style={{ width: '75%' }} />
         <div className={`absolute inset-y-0 ${isDark ? 'bg-white/[0.07]' : 'bg-slate-300/70'}`} style={{ right: '75%', width: '8.33%' }} />
         <div
-          className={`relative h-full rounded-full transition-colors duration-300 ${
+          className={`relative h-full rounded-full ag-pace-bar ${
             isAhead
-              ? 'bg-emerald-500'
+              ? 'bg-gradient-to-l from-emerald-400 to-teal-500'
               : isNear
-              ? 'bg-amber-500'
-              : 'bg-rose-500'
+              ? 'bg-gradient-to-l from-amber-400 to-orange-500'
+              : 'bg-gradient-to-l from-rose-400 to-rose-600'
           }`}
-          style={{ width: `${w}%` }}
+          style={{
+            width: `${w}%`,
+            '--ag-pace-glow': isAhead
+              ? 'rgba(16, 185, 129, 0.45)'
+              : isNear
+              ? 'rgba(245, 158, 11, 0.45)'
+              : 'rgba(244, 63, 94, 0.45)',
+          }}
         />
         {/* 100% target reference line (1.0 / 1.2 = 83.33%) */}
         <div
