@@ -120,8 +120,9 @@ $SshOpts = @("-i", $SshKey, "-p", $Port, "-o", "ConnectTimeout=8", "-o", "BatchM
 $ScpOpts = @("-i", $SshKey, "-P", $Port, "-o", "ConnectTimeout=8", "-o", "BatchMode=yes")
 
 function Invoke-Remote([string]$Script) {
-    $Script = $Script -replace "`r`n", "`n"
-    $Script | ssh @SshOpts $Server "bash -s" | Out-Host
+    $Script = ($Script -replace "`r`n", "`n").TrimStart([char]0xFEFF)
+    $b64 = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($Script))
+    ssh -n @SshOpts $Server "echo '$b64' | base64 -d | bash" | Out-Host
     return [int]$LASTEXITCODE
 }
 
