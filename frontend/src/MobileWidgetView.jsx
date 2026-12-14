@@ -365,7 +365,7 @@ export default function MobileWidgetView({ principal, core, month = '', filters,
               onClick={() => onNavigate?.('overview')}
               title="بازگشت به داشبورد"
               aria-label="بازگشت به داشبورد"
-              className="p-2 -mr-1 rounded-xl text-slate-500 dark:text-slate-400 hover:bg-black/5 dark:hover:bg-white/5 transition-all flex-none"
+              className="p-2 -mr-1 rounded-xl text-slate-500 dark:text-slate-400 hover:bg-black/5 dark:hover:bg-white/5 transition-colors flex-none"
             >
               <ArrowLeft className="w-4 h-4" />
             </button>
@@ -377,7 +377,7 @@ export default function MobileWidgetView({ principal, core, month = '', filters,
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <h1 className="text-sm font-black tracking-tight leading-tight truncate">نبض فروش کوپا گستر</h1>
+                <h1 className="text-sm font-black leading-tight truncate">نبض فروش کوپا گستر</h1>
                 <span className="text-xs px-1.5 py-0.5 rounded-md font-bold bg-[#0071E3]/15 text-[#0071E3] dark:text-[#38BDF8] flex-none">
                   همراه
                 </span>
@@ -393,7 +393,7 @@ export default function MobileWidgetView({ principal, core, month = '', filters,
               onClick={() => setMode(isDark ? 'light' : 'dark')}
               title={isDark ? 'حالت روشن' : 'حالت تاریک'}
               aria-label="تغییر تم"
-              className="p-2 rounded-xl text-slate-500 dark:text-slate-400 hover:bg-black/5 dark:hover:bg-white/5 transition-all"
+              className="p-2 rounded-xl text-slate-500 dark:text-slate-400 hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
             >
               {isDark ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-600" />}
             </button>
@@ -402,7 +402,7 @@ export default function MobileWidgetView({ principal, core, month = '', filters,
               disabled={loading || isRefreshing}
               title="به‌روزرسانی داده‌ها"
               aria-label="به‌روزرسانی"
-              className="p-2 rounded-xl text-slate-500 dark:text-slate-400 hover:bg-black/5 dark:hover:bg-white/5 transition-all disabled:opacity-40"
+              className="p-2 rounded-xl text-slate-500 dark:text-slate-400 hover:bg-black/5 dark:hover:bg-white/5 transition-colors disabled:opacity-40"
             >
               <RefreshCw className={`w-4 h-4 ${loading || isRefreshing ? 'animate-spin text-[#0071E3]' : ''}`} />
             </button>
@@ -482,7 +482,7 @@ export default function MobileWidgetView({ principal, core, month = '', filters,
               <div className="flex items-center gap-1 bg-black/5 dark:bg-white/5 p-1 rounded-xl">
                 <button
                   onClick={() => setWidgetTheme('mili-blue')}
-                  className={`px-2.5 py-1 rounded-lg font-bold text-xs transition-all ${
+                  className={`px-2.5 py-1 rounded-lg font-bold text-xs transition-colors ${
                     widgetTheme === 'mili-blue'
                       ? 'bg-blue-600 text-white shadow-xs'
                       : 'text-slate-500 dark:text-slate-400'
@@ -492,7 +492,7 @@ export default function MobileWidgetView({ principal, core, month = '', filters,
                 </button>
                 <button
                   onClick={() => setWidgetTheme('dark-glass')}
-                  className={`px-2.5 py-1 rounded-lg font-bold text-xs transition-all ${
+                  className={`px-2.5 py-1 rounded-lg font-bold text-xs transition-colors ${
                     widgetTheme === 'dark-glass'
                       ? 'bg-slate-700 text-white shadow-xs'
                       : 'text-slate-500 dark:text-slate-400'
@@ -502,7 +502,7 @@ export default function MobileWidgetView({ principal, core, month = '', filters,
                 </button>
                 <button
                   onClick={() => setWidgetTheme('emerald')}
-                  className={`px-2.5 py-1 rounded-lg font-bold text-xs transition-all ${
+                  className={`px-2.5 py-1 rounded-lg font-bold text-xs transition-colors ${
                     widgetTheme === 'emerald'
                       ? 'bg-emerald-600 text-white shadow-xs'
                       : 'text-slate-500 dark:text-slate-400'
@@ -517,7 +517,7 @@ export default function MobileWidgetView({ principal, core, month = '', filters,
                 <div className="flex items-center gap-1 bg-black/5 dark:bg-white/5 p-1 rounded-xl text-xs">
                   <button
                     onClick={() => setUnitMode('toman')}
-                    className={`px-2.5 py-1 rounded-lg font-bold transition-all ${
+                    className={`px-2.5 py-1 rounded-lg font-bold transition-colors ${
                       unitMode === 'toman' ? 'bg-amber-500 text-slate-950 shadow-xs' : 'text-slate-400'
                     }`}
                   >
@@ -525,7 +525,7 @@ export default function MobileWidgetView({ principal, core, month = '', filters,
                   </button>
                   <button
                     onClick={() => setUnitMode('rial')}
-                    className={`px-2.5 py-1 rounded-lg font-bold transition-all ${
+                    className={`px-2.5 py-1 rounded-lg font-bold transition-colors ${
                       unitMode === 'rial' ? 'bg-amber-500 text-slate-950 shadow-xs' : 'text-slate-400'
                     }`}
                   >
@@ -539,7 +539,7 @@ export default function MobileWidgetView({ principal, core, month = '', filters,
             {/* THE WIDGET ITSELF (FULL RESPONSIVE NATIVE CARD)           */}
             {/* ========================================================= */}
             <div
-              className={`w-full rounded-[28px] p-5 text-white transition-all duration-300 relative overflow-hidden shadow-2xl ${
+              className={`w-full rounded-[28px] p-5 text-white transition-colors duration-300 relative overflow-hidden shadow-2xl ${
                 widgetTheme === 'mili-blue'
                   ? 'bg-gradient-to-br from-[#0A2B78] via-[#07205D] to-[#041238] border border-blue-400/30 shadow-blue-950/80'
                   : widgetTheme === 'dark-glass'
@@ -563,14 +563,14 @@ export default function MobileWidgetView({ principal, core, month = '', filters,
                   onClick={handleManualRefresh}
                   disabled={loading || isRefreshing}
                   title="بروزرسانی زنده ویجت"
-                  className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 active:scale-95 transition-all flex items-center justify-center text-white border border-white/15 backdrop-blur-md"
+                  className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 active:scale-95 transition-[background-color,border-color,color,transform,opacity] flex items-center justify-center text-white border border-white/15 backdrop-blur-md"
                 >
                   <RefreshCw className={`w-4 h-4 ${loading || isRefreshing ? 'animate-spin' : ''}`} />
                 </button>
 
                 {/* Brand Logo & Name on Right (Golden Icon like image) */}
                 <div className="flex items-center gap-2">
-                  <span className="text-sm font-black tracking-tight text-white drop-shadow-xs">
+                  <span className="text-sm font-black text-white drop-shadow-xs">
                     {isVisitor ? 'باشگاه ویزیتورها' : 'کوپا گستر'}
                   </span>
                   <div className="w-7 h-7 rounded-lg bg-gradient-to-tr from-amber-400 to-amber-300 text-slate-950 flex items-center justify-center font-black text-sm shadow-md shadow-amber-400/30">
@@ -703,7 +703,7 @@ export default function MobileWidgetView({ principal, core, month = '', filters,
             {/* Prominent Full Dashboard CTA */}
             <button
               onClick={() => onNavigate?.(isVisitor ? 'club_visitor' : 'overview')}
-              className="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-[#0071E3] to-[#2563EB] hover:from-[#0062C4] hover:to-[#1D4ED8] text-white font-black text-sm flex items-center justify-center gap-2.5 shadow-lg shadow-[#0071E3]/30 transition-all active:scale-[0.98]"
+              className="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-[#0071E3] to-[#2563EB] hover:from-[#0062C4] hover:to-[#1D4ED8] text-white font-black text-sm flex items-center justify-center gap-2.5 shadow-lg shadow-[#0071E3]/30 transition-[background-color,border-color,color,transform,opacity] active:scale-[0.98]"
             >
               <LayoutDashboard className="w-5 h-5" />
               <span>باز کردن داشبورد کامل</span>
@@ -738,7 +738,7 @@ export default function MobileWidgetView({ principal, core, month = '', filters,
                   <div className="flex rounded-xl bg-slate-200/50 dark:bg-white/5 p-1 gap-1">
                     <button
                       onClick={() => setGuideTab('android')}
-                      className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition-all ${
+                      className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition-colors ${
                         guideTab === 'android'
                           ? 'bg-white dark:bg-white/15 text-[#0071E3] dark:text-white shadow-xs'
                           : 'text-slate-500 dark:text-slate-400'
@@ -748,7 +748,7 @@ export default function MobileWidgetView({ principal, core, month = '', filters,
                     </button>
                     <button
                       onClick={() => setGuideTab('ios')}
-                      className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition-all ${
+                      className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition-colors ${
                         guideTab === 'ios'
                           ? 'bg-white dark:bg-white/15 text-[#0071E3] dark:text-white shadow-xs'
                           : 'text-slate-500 dark:text-slate-400'
@@ -771,7 +771,7 @@ export default function MobileWidgetView({ principal, core, month = '', filters,
                       <a
                         href="/CopaSalesWidget.apk"
                         download="CopaSalesWidget.apk"
-                        className="mt-1 w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md shadow-emerald-600/25 transition-all"
+                        className="mt-1 w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md shadow-emerald-600/25 transition-colors"
                       >
                         <Download className="w-4 h-4" />
                         <span>دانلود برنامهٔ ویجت اندروید (APK)</span>
@@ -899,7 +899,7 @@ export default function MobileWidgetView({ principal, core, month = '', filters,
                       <div className="relative mt-2">
                         <button
                           onClick={copyScript}
-                          className="absolute top-2 left-2 z-10 px-3 py-1.5 rounded-xl bg-[#0071E3] hover:bg-[#005bb5] text-white text-xs font-bold flex items-center gap-1.5 shadow-md shadow-[#0071E3]/30 transition-all"
+                          className="absolute top-2 left-2 z-10 px-3 py-1.5 rounded-xl bg-[#0071E3] hover:bg-[#005bb5] text-white text-xs font-bold flex items-center gap-1.5 shadow-md shadow-[#0071E3]/30 transition-[background-color,border-color,color,transform,opacity]"
                         >
                           {copied ? (
                             <>

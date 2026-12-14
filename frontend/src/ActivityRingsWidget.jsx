@@ -141,12 +141,12 @@ export default function ActivityRingsWidget({
 
   return (
     <div
-      className={`rounded-3xl p-5 sm:p-6 transition-all select-none ${
+      className={`rounded-3xl p-5 sm:p-6 transition-colors select-none ${
         isDark
-          ? 'bg-[#1C1C1E]/80 backdrop-blur-2xl border border-white/10 text-[#F5F5F7] shadow-[0_8px_30px_rgba(0,0,0,0.4)]'
+          ? 'bg-[#1C1C1E]/80 border border-white/10 text-[#F5F5F7] shadow-[0_8px_30px_rgba(0,0,0,0.4)]'
           : isSolid
           ? 'bg-white border border-slate-200 text-[#1D1D1F] shadow-sm'
-          : 'bg-white/80 backdrop-blur-2xl border border-slate-200/80 text-[#1D1D1F] shadow-[0_8px_30px_rgba(15,23,42,0.06)]'
+          : 'bg-white/80 border border-slate-200/80 text-[#1D1D1F] shadow-[0_8px_30px_rgba(15,23,42,0.06)]'
       }`}
       dir="rtl"
     >
@@ -206,7 +206,7 @@ export default function ActivityRingsWidget({
                       strokeDashoffset={offset}
                       strokeLinecap="round"
                       fill="none"
-                      className="transition-all duration-1000 ease-out"
+                      className="transition-colors duration-1000 ease-out"
                     />
                   </g>
                 )
@@ -232,7 +232,7 @@ export default function ActivityRingsWidget({
             return (
               <div
                 key={ring.id}
-                className={`p-3 rounded-2xl transition-all ${
+                className={`p-3 rounded-2xl transition-colors ${
                   isDark
                     ? 'bg-white/5 border border-white/5'
                     : isSolid

@@ -108,7 +108,7 @@ export function HeroSalesCard({ rows = [], period, o, growth, growthLabel }) {
       <div className="relative z-10 flex items-center justify-between flex-wrap gap-2">
         <span className={`font-bold px-3.5 py-1 rounded-full text-xs border ${
           isDark
-            ? 'backdrop-blur-md bg-white/[0.06] border-white/[0.08] text-emerald-400'
+            ? ' bg-white/[0.06] border-white/[0.08] text-emerald-400'
             : 'bg-emerald-50 border-emerald-200 text-emerald-800'
         }`}>
           فروش ناخالص · {period}
@@ -297,7 +297,7 @@ export function KpiCard({ m, idx = 0 }) {
         type={isClickable ? 'button' : undefined}
         onClick={m.onClick}
         title={m.tooltip || (typeof m.value === 'string' && m.value !== '—' ? `${m.label}: ${m.value}` : undefined)}
-        className={`group w-full h-full text-right rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex flex-col justify-between transition-all duration-200 border min-w-0 ${
+        className={`group w-full h-full text-right rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex flex-col justify-between transition-colors duration-200 border min-w-0 ${
           isClickable ? 'cursor-pointer' : ''
         } ${
           isDark
@@ -386,7 +386,7 @@ export function CartonHeroCard({ rows = [], period, o, growth, growthLabel }) {
       <div className="relative z-10 flex items-center justify-between flex-wrap gap-2">
         <span className={`inline-flex items-center gap-1.5 font-bold px-3.5 py-1 rounded-full text-xs border ${
           isDark
-            ? 'backdrop-blur-md bg-white/[0.06] border-white/[0.08] text-violet-400'
+            ? ' bg-white/[0.06] border-white/[0.08] text-violet-400'
             : 'bg-violet-50 border-violet-200 text-violet-800'
         }`}>
           <Boxes size={14} />

@@ -257,9 +257,9 @@ export function ProductBrandPage({ p, openProfile }) {
                   role="tab"
                   aria-selected={active}
                   onClick={() => changeBy(k)}
-                  className={`relative min-h-[44px] sm:min-h-0 shrink-0 px-3.5 py-2 sm:py-1.5 rounded-xl text-xs font-bold transition-all select-none cursor-pointer ${
+                  className={`relative min-h-[44px] sm:min-h-0 shrink-0 px-3.5 py-2 sm:py-1.5 rounded-xl text-xs font-bold transition-colors select-none cursor-pointer ${
                     active
-                      ? 'text-[#090C0B]'
+                      ? 'text-slate-950'
                       : isDark
                       ? 'text-slate-400 hover:text-slate-200'
                       : 'text-slate-600 hover:text-slate-900'
@@ -303,9 +303,9 @@ export function ProductBrandPage({ p, openProfile }) {
                       key={c}
                       type="button"
                       onClick={() => setChildBy(c)}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                      className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
                         active
-                          ? 'bg-gradient-to-r from-emerald-500 to-teal-400 text-[#090C0B]'
+                          ? 'bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950'
                           : isDark
                           ? 'text-slate-400 hover:text-slate-200'
                           : 'text-slate-600 hover:text-slate-900'
@@ -324,7 +324,7 @@ export function ProductBrandPage({ p, openProfile }) {
                 setSel(null)
                 setChildBy(null)
               }}
-              className="flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-500/10 text-rose-400 hover:bg-rose-500/20 transition-all border border-rose-500/20 cursor-pointer"
+              className="flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-500/10 text-rose-400 hover:bg-rose-500/20 transition-colors border border-rose-500/20 cursor-pointer"
             >
               <ArrowLeft size={13} />
               <span>بازگشت به همه</span>
@@ -342,7 +342,7 @@ export function ProductBrandPage({ p, openProfile }) {
       {/* ── 2. Top 5-Card Unified Executive KPI Strip (Responsive Grid) ── */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 w-full">
         {/* KPI 1: خرید تعدادی */}
-        <div className={`rounded-xl sm:rounded-2xl p-2.5 sm:p-3 flex flex-col justify-between transition-all border ${cardCls}`}>
+        <div className={`rounded-xl sm:rounded-2xl p-2.5 sm:p-3 flex flex-col justify-between transition-colors border ${cardCls}`}>
           <div className="flex items-center justify-between text-xs font-semibold">
             <span className={isDark ? 'text-slate-400' : 'text-slate-600'}>خرید تعدادی / حجم</span>
             <span className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${
@@ -368,7 +368,7 @@ export function ProductBrandPage({ p, openProfile }) {
         </div>
 
         {/* KPI 2: خرید ریالی */}
-        <div className={`rounded-xl sm:rounded-2xl p-2.5 sm:p-3 flex flex-col justify-between transition-all border ${cardCls}`}>
+        <div className={`rounded-xl sm:rounded-2xl p-2.5 sm:p-3 flex flex-col justify-between transition-colors border ${cardCls}`}>
           <div className="flex items-center justify-between text-xs font-semibold">
             <span className={isDark ? 'text-slate-400' : 'text-slate-600'}>خرید ریالی کل</span>
             <span className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${
@@ -394,7 +394,7 @@ export function ProductBrandPage({ p, openProfile }) {
         </div>
 
         {/* KPI 3: مشتریان خریدار */}
-        <div className={`rounded-xl sm:rounded-2xl p-2.5 sm:p-3 flex flex-col justify-between transition-all border ${cardCls}`}>
+        <div className={`rounded-xl sm:rounded-2xl p-2.5 sm:p-3 flex flex-col justify-between transition-colors border ${cardCls}`}>
           <div className="flex items-center justify-between text-xs font-semibold">
             <span className={isDark ? 'text-slate-400' : 'text-slate-600'}>مشتریان خریدار</span>
             <span className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${
@@ -420,7 +420,7 @@ export function ProductBrandPage({ p, openProfile }) {
         </div>
 
         {/* KPI 4: فروشندگان کالا */}
-        <div className={`rounded-xl sm:rounded-2xl p-2.5 sm:p-3 flex flex-col justify-between transition-all border ${cardCls}`}>
+        <div className={`rounded-xl sm:rounded-2xl p-2.5 sm:p-3 flex flex-col justify-between transition-colors border ${cardCls}`}>
           <div className="flex items-center justify-between text-xs font-semibold">
             <span className={isDark ? 'text-slate-400' : 'text-slate-600'}>ویزیتورهای فعال</span>
             <span className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${
@@ -446,7 +446,7 @@ export function ProductBrandPage({ p, openProfile }) {
         </div>
 
         {/* KPI 5: تاریخ آخرین خرید */}
-        <div className={`rounded-xl sm:rounded-2xl p-2.5 sm:p-3 flex flex-col justify-between transition-all border col-span-2 sm:col-span-1 ${cardCls}`}>
+        <div className={`rounded-xl sm:rounded-2xl p-2.5 sm:p-3 flex flex-col justify-between transition-colors border col-span-2 sm:col-span-1 ${cardCls}`}>
           <div className="flex items-center justify-between text-xs font-semibold">
             <span className={isDark ? 'text-slate-400' : 'text-slate-600'}>آخرین تاریخ خرید</span>
             <span className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${

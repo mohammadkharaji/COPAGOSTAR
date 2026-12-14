@@ -116,7 +116,7 @@ export default function EgmClubPanel({ arg, kind = 'visitor' }) {
             <span className="tabular-nums text-emerald-600 dark:text-emerald-400">{faDigits(pct)}٪</span>
           </div>
           <div className={`h-2.5 rounded-full overflow-hidden ${isDark ? 'bg-black/40 border border-white/10' : 'bg-slate-100'}`}>
-            <div className="h-full rounded-full bg-gradient-to-r from-violet-500 via-emerald-500 to-teal-400 transition-all duration-700" style={{ width: `${pct}%` }} />
+            <div className="h-full rounded-full bg-gradient-to-r from-violet-500 via-emerald-500 to-teal-400 transition-[background-color,border-color,color,transform,opacity] duration-700" style={{ width: `${pct}%` }} />
           </div>
         </div>
 
@@ -154,7 +154,7 @@ export default function EgmClubPanel({ arg, kind = 'visitor' }) {
                     </span>
                   </div>
                   <div className={`h-2 rounded-full overflow-hidden ${isDark ? 'bg-black/40' : 'bg-slate-200'}`}>
-                    <div className="h-full rounded-full bg-emerald-500 transition-all" style={{ width: `${mpct}%` }} />
+                    <div className="h-full rounded-full bg-emerald-500 transition-[background-color,border-color,color,transform,opacity]" style={{ width: `${mpct}%` }} />
                   </div>
                   <div className={`flex items-center justify-between text-xs ${sub}`}>
                     <span>پاداش: +{fa(m.xp_reward)} امتیاز · +{fa(m.coin_reward)} سکه</span>

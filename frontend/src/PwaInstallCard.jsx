@@ -62,7 +62,7 @@ export default function PwaInstallCard({ glassCard = '', subCard = '', onDismiss
       <button
         onClick={handleInstall}
         disabled={busy}
-        className="w-full py-3 rounded-2xl bg-gradient-to-r from-[#0071E3] to-[#2563EB] text-white font-black text-sm flex items-center justify-center gap-2 shadow-lg shadow-[#0071E3]/25 disabled:opacity-60 active:scale-[0.99] transition-all"
+        className="w-full py-3 rounded-2xl bg-gradient-to-r from-[#0071E3] to-[#2563EB] text-white font-black text-sm flex items-center justify-center gap-2 shadow-lg shadow-[#0071E3]/25 disabled:opacity-60 active:scale-[0.99] transition-[background-color,border-color,color,transform,opacity]"
       >
         <Download className="w-4 h-4" />
         <span>{canInstall ? 'نصب برنامه روی این گوشی' : 'راهنمای نصب'}</span>

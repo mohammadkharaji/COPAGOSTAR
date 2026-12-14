@@ -33,9 +33,9 @@ export function PotentialCustomersPage({ p, openCustomer, openVisitor }) {
   return (
     <div className="w-full max-w-[1600px] mx-auto space-y-5">
       {/* Dark Emerald Floating Filter Bar */}
-      <div className={`rounded-2xl backdrop-blur-xl border p-3 sm:p-4 flex items-center justify-between gap-4 flex-wrap ${
+      <div className={`rounded-2xl border p-3 sm:p-4 flex items-center justify-between gap-4 flex-wrap ${
         isDark
-          ? 'bg-[#0B100E]/75 border-emerald-500/15 shadow-[0_4px_20px_rgba(0,0,0,0.35)]'
+          ? 'bg-[var(--sr-bg-surface)] border-emerald-500/15 shadow-[0_4px_20px_rgba(0,0,0,0.35)]'
           : 'bg-white/90 border-slate-200/80 shadow-xs'
       }`}>
         <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
@@ -46,7 +46,7 @@ export function PotentialCustomersPage({ p, openCustomer, openVisitor }) {
                 key={v}
                 type="button"
                 onClick={() => setDays(v)}
-                className={`px-3 sm:px-4 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                className={`px-3 sm:px-4 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                   days === v
                     ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-xs'
                     : isDark ? 'text-slate-300 hover:text-white hover:bg-white/5' : 'text-slate-700 hover:bg-white'
@@ -155,9 +155,9 @@ export function InactiveCustomersPage({ p, openCustomer, openVisitor }) {
   return (
     <div className="w-full max-w-[1600px] mx-auto space-y-5">
       {/* Dark Emerald Floating Filter Bar */}
-      <div className={`rounded-2xl backdrop-blur-xl border p-3 sm:p-4 flex items-center justify-between gap-4 flex-wrap ${
+      <div className={`rounded-2xl border p-3 sm:p-4 flex items-center justify-between gap-4 flex-wrap ${
         isDark
-          ? 'bg-[#0B100E]/75 border-emerald-500/15 shadow-[0_4px_20px_rgba(0,0,0,0.35)]'
+          ? 'bg-[var(--sr-bg-surface)] border-emerald-500/15 shadow-[0_4px_20px_rgba(0,0,0,0.35)]'
           : 'bg-white/90 border-slate-200/80 shadow-xs'
       }`}>
         <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
@@ -168,7 +168,7 @@ export function InactiveCustomersPage({ p, openCustomer, openVisitor }) {
                 key={v}
                 type="button"
                 onClick={() => setDays(v)}
-                className={`px-3 sm:px-4 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                className={`px-3 sm:px-4 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                   days === v
                     ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-xs'
                     : isDark ? 'text-slate-300 hover:text-white hover:bg-white/5' : 'text-slate-700 hover:bg-white'
@@ -181,7 +181,7 @@ export function InactiveCustomersPage({ p, openCustomer, openVisitor }) {
         </div>
 
         <a
-          className={`px-3.5 py-1.5 rounded-xl border text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 ${
+          className={`px-3.5 py-1.5 rounded-xl border text-xs font-bold transition-colors shadow-xs flex items-center gap-1.5 ${
             isDark
               ? 'bg-[var(--sr-bg-surface)] border-emerald-500/20 text-emerald-400 hover:bg-emerald-500/10'
               : 'bg-white border-slate-200 text-slate-800 hover:bg-slate-50'

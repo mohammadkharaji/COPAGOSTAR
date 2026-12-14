@@ -76,7 +76,7 @@ export default function ShareHorizontalBarCard({
                 role="tab"
                 aria-selected={active}
                 onClick={() => setBy(k)}
-                className={`relative min-h-[44px] sm:min-h-0 px-3 sm:px-2.5 py-2 sm:py-1 rounded-lg text-xs font-semibold transition-all shrink-0 cursor-pointer flex items-center ${
+                className={`relative min-h-[44px] sm:min-h-0 px-3 sm:px-2.5 py-2 sm:py-1 rounded-lg text-xs font-semibold transition-colors shrink-0 cursor-pointer flex items-center ${
                   active
                     ? 'bg-emerald-600 text-white shadow-xs'
                     : isDark
@@ -123,7 +123,7 @@ export default function ShareHorizontalBarCard({
                   </div>
                   <div className={`w-full h-2 rounded-full overflow-hidden ${isDark ? 'bg-white/[0.06]' : 'bg-slate-100'}`}>
                     <div
-                      className={`h-full rounded-full transition-all duration-300 ${
+                      className={`h-full rounded-full transition-colors duration-300 ${
                         isOther
                           ? isDark ? 'bg-slate-500/70' : 'bg-slate-400'
                           : isDark ? 'bg-emerald-500/85' : 'bg-emerald-600'

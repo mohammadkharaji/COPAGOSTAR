@@ -78,7 +78,7 @@ export function InvoiceCompare({ p }) {
           return (
             <div
               key={it.label}
-              className={`p-4 rounded-2xl border transition-all flex flex-col justify-between ${
+              className={`p-4 rounded-2xl border transition-colors flex flex-col justify-between ${
                 isDark ? 'bg-black/25 border-white/5 hover:border-white/10' : 'bg-slate-50 border-slate-200/60 hover:shadow-xs'
               }`}
             >
@@ -122,7 +122,7 @@ export function InvoiceCompare({ p }) {
                     )}
                     <div className={`h-1.5 rounded-full mt-1.5 overflow-hidden ${isDark ? 'bg-white/5' : 'bg-slate-200'}`}>
                       <div
-                        className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all"
+                        className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-colors"
                         style={{ width: `${curPct}%` }}
                       />
                     </div>
@@ -137,7 +137,7 @@ export function InvoiceCompare({ p }) {
                     </div>
                     <div className={`h-1.5 rounded-full mt-1.5 overflow-hidden ${isDark ? 'bg-white/5' : 'bg-slate-200'}`}>
                       <div
-                        className={`h-full rounded-full transition-all ${isDark ? 'bg-slate-600' : 'bg-slate-400'}`}
+                        className={`h-full rounded-full transition-colors ${isDark ? 'bg-slate-600' : 'bg-slate-400'}`}
                         style={{ width: `${prevPct}%` }}
                       />
                     </div>

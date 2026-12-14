@@ -161,10 +161,10 @@ export default function KnowledgeBasePage({ isAdmin = false }) {
   )
 
   const cardCls = isDark
-    ? 'bg-[var(--sr-bg-surface)]/90 backdrop-blur-xl border border-white/[0.06] shadow-[0_8px_32px_rgba(0,0,0,0.36)] text-[#F5F5F7]'
+    ? 'bg-[var(--sr-bg-surface)]/90 border border-white/[0.06] shadow-[0_8px_32px_rgba(0,0,0,0.36)] text-[#F5F5F7]'
     : isSolid
     ? 'bg-white border border-slate-200 shadow-xs text-[#1D1D1F]'
-    : 'bg-white/85 backdrop-blur-xl border border-black/[0.05] shadow-[0_8px_30px_rgb(0,0,0,0.04)] text-[#1D1D1F]'
+    : 'bg-white/85 border border-black/[0.05] shadow-[0_8px_30px_rgb(0,0,0,0.04)] text-[#1D1D1F]'
 
   const openCreate = () => {
     setEditingId(null)
@@ -269,7 +269,7 @@ export default function KnowledgeBasePage({ isAdmin = false }) {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="جستجو در مقالات و برچسب‌ها..."
-                className={`w-full pr-9 pl-8 py-2 rounded-xl text-xs border outline-none transition-all ${
+                className={`w-full pr-9 pl-8 py-2 rounded-xl text-xs border outline-none transition-colors ${
                   isDark
                     ? 'bg-black/30 border-white/10 text-slate-100 placeholder:text-slate-500 focus:border-cyan-500/50'
                     : 'bg-slate-50 border-slate-200 text-slate-900 placeholder:text-slate-400 focus:border-cyan-500'
@@ -291,7 +291,7 @@ export default function KnowledgeBasePage({ isAdmin = false }) {
               <button
                 type="button"
                 onClick={openCreate}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-emerald-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 text-white shadow-sm cursor-pointer transition-all"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-emerald-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 text-white shadow-sm cursor-pointer transition-colors"
               >
                 <Plus size={15} />
                 مقاله جدید
@@ -305,7 +305,7 @@ export default function KnowledgeBasePage({ isAdmin = false }) {
           <button
             type="button"
             onClick={() => setCategory('all')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer border ${
+            className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer border ${
               category === 'all'
                 ? 'bg-cyan-500/20 border-cyan-500/40 text-cyan-300'
                 : isDark
@@ -320,7 +320,7 @@ export default function KnowledgeBasePage({ isAdmin = false }) {
               key={cat.id}
               type="button"
               onClick={() => setCategory(cat.id)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer border ${
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer border ${
                 category === cat.id
                   ? 'bg-cyan-500/20 border-cyan-500/40 text-cyan-300'
                   : isDark
@@ -356,7 +356,7 @@ export default function KnowledgeBasePage({ isAdmin = false }) {
                   key={item.id}
                   type="button"
                   onClick={() => { setSelectedId(item.id); setConfirmDeleteId(null) }}
-                  className={`w-full text-right p-3.5 rounded-xl border transition-all cursor-pointer space-y-1.5 ${
+                  className={`w-full text-right p-3.5 rounded-xl border transition-colors cursor-pointer space-y-1.5 ${
                     active
                       ? isDark
                         ? 'bg-cyan-500/12 border-cyan-500/35 shadow-[0_0_20px_rgba(6,182,212,0.1)]'
@@ -443,7 +443,7 @@ export default function KnowledgeBasePage({ isAdmin = false }) {
                     <button
                       type="button"
                       onClick={() => openEdit(activeArticle)}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border cursor-pointer transition-all ${
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border cursor-pointer transition-colors ${
                         isDark
                           ? 'bg-white/[0.04] border-white/10 text-slate-200 hover:bg-white/[0.08]'
                           : 'bg-slate-100 border-slate-200 text-slate-700 hover:bg-slate-200'
@@ -477,7 +477,7 @@ export default function KnowledgeBasePage({ isAdmin = false }) {
                       <button
                         type="button"
                         onClick={() => setConfirmDeleteId(activeArticle.id)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border border-rose-500/25 bg-rose-500/10 text-rose-400 hover:bg-rose-500/20 cursor-pointer transition-all"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border border-rose-500/25 bg-rose-500/10 text-rose-400 hover:bg-rose-500/20 cursor-pointer transition-colors"
                       >
                         <Trash2 size={13} />
                         حذف

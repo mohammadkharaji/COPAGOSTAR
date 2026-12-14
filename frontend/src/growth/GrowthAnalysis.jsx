@@ -59,7 +59,7 @@ function GrowthChartTooltip({ active, payload, label, isDark, chartMetric = 'sal
   return (
     <div
       dir="rtl"
-      className={`rounded-2xl p-3.5 shadow-2xl backdrop-blur-xl transition-all border text-right min-w-[220px] ${
+      className={`rounded-2xl p-3.5 shadow-2xl backdrop-blur-xl transition-[background-color,border-color,color,transform,opacity] border text-right min-w-[220px] ${
         isDark
           ? 'bg-[var(--sr-bg-surface)]/95 border-white/10 text-slate-100 shadow-[0_16px_40px_rgba(0,0,0,0.6)]'
           : 'bg-white/95 border-slate-200 text-slate-900 shadow-xl'
@@ -207,9 +207,9 @@ export default function GrowthPage({ p, branch = '', branches = [], onBranchChan
                         key={item.id}
                         type="button"
                         onClick={() => setKind(item.id)}
-                        className={`relative px-4 py-1.5 rounded-xl text-xs font-bold transition-all select-none cursor-pointer ${
+                        className={`relative px-4 py-1.5 rounded-xl text-xs font-bold transition-colors select-none cursor-pointer ${
                           active
-                            ? 'text-[#090C0B]'
+                            ? 'text-slate-950'
                             : isDark
                             ? 'text-slate-400 hover:text-slate-200'
                             : 'text-slate-600 hover:text-slate-900'
@@ -236,7 +236,7 @@ export default function GrowthPage({ p, branch = '', branches = [], onBranchChan
                       aria-label="فیلتر شعبه"
                       value={branch || ''}
                       onChange={(e) => onBranchChange(e.target.value)}
-                      className={`text-xs font-semibold px-3 py-1.5 rounded-xl border outline-none cursor-pointer transition-all ${
+                      className={`text-xs font-semibold px-3 py-1.5 rounded-xl border outline-none cursor-pointer transition-colors ${
                         branch
                           ? (isDark ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300' : 'bg-emerald-50 border-emerald-300 text-emerald-800')
                           : (isDark ? 'bg-white/[0.04] border-white/[0.08] text-slate-200' : 'bg-slate-100 border-slate-200 text-slate-700')
@@ -272,7 +272,7 @@ export default function GrowthPage({ p, branch = '', branches = [], onBranchChan
                 {last && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4 w-full">
                     {/* Card 1: Current Period Sales */}
-                    <div className={`rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex flex-col justify-between transition-all border ${
+                    <div className={`rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex flex-col justify-between transition-colors border ${
                       isDark
                         ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-[0_4px_24px_rgba(0,0,0,0.3)]'
                         : 'bg-white border-slate-200/90 text-slate-900 shadow-sm'
@@ -306,7 +306,7 @@ export default function GrowthPage({ p, branch = '', branches = [], onBranchChan
                     </div>
 
                     {/* Card 2: Previous Compare Period */}
-                    <div className={`rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex flex-col justify-between transition-all border ${
+                    <div className={`rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex flex-col justify-between transition-colors border ${
                       isDark
                         ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-[0_4px_24px_rgba(0,0,0,0.3)]'
                         : 'bg-white border-slate-200/90 text-slate-900 shadow-sm'
@@ -340,7 +340,7 @@ export default function GrowthPage({ p, branch = '', branches = [], onBranchChan
                     </div>
 
                     {/* Card 3: Growth Percentage & Delta */}
-                    <div className={`rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex flex-col justify-between transition-all border ${
+                    <div className={`rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex flex-col justify-between transition-colors border ${
                       isDark
                         ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-[0_4px_24px_rgba(0,0,0,0.3)]'
                         : 'bg-white border-slate-200/90 text-slate-900 shadow-sm'
@@ -378,7 +378,7 @@ export default function GrowthPage({ p, branch = '', branches = [], onBranchChan
                     </div>
 
                     {/* Card 4: Invoices and Customers Count */}
-                    <div className={`rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex flex-col justify-between transition-all border ${
+                    <div className={`rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex flex-col justify-between transition-colors border ${
                       isDark
                         ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-[0_4px_24px_rgba(0,0,0,0.3)]'
                         : 'bg-white border-slate-200/90 text-slate-900 shadow-sm'
@@ -408,7 +408,7 @@ export default function GrowthPage({ p, branch = '', branches = [], onBranchChan
                     </div>
 
                     {/* Card 5: Carton Count & Growth */}
-                    <div className={`rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex flex-col justify-between transition-all border ${
+                    <div className={`rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex flex-col justify-between transition-colors border ${
                       isDark
                         ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-[0_4px_24px_rgba(0,0,0,0.3)]'
                         : 'bg-white border-slate-200/90 text-slate-900 shadow-sm'
@@ -477,9 +477,9 @@ export default function GrowthPage({ p, branch = '', branches = [], onBranchChan
                         <button
                           type="button"
                           onClick={() => setChartMetric('sales')}
-                          className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                          className={`px-3 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
                             chartMetric === 'sales'
-                              ? 'bg-emerald-500 text-[#090C0B] shadow-sm'
+                              ? 'bg-emerald-500 text-slate-950 shadow-sm'
                               : isDark ? 'text-slate-400 hover:text-slate-200' : 'text-slate-600 hover:text-slate-900'
                           }`}
                         >
@@ -488,7 +488,7 @@ export default function GrowthPage({ p, branch = '', branches = [], onBranchChan
                         <button
                           type="button"
                           onClick={() => setChartMetric('cartons')}
-                          className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                          className={`px-3 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
                             chartMetric === 'cartons'
                               ? 'bg-violet-500 text-white shadow-sm'
                               : isDark ? 'text-slate-400 hover:text-slate-200' : 'text-slate-600 hover:text-slate-900'

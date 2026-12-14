@@ -129,7 +129,7 @@ class ErrorBoundary extends Component {
                   this.setState({ hasError: false, error: null })
                   window.location.reload()
                 }}
-                className="px-5 py-2.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition-all cursor-pointer shadow-sm"
+                className="px-5 py-2.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition-colors cursor-pointer shadow-sm"
               >
                 تلاش مجدد و بارگذاری صفحه
               </button>
@@ -139,7 +139,7 @@ class ErrorBoundary extends Component {
                   this.setState({ hasError: false, error: null })
                   window.location.hash = '#overview'
                 }}
-                className="px-5 py-2.5 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/15 text-slate-200 transition-all cursor-pointer"
+                className="px-5 py-2.5 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/15 text-slate-200 transition-colors cursor-pointer"
               >
                 بازگشت به داشبورد
               </button>

@@ -151,7 +151,7 @@ function BranchChartTooltip({ active, payload, label, isDark, onNavigate, isVisi
   return (
     <div
       dir="rtl"
-      className={`rounded-2xl p-3.5 shadow-2xl backdrop-blur-xl transition-all border text-right min-w-[230px] pointer-events-auto ${
+      className={`rounded-2xl p-3.5 shadow-2xl backdrop-blur-xl transition-[background-color,border-color,color,transform,opacity] border text-right min-w-[230px] pointer-events-auto ${
         isDark
           ? 'bg-[var(--sr-bg-surface)]/95 border-white/10 text-slate-100 shadow-[0_16px_40px_rgba(0,0,0,0.6)]'
           : 'bg-white/95 border-slate-200 text-slate-900 shadow-xl'
@@ -222,7 +222,7 @@ function BranchChartTooltip({ active, payload, label, isDark, onNavigate, isVisi
               e.stopPropagation()
               onNavigate?.(row.key || row.name)
             }}
-            className="w-full mt-2.5 pt-2 border-t border-emerald-500/20 flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-xl bg-gradient-to-r from-emerald-500/20 to-teal-500/20 hover:from-emerald-500/35 hover:to-teal-500/35 text-emerald-300 font-bold text-xs transition-all cursor-pointer shadow-xs border border-emerald-500/30"
+            className="w-full mt-2.5 pt-2 border-t border-emerald-500/20 flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-xl bg-gradient-to-r from-emerald-500/20 to-teal-500/20 hover:from-emerald-500/35 hover:to-teal-500/35 text-emerald-300 font-bold text-xs transition-colors cursor-pointer shadow-xs border border-emerald-500/30"
           >
             <UserCheck size={14} className="text-emerald-400" />
             <span>مشاهده پروفایل {row.name}</span>
@@ -325,9 +325,9 @@ export default function BranchRegionPage({ p, openProfile, openVisitor }) {
                     setSelSupervisor(null)
                     setChildBy(null)
                   }}
-                  className={`relative shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all select-none cursor-pointer ${
+                  className={`relative shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors select-none cursor-pointer ${
                     active
-                      ? 'text-[#090C0B]'
+                      ? 'text-slate-950'
                       : isDark
                       ? 'text-slate-400 hover:text-slate-200'
                       : 'text-slate-600 hover:text-slate-900'
@@ -435,7 +435,7 @@ export default function BranchRegionPage({ p, openProfile, openVisitor }) {
                     </div>
                   </div>
                   <div className={`h-2 rounded-full overflow-hidden mb-2.5 ${isDark ? 'bg-white/[0.07]' : 'bg-slate-200'}`}>
-                    <div className={`h-full rounded-full transition-all duration-500 ${barCls}`} style={{ width: `${Math.min(100, Math.max(0, achPct))}%` }} />
+                    <div className={`h-full rounded-full transition-[background-color,border-color,color,transform,opacity] duration-500 ${barCls}`} style={{ width: `${Math.min(100, Math.max(0, achPct))}%` }} />
                   </div>
                   <div className={`text-xs flex items-center justify-between gap-2 tabular-nums ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
                     <span>تارگت: <strong className={isDark ? 'text-slate-200' : 'text-slate-800'}>{fa(Math.round((bt.target_rial || 0) / 1e9))} م.ر</strong></span>
@@ -473,7 +473,7 @@ export default function BranchRegionPage({ p, openProfile, openVisitor }) {
                   setSelSupervisor(null)
                   setChildBy(null)
                 }}
-                className={`flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold transition-all shadow-sm cursor-pointer ${
+                className={`flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold transition-colors shadow-sm cursor-pointer ${
                   isDark
                     ? 'bg-[var(--sr-bg-surface)] text-slate-200 border border-white/10 hover:bg-white/10'
                     : 'bg-white text-slate-800 border border-slate-200 hover:bg-slate-100'
@@ -489,7 +489,7 @@ export default function BranchRegionPage({ p, openProfile, openVisitor }) {
                     setSelSupervisor(null)
                     setChildBy(null)
                   }}
-                  className={`flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold transition-all shadow-sm cursor-pointer ${
+                  className={`flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold transition-colors shadow-sm cursor-pointer ${
                     isDark
                       ? 'bg-[var(--sr-bg-surface)] text-emerald-300 border border-emerald-500/30 hover:bg-white/10'
                       : 'bg-white text-emerald-800 border border-emerald-200 hover:bg-slate-100'
@@ -520,9 +520,9 @@ export default function BranchRegionPage({ p, openProfile, openVisitor }) {
                       key={k}
                       type="button"
                       onClick={() => setChildBy(k)}
-                      className={`px-3 py-0.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                      className={`px-3 py-0.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                         activeChild === k
-                          ? 'bg-emerald-500 text-[#090C0B] font-bold shadow-xs'
+                          ? 'bg-emerald-500 text-slate-950 font-bold shadow-xs'
                           : isDark
                           ? 'text-slate-400 hover:text-slate-200'
                           : 'text-slate-600 hover:text-slate-900'
@@ -539,7 +539,7 @@ export default function BranchRegionPage({ p, openProfile, openVisitor }) {
               <button
                 type="button"
                 onClick={() => openProfile('branch', sel.key)}
-                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-[#090C0B] text-xs font-black transition-all shadow-sm cursor-pointer"
+                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 text-xs font-black transition-colors shadow-sm cursor-pointer"
               >
                 <Building2 size={13} />
                 <span>مشاهده پروفایل تحلیلی {sel.key}</span>
@@ -596,7 +596,7 @@ export default function BranchRegionPage({ p, openProfile, openVisitor }) {
             {/* ── 3. Top 4-Card Executive KPI Strip ── */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 w-full">
               {/* Card 1: Total Sales */}
-              <div className={`rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex flex-col justify-between transition-all border ${
+              <div className={`rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex flex-col justify-between transition-colors border ${
                 isDark
                   ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-[0_4px_24px_rgba(0,0,0,0.3)]'
                   : 'bg-white border-slate-200/90 text-slate-900 shadow-sm'
@@ -628,7 +628,7 @@ export default function BranchRegionPage({ p, openProfile, openVisitor }) {
               </div>
 
               {/* Card 2: Top Champion Unit */}
-              <div className={`rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex flex-col justify-between transition-all border ${
+              <div className={`rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex flex-col justify-between transition-colors border ${
                 isDark
                   ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-[0_4px_24px_rgba(0,0,0,0.3)]'
                   : 'bg-white border-slate-200/90 text-slate-900 shadow-sm'
@@ -645,7 +645,7 @@ export default function BranchRegionPage({ p, openProfile, openVisitor }) {
                   <button
                     type="button"
                     onClick={() => topPerformer?.key && handleItemNavigation(topPerformer.key)}
-                    className={`text-lg sm:text-xl font-black tracking-tight truncate text-right block max-w-full ${
+                    className={`text-lg sm:text-xl font-black truncate text-right block max-w-full ${
                       (sel ? activeChild === 'visitor' : by === 'visitor') ? 'cursor-pointer hover:underline' : ''
                     } ${isDark ? 'text-amber-400' : 'text-amber-700'}`}
                   >
@@ -664,7 +664,7 @@ export default function BranchRegionPage({ p, openProfile, openVisitor }) {
               </div>
 
               {/* Card 3: Total Invoices and Coverage */}
-              <div className={`rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex flex-col justify-between transition-all border ${
+              <div className={`rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex flex-col justify-between transition-colors border ${
                 isDark
                   ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-[0_4px_24px_rgba(0,0,0,0.3)]'
                   : 'bg-white border-slate-200/90 text-slate-900 shadow-sm'
@@ -694,7 +694,7 @@ export default function BranchRegionPage({ p, openProfile, openVisitor }) {
               </div>
 
               {/* Card 4: Average Revenue per Unit */}
-              <div className={`rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex flex-col justify-between transition-all border ${
+              <div className={`rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex flex-col justify-between transition-colors border ${
                 isDark
                   ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-[0_4px_24px_rgba(0,0,0,0.3)]'
                   : 'bg-white border-slate-200/90 text-slate-900 shadow-sm'
@@ -753,9 +753,9 @@ export default function BranchRegionPage({ p, openProfile, openVisitor }) {
                     <button
                       type="button"
                       onClick={() => setMetricView('gross')}
-                      className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                      className={`px-3 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
                         metricView === 'gross'
-                          ? 'bg-emerald-500 text-[#090C0B] shadow-sm'
+                          ? 'bg-emerald-500 text-slate-950 shadow-sm'
                           : isDark
                           ? 'text-slate-400 hover:text-slate-200'
                           : 'text-slate-600 hover:text-slate-900'
@@ -766,9 +766,9 @@ export default function BranchRegionPage({ p, openProfile, openVisitor }) {
                     <button
                       type="button"
                       onClick={() => setMetricView('net')}
-                      className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                      className={`px-3 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
                         metricView === 'net'
-                          ? 'bg-teal-500 text-[#090C0B] shadow-sm'
+                          ? 'bg-teal-500 text-slate-950 shadow-sm'
                           : isDark
                           ? 'text-slate-400 hover:text-slate-200'
                           : 'text-slate-600 hover:text-slate-900'
@@ -779,9 +779,9 @@ export default function BranchRegionPage({ p, openProfile, openVisitor }) {
                     <button
                       type="button"
                       onClick={() => setMetricView('customers')}
-                      className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                      className={`px-3 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
                         metricView === 'customers'
-                          ? 'bg-cyan-500 text-[#090C0B] shadow-sm'
+                          ? 'bg-cyan-500 text-slate-950 shadow-sm'
                           : isDark
                           ? 'text-slate-400 hover:text-slate-200'
                           : 'text-slate-600 hover:text-slate-900'
@@ -1137,7 +1137,7 @@ export default function BranchRegionPage({ p, openProfile, openVisitor }) {
                               <button
                                 type="button"
                                 onClick={() => handleItemNavigation(x.key)}
-                                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
                                   isDark
                                     ? 'bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20'
                                     : 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100'

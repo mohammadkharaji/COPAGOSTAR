@@ -277,7 +277,7 @@ export default function DynamicIslandHeader({
                 </div>
                 {running && (
                   <div className="w-full h-1.5 rounded-full bg-amber-500/20 overflow-hidden">
-                    <div className="h-full bg-amber-500 rounded-full transition-all" style={{ width: `${Math.max(syncProgress || 15, 15)}%` }} />
+                    <div className="h-full bg-amber-500 rounded-full transition-[background-color,border-color,color,transform,opacity]" style={{ width: `${Math.max(syncProgress || 15, 15)}%` }} />
                   </div>
                 )}
                 {canSync && (

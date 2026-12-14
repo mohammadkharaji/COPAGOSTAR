@@ -30,7 +30,7 @@ export default function ReturnsTable({ q, openCustomer, columns }) {
             {j.count > 0 && (
               <div className="flex items-center justify-between pt-3 border-t border-black/[0.04] dark:border-white/[0.06] flex-wrap gap-2">
                 <button
-                  className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all disabled:opacity-40 cursor-pointer ${
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-colors disabled:opacity-40 cursor-pointer ${
                     isDark ? 'bg-white/10 hover:bg-white/15 text-white' : 'bg-black/[0.05] hover:bg-black/[0.08] text-[#1D1D1F]'
                   }`}
                   type="button"
@@ -43,7 +43,7 @@ export default function ReturnsTable({ q, openCustomer, columns }) {
                   صفحهٔ {fa(page + 1)} از {fa(pages)} · {fa(j.count)} حواله
                 </span>
                 <button
-                  className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all disabled:opacity-40 cursor-pointer ${
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-colors disabled:opacity-40 cursor-pointer ${
                     isDark ? 'bg-white/10 hover:bg-white/15 text-white' : 'bg-black/[0.05] hover:bg-black/[0.08] text-[#1D1D1F]'
                   }`}
                   type="button"

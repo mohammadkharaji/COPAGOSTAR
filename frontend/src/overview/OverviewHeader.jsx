@@ -227,11 +227,11 @@ export function OverviewHeader({
             >
               <SlidersHorizontal
                 size={14}
-                className={activeFilterCount > 0 ? 'text-[#090C0B]' : isDark ? 'text-emerald-400' : 'text-emerald-600'}
+                className={activeFilterCount > 0 ? 'text-slate-950' : isDark ? 'text-emerald-400' : 'text-emerald-600'}
               />
               <span>فیلتر پیشرفته</span>
               {activeFilterCount > 0 && (
-                <span className="w-5 h-5 rounded-full bg-[#090C0B] text-emerald-400 text-xs font-black flex items-center justify-center shrink-0">
+                <span className="w-5 h-5 rounded-full bg-[var(--sr-bg-canvas)] text-emerald-400 text-xs font-black flex items-center justify-center shrink-0">
                   {fa(activeFilterCount)}
                 </span>
               )}
@@ -340,7 +340,7 @@ export function OverviewHeader({
                                         ? 'bg-emerald-500/10 border-emerald-500/40 text-emerald-300 font-bold'
                                         : 'bg-emerald-50 border-emerald-300 text-emerald-900 font-bold')
                                     : (isDark
-                                        ? 'bg-[#090C0B] border-white/[0.08] hover:border-white/20 text-slate-200'
+                                        ? 'bg-[var(--sr-bg-canvas)] border-white/[0.08] hover:border-white/20 text-slate-200'
                                         : 'bg-slate-50 border-slate-200 hover:border-slate-300 text-slate-800')
                                 }`}
                               >
@@ -392,7 +392,7 @@ export function OverviewHeader({
                       <button
                         type="button"
                         onClick={() => setFilterOpen(false)}
-                        className="flex items-center gap-1.5 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-[#090C0B] font-extrabold text-xs px-4 py-2 rounded-xl transition-colors shadow-sm active:scale-95 cursor-pointer"
+                        className="flex items-center gap-1.5 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-extrabold text-xs px-4 py-2 rounded-xl transition-colors shadow-sm active:scale-95 cursor-pointer"
                       >
                         <Check size={14} />
                         <span>مشاهده نتایج</span>

@@ -174,7 +174,7 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="text-lg sm:text-xl font-black tracking-tight">
+                <h1 className="text-lg sm:text-xl font-black">
                   آنالیز شاخص‌های خرید مشتریان
                 </h1>
                 <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/25">
@@ -355,7 +355,7 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
         <div className="flex items-center justify-between px-1">
           <div className="flex items-center gap-2">
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
-            <h2 className="text-sm sm:text-base font-extrabold tracking-tight">
+            <h2 className="text-sm sm:text-base font-extrabold">
               ماتریس کوهورت و رفتار مشتریان (Cohort & Churn Analysis)
             </h2>
           </div>
@@ -563,7 +563,7 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
         <div className="flex items-center justify-between px-1">
           <div className="flex items-center gap-2">
             <span className="w-2.5 h-2.5 rounded-full bg-indigo-400" />
-            <h2 className="text-sm sm:text-base font-extrabold tracking-tight">
+            <h2 className="text-sm sm:text-base font-extrabold">
               ارزش دوره عمر و کیفیت سبد سفارشات (Customer Value & Basket Depth)
             </h2>
           </div>
@@ -684,7 +684,7 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
-            <span className="text-xs sm:text-sm font-extrabold tracking-tight">
+            <span className="text-xs sm:text-sm font-extrabold">
               انتخاب شاخص تحلیلی نمودارها و رتبه‌بندی‌ها:
             </span>
             <span className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'} hidden md:inline`}>
@@ -831,7 +831,7 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
                       const val = item[selectedMetric]
                       return (
                         <div className={`p-3 rounded-2xl border shadow-2xl backdrop-blur-xl ${
-                          isDark ? 'bg-[#0B100E]/95 border-emerald-500/30 text-white' : 'bg-white/95 border-slate-200 text-slate-900'
+                          isDark ? 'bg-[var(--sr-bg-surface)] border-emerald-500/30 text-white' : 'bg-white/95 border-slate-200 text-slate-900'
                         }`} dir="rtl">
                           <div className={`font-bold text-xs mb-1 ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
                             {prodMode === 'brand' ? 'برند:' : 'گروه کالا:'} <span className={`font-extrabold ${isDark ? 'text-white' : 'text-slate-900'}`}>{item.name}</span>

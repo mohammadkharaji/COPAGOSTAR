@@ -45,12 +45,12 @@ vi.mock('../api', () => ({
 
 vi.mock('recharts', () => ({
   ResponsiveContainer: ({ children }) => <div>{children}</div>,
-  BarChart: ({ children }) => <div>{children}</div>,
+  BarChart: ({ children }) => <svg>{children}</svg>,
   Bar: () => null,
-  AreaChart: ({ children }) => <div>{children}</div>,
+  AreaChart: ({ children }) => <svg>{children}</svg>,
   Area: () => null,
-  PieChart: ({ children }) => <div>{children}</div>,
-  Pie: ({ children }) => <div>{children}</div>,
+  PieChart: ({ children }) => <svg>{children}</svg>,
+  Pie: ({ children }) => <g>{children}</g>,
   Cell: () => null,
   XAxis: () => null,
   YAxis: () => null,

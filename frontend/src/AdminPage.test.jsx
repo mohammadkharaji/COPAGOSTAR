@@ -139,7 +139,7 @@ describe('AdminPage tabs render', () => {
     expect(screen.getByText('نقش‌های فروش زنجیره‌ای')).toBeInTheDocument()
     expect(screen.getByText('کاربران فروش زنجیره‌ای')).toBeInTheDocument()
     expect(screen.getByText('معاونت فروش')).toBeInTheDocument()
-    expect(screen.getByText('ch.user')).toBeInTheDocument()
+    expect(await screen.findByText('ch.user')).toBeInTheDocument()
     expect(screen.queryByText('kg.user')).not.toBeInTheDocument()
 
     // New chain role hides kg-only pages (clubs, visitor) and omits office scope

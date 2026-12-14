@@ -68,7 +68,7 @@ function MonthlyChartTooltip({ active, payload, label, isDark, chartMetric = 'am
   return (
     <div
       dir="rtl"
-      className={`rounded-2xl p-3.5 shadow-2xl backdrop-blur-xl transition-all border text-right min-w-[220px] ${
+      className={`rounded-2xl p-3.5 shadow-2xl backdrop-blur-xl transition-[background-color,border-color,color,transform,opacity] border text-right min-w-[220px] ${
         isDark
           ? 'bg-[var(--sr-bg-surface)]/95 border-white/10 text-slate-100 shadow-[0_16px_40px_rgba(0,0,0,0.6)]'
           : 'bg-white/95 border-slate-200 text-slate-900 shadow-xl'
@@ -207,7 +207,7 @@ function MonthlyShareDonut({ p, defaultBy = 'month' }) {
                 role="tab"
                 aria-selected={active}
                 onClick={() => setBy(k)}
-                className={`relative shrink-0 px-2.5 py-1 rounded-xl text-xs font-semibold transition-all select-none cursor-pointer ${
+                className={`relative shrink-0 px-2.5 py-1 rounded-xl text-xs font-semibold transition-colors select-none cursor-pointer ${
                   active
                     ? 'text-white'
                     : isDark
@@ -380,7 +380,7 @@ export default function MonthlyTrendPage({ p, branch = '', branches = [], onBran
           {/* ── 1. Top 4-Card Executive KPI Strip ── */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 w-full">
             {/* Card 1: Total Gross Sales */}
-            <div className={`rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex flex-col justify-between transition-all border ${
+            <div className={`rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex flex-col justify-between transition-colors border ${
               isDark
                 ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-[0_4px_24px_rgba(0,0,0,0.3)]'
                 : 'bg-white border-slate-200/90 text-slate-900 shadow-sm'
@@ -412,7 +412,7 @@ export default function MonthlyTrendPage({ p, branch = '', branches = [], onBran
             </div>
 
             {/* Card 2: Net Sales */}
-            <div className={`rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex flex-col justify-between transition-all border ${
+            <div className={`rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex flex-col justify-between transition-colors border ${
               isDark
                 ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-[0_4px_24px_rgba(0,0,0,0.3)]'
                 : 'bg-white border-slate-200/90 text-slate-900 shadow-sm'
@@ -442,7 +442,7 @@ export default function MonthlyTrendPage({ p, branch = '', branches = [], onBran
             </div>
 
             {/* Card 3: Monthly Run-Rate */}
-            <div className={`rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex flex-col justify-between transition-all border ${
+            <div className={`rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex flex-col justify-between transition-colors border ${
               isDark
                 ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-[0_4px_24px_rgba(0,0,0,0.3)]'
                 : 'bg-white border-slate-200/90 text-slate-900 shadow-sm'
@@ -472,7 +472,7 @@ export default function MonthlyTrendPage({ p, branch = '', branches = [], onBran
             </div>
 
             {/* Card 4: Peak Month Record */}
-            <div className={`rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex flex-col justify-between transition-all border ${
+            <div className={`rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex flex-col justify-between transition-colors border ${
               isDark
                 ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-[0_4px_24px_rgba(0,0,0,0.3)]'
                 : 'bg-white border-slate-200/90 text-slate-900 shadow-sm'
@@ -486,7 +486,7 @@ export default function MonthlyTrendPage({ p, branch = '', branches = [], onBran
                 </span>
               </div>
               <div className="my-2">
-                <div className={`text-lg sm:text-xl font-black tracking-tight truncate ${
+                <div className={`text-lg sm:text-xl font-black truncate ${
                   isDark ? 'text-amber-400' : 'text-amber-700'
                 }`}>
                   {bestMonth ? monthName(bestMonth.year_month) : '—'}
@@ -538,7 +538,7 @@ export default function MonthlyTrendPage({ p, branch = '', branches = [], onBran
                       aria-label="فیلتر شعبه"
                       value={branch || ''}
                       onChange={(e) => onBranchChange(e.target.value)}
-                      className={`text-xs font-semibold px-3 py-1.5 rounded-xl border outline-none cursor-pointer transition-all ${
+                      className={`text-xs font-semibold px-3 py-1.5 rounded-xl border outline-none cursor-pointer transition-colors ${
                         branch
                           ? (isDark ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300' : 'bg-emerald-50 border-emerald-300 text-emerald-800')
                           : (isDark ? 'bg-white/[0.04] border-white/[0.08] text-slate-200' : 'bg-slate-100 border-slate-200 text-slate-700')
@@ -557,9 +557,9 @@ export default function MonthlyTrendPage({ p, branch = '', branches = [], onBran
                     <button
                       type="button"
                       onClick={() => setChartMetric('amount')}
-                      className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                      className={`px-3 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
                         chartMetric === 'amount'
-                          ? 'bg-emerald-500 text-[#090C0B] shadow-sm'
+                          ? 'bg-emerald-500 text-slate-950 shadow-sm'
                           : isDark
                           ? 'text-slate-400 hover:text-slate-200'
                           : 'text-slate-600 hover:text-slate-900'
@@ -570,7 +570,7 @@ export default function MonthlyTrendPage({ p, branch = '', branches = [], onBran
                     <button
                       type="button"
                       onClick={() => setChartMetric('qty')}
-                      className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                      className={`px-3 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
                         chartMetric === 'qty'
                           ? 'bg-violet-500 text-white shadow-sm'
                           : isDark

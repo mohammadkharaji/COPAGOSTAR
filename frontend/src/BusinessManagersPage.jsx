@@ -72,9 +72,9 @@ function ModeComparisonCard({
 
   return (
     <div
-      className={`relative overflow-hidden rounded-2xl sm:rounded-3xl border p-5 transition-all ${
+      className={`relative overflow-hidden rounded-2xl sm:rounded-3xl border p-5 transition-colors ${
         isDark
-          ? 'bg-[#0B100E]/90 border-white/[0.08] text-slate-100 shadow-[0_12px_36px_rgba(0,0,0,0.45)]'
+          ? 'bg-[var(--sr-bg-surface)] border-white/[0.08] text-slate-100 shadow-[0_12px_36px_rgba(0,0,0,0.45)]'
           : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
       }`}
     >
@@ -225,7 +225,7 @@ export default function BusinessManagersPage({ core = 'kg', principal, isAdmin =
           </div>
           <div className="space-y-1.5">
             <div className="flex items-center gap-2 flex-wrap">
-              <h1 className={`text-base sm:text-xl font-black tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
+              <h1 className={`text-base sm:text-xl font-black ${isDark ? 'text-white' : 'text-slate-900'}`}>
                 گزارش اختصاصی مدیران بیزینس و گروه‌های کالایی
               </h1>
               {!canViewAll && fData?.assigned_managers?.length > 0 && (
@@ -631,7 +631,7 @@ export default function BusinessManagersPage({ core = 'kg', principal, isAdmin =
                       <div
                         key={g.product_group}
                         className={`rounded-2xl border p-4 space-y-3 ${
-                          isDark ? 'bg-[#0B100E]/90 border-white/[0.08]' : 'bg-white border-slate-200/90 shadow-xs'
+                          isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.08]' : 'bg-white border-slate-200/90 shadow-xs'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">

@@ -301,7 +301,7 @@ export default function LoginPage({ onSuccess }) {
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <span className="font-black text-base sm:text-lg tracking-tight">
+              <span className="font-black text-base sm:text-lg">
                 نبض فروش
               </span>
               <span
@@ -379,7 +379,7 @@ export default function LoginPage({ onSuccess }) {
                 <span>درگاه ورود امن مدیران و سرپرستان</span>
               </div>
 
-              <h1 className="text-2xl sm:text-3xl font-black tracking-tight">
+              <h1 className="text-2xl sm:text-3xl font-black">
                 ورود به میز کار
               </h1>
               <p

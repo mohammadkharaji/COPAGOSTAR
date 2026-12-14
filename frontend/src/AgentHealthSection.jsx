@@ -277,7 +277,7 @@ export function AgentHealthSection() {
             <Bot size={20} />
           </div>
           <div>
-            <h2 className={`text-sm sm:text-base font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
+            <h2 className={`text-sm sm:text-base font-extrabold ${isDark ? 'text-white' : 'text-slate-900'}`}>
               وضعیت سرویس ایجنت و مدیریت مدل‌ها
             </h2>
             <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>

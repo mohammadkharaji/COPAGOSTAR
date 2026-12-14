@@ -27,9 +27,9 @@ export function ParetoPage({ p, openCustomer, openVisitor, openProfile }) {
   return (
     <div className="w-full max-w-[1600px] mx-auto space-y-5">
       {/* Dark Emerald Floating Filter Bar */}
-      <div className={`rounded-2xl backdrop-blur-xl border p-3 sm:p-4 flex items-center justify-between gap-4 flex-wrap ${
+      <div className={`rounded-2xl border p-3 sm:p-4 flex items-center justify-between gap-4 flex-wrap ${
         isDark
-          ? 'bg-[#0B100E]/75 border-emerald-500/15 shadow-[0_4px_20px_rgba(0,0,0,0.35)]'
+          ? 'bg-[var(--sr-bg-surface)] border-emerald-500/15 shadow-[0_4px_20px_rgba(0,0,0,0.35)]'
           : 'bg-white/90 border-slate-200/80 shadow-xs'
       }`}>
         <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
@@ -40,7 +40,7 @@ export function ParetoPage({ p, openCustomer, openVisitor, openProfile }) {
                 key={k}
                 type="button"
                 onClick={() => setBy(k)}
-                className={`px-3 sm:px-4 py-2 min-h-[44px] rounded-lg text-xs font-semibold transition-all ${
+                className={`px-3 sm:px-4 py-2 min-h-[44px] rounded-lg text-xs font-semibold transition-colors ${
                   by === k
                     ? 'bg-emerald-700 text-white shadow-xs'
                     : isDark ? 'text-slate-300 hover:text-white hover:bg-white/5' : 'text-slate-700 hover:bg-white'
@@ -60,7 +60,7 @@ export function ParetoPage({ p, openCustomer, openVisitor, openProfile }) {
                 key={mk}
                 type="button"
                 onClick={() => setMetric(mk)}
-                className={`px-3 py-2 min-h-[44px] rounded-lg text-xs font-bold transition-all ${
+                className={`px-3 py-2 min-h-[44px] rounded-lg text-xs font-bold transition-colors ${
                   metric === mk
                     ? 'bg-emerald-700 text-white shadow-xs'
                     : isDark ? 'text-slate-300 hover:text-white hover:bg-white/5' : 'text-slate-700 hover:bg-white'
@@ -80,7 +80,7 @@ export function ParetoPage({ p, openCustomer, openVisitor, openProfile }) {
                 key={v}
                 type="button"
                 onClick={() => setTh(v)}
-                className={`px-3 py-2 min-h-[44px] rounded-lg text-xs font-bold transition-all ${
+                className={`px-3 py-2 min-h-[44px] rounded-lg text-xs font-bold transition-colors ${
                   th === v
                     ? 'bg-emerald-700 text-white shadow-xs'
                     : isDark ? 'text-slate-300 hover:text-white hover:bg-white/5' : 'text-slate-700 hover:bg-white'

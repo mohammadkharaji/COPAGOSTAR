@@ -107,12 +107,12 @@ export function AuditTab() {
           />
           <datalist id="adm-actions">{KNOWN_ACTIONS.map((a) => <option key={a} value={a} />)}</datalist>
         </div>
-        <button type="submit" className="px-4 py-1.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white transition-all shadow-sm shadow-emerald-500/25 cursor-pointer">
+        <button type="submit" className="px-4 py-1.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white transition-colors shadow-sm shadow-emerald-500/25 cursor-pointer">
           اعمال فیلتر
         </button>
         <button
           type="button"
-          className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+          className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
             isDark ? 'bg-white/10 hover:bg-white/15 text-slate-200' : 'bg-black/[0.05] hover:bg-black/[0.08] text-[#1D1D1F]'
           }`}
           onClick={reset}
@@ -173,7 +173,7 @@ export function AuditTab() {
                     {r.detail && Object.keys(r.detail).length ? (
                       <details className={`cursor-pointer ${isBlocked ? (isDark ? 'text-rose-300' : 'text-rose-700') : (isDark ? 'text-emerald-400' : 'text-emerald-700')}`}>
                         <summary className="text-xs font-semibold hover:underline">نمایش JSON</summary>
-                        <pre dir="ltr" className="mt-2 p-3 rounded-xl bg-[#0B100E] border border-emerald-500/20 text-slate-200 text-xs overflow-auto max-w-xs">{JSON.stringify(r.detail, null, 2)}</pre>
+                        <pre dir="ltr" className="mt-2 p-3 rounded-xl bg-[var(--sr-bg-surface)] border border-emerald-500/20 text-slate-200 text-xs overflow-auto max-w-xs">{JSON.stringify(r.detail, null, 2)}</pre>
                       </details>
                     ) : '—'}
                   </td>
@@ -266,7 +266,7 @@ export function OnlineTab() {
       action={
         <button
           type="button"
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-sm shadow-emerald-500/25 active:scale-95 transition-all cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-sm shadow-emerald-500/25 active:scale-95 transition-[background-color,border-color,color,transform,opacity] cursor-pointer"
           onClick={() => setTick((n) => n + 1)}
           disabled={list.loading}
         >
@@ -410,7 +410,7 @@ export function WidgetTokensTab() {
       badge={d ? `${fa(d.tokens.length)} توکن فعال` : 'در حال بارگذاری'}
       action={
         <button type="button" onClick={reload} disabled={list.loading}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-sm shadow-emerald-500/25 active:scale-95 transition-all cursor-pointer">
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-sm shadow-emerald-500/25 active:scale-95 transition-[background-color,border-color,color,transform,opacity] cursor-pointer">
           به‌روزرسانی
         </button>
       }

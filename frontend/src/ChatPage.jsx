@@ -118,12 +118,12 @@ export default function ChatPage() {
 
   return (
     <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6">
-      <div className={`apple-card border rounded-2xl sm:rounded-3xl p-4 sm:p-6 max-w-4xl mx-auto flex flex-col h-[calc(100vh-200px)] min-h-[580px] transition-all ${
+      <div className={`apple-card border rounded-2xl sm:rounded-3xl p-4 sm:p-6 max-w-4xl mx-auto flex flex-col h-[calc(100vh-200px)] min-h-[580px] transition-colors ${
         isDark
-          ? 'bg-[#0B100E]/85 backdrop-blur-2xl border-emerald-500/20 text-[#F5F5F7] shadow-[0_8px_30px_rgba(0,0,0,0.5)]'
+          ? 'bg-[var(--sr-bg-surface)] border-emerald-500/20 text-[#F5F5F7] shadow-[0_8px_30px_rgba(0,0,0,0.5)]'
           : isSolid
           ? 'bg-white border-slate-200 text-[#1D1D1F] shadow-xs'
-          : 'bg-white/85 backdrop-blur-xl border-black/[0.04] text-[#1D1D1F] shadow-[0_8px_30px_rgb(0,0,0,0.04)]'
+          : 'bg-white/85 border-black/[0.04] text-[#1D1D1F] shadow-[0_8px_30px_rgb(0,0,0,0.04)]'
       }`}>
         {/* Apple Header */}
         <div className={`flex items-center justify-between pb-4 border-b shrink-0 flex-wrap gap-3 ${
@@ -163,7 +163,7 @@ export default function ChatPage() {
                     aria-checked={active}
                     disabled={busy}
                     onClick={() => setModel(m.id)}
-                    className={`px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer disabled:opacity-50 ${
+                    className={`px-2.5 py-1 rounded-lg font-semibold transition-colors cursor-pointer disabled:opacity-50 ${
                       active
                         ? isDark
                           ? 'bg-emerald-500/20 text-emerald-300 shadow-xs'
@@ -215,7 +215,7 @@ export default function ChatPage() {
                     key={s}
                     type="button"
                     onClick={() => ask(s)}
-                    className={`text-right px-4 py-2.5 rounded-xl text-xs font-medium border transition-all cursor-pointer ${
+                    className={`text-right px-4 py-2.5 rounded-xl text-xs font-medium border transition-colors cursor-pointer ${
                       isDark
                         ? 'bg-emerald-500/5 hover:bg-emerald-500/15 text-emerald-300 border-emerald-500/15'
                         : 'bg-[#F5F5F7] hover:bg-[#E8E8ED] text-[#1D1D1F] border-black/[0.04]'
@@ -260,7 +260,7 @@ export default function ChatPage() {
 
         {/* Compose area */}
         <div className={`shrink-0 pt-3 border-t ${isDark ? 'border-emerald-500/15' : 'border-black/[0.05]'}`}>
-          <form className={`relative border rounded-2xl p-2 flex items-center gap-2 transition-all ${
+          <form className={`relative border rounded-2xl p-2 flex items-center gap-2 transition-colors ${
             isDark
               ? 'bg-[var(--sr-bg-surface)] border-emerald-500/20 focus-within:ring-2 focus-within:ring-emerald-500/30 focus-within:border-emerald-500/40'
               : 'bg-[#F5F5F7] border-black/[0.06] focus-within:ring-2 focus-within:ring-emerald-500/25 focus-within:border-emerald-500'
@@ -283,7 +283,7 @@ export default function ChatPage() {
               type="submit"
               disabled={busy || !question.trim()}
               aria-label="ارسال سؤال"
-              className="w-9 h-9 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 disabled:opacity-40 text-white flex items-center justify-center transition-all shrink-0 active:scale-95 shadow-sm shadow-emerald-500/25 cursor-pointer"
+              className="w-9 h-9 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 disabled:opacity-40 text-white flex items-center justify-center transition-[background-color,border-color,color,transform,opacity] shrink-0 active:scale-95 shadow-sm shadow-emerald-500/25 cursor-pointer"
             >
               <ArrowUp size={18} />
             </button>

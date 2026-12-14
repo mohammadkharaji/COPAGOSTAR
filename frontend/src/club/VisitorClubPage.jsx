@@ -60,7 +60,7 @@ export function MyVisitorClub({ arg }) {
             <Medal size={24} />
           </span>
           <div>
-            <h1 className={`text-lg font-black tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>Sales Power Club — کارنامه و پرتفوی فروش</h1>
+            <h1 className={`text-lg font-black ${isDark ? 'text-white' : 'text-slate-900'}`}>Sales Power Club — کارنامه و پرتفوی فروش</h1>
             <p className={`text-xs mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{summary.name ? `${summary.name} (کد ویزیتور: ${summary.code})` : `کد ویزیتور: ${summary.code}`}</p>
           </div>
         </div>
@@ -221,7 +221,7 @@ export function MyVisitorClub({ arg }) {
           <div className="flex items-center gap-4 flex-wrap">
             <TierBadge tier={summary.tier} />
             <div>
-              <span className={`text-2xl font-black tracking-tight ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`}>{fa(summary.points)}</span>
+              <span className={`text-2xl font-black ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`}>{fa(summary.points)}</span>
               <span className={`text-xs mr-1.5 font-medium ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>امتیاز تجمیعی ویزیتور</span>
             </div>
             <div className="mr-auto text-left">

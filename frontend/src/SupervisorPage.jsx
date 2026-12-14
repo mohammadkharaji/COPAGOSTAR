@@ -221,7 +221,7 @@ function MiniTable({ rows, columns, onRow, empty }) {
       </div>
       <div className="max-h-[420px] overflow-auto rounded-xl exec-hover-scrollbar">
         <table className="w-full text-xs text-right border-separate border-spacing-0">
-          <thead className={`sticky top-0 z-10 ${isDark ? 'bg-[#0B100E]' : 'bg-white'}`}>
+          <thead className={`sticky top-0 z-10 ${isDark ? 'bg-[var(--sr-bg-surface)]' : 'bg-white'}`}>
             <tr>
               {columns.map((c, i) => (
                 <th key={c.label} className={`py-2 px-2 font-semibold whitespace-nowrap border-b ${isDark ? 'border-white/10' : 'border-black/[0.06]'}`}>
@@ -281,10 +281,10 @@ export function SupervisorProfile({ p, kind, code, back, openCustomer, openRetur
         return (
           <>
             {/* Hero Card */}
-            <div className={`rounded-2xl sm:rounded-3xl border transition-all p-5 sm:p-6 overflow-hidden relative ${
+            <div className={`rounded-2xl sm:rounded-3xl border transition-colors p-5 sm:p-6 overflow-hidden relative ${
               isDark
-                ? 'bg-[#0B100E]/90 backdrop-blur-2xl border-teal-500/20 shadow-[0_12px_40px_rgba(0,0,0,0.5)]'
-                : 'bg-white/95 backdrop-blur-xl border-slate-200/90 shadow-[0_8px_30px_rgb(0,0,0,0.04)]'
+                ? 'bg-[var(--sr-bg-surface)] border-teal-500/20 shadow-[0_12px_40px_rgba(0,0,0,0.5)]'
+                : 'bg-white/95 border-slate-200/90 shadow-[0_8px_30px_rgb(0,0,0,0.04)]'
             }`}>
               <div className="absolute top-0 right-0 left-0 h-1.5 bg-gradient-to-r from-teal-500 via-emerald-400 to-teal-600 opacity-80" />
               <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 pb-5 border-b border-white/5">
@@ -300,7 +300,7 @@ export function SupervisorProfile({ p, kind, code, back, openCustomer, openRetur
                         پروفایل سرپرست {j.kind === 'vip' ? 'ترید (VIP)' : 'فروش'}
                       </span>
                     </div>
-                    <h1 className={`text-xl sm:text-2xl lg:text-3xl font-black tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                    <h1 className={`text-xl sm:text-2xl lg:text-3xl font-black ${isDark ? 'text-white' : 'text-slate-900'}`}>
                       {j.name}
                     </h1>
                   </div>
@@ -342,7 +342,7 @@ export function SupervisorProfile({ p, kind, code, back, openCustomer, openRetur
                   <button
                     type="button"
                     onClick={back}
-                    className={`inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl text-xs font-bold transition-all shrink-0 shadow-xs ${
+                    className={`inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl text-xs font-bold transition-colors shrink-0 shadow-xs ${
                       isDark ? 'bg-white/10 hover:bg-white/15 text-slate-100 border border-white/10' : 'bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200'
                     }`}
                   >

@@ -37,7 +37,7 @@ export function TierBadge({ tier }) {
   const tone = TIER_TONE[tier.level] ?? '#64748b'
   return (
     <span
-      className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold tracking-tight shadow-sm"
+      className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold shadow-sm"
       style={{ background: `${tone}15`, color: tone, border: `1px solid ${tone}35` }}
     >
       {tier.level}

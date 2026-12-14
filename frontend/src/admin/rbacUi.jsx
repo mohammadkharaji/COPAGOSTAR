@@ -133,7 +133,7 @@ export function Checks({ items, value, onChange, label }) {
             key={id}
             type="button"
             onClick={() => onChange(toggleIn(value, id))}
-            className={`px-3 py-1.5 rounded-xl text-xs font-medium border transition-all text-right flex items-center gap-2 cursor-pointer ${
+            className={`px-3 py-1.5 rounded-xl text-xs font-medium border transition-colors text-right flex items-center gap-2 cursor-pointer ${
               checked
                 ? isDark
                   ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-400 font-bold'
@@ -352,14 +352,14 @@ export function RolePermissionsTree({ form, set, options, coreMode = 'kg' }) {
         <div className="flex items-center gap-2">
           <button
             type="button"
-            className="text-xs text-emerald-400 font-semibold hover:underline bg-emerald-500/10 hover:bg-emerald-500/20 px-3 py-1 rounded-xl transition-all cursor-pointer"
+            className="text-xs text-emerald-400 font-semibold hover:underline bg-emerald-500/10 hover:bg-emerald-500/20 px-3 py-1 rounded-xl transition-colors cursor-pointer"
             onClick={selectAllAll}
           >
             انتخاب همهٔ منوها
           </button>
           <button
             type="button"
-            className={`text-xs font-semibold hover:underline px-3 py-1 rounded-xl transition-all cursor-pointer ${
+            className={`text-xs font-semibold hover:underline px-3 py-1 rounded-xl transition-colors cursor-pointer ${
               isDark ? 'text-slate-400 bg-white/5 hover:bg-white/10' : 'text-[#86868B] bg-black/[0.04] hover:bg-black/[0.08]'
             }`}
             onClick={deselectAllAll}
@@ -395,7 +395,7 @@ export function RolePermissionsTree({ form, set, options, coreMode = 'kg' }) {
           return (
             <div
               key={group.id}
-              className={`border rounded-2xl p-4 shadow-xs space-y-3 flex flex-col justify-between transition-all ${
+              className={`border rounded-2xl p-4 shadow-xs space-y-3 flex flex-col justify-between transition-colors ${
                 isDark ? 'bg-white/[0.03] border-white/10 text-[#F5F5F7]' : 'bg-white border-slate-200/80 text-[#1D1D1F]'
               }`}
             >
@@ -449,7 +449,7 @@ export function RolePermissionsTree({ form, set, options, coreMode = 'kg' }) {
                       onClick={toggle}
                       disabled={disabled}
                       title={needsAdmin && !form.is_admin ? 'این صفحه فقط با فعال‌سازی دسترسی مدیریت قابل انتخاب است' : undefined}
-                      className={`px-3 py-2 rounded-xl text-xs font-medium border transition-all text-right flex items-center justify-between gap-2 select-none ${
+                      className={`px-3 py-2 rounded-xl text-xs font-medium border transition-colors text-right flex items-center justify-between gap-2 select-none ${
                         disabled ? 'opacity-65 cursor-not-allowed' : 'cursor-pointer'
                       } ${
                         isChecked
@@ -530,7 +530,7 @@ export function RolePermissionsTree({ form, set, options, coreMode = 'kg' }) {
                     key={item.id}
                     type="button"
                     onClick={() => set({ pages: toggleIn(form.pages, item.id) })}
-                    className={`px-3 py-2 rounded-xl text-xs font-medium border transition-all text-right flex items-center justify-between gap-2 select-none cursor-pointer ${
+                    className={`px-3 py-2 rounded-xl text-xs font-medium border transition-colors text-right flex items-center justify-between gap-2 select-none cursor-pointer ${
                       isChecked
                         ? isDark
                           ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-400 font-bold shadow-xs'

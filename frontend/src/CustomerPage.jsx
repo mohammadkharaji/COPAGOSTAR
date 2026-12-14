@@ -34,9 +34,9 @@ export function CustomerPage({ core, code, setCode, openReturns }) {
     <div className="w-full max-w-[1600px] mx-auto space-y-5">
       {/* Floating Glass Search & Quick Access Bar */}
       <form
-        className={`rounded-2xl backdrop-blur-xl border p-3.5 sm:p-4 flex items-center justify-between gap-4 flex-wrap ${
+        className={`rounded-2xl border p-3.5 sm:p-4 flex items-center justify-between gap-4 flex-wrap ${
           isDark
-            ? 'bg-[#0B100E]/80 border-emerald-500/15 shadow-[0_4px_20px_rgba(0,0,0,0.35)]'
+            ? 'bg-[var(--sr-bg-surface)] border-emerald-500/15 shadow-[0_4px_20px_rgba(0,0,0,0.35)]'
             : 'bg-white/95 border-slate-200/90 shadow-xs'
         }`}
         onSubmit={(e) => { e.preventDefault(); if (draft.trim()) setCode(draft.trim()) }}
@@ -51,7 +51,7 @@ export function CustomerPage({ core, code, setCode, openReturns }) {
               onChange={(e) => setDraft(e.target.value)}
               placeholder="جستجوی کد مشتری (مثلاً Gol100101)..."
               dir="ltr"
-              className={`w-full pr-10 pl-4 py-2 text-sm rounded-xl border focus:outline-none transition-all ${
+              className={`w-full pr-10 pl-4 py-2 text-sm rounded-xl border focus:outline-none transition-colors ${
                 isDark
                   ? 'bg-black/40 border-white/10 text-slate-100 placeholder-slate-500 focus:border-emerald-500/60 focus:bg-black/60'
                   : 'bg-slate-50 border-slate-200 text-slate-800 placeholder-slate-400 focus:border-emerald-600 focus:bg-white'
@@ -60,7 +60,7 @@ export function CustomerPage({ core, code, setCode, openReturns }) {
           </div>
           <button
             type="submit"
-            className="bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-bold px-5 py-2.5 rounded-xl shadow-xs active:scale-[0.98] transition-all"
+            className="bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-bold px-5 py-2.5 rounded-xl shadow-xs active:scale-[0.98] transition-[background-color,border-color,color,transform,opacity]"
           >
             نمایش پروفایل
           </button>
@@ -127,10 +127,10 @@ export function CustomerPage({ core, code, setCode, openReturns }) {
             <div className="space-y-5">
               {/* Executive Customer Identity Bento Card */}
               <div
-                className={`rounded-2xl sm:rounded-3xl border transition-all p-5 sm:p-6 overflow-hidden relative ${
+                className={`rounded-2xl sm:rounded-3xl border transition-colors p-5 sm:p-6 overflow-hidden relative ${
                   isDark
-                    ? 'bg-[#0B100E]/90 backdrop-blur-2xl border-emerald-500/20 shadow-[0_12px_40px_rgba(0,0,0,0.5)]'
-                    : 'bg-white/95 backdrop-blur-xl border-slate-200/90 shadow-[0_8px_30px_rgb(0,0,0,0.04)]'
+                    ? 'bg-[var(--sr-bg-surface)] border-emerald-500/20 shadow-[0_12px_40px_rgba(0,0,0,0.5)]'
+                    : 'bg-white/95 border-slate-200/90 shadow-[0_8px_30px_rgb(0,0,0,0.04)]'
                 }`}
               >
                 {/* Top Accent Gradient Line */}
@@ -178,7 +178,7 @@ export function CustomerPage({ core, code, setCode, openReturns }) {
                           </span>
                         )}
                       </div>
-                      <h1 className={`text-xl sm:text-2xl lg:text-3xl font-black tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                      <h1 className={`text-xl sm:text-2xl lg:text-3xl font-black ${isDark ? 'text-white' : 'text-slate-900'}`}>
                         {j.name || j.sales_point || 'مشتری بدون نام'}
                       </h1>
                       {j.sales_point && j.sales_point !== j.name && (

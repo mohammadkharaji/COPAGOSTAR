@@ -252,7 +252,7 @@ export default function ChainAccessTab({ options, roles, ver, bump }) {
           <div className="flex items-center gap-2 flex-wrap">
             <button
               type="button"
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-sm shadow-emerald-500/25 transition-all cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-sm shadow-emerald-500/25 transition-colors cursor-pointer"
               onClick={() => openRole(null)}
             >
               <KeyRound size={14} />
@@ -347,7 +347,7 @@ export default function ChainAccessTab({ options, roles, ver, bump }) {
             <div className="flex items-center gap-2 pt-2">
               <button
                 type="submit"
-                className="px-5 py-2 rounded-xl text-xs font-semibold bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-sm shadow-emerald-500/25 transition-all cursor-pointer"
+                className="px-5 py-2 rounded-xl text-xs font-semibold bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-sm shadow-emerald-500/25 transition-colors cursor-pointer"
                 disabled={roleAct.busy}
               >
                 {roleForm.id == null ? 'ایجاد نقش زنجیره‌ای' : 'ذخیره'}
@@ -434,7 +434,7 @@ export default function ChainAccessTab({ options, roles, ver, bump }) {
         action={
           <button
             type="button"
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-sm shadow-emerald-500/25 active:scale-95 transition-all cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-sm shadow-emerald-500/25 active:scale-95 transition-[background-color,border-color,color,transform,opacity] cursor-pointer disabled:opacity-50"
             onClick={() => openUser(null)}
             disabled={!chainRoles.length}
           >
@@ -584,7 +584,7 @@ export default function ChainAccessTab({ options, roles, ver, bump }) {
             <div className="flex items-center gap-2 pt-2">
               <button
                 type="submit"
-                className="px-5 py-2 rounded-xl text-xs font-semibold bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-sm shadow-emerald-500/25 transition-all cursor-pointer"
+                className="px-5 py-2 rounded-xl text-xs font-semibold bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-sm shadow-emerald-500/25 transition-colors cursor-pointer"
                 disabled={userAct.busy}
               >
                 {userForm.id == null ? 'ایجاد کاربر زنجیره‌ای' : 'ذخیره تغییرات'}

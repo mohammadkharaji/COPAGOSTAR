@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { motion } from './lib/motionShim'
 import {
   Activity,
@@ -27,7 +27,7 @@ import { useAppearance } from './AppearanceContext'
 import { get, postJson, uploadFile } from './api'
 import { billions1, fa } from './format'
 import { AppleKpiCard, rial } from './ui'
-import { AgentHealthSection } from './AgentHealthSection'
+const AgentHealthSection = lazy(() => import('./AgentHealthSection').then((m) => ({ default: m.AgentHealthSection })))
 import { ChainHealthSection, HealthCoreSwitch } from './ChainHealthSection'
 
 function HealthCard({ title, subtitle, badge, accent = 'emerald', children, className = '' }) {
@@ -54,7 +54,7 @@ function HealthCard({ title, subtitle, badge, accent = 'emerald', children, clas
       {(title || subtitle || badge) && (
         <div className="flex items-center justify-between gap-3 flex-wrap mb-4">
           <div>
-            {title && <h2 className={`text-sm sm:text-base font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{title}</h2>}
+            {title && <h2 className={`text-sm sm:text-base font-extrabold ${isDark ? 'text-white' : 'text-slate-900'}`}>{title}</h2>}
             {subtitle && <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{subtitle}</p>}
           </div>
           {badge && (
@@ -330,7 +330,7 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
           </div>
           <div>
             <div className="flex items-center gap-2.5 flex-wrap">
-              <h1 className={`text-base sm:text-xl font-black tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
+              <h1 className={`text-base sm:text-xl font-black ${isDark ? 'text-white' : 'text-slate-900'}`}>
                 وضعیت سلامت و کیفیت داده‌ها
               </h1>
               <span
@@ -579,7 +579,7 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
               </div>
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h2 className={`text-sm sm:text-base font-extrabold tracking-tight ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
+                  <h2 className={`text-sm sm:text-base font-extrabold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
                     گزارش تاریخی تطبیق فرمول تجمیع BI با اکسل مرجع
                   </h2>
                   <span className="px-2.5 py-0.5 rounded-full text-xs font-black bg-emerald-600 text-white shadow-xs">
@@ -680,7 +680,7 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
                         disabled={disabled}
                         className={`mt-2 w-full text-[11px] font-semibold px-2 py-1.5 rounded-xl border outline-none ${
                           isDark
-                            ? 'bg-[#090C0B] border-white/[0.1] text-slate-200'
+                            ? 'bg-[var(--sr-bg-canvas)] border-white/[0.1] text-slate-200'
                             : 'bg-white border-slate-200 text-slate-800'
                         }`}
                       >
@@ -1006,7 +1006,11 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
       )}
 
       {/* Agent Service Status & Model Configuration (Admin Only) */}
-      {showSection('agent') && isAdmin && <AgentHealthSection />}
+      {showSection('agent') && isAdmin && (
+        <Suspense fallback={<div className="banner" dir="rtl" role="status">در حال بارگذاری تنظیمات سرویس ایجنت…</div>}>
+          <AgentHealthSection />
+        </Suspense>
+      )}
 
       {/* Diagnostics & Log Export (Admin Only) */}
       {showSection('diag') && isAdmin && (

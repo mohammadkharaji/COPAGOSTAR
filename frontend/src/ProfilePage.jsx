@@ -30,9 +30,9 @@ export function ProfileCommon({ j, back, openCustomer, openVisitor }) {
   return (
     <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 space-y-5">
       {/* Dark Emerald Hero Header */}
-      <div className={`rounded-2xl backdrop-blur-xl border p-4 sm:p-5 flex items-center justify-between flex-wrap gap-4 ${
+      <div className={`rounded-2xl border p-4 sm:p-5 flex items-center justify-between flex-wrap gap-4 ${
         isDark
-          ? 'bg-[#0B100E]/80 border-emerald-500/15 shadow-[0_8px_30px_rgba(0,0,0,0.45)]'
+          ? 'bg-[var(--sr-bg-surface)] border-emerald-500/15 shadow-[0_8px_30px_rgba(0,0,0,0.45)]'
           : 'bg-white/90 border-slate-200/80 shadow-xs'
       }`}>
         <div className="flex items-center gap-3 sm:gap-4 flex-wrap">
@@ -46,7 +46,7 @@ export function ProfileCommon({ j, back, openCustomer, openVisitor }) {
               }`}>
                 پروفایل {PROFILE_LABELS_FULL[j.by]}
               </span>
-              <h1 className={`text-lg sm:text-xl font-extrabold tracking-tight ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>{j.key}</h1>
+              <h1 className={`text-lg sm:text-xl font-extrabold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>{j.key}</h1>
             </div>
             <div className={`flex items-center gap-3 sm:gap-4 mt-1 text-xs flex-wrap ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
               <span>سهم از فروش هسته: <b className={`font-bold ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>{pct(j.share, 2)}</b></span>
@@ -63,7 +63,7 @@ export function ProfileCommon({ j, back, openCustomer, openVisitor }) {
         <button
           type="button"
           onClick={back}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 ${
             isDark ? 'bg-white/10 hover:bg-white/15 text-slate-200' : 'bg-slate-100 hover:bg-slate-200 text-slate-800'
           }`}
         >
@@ -95,8 +95,8 @@ export function ProfileCommon({ j, back, openCustomer, openVisitor }) {
           badge={chartMetric === 'cartons' ? 'تعداد' : 'ماهانه'}
           action={
             <div className={`flex items-center gap-1 p-1 rounded-xl ${isDark ? 'bg-black/30' : 'bg-slate-100'}`}>
-              <button type="button" onClick={() => setChartMetric('sales')} className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all ${chartMetric === 'sales' ? 'bg-emerald-500 text-[#090C0B]' : isDark ? 'text-slate-400' : 'text-slate-600'}`}>ریالی</button>
-              <button type="button" onClick={() => setChartMetric('cartons')} className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all ${chartMetric === 'cartons' ? 'bg-violet-500 text-white' : isDark ? 'text-slate-400' : 'text-slate-600'}`}>تعداد</button>
+              <button type="button" onClick={() => setChartMetric('sales')} className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-colors ${chartMetric === 'sales' ? 'bg-emerald-500 text-slate-950' : isDark ? 'text-slate-400' : 'text-slate-600'}`}>ریالی</button>
+              <button type="button" onClick={() => setChartMetric('cartons')} className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-colors ${chartMetric === 'cartons' ? 'bg-violet-500 text-white' : isDark ? 'text-slate-400' : 'text-slate-600'}`}>تعداد</button>
             </div>
           }
         >
@@ -211,9 +211,9 @@ export function ProfileDirectory({ p, openProfile }) {
   return (
     <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 space-y-5">
       {/* Dark Emerald Floating Filter Bar */}
-      <div className={`rounded-2xl backdrop-blur-xl border p-3 sm:p-4 flex items-center justify-between gap-4 flex-wrap ${
+      <div className={`rounded-2xl border p-3 sm:p-4 flex items-center justify-between gap-4 flex-wrap ${
         isDark
-          ? 'bg-[#0B100E]/75 border-emerald-500/15 shadow-[0_4px_20px_rgba(0,0,0,0.35)]'
+          ? 'bg-[var(--sr-bg-surface)] border-emerald-500/15 shadow-[0_4px_20px_rgba(0,0,0,0.35)]'
           : 'bg-white/90 border-slate-200/80 shadow-xs'
       }`}>
         <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
@@ -224,7 +224,7 @@ export function ProfileDirectory({ p, openProfile }) {
                 key={k}
                 type="button"
                 onClick={() => setBy(k)}
-                className={`px-3 sm:px-4 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                className={`px-3 sm:px-4 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                   by === k
                     ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-xs'
                     : isDark ? 'text-slate-300 hover:text-white hover:bg-white/5' : 'text-slate-700 hover:bg-white'
@@ -266,8 +266,8 @@ export function ProfileDirectory({ p, openProfile }) {
                 badge={chartMetric === 'cartons' ? 'تعداد' : 'ریالی'}
                 action={
                   <div className={`flex items-center gap-1 p-1 rounded-xl ${isDark ? 'bg-black/30' : 'bg-slate-100'}`}>
-                    <button type="button" onClick={() => setChartMetric('sales')} className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all ${chartMetric === 'sales' ? 'bg-emerald-500 text-[#090C0B]' : isDark ? 'text-slate-400' : 'text-slate-600'}`}>فروش ریالی</button>
-                    <button type="button" onClick={() => setChartMetric('cartons')} className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all ${chartMetric === 'cartons' ? 'bg-violet-500 text-white' : isDark ? 'text-slate-400' : 'text-slate-600'}`}>تعداد کالا</button>
+                    <button type="button" onClick={() => setChartMetric('sales')} className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-colors ${chartMetric === 'sales' ? 'bg-emerald-500 text-slate-950' : isDark ? 'text-slate-400' : 'text-slate-600'}`}>فروش ریالی</button>
+                    <button type="button" onClick={() => setChartMetric('cartons')} className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-colors ${chartMetric === 'cartons' ? 'bg-violet-500 text-white' : isDark ? 'text-slate-400' : 'text-slate-600'}`}>تعداد کالا</button>
                   </div>
                 }
               >

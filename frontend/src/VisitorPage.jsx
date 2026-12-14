@@ -286,10 +286,10 @@ export function VisitorProfile({ p, code, back, openCustomer, openReturns }) {
           <>
             {/* Executive Visitor Hero Card */}
             <div
-              className={`rounded-2xl sm:rounded-3xl border transition-all p-5 sm:p-6 relative ${
+              className={`rounded-2xl sm:rounded-3xl border transition-colors p-5 sm:p-6 relative ${
                 isDark
-                  ? 'bg-[#0B100E]/90 backdrop-blur-2xl border-emerald-500/20 shadow-[0_12px_40px_rgba(0,0,0,0.5)]'
-                  : 'bg-white/95 backdrop-blur-xl border-slate-200/90 shadow-[0_8px_30px_rgb(0,0,0,0.04)]'
+                  ? 'bg-[var(--sr-bg-surface)] border-emerald-500/20 shadow-[0_12px_40px_rgba(0,0,0,0.5)]'
+                  : 'bg-white/95 border-slate-200/90 shadow-[0_8px_30px_rgb(0,0,0,0.04)]'
               }`}
             >
               <div className="absolute inset-0 rounded-2xl sm:rounded-3xl overflow-hidden pointer-events-none">
@@ -331,7 +331,7 @@ export function VisitorProfile({ p, code, back, openCustomer, openReturns }) {
                         </span>
                       )}
                     </div>
-                    <h1 className={`text-xl sm:text-2xl lg:text-3xl font-black tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                    <h1 className={`text-xl sm:text-2xl lg:text-3xl font-black ${isDark ? 'text-white' : 'text-slate-900'}`}>
                       {j.name || 'نامشخص'}
                     </h1>
                   </div>
@@ -424,7 +424,7 @@ export function VisitorProfile({ p, code, back, openCustomer, openReturns }) {
                         role="dialog"
                         aria-label="انتخاب روز ماه"
                         style={{ transformOrigin: 'top left' }}
-                        className={`absolute top-full mt-2 end-0 z-50 w-[276px] sm:w-[300px] rounded-2xl border p-3.5 transition-all duration-150 ease-out ${
+                        className={`absolute top-full mt-2 end-0 z-50 w-[276px] sm:w-[300px] rounded-2xl border p-3.5 transition-[background-color,border-color,color,transform,opacity] duration-150 ease-out ${
                           isDark
                             ? 'bg-[#121816]/95 backdrop-blur-2xl border-white/12 shadow-[0_20px_50px_rgba(0,0,0,0.65)]'
                             : 'bg-white/95 backdrop-blur-2xl border-slate-200/90 shadow-[0_16px_40px_rgba(15,23,42,0.14)]'
@@ -505,7 +505,7 @@ export function VisitorProfile({ p, code, back, openCustomer, openReturns }) {
                   <button
                     type="button"
                     onClick={back}
-                    className={`sr-pressable inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl text-xs font-bold transition-all shrink-0 shadow-xs cursor-pointer ${
+                    className={`sr-pressable inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl text-xs font-bold transition-colors shrink-0 shadow-xs cursor-pointer ${
                       isDark
                         ? 'bg-white/10 hover:bg-white/15 text-slate-100 border border-white/10'
                         : 'bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200'

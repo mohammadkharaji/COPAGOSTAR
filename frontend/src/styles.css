@@ -1489,19 +1489,19 @@ html:not(.dark) .exec-hover-scrollbar:hover::-webkit-scrollbar-thumb:hover {
 }
 
 /* ─────────────────────────────────────────────────────────────
-   Universal Apple Glass Theming for All Pages
+   Universal Surface Theming for Content Cards (Opaque per DESIGN.md & Apple HIG)
    (Targets AppleCard, AppleKpiCard, Form Inputs, Segmented Controls, Tables, and Recharts)
 ───────────────────────────────────────────────────────────── */
 [data-appearance="dark"] .apple-card,
 .dark .apple-card,
 [data-appearance="dark"] .apple-kpi-card,
 .dark .apple-kpi-card {
-  background: rgba(22, 27, 38, 0.68) !important;
-  border-color: rgba(255, 255, 255, 0.09) !important;
-  color: #F5F5F7 !important;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45) !important;
-  backdrop-filter: blur(20px) !important;
-  -webkit-backdrop-filter: blur(20px) !important;
+  background: var(--sr-bg-surface);
+  border-color: var(--sr-border-subtle);
+  color: var(--sr-text-primary);
+  box-shadow: var(--sr-shadow-card);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 [data-appearance="dark"] .apple-card h1,

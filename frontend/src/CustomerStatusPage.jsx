@@ -222,13 +222,13 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
   return (
     <div className="w-full max-w-[1600px] mx-auto space-y-6" dir="rtl">
       {/* ── 1. Advanced Interactive Filter Toolbar ── */}
-      <div className={`rounded-3xl p-6 border transition-all ${
+      <div className={`rounded-3xl p-6 border transition-colors ${
         isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
       }`}>
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4">
           <div className="flex items-center gap-2">
             <Filter size={18} className="text-emerald-400" />
-            <h2 className="text-base font-extrabold tracking-tight">فیلترهای پیشرفته پایگاه داده مشتریان</h2>
+            <h2 className="text-base font-extrabold">فیلترهای پیشرفته پایگاه داده مشتریان</h2>
           </div>
           {(selectedMonth || selectedBranch || selectedOffice || selectedRegion || selectedState || selectedCity || selectedStatus || selectedGrade || selectedLine || buyingStatus || searchQuery) && (
             <button
@@ -250,7 +250,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
             <select
               value={selectedStatus}
               onChange={(e) => { setSelectedStatus(e.target.value); setPage(1); }}
-              className={`w-full p-2.5 rounded-xl text-xs font-semibold border outline-none cursor-pointer transition-all ${
+              className={`w-full p-2.5 rounded-xl text-xs font-semibold border outline-none cursor-pointer transition-colors ${
                 isDark ? 'bg-[#151D19] border-white/10 text-slate-100 hover:border-emerald-500/50' : 'bg-slate-50 border-slate-200 text-slate-800'
               }`}
             >
@@ -270,7 +270,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
             <select
               value={buyingStatus}
               onChange={(e) => { setBuyingStatus(e.target.value); setPage(1); }}
-              className={`w-full p-2.5 rounded-xl text-xs font-semibold border outline-none cursor-pointer transition-all ${
+              className={`w-full p-2.5 rounded-xl text-xs font-semibold border outline-none cursor-pointer transition-colors ${
                 isDark ? 'bg-[#151D19] border-white/10 text-slate-100 hover:border-emerald-500/50' : 'bg-slate-50 border-slate-200 text-slate-800'
               }`}
             >
@@ -291,7 +291,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
             <select
               value={selectedGrade}
               onChange={(e) => { setSelectedGrade(e.target.value); setPage(1); }}
-              className={`w-full p-2.5 rounded-xl text-xs font-semibold border outline-none cursor-pointer transition-all ${
+              className={`w-full p-2.5 rounded-xl text-xs font-semibold border outline-none cursor-pointer transition-colors ${
                 isDark ? 'bg-[#151D19] border-white/10 text-slate-100 hover:border-emerald-500/50' : 'bg-slate-50 border-slate-200 text-slate-800'
               }`}
             >
@@ -310,7 +310,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
             <select
               value={selectedLine}
               onChange={(e) => { setSelectedLine(e.target.value); setPage(1); }}
-              className={`w-full p-2.5 rounded-xl text-xs font-semibold border outline-none cursor-pointer transition-all ${
+              className={`w-full p-2.5 rounded-xl text-xs font-semibold border outline-none cursor-pointer transition-colors ${
                 isDark ? 'bg-[#151D19] border-white/10 text-slate-100 hover:border-emerald-500/50' : 'bg-slate-50 border-slate-200 text-slate-800'
               }`}
             >
@@ -330,7 +330,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
               placeholder="جستجوی پیشرفته بر اساس نام مشتری، کد مشتری، شماره تلفن، موبایل، مسیر یا آدرس..."
               value={searchQuery}
               onChange={(e) => { setSearchQuery(e.target.value); setPage(1); }}
-              className={`w-full pr-10 pl-4 py-3 rounded-2xl text-xs font-medium border outline-none transition-all ${
+              className={`w-full pr-10 pl-4 py-3 rounded-2xl text-xs font-medium border outline-none transition-colors ${
                 isDark
                   ? 'bg-[#121A16] border-white/10 text-slate-100 placeholder-slate-500 focus:border-emerald-500/60'
                   : 'bg-slate-50 border-slate-200 text-slate-900 placeholder-slate-400 focus:border-emerald-600'
@@ -356,7 +356,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
           <>
             <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-3 sm:gap-3.5 w-full">
               {/* Card 1: Total Customers */}
-              <div className={`rounded-2xl p-3.5 flex flex-col justify-between border transition-all ${
+              <div className={`rounded-2xl p-3.5 flex flex-col justify-between border transition-colors ${
                 isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-sm' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
               }`}>
                 <div className="flex items-center justify-between text-xs font-semibold">
@@ -382,7 +382,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
               </div>
 
               {/* Card 2: Active in DB */}
-              <div className={`rounded-2xl p-3.5 flex flex-col justify-between border transition-all ${
+              <div className={`rounded-2xl p-3.5 flex flex-col justify-between border transition-colors ${
                 isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-sm' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
               }`}>
                 <div className="flex items-center justify-between text-xs font-semibold">
@@ -406,7 +406,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
               </div>
 
               {/* Card 3: Added Customers (New) */}
-              <div className={`rounded-2xl p-3.5 flex flex-col justify-between border transition-all ${
+              <div className={`rounded-2xl p-3.5 flex flex-col justify-between border transition-colors ${
                 isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-sm' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
               }`}>
                 <div className="flex items-center justify-between text-xs font-semibold">
@@ -430,7 +430,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
               </div>
 
               {/* Card 4: Churned Customers */}
-              <div className={`rounded-2xl p-3.5 flex flex-col justify-between border transition-all ${
+              <div className={`rounded-2xl p-3.5 flex flex-col justify-between border transition-colors ${
                 isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-sm' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
               }`}>
                 <div className="flex items-center justify-between text-xs font-semibold">
@@ -454,7 +454,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
               </div>
 
               {/* Card 5: Temporary Registered */}
-              <div className={`rounded-2xl p-3.5 flex flex-col justify-between border transition-all ${
+              <div className={`rounded-2xl p-3.5 flex flex-col justify-between border transition-colors ${
                 isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-sm' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
               }`}>
                 <div className="flex items-center justify-between text-xs font-semibold">
@@ -478,7 +478,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
               </div>
 
               {/* Card 6: Under Edit Customers */}
-              <div className={`rounded-2xl p-3.5 flex flex-col justify-between border transition-all ${
+              <div className={`rounded-2xl p-3.5 flex flex-col justify-between border transition-colors ${
                 isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-sm' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
               }`}>
                 <div className="flex items-center justify-between text-xs font-semibold">
@@ -502,7 +502,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
               </div>
 
               {/* Card 7: Inactive DB Customers */}
-              <div className={`rounded-2xl p-3.5 flex flex-col justify-between border transition-all ${
+              <div className={`rounded-2xl p-3.5 flex flex-col justify-between border transition-colors ${
                 isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-sm' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
               }`}>
                 <div className="flex items-center justify-between text-xs font-semibold">
@@ -526,7 +526,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
               </div>
 
               {/* Card 8: Buying in Month / Coverage */}
-              <div className={`rounded-2xl p-3.5 flex flex-col justify-between border transition-all ${
+              <div className={`rounded-2xl p-3.5 flex flex-col justify-between border transition-colors ${
                 isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-sm' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
               }`}>
                 <div className="flex items-center justify-between text-xs font-semibold">
@@ -551,13 +551,13 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
             </div>
 
             {/* ── 2.5. Coverage & Penetration Analytics Strip ── */}
-            <div className={`rounded-3xl p-5 sm:p-6 border transition-all ${
+            <div className={`rounded-3xl p-5 sm:p-6 border transition-colors ${
               isDark ? 'bg-[var(--sr-bg-surface)] border-emerald-500/15 text-slate-100 shadow-sm' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
             }`}>
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
                 <div className="flex items-center gap-2">
                   <Target size={18} className="text-teal-400" />
-                  <h3 className="text-sm sm:text-base font-extrabold tracking-tight">شاخص‌های تخصصی پوشش و ضریب نفوذ پایگاه مشتریان</h3>
+                  <h3 className="text-sm sm:text-base font-extrabold">شاخص‌های تخصصی پوشش و ضریب نفوذ پایگاه مشتریان</h3>
                 </div>
                 <span className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                   مبنای پوشش ماه: {data.target_month_label || 'آخرین ماه'} · نسبت خریداران به پایگاه فعال و کل دیتابیس
@@ -580,7 +580,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
                   </div>
                   <div className="h-2 w-full rounded-full bg-white/[0.06] overflow-hidden my-2.5">
                     <div
-                      className="h-full rounded-full bg-gradient-to-l from-teal-400 to-emerald-500 transition-all duration-500"
+                      className="h-full rounded-full bg-gradient-to-l from-teal-400 to-emerald-500 transition-colors duration-500"
                       style={{ width: `${Math.min(100, Math.max(0, k.coverage_pct || 0))}%` }}
                     />
                   </div>
@@ -605,7 +605,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
                   </div>
                   <div className="h-2 w-full rounded-full bg-white/[0.06] overflow-hidden my-2.5">
                     <div
-                      className="h-full rounded-full bg-gradient-to-l from-emerald-400 to-cyan-500 transition-all duration-500"
+                      className="h-full rounded-full bg-gradient-to-l from-emerald-400 to-cyan-500 transition-colors duration-500"
                       style={{ width: `${Math.min(100, Math.max(0, k.year_coverage_pct || 0))}%` }}
                     />
                   </div>
@@ -619,7 +619,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
                 <button
                   type="button"
                   onClick={() => { setBuyingStatus('dormant_active'); setPage(1); }}
-                  className={`text-right rounded-2xl p-4 border transition-all cursor-pointer ${
+                  className={`text-right rounded-2xl p-4 border transition-colors cursor-pointer ${
                     buyingStatus === 'dormant_active'
                       ? 'border-amber-500/60 bg-amber-500/10'
                       : isDark
@@ -638,7 +638,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
                   </div>
                   <div className="h-2 w-full rounded-full bg-white/[0.06] overflow-hidden my-2.5">
                     <div
-                      className="h-full rounded-full bg-amber-400 transition-all duration-500"
+                      className="h-full rounded-full bg-amber-400 transition-colors duration-500"
                       style={{ width: `${Math.min(100, Math.max(0, k.dormant_active_pct || 0))}%` }}
                     />
                   </div>
@@ -674,7 +674,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
             {/* ── 3. Visual Analytics & Charts ── */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               {/* Chart 1: Monthly Customer Flow (Buyers, Added, Churned) */}
-              <div className={`lg:col-span-2 rounded-3xl p-6 border transition-all ${
+              <div className={`lg:col-span-2 rounded-3xl p-6 border transition-colors ${
                 isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
               }`}>
                 <div className="flex items-center justify-between mb-4">
@@ -736,7 +736,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
               </div>
 
               {/* Chart 2: Database Status Breakdown (Donut) */}
-              <div className={`rounded-3xl p-6 border transition-all ${
+              <div className={`rounded-3xl p-6 border transition-colors ${
                 isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
               }`}>
                 <div className="flex items-center justify-between mb-4">
@@ -805,7 +805,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
             {/* Branch & Grade Analysis Bento */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               {/* Branch Analysis */}
-              <div className={`lg:col-span-2 rounded-3xl p-6 border transition-all ${
+              <div className={`lg:col-span-2 rounded-3xl p-6 border transition-colors ${
                 isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
               }`}>
                 <div className="flex items-center justify-between mb-4">
@@ -853,7 +853,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
               </div>
 
               {/* Customer Grades Breakdown */}
-              <div className={`rounded-3xl p-6 border transition-all ${
+              <div className={`rounded-3xl p-6 border transition-colors ${
                 isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
               }`}>
                 <div className="flex items-center justify-between mb-4">
@@ -885,7 +885,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
                         </div>
                         <div className="h-2 w-full rounded-full bg-white/[0.05] overflow-hidden">
                           <div
-                            className="h-full rounded-full transition-all duration-500"
+                            className="h-full rounded-full transition-colors duration-500"
                             style={{
                               width: `${Math.min(100, Math.max(0, g.coverage_pct))}%`,
                               backgroundColor: color
@@ -902,7 +902,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
             {/* Coverage by Sales Line & Branch Coverage Ranking */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               {/* Branch Coverage Ranking (%) */}
-              <div className={`rounded-3xl p-6 border transition-all ${
+              <div className={`rounded-3xl p-6 border transition-colors ${
                 isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
               }`}>
                 <div className="flex items-center justify-between mb-4">
@@ -931,7 +931,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
                         </div>
                         <div className="h-2 w-full rounded-full bg-white/[0.05] overflow-hidden">
                           <div
-                            className="h-full rounded-full bg-gradient-to-l from-teal-400 to-emerald-500 transition-all duration-500"
+                            className="h-full rounded-full bg-gradient-to-l from-teal-400 to-emerald-500 transition-colors duration-500"
                             style={{ width: `${Math.min(100, Math.max(0, b.coverage_pct || 0))}%` }}
                           />
                         </div>
@@ -941,7 +941,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
               </div>
 
               {/* Sales Line Coverage Breakdown */}
-              <div className={`rounded-3xl p-6 border transition-all ${
+              <div className={`rounded-3xl p-6 border transition-colors ${
                 isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
               }`}>
                 <div className="flex items-center justify-between mb-4">
@@ -967,7 +967,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
                       </div>
                       <div className="h-2 w-full rounded-full bg-white/[0.05] overflow-hidden">
                         <div
-                          className="h-full rounded-full bg-gradient-to-l from-cyan-400 to-blue-500 transition-all duration-500"
+                          className="h-full rounded-full bg-gradient-to-l from-cyan-400 to-blue-500 transition-colors duration-500"
                           style={{ width: `${Math.min(100, Math.max(0, l.coverage_pct || 0))}%` }}
                         />
                       </div>

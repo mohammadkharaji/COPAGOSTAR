@@ -22,14 +22,14 @@ const GRADE_COLORS = {
 
 export default function CustomerStatusTable({ isDark, list, page, setPage, handleSort, openCustomer }) {
   return (
-    <div className={`rounded-3xl border overflow-hidden transition-all ${
+    <div className={`rounded-3xl border overflow-hidden transition-colors ${
       isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-sm' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
     }`}>
       <div className={`p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b ${
         isDark ? 'border-white/[0.06]' : 'border-slate-200/80'
       }`}>
         <div>
-          <h2 className="text-base font-extrabold tracking-tight flex items-center gap-2">
+          <h2 className="text-base font-extrabold flex items-center gap-2">
             <span>فهرست جامع مشتریان</span>
             <span className={`text-xs px-2.5 py-0.5 rounded-full font-sans font-bold border ${
               isDark ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400' : 'bg-emerald-50 border-emerald-200 text-emerald-800'
@@ -47,7 +47,7 @@ export default function CustomerStatusTable({ isDark, list, page, setPage, handl
             <button
               disabled={page <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className={`p-2 rounded-xl border text-xs font-bold transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed ${
+              className={`p-2 rounded-xl border text-xs font-bold transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed ${
                 isDark ? 'bg-white/[0.03] border-white/10 text-slate-200 hover:bg-white/[0.08]' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
               }`}
             >
@@ -57,7 +57,7 @@ export default function CustomerStatusTable({ isDark, list, page, setPage, handl
             <button
               disabled={page >= list.data?.total_pages}
               onClick={() => setPage((p) => p + 1)}
-              className={`p-2 rounded-xl border text-xs font-bold transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed ${
+              className={`p-2 rounded-xl border text-xs font-bold transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed ${
                 isDark ? 'bg-white/[0.03] border-white/10 text-slate-200 hover:bg-white/[0.08]' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
               }`}
             >
@@ -168,7 +168,7 @@ export default function CustomerStatusTable({ isDark, list, page, setPage, handl
                         {openCustomer && (
                           <button
                             onClick={() => openCustomer(row.customer_code)}
-                            className={`p-1.5 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
+                            className={`p-1.5 rounded-xl border text-xs font-bold transition-colors cursor-pointer ${
                               isDark
                                 ? 'bg-white/[0.04] border-white/10 text-emerald-400 hover:bg-emerald-500/15 hover:border-emerald-500/30'
                                 : 'bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100'
@@ -199,7 +199,7 @@ export default function CustomerStatusTable({ isDark, list, page, setPage, handl
             <button
               disabled={page <= 1}
               onClick={() => setPage(1)}
-              className={`px-3 py-1.5 rounded-xl border font-bold transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed ${
+              className={`px-3 py-1.5 rounded-xl border font-bold transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed ${
                 isDark ? 'bg-white/[0.03] border-white/10 text-slate-300 hover:bg-white/[0.08]' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
               }`}
             >
@@ -208,7 +208,7 @@ export default function CustomerStatusTable({ isDark, list, page, setPage, handl
             <button
               disabled={page <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className={`px-3 py-1.5 rounded-xl border font-bold transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed ${
+              className={`px-3 py-1.5 rounded-xl border font-bold transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed ${
                 isDark ? 'bg-white/[0.03] border-white/10 text-slate-300 hover:bg-white/[0.08]' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
               }`}
             >
@@ -218,7 +218,7 @@ export default function CustomerStatusTable({ isDark, list, page, setPage, handl
             <button
               disabled={page >= list.data.total_pages}
               onClick={() => setPage((p) => p + 1)}
-              className={`px-3 py-1.5 rounded-xl border font-bold transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed ${
+              className={`px-3 py-1.5 rounded-xl border font-bold transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed ${
                 isDark ? 'bg-white/[0.03] border-white/10 text-slate-300 hover:bg-white/[0.08]' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
               }`}
             >
@@ -227,7 +227,7 @@ export default function CustomerStatusTable({ isDark, list, page, setPage, handl
             <button
               disabled={page >= list.data.total_pages}
               onClick={() => setPage(list.data.total_pages)}
-              className={`px-3 py-1.5 rounded-xl border font-bold transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed ${
+              className={`px-3 py-1.5 rounded-xl border font-bold transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed ${
                 isDark ? 'bg-white/[0.03] border-white/10 text-slate-300 hover:bg-white/[0.08]' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
               }`}
             >

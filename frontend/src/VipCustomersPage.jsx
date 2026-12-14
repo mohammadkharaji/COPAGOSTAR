@@ -253,7 +253,7 @@ export default function VipCustomersPage({ core = 'kg', isAdmin = false, isVipSt
             <button
               type="button"
               onClick={() => setTab('matrix')}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
                 tab === 'matrix'
                   ? 'bg-gradient-to-l from-amber-500 to-orange-500 text-white shadow-sm shadow-amber-500/25'
                   : isDark
@@ -267,7 +267,7 @@ export default function VipCustomersPage({ core = 'kg', isAdmin = false, isVipSt
             <button
               type="button"
               onClick={() => setTab('customers')}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
                 tab === 'customers'
                   ? 'bg-gradient-to-l from-amber-500 to-orange-500 text-white shadow-sm shadow-amber-500/25'
                   : isDark
@@ -412,7 +412,7 @@ export default function VipCustomersPage({ core = 'kg', isAdmin = false, isVipSt
           </div>
           <div className="text-xl font-black text-sky-500 tabular-nums">{fa1(k.coverage_pct ?? 0)}٪</div>
           <div className={`w-full h-1.5 rounded-full overflow-hidden ${isDark ? 'bg-white/10' : 'bg-slate-200'}`}>
-            <div className="h-full bg-sky-500 rounded-full transition-all duration-500" style={{ width: `${Math.min(100, k.coverage_pct ?? 0)}%` }} />
+            <div className="h-full bg-sky-500 rounded-full transition-[background-color,border-color,color,transform,opacity] duration-500" style={{ width: `${Math.min(100, k.coverage_pct ?? 0)}%` }} />
           </div>
         </div>
 
@@ -519,7 +519,7 @@ export default function VipCustomersPage({ core = 'kg', isAdmin = false, isVipSt
               <h3 className={`text-sm font-extrabold ${textMain}`}>جدول پوشش و فروش بر اساس گروه‌بندی اکسل</h3>
               <div
                 className={`flex items-center gap-1 p-1 rounded-xl border ${
-                  isDark ? 'bg-[#090C0B] border-white/10' : 'bg-slate-100 border-slate-200'
+                  isDark ? 'bg-[var(--sr-bg-canvas)] border-white/10' : 'bg-slate-100 border-slate-200'
                 }`}
               >
                 {[

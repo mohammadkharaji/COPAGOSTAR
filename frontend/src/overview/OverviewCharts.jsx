@@ -253,7 +253,7 @@ export function DailyTrendCard({ days = [], month }) {
               fill="url(#dailyAreaGrad)"
               strokeWidth={2.5}
               strokeLinejoin="round"
-              activeDot={{ r: 5, fill: '#10B981', stroke: isDark ? '#090C0B' : '#FFFFFF', strokeWidth: 2 }}
+              activeDot={{ r: 5, fill: '#10B981', stroke: isDark ? '#090B0E' : '#FFFFFF', strokeWidth: 2 }}
             />
           </AreaChart>
         </ResponsiveContainer>

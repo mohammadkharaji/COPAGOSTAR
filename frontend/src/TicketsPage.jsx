@@ -70,7 +70,7 @@ export function TicketsPage({ isAdmin }) {
                 minLength={3}
                 maxLength={120}
                 required
-                className={`w-full border rounded-xl px-4 py-3 text-sm focus:outline-none transition-all ${
+                className={`w-full border rounded-xl px-4 py-3 text-sm focus:outline-none transition-colors ${
                   isDark
                     ? 'bg-black/30 border-emerald-500/20 text-slate-100 placeholder-slate-500 focus:border-emerald-500/50'
                     : 'bg-slate-50 border-slate-200 text-slate-800 placeholder-slate-400 focus:border-emerald-600'
@@ -86,7 +86,7 @@ export function TicketsPage({ isAdmin }) {
                 maxLength={4000}
                 rows={4}
                 required
-                className={`w-full border rounded-xl p-4 text-sm focus:outline-none transition-all resize-y ${
+                className={`w-full border rounded-xl p-4 text-sm focus:outline-none transition-colors resize-y ${
                   isDark
                     ? 'bg-black/30 border-emerald-500/20 text-slate-100 placeholder-slate-500 focus:border-emerald-500/50'
                     : 'bg-slate-50 border-slate-200 text-slate-800 placeholder-slate-400 focus:border-emerald-600'
@@ -96,7 +96,7 @@ export function TicketsPage({ isAdmin }) {
             <div className="flex justify-start">
               <button
                 type="submit"
-                className="inline-flex items-center gap-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-sm font-semibold px-6 py-2.5 rounded-xl shadow-xs active:scale-[0.98] transition-all"
+                className="inline-flex items-center gap-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-sm font-semibold px-6 py-2.5 rounded-xl shadow-xs active:scale-[0.98] transition-[background-color,border-color,color,transform,opacity]"
               >
                 <Send size={15} />
                 <span>ثبت تیکت</span>
@@ -128,7 +128,7 @@ export function TicketsPage({ isAdmin }) {
                       type="button"
                       key={t.id}
                       onClick={() => setOpenId(t.id)}
-                      className={`w-full text-right p-4 rounded-xl border transition-all flex flex-col gap-2 ${
+                      className={`w-full text-right p-4 rounded-xl border transition-colors flex flex-col gap-2 ${
                         active
                           ? isDark
                             ? 'bg-emerald-500/15 border-emerald-500/30 shadow-xs'
@@ -241,7 +241,7 @@ export function TicketsPage({ isAdmin }) {
                     maxLength={4000}
                     rows={3}
                     required
-                    className={`w-full border rounded-xl p-4 text-sm focus:outline-none transition-all resize-y ${
+                    className={`w-full border rounded-xl p-4 text-sm focus:outline-none transition-colors resize-y ${
                       isDark
                         ? 'bg-black/30 border-emerald-500/20 text-slate-100 placeholder-slate-500 focus:border-emerald-500/50'
                         : 'bg-slate-50 border-slate-200 text-slate-800 placeholder-slate-400 focus:border-emerald-600'
@@ -250,7 +250,7 @@ export function TicketsPage({ isAdmin }) {
                   <div className="flex justify-end">
                     <button
                       type="submit"
-                      className="inline-flex items-center gap-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-semibold px-5 py-2.5 rounded-xl shadow-xs active:scale-[0.98] transition-all"
+                      className="inline-flex items-center gap-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-semibold px-5 py-2.5 rounded-xl shadow-xs active:scale-[0.98] transition-[background-color,border-color,color,transform,opacity]"
                     >
                       <Send size={14} />
                       <span>ارسال پاسخ</span>

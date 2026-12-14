@@ -303,7 +303,7 @@ export function DraggableCard({
         setHandleArmed(false)
         onDragEnd?.()
       }}
-      className={`group/drag relative transition-all duration-200 rounded-[24px] ${colSpanClass} ${className} ${
+      className={`group/drag relative transition-colors duration-200 rounded-[24px] ${colSpanClass} ${className} ${
         editMode ? 'cursor-grab active:cursor-grabbing ring-1 ring-dashed ring-emerald-500/35' : ''
       } ${
         isDragging ? 'opacity-45 scale-[0.985] ring-2 ring-emerald-500/60' : ''
@@ -324,7 +324,7 @@ export function DraggableCard({
         }}
         onPointerDown={() => setHandleArmed(true)}
         onClick={(e) => e.stopPropagation()}
-        className={`absolute ${handlePosition} z-20 p-1 rounded-lg border backdrop-blur-md cursor-grab active:cursor-grabbing transition-all duration-150 ${
+        className={`absolute ${handlePosition} z-20 p-1 rounded-lg border backdrop-blur-md cursor-grab active:cursor-grabbing transition-colors duration-150 ${
           editMode
             ? 'opacity-100 scale-100'
             : 'opacity-0 group-hover/drag:opacity-100 focus:opacity-100 scale-95 group-hover/drag:scale-100'
@@ -355,7 +355,7 @@ export function DraggableCard({
           onResize?.(id, null)
         }}
         onClick={(e) => e.stopPropagation()}
-        className={`hidden lg:flex items-center justify-center absolute bottom-1.5 left-1.5 z-20 w-5 h-5 rounded-md border backdrop-blur-md cursor-nesw-resize transition-all duration-150 ${
+        className={`hidden lg:flex items-center justify-center absolute bottom-1.5 left-1.5 z-20 w-5 h-5 rounded-md border backdrop-blur-md cursor-nesw-resize transition-colors duration-150 ${
           editMode || resizing
             ? 'opacity-100 scale-100'
             : 'opacity-0 group-hover/drag:opacity-100 focus:opacity-100 scale-95 group-hover/drag:scale-100'

@@ -157,7 +157,7 @@ export default function CohortRfmChurnPanel({
                   onClick={() => handleSelectSegment(s.segment)}
                   aria-pressed={active}
                   title={`${SEG_FA[s.segment] || s.segment} — ${fa(s.sales_rial)} ریال`}
-                  className={`group text-right p-4 rounded-2xl border transition-all duration-200 cursor-pointer flex flex-col justify-between gap-3 ${
+                  className={`group text-right p-4 rounded-2xl border transition-colors duration-200 cursor-pointer flex flex-col justify-between gap-3 ${
                     active
                       ? meta.activeCls
                       : isDark
@@ -188,7 +188,7 @@ export default function CohortRfmChurnPanel({
                       <span className={`text-xs ${sub}`}>مشتری</span>
                     </div>
                     <div className={`h-1.5 w-full rounded-full overflow-hidden mt-2 ${isDark ? 'bg-white/10' : 'bg-slate-200'}`}>
-                      <div className={`h-full rounded-full transition-all duration-500 ${meta.bar}`} style={{ width: `${barPct}%` }} />
+                      <div className={`h-full rounded-full transition-[background-color,border-color,color,transform,opacity] duration-500 ${meta.bar}`} style={{ width: `${barPct}%` }} />
                     </div>
                   </div>
 

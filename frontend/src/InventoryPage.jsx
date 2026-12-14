@@ -15,7 +15,7 @@ import {
 import { useApi } from './api'
 import { billions1, fa, fa1 } from './format'
 
-const CARD = 'bg-[#0F1412]/90 backdrop-blur-xl border border-white/[0.06] shadow-[0_8px_32px_rgba(0,0,0,0.36)] rounded-2xl p-4'
+const CARD = 'bg-[var(--sr-bg-surface)] border border-white/[0.06] shadow-[0_8px_32px_rgba(0,0,0,0.36)] rounded-2xl p-4'
 
 const KIND_LABELS = {
   central: 'انبار مرکزی فروش',
@@ -439,7 +439,7 @@ export default function InventoryPage({ core = 'kg' }) {
                 </div>
                 <div className="overflow-x-auto max-h-[460px]">
                   <table className="w-full text-xs text-right">
-                    <thead className="text-zinc-400 border-b border-white/10 sticky top-0 bg-[#0F1412]">
+                    <thead className="text-zinc-400 border-b border-white/10 sticky top-0 bg-[var(--sr-bg-surface)]">
                       <tr>
                         <th className="py-2 px-2">کد</th>
                         <th className="py-2 px-2">نام کالا</th>
@@ -553,7 +553,7 @@ export default function InventoryPage({ core = 'kg' }) {
                 </div>
                 <div className="overflow-x-auto max-h-[440px]">
                   <table className="w-full text-xs text-right">
-                    <thead className="text-zinc-400 border-b border-white/10 sticky top-0 bg-[#0F1412]">
+                    <thead className="text-zinc-400 border-b border-white/10 sticky top-0 bg-[var(--sr-bg-surface)]">
                       <tr>
                         <th className="py-2 px-2">کالا</th>
                         <th className="py-2 px-2">برند</th>

@@ -477,7 +477,7 @@ export function ClubPage({ kind, core, arg }) {
           </span>
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <h1 className={`text-base sm:text-lg font-black tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
+              <h1 className={`text-base sm:text-lg font-black ${isDark ? 'text-white' : 'text-slate-900'}`}>
                 {CLUBS[kind]?.title || 'باشگاه'}
               </h1>
               <span
