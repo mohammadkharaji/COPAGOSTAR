@@ -17,6 +17,8 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+# Ensure piping strings to remote `bash -s` never emits a UTF-8 BOM.
+$OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 
 if ($BackendOnly -and $FrontendOnly) {
     Write-Error "Cannot specify both -BackendOnly and -FrontendOnly."
