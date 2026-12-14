@@ -1,4 +1,4 @@
-import { ArrowUpDown, ChevronLeft, ChevronRight, ExternalLink } from 'lucide-react'
+import { ArrowUpDown, ChevronLeft, ChevronRight, ExternalLink, Search, X } from 'lucide-react'
 import { fa } from '../format'
 import { Status, rial } from '../ui'
 
@@ -20,12 +20,12 @@ const GRADE_COLORS = {
   'بدون گرید': '#475569',
 }
 
-export default function CustomerStatusTable({ isDark, list, page, setPage, handleSort, openCustomer }) {
+export default function CustomerStatusTable({ isDark, list, page, setPage, handleSort, openCustomer, searchQuery = '', onSearchChange }) {
   return (
     <div className={`rounded-3xl border overflow-hidden transition-colors ${
       isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-sm' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
     }`}>
-      <div className={`p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b ${
+      <div className={`p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b ${
         isDark ? 'border-white/[0.06]' : 'border-slate-200/80'
       }`}>
         <div>
@@ -42,29 +42,65 @@ export default function CustomerStatusTable({ isDark, list, page, setPage, handl
           </p>
         </div>
 
-        {list.data?.total_pages > 1 && (
-          <div className="flex items-center gap-2 self-start sm:self-auto">
-            <button
-              disabled={page <= 1}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className={`p-2 rounded-xl border text-xs font-bold transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed ${
-                isDark ? 'bg-white/[0.03] border-white/10 text-slate-200 hover:bg-white/[0.08]' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
-              }`}
-            >
-              <ChevronRight size={16} />
-            </button>
-            <span className="text-xs font-sans font-bold px-2">{fa(page)} / {fa(list.data.total_pages)}</span>
-            <button
-              disabled={page >= list.data?.total_pages}
-              onClick={() => setPage((p) => p + 1)}
-              className={`p-2 rounded-xl border text-xs font-bold transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed ${
-                isDark ? 'bg-white/[0.03] border-white/10 text-slate-200 hover:bg-white/[0.08]' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
-              }`}
-            >
-              <ChevronLeft size={16} />
-            </button>
-          </div>
-        )}
+        <div className="flex flex-wrap items-center gap-3 self-stretch lg:self-auto justify-between lg:justify-end">
+          {onSearchChange && (
+            <div className="relative flex-1 sm:flex-initial sm:w-64 md:w-72">
+              <Search
+                size={14}
+                aria-hidden="true"
+                className={`absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none ${isDark ? 'text-slate-400' : 'text-slate-500'}`}
+              />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => onSearchChange(e.target.value)}
+                placeholder="جستجو بر اساس نام یا کد مشتری..."
+                aria-label="جستجو بر اساس نام یا کد مشتری"
+                className={`w-full pr-9 pl-8 py-2 rounded-xl text-xs font-medium border outline-none transition-colors ${
+                  isDark
+                    ? 'bg-[var(--sr-bg-canvas)] border-white/10 text-slate-100 placeholder:text-slate-500 focus:border-emerald-500/60'
+                    : 'bg-slate-50 border-slate-200 text-slate-900 placeholder:text-slate-400 focus:border-emerald-600'
+                }`}
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => onSearchChange('')}
+                  aria-label="پاک کردن جستجو"
+                  className={`absolute left-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded-md cursor-pointer transition-colors ${
+                    isDark ? 'text-slate-400 hover:text-slate-200' : 'text-slate-500 hover:text-slate-700'
+                  }`}
+                >
+                  <X size={13} />
+                </button>
+              )}
+            </div>
+          )}
+
+          {list.data?.total_pages > 1 && (
+            <div className="flex items-center gap-2">
+              <button
+                disabled={page <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                className={`p-2 rounded-xl border text-xs font-bold transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed ${
+                  isDark ? 'bg-white/[0.03] border-white/10 text-slate-200 hover:bg-white/[0.08]' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                }`}
+              >
+                <ChevronRight size={16} />
+              </button>
+              <span className="text-xs font-sans font-bold px-2">{fa(page)} / {fa(list.data.total_pages)}</span>
+              <button
+                disabled={page >= list.data?.total_pages}
+                onClick={() => setPage((p) => p + 1)}
+                className={`p-2 rounded-xl border text-xs font-bold transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed ${
+                  isDark ? 'bg-white/[0.03] border-white/10 text-slate-200 hover:bg-white/[0.08]' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                }`}
+              >
+                <ChevronLeft size={16} />
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
       <Status state={list}>{(data) => {

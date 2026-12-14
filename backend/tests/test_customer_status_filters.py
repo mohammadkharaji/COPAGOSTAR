@@ -79,3 +79,50 @@ def test_customer_status_filters_by_state_and_region(monkeypatch, tmp_path):
         region="تهران",
     )
     assert res_region["kpis"]["total_customers"] == 3
+
+
+def test_customer_status_list_search_by_name_and_code(monkeypatch, tmp_path):
+    import duckdb
+    from app import api_customer_status
+
+    db_path = tmp_path / "search.duckdb"
+    con = duckdb.connect(str(db_path))
+    con.execute("""
+        CREATE TABLE fact_sales (
+            core VARCHAR, year_month VARCHAR, jdate_key INTEGER, is_return BOOLEAN,
+            is_promo BOOLEAN, rial_vat DOUBLE, qty DOUBLE, unit_multiplier DOUBLE,
+            invoice_code VARCHAR, customer_code VARCHAR, branch VARCHAR,
+            region VARCHAR, state VARCHAR, city_name VARCHAR, account_class VARCHAR,
+            sales_type VARCHAR, brand VARCHAR, group_name VARCHAR, grade VARCHAR,
+            visitor VARCHAR, main_group VARCHAR, sub_group VARCHAR, product_name VARCHAR
+        )
+    """)
+    con.execute("""
+        CREATE TABLE dim_customer (
+            customer_code VARCHAR PRIMARY KEY, customer_name VARCHAR, customer_id VARCHAR,
+            sales_line VARCHAR, status VARCHAR, grade VARCHAR, account_class VARCHAR,
+            branch VARCHAR, route_step VARCHAR, route_no VARCHAR, region VARCHAR,
+            guild VARCHAR, phone VARCHAR, mobile VARCHAR, address VARCHAR,
+            address_title VARCHAR, longitude VARCHAR, latitude VARCHAR,
+            national_code VARCHAR, exceptional VARCHAR, introducer VARCHAR
+        )
+    """)
+    con.execute("""
+        INSERT INTO dim_customer (customer_code, customer_name, branch, region, status, grade, account_class, sales_line, guild, route_no) VALUES
+        ('CUST-101', 'هایپر ماركت بهار', 'شعبه تهران', 'تهران', 'فعال', 'A', 'غرب', 'لاین ۱', 'سوپر', 'R1'),
+        ('CUST-202', 'فروشگاه پارسیان', 'شعبه تهران', 'تهران', 'فعال', 'B', 'غرب', 'لاین ۱', 'سوپر', 'R2')
+    """)
+    con.close()
+
+    monkeypatch.setattr(api_customer_status, "_con", lambda: duckdb.connect(str(db_path), read_only=True))
+    monkeypatch.setattr(rbac, "require", lambda: SimpleNamespace(is_admin=True, scope_mode="all", branches=[], supervisors=[], offices=[], cores=["kg", "ch"]))
+    monkeypatch.setattr(rbac, "scope_clause", lambda: ("", []))
+
+    by_code = api_customer_status.customer_status_list(_fake_request({"search": "cust-202"}), search="cust-202")
+    assert by_code["total_count"] == 1
+    assert by_code["items"][0]["customer_code"] == "CUST-202"
+
+    # Search using Persian 'ک' and 'ی' against DB row containing Arabic 'ك'
+    by_name = api_customer_status.customer_status_list(_fake_request({"search": "مارکت بهار"}), search="مارکت بهار")
+    assert by_name["total_count"] == 1
+    assert by_name["items"][0]["customer_code"] == "CUST-101"

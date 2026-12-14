@@ -90,9 +90,20 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
   const [selectedLine, setSelectedLine] = useState(p.sales_line || '')
   const [buyingStatus, setBuyingStatus] = useState('') // '' | 'bought' | 'added' | 'churned' | 'dormant_active' | 'never_bought'
   const [searchQuery, setSearchQuery] = useState('')
+  const [debouncedSearch, setDebouncedSearch] = useState('')
   const [page, setPage] = useState(1)
   const [sortBy, setSortBy] = useState('sales')
   const [sortDir, setSortDir] = useState('desc')
+
+  useEffect(() => {
+    const trimmed = searchQuery.trim()
+    if (!trimmed) {
+      setDebouncedSearch('')
+      return undefined
+    }
+    const timer = setTimeout(() => setDebouncedSearch(trimmed), 250)
+    return () => clearTimeout(timer)
+  }, [searchQuery])
 
   // Sync with global header filters (month, branch, office, region, state, city, grade, sales_line)
   useEffect(() => {
@@ -163,13 +174,13 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
   const listParams = useMemo(() => {
     return {
       ...summaryParams,
-      search: searchQuery || undefined,
+      search: debouncedSearch || undefined,
       page,
       page_size: 40,
       sort_by: sortBy,
       sort_dir: sortDir
     }
-  }, [summaryParams, searchQuery, page, sortBy, sortDir])
+  }, [summaryParams, debouncedSearch, page, sortBy, sortDir])
 
   const isChain = p.core === 'ch'
   const summary = useApi('/customer_status/summary', summaryParams, !isChain)
@@ -339,7 +350,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
             <Search className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             {searchQuery && (
               <button
-                onClick={() => setSearchQuery('')}
+                onClick={() => { setSearchQuery(''); setPage(1) }}
                 className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-slate-200"
               >
                 پاک کردن
@@ -988,6 +999,8 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
         setPage={setPage}
         handleSort={handleSort}
         openCustomer={openCustomer}
+        searchQuery={searchQuery}
+        onSearchChange={(val) => { setSearchQuery(val); setPage(1) }}
       />
     </div>
   )

@@ -457,9 +457,14 @@ def customer_status_list(
         )
         _apply_buying_status(where, dim_params, buying_status, target_month)
 
-        if search:
-            search_pattern = f"%{search.strip()}%"
-            where.append("(d.customer_name LIKE ? OR d.customer_code LIKE ? OR d.route_no LIKE ?)")
+        if search and search.strip():
+            norm_q = search.strip().replace("ي", "ی").replace("ك", "ک")
+            search_pattern = f"%{norm_q}%"
+            where.append(
+                "(REPLACE(REPLACE(COALESCE(d.customer_name, ''), 'ي', 'ی'), 'ك', 'ک') ILIKE ? "
+                "OR COALESCE(d.customer_code, '') ILIKE ? "
+                "OR COALESCE(d.route_no, '') ILIKE ?)"
+            )
             dim_params.extend([search_pattern] * 3)
 
         where_sql = " AND ".join(where)
