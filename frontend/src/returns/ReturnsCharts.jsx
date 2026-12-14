@@ -64,7 +64,7 @@ export function Note({ children, tone }) {
   )
 }
 
-const orderCols = (extra = []) => [
+export const orderCols = (extra = []) => [
   { label: 'تاریخ', render: (r) => r.order_date ?? '—', value: (r) => String(r.order_date ?? '') },
   { label: 'شعبه', render: (r) => r.branch ?? '—', value: (r) => String(r.branch ?? '') },
   { label: 'شماره حواله', render: (r) => <span dir="ltr">{r.dispatch_no ?? '—'}</span>, value: (r) => String(r.dispatch_no ?? '') },
@@ -74,11 +74,11 @@ const orderCols = (extra = []) => [
   { label: 'وضعیت', render: (r) => <StatusBadge s={r.status} />, value: (r) => STATUS[r.status]?.label ?? 'بدون برگشتی' },
   { label: 'علت برگشت', render: (r) => r.reason ?? 'نامشخص', value: (r) => String(r.reason ?? 'نامشخص') },
 ]
-const customerCol = { label: 'مشتری', render: (r) => (r.customer_code ? `${r.customer_code} · ${r.customer_name ?? ''}` : '—'), value: (r) => `${r.customer_code ?? ''} ${r.customer_name ?? ''}` }
+export const customerCol = { label: 'مشتری', render: (r) => (r.customer_code ? `${r.customer_code} · ${r.customer_name ?? ''}` : '—'), value: (r) => `${r.customer_code ?? ''} ${r.customer_name ?? ''}` }
 
-const podiumClass = (i) => (i === 0 ? 'podium-gold' : i === 1 ? 'podium-silver' : i === 2 ? 'podium-bronze' : '')
+export const podiumClass = (i) => (i === 0 ? 'podium-gold' : i === 1 ? 'podium-silver' : i === 2 ? 'podium-bronze' : '')
 
-const aggCols = (first) => [
+export const aggCols = (first) => [
   first,
   { label: 'تعداد حواله', render: (r) => fa(r.orders), value: (r) => r.orders },
   { label: 'حواله برگشتی', render: (r) => fa(r.returned_orders), value: (r) => r.returned_orders },

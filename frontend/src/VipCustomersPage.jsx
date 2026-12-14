@@ -134,6 +134,17 @@ export default function VipCustomersPage({ core = 'kg', isAdmin = false, isVipSt
   }
 
   const summary = useApi('/vip/summary', { ...commonParams, group_by: groupBy })
+  const spotlightCustomers = useApi(
+    filters.data?.ready ? '/vip/customers' : null,
+    {
+      ...commonParams,
+      buying_status: 'all',
+      search: '',
+      sort: 'net_rial',
+      limit: 3,
+      offset: 0,
+    },
+  )
   const customers = useApi(
     tab === 'customers' ? '/vip/customers' : null,
     {
@@ -380,7 +391,7 @@ export default function VipCustomersPage({ core = 'kg', isAdmin = false, isVipSt
 
       {/* ── Obsidian & Gold VIP Spotlight + At-Risk Ribbon ── */}
       <VipObsidianSpotlight
-        customers={custData?.rows ?? []}
+        customers={spotlightCustomers.data?.items ?? customers.data?.items ?? []}
         kpis={{ ...k, inactive_vips: k.non_buying_vips }}
         onOpenCustomer={openCustomer}
         onFilterInactive={() => { setTab('customers'); setBuyingStatus('non_buying'); setPage(0) }}

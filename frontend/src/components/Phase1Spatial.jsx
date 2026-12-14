@@ -163,17 +163,17 @@ export function ReturnsGravityRadar({ summary, onSelectReason }) {
   if (!summary) return null
 
   const reasons = [...(summary.by_reason ?? summary.reasons ?? [])]
-    .sort((a, b) => Number(b.rial ?? b.sum_rial ?? 0) - Number(a.rial ?? a.sum_rial ?? 0))
+    .sort((a, b) => Number(b.return_rial ?? b.rial ?? b.sum_rial ?? 0) - Number(a.return_rial ?? a.rial ?? a.sum_rial ?? 0))
     .slice(0, 3)
 
   const branches = [...(summary.by_branch ?? summary.branches ?? [])]
-    .sort((a, b) => Number(b.rial ?? b.sum_rial ?? 0) - Number(a.rial ?? a.sum_rial ?? 0))
+    .sort((a, b) => Number(b.return_rial ?? b.rial ?? b.sum_rial ?? 0) - Number(a.return_rial ?? a.rial ?? a.sum_rial ?? 0))
     .slice(0, 3)
 
   const hotspots = reasons.length > 0 ? reasons : branches
   if (hotspots.length === 0) return null
 
-  const totalRial = Number(summary.total?.rial ?? summary.total?.sum_rial ?? 0)
+  const totalRial = Number(summary.total?.return_rial ?? summary.total?.rial ?? summary.total?.sum_rial ?? 0)
   const isReasonMode = reasons.length > 0
 
   return (
@@ -208,10 +208,10 @@ export function ReturnsGravityRadar({ summary, onSelectReason }) {
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
         {hotspots.map((item, idx) => {
-          const val = Number(item.rial ?? item.sum_rial ?? 0)
+          const val = Number(item.return_rial ?? item.rial ?? item.sum_rial ?? 0)
           const share = totalRial > 0 ? Math.min(100, (val / totalRial) * 100) : 0
           const name = item.reason ?? item.branch ?? item.label ?? item.name ?? 'نامشخص'
-          const count = item.count ?? item.invoices ?? item.rows ?? 0
+          const count = item.orders ?? item.count ?? item.invoices ?? item.rows ?? 0
 
           return (
             <SpatialTiltCard

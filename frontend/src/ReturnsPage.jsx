@@ -77,6 +77,10 @@ import {
   MonthlyTrendTip,
   AppleDonutBreakdown,
   MonthlyReturnTrend,
+  orderCols,
+  customerCol,
+  podiumClass,
+  aggCols,
 } from './returns/ReturnsCharts'
 
 function ViewPanel({ view, s, reason, setReason }) {
