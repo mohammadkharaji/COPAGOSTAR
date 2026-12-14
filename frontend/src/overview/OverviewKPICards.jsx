@@ -5,6 +5,7 @@ import { useAppearance } from '../AppearanceContext'
 import { fa, fa2, billions1, monthLabel } from '../format'
 import { SpatialTiltCard } from '../components/AntigravityPrimitives'
 import { AnimatedNumber } from '../components/Phase1Spatial'
+import { LiquidEomGauge } from '../components/RedesignObservatory'
 
 const pct = (v) => (v == null ? '—' : `${new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 1 }).format(v * 100)}٪`)
 
@@ -208,29 +209,12 @@ export function ForecastCard({ pace }) {
       </div>
 
       <div className="flex items-center gap-4 sm:gap-5 my-4">
-        <div className="relative w-24 h-24 sm:w-28 sm:h-28 shrink-0 flex items-center justify-center">
-          <svg className="w-full h-full -rotate-90" viewBox="0 0 100 100">
-            <circle cx="50" cy="50" r="40" stroke={isDark ? '#1E293B' : '#E2E8F0'} strokeWidth="10" fill="none" />
-            <circle
-              cx="50"
-              cy="50"
-              r="40"
-              stroke="#10B981"
-              strokeWidth="10"
-              strokeLinecap="round"
-              fill="none"
-              strokeDasharray="251.2"
-              strokeDashoffset={251.2 * (1 - daysRatio)}
-              style={{ transition: 'stroke-dashoffset 0.6s ease' }}
-            />
-          </svg>
-          <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-            <span className="text-xs sm:text-sm font-extrabold tabular-nums text-[var(--sr-text-primary)]">
-              {fa(daysPassed)} از {fa(totalDays)}
-            </span>
-            <span className="text-xs text-[var(--sr-text-secondary)]">روز کاری</span>
-          </div>
-        </div>
+        <LiquidEomGauge
+          ratio={daysRatio}
+          label={`${fa(daysPassed)} از ${fa(totalDays)}`}
+          sublabel="روز کاری"
+          tone="emerald"
+        />
 
         <div className="space-y-1.5 flex-1 min-w-0">
           <p className="text-xs font-medium text-[var(--sr-text-secondary)]">ریال خالص برآوردی پایان ماه</p>

@@ -65,6 +65,7 @@ import { MonthlySalesChart, SalesShareCard, MonthCompareCard, DailyTrendCard } f
 import HoldingAndAlertsSection from './HoldingAndAlertsSection'
 import { DailyBriefingCard, ExecutiveSnapshotButton } from '../components/Phase2SpatialBI'
 import { AnomalyRadarStrip } from '../components/Phase3Intelligence'
+import { SupplyFlowStream, TemporalHeatPulseCalendar, TimeTravelCurtain } from '../components/RedesignObservatory'
 
 const pct = (v) => (v == null ? '—' : `${new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 1 }).format(v * 100)}٪`)
 
@@ -661,6 +662,31 @@ export default function SalesOverview({
           )
         })}
       </div>
+
+      {/* Observatory Visual Insights: Time-Travel Curtain, Gross-to-Net Flow & Jalali Heat Matrix */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5 mt-5">
+        {rows.length >= 2 && (() => {
+          const prev = rows[rows.length - 2]
+          const curr = rows[rows.length - 1]
+          return (
+            <TimeTravelCurtain
+              prevLabel={monthLabel(prev.year_month)}
+              currLabel={monthLabel(curr.year_month)}
+              prevRial={prev.sum_rial_vat ?? prev.net_rial ?? 0}
+              currRial={curr.sum_rial_vat ?? curr.net_rial ?? 0}
+              prevQty={prev.sum_qty_net ?? prev.sum_qty ?? 0}
+              currQty={curr.sum_qty_net ?? curr.sum_qty ?? 0}
+            />
+          )
+        })()}
+        <SupplyFlowStream overview={o} returnsTotal={retTotal} />
+      </div>
+
+      {days.length > 0 && (
+        <div className="mt-5">
+          <TemporalHeatPulseCalendar days={days} />
+        </div>
+      )}
     </div>
   )
 }

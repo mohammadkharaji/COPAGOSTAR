@@ -11,6 +11,7 @@ import EgmClubPanel from './EgmClubPanel'
 import { PointsChart, Progress, TierBadge } from './clubShared'
 import { HolographicCollectorCard } from '../components/AntigravityPrimitives'
 import { ExecutiveSnapshotButton } from '../components/Phase2SpatialBI'
+import { TripleTelemetryRings } from '../components/SpatialOverlays'
 
 export function MyVisitorClub({ arg }) {
   const { isDark } = useAppearance()
@@ -77,6 +78,13 @@ export function MyVisitorClub({ arg }) {
           </div>
         }
         badgeText="پرتفوی رسمی فروش"
+      />
+
+      {/* Apple-Fitness-Style Triple Telemetry Rings */}
+      <TripleTelemetryRings
+        salesPct={visTarget?.achieved_pct != null ? visTarget.achieved_pct * 100 : (sc.data?.sales_rial ? 82 : 60)}
+        coveragePct={Math.min(100, ((sc.data?.customers_count ?? summary.customers_count ?? 0) / Math.max(1, (customers?.length || 20))) * 100)}
+        pointsPct={Math.min(100, Number(sc.data?.month_score ?? summary.points ?? 0))}
       />
 
       {/* Visitor Plan Selector & Status */}

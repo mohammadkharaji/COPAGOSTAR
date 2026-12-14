@@ -1,11 +1,16 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react'
 
 const STORAGE_KEY = 'copa_appearance_mode'
+const DENSITY_KEY = 'copa_density_mode'
 const VALID_MODES = ['light', 'dark', 'system']
+const VALID_DENSITIES = ['airy', 'standard', 'analyst']
 
 const AppearanceContext = createContext({
   mode: 'dark',
   setMode: () => {},
+  density: 'standard',
+  setDensity: () => {},
+  cycleDensity: () => {},
   isLight: false,
   isDark: true,
   isSystem: false,
@@ -23,6 +28,16 @@ export function AppearanceProvider({ children }) {
       // Local storage disabled or unavailable
     }
     return 'dark'
+  })
+
+  const [density, setDensityState] = useState(() => {
+    try {
+      const stored = localStorage.getItem(DENSITY_KEY)
+      if (stored && VALID_DENSITIES.includes(stored)) return stored
+    } catch {
+      // Ignore storage read errors
+    }
+    return 'standard'
   })
 
   const [systemIsDark, setSystemIsDark] = useState(() => {
@@ -62,6 +77,21 @@ export function AppearanceProvider({ children }) {
     }
   }
 
+  const setDensity = (nextDensity) => {
+    if (!VALID_DENSITIES.includes(nextDensity)) return
+    setDensityState(nextDensity)
+    try {
+      localStorage.setItem(DENSITY_KEY, nextDensity)
+    } catch {
+      // Ignore storage write errors
+    }
+  }
+
+  const cycleDensity = () => {
+    const idx = VALID_DENSITIES.indexOf(density)
+    setDensity(VALID_DENSITIES[(idx + 1) % VALID_DENSITIES.length])
+  }
+
   const effectiveDark = mode === 'dark' || (mode === 'system' && systemIsDark)
 
   useEffect(() => {
@@ -69,6 +99,7 @@ export function AppearanceProvider({ children }) {
     const resolved = effectiveDark ? 'dark' : 'light'
     root.setAttribute('data-appearance', mode)
     root.setAttribute('data-resolved-theme', resolved)
+    root.setAttribute('data-density', density)
 
     if (effectiveDark) {
       root.classList.add('dark')
@@ -87,16 +118,19 @@ export function AppearanceProvider({ children }) {
       }
       meta.setAttribute('content', color)
     }
-  }, [mode, effectiveDark])
+  }, [mode, effectiveDark, density])
 
   const value = useMemo(() => ({
     mode,
     setMode,
+    density,
+    setDensity,
+    cycleDensity,
     isLight: !effectiveDark,
     isDark: effectiveDark,
     isSystem: mode === 'system',
     isSolid: false,
-  }), [mode, effectiveDark])
+  }), [mode, effectiveDark, density])
 
   return (
     <AppearanceContext.Provider value={value}>

@@ -88,10 +88,12 @@ export function SpatialTiltCard({
 }
 
 /**
- * CoreHorizonGlow — Subtle ambient horizon light that shifts between kg (Emerald) and ch (Cyan).
+ * CoreHorizonGlow — Subtle circadian ambient horizon light that shifts between kg (Emerald) and ch (Cyan).
  */
 export function CoreHorizonGlow({ core = 'kg' }) {
-  return <div aria-hidden="true" className="ag-core-horizon" data-core={core} />
+  const hour = typeof Date !== 'undefined' ? new Date().getHours() : 10
+  const circadian = hour >= 6 && hour < 12 ? 'morning' : hour >= 12 && hour < 18 ? 'afternoon' : 'night'
+  return <div aria-hidden="true" className="ag-core-horizon" data-core={core} data-circadian={circadian} />
 }
 
 const WAREHOUSE_PALETTE = {

@@ -59,6 +59,8 @@ import AdminLoginAlerts from './admin/AdminLoginAlerts'
 import { CoreHorizonGlow, SpatialCommandPalette } from './components/AntigravityPrimitives'
 import { BOARDROOM_PAGES, BoardroomBar } from './components/Phase1Spatial'
 import { SavedViewsBar } from './components/Phase3Intelligence'
+import { ExecutiveStoryModal } from './components/RedesignObservatory'
+import { FloatingCoPilotOrb, QuickInspectorSheet } from './components/SpatialOverlays'
 
 import { lazyWithRetry } from './lib/lazyWithRetry'
 
@@ -97,6 +99,8 @@ export function ExecShell({
   const { mode, isDark, isSolid, isLight } = useAppearance()
   const [pwOpen, setPwOpen] = useState(false)
   const [commandOpen, setCommandOpen] = useState(false)
+  const [storyOpen, setStoryOpen] = useState(false)
+  const [inspectCustomer, setInspectCustomer] = useState('')
   const [boardroom, setBoardroom] = useState(false)
   const [boardroomCycle, setBoardroomCycle] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
@@ -105,6 +109,17 @@ export function ExecShell({
   const sheetY = useMotionValue(0)
   const overlayOpacity = useTransform(sheetY, [0, 320], [1, 0])
   const sheetDragControls = useDragControls()
+
+  const storyBundle = useApi('/overview/bundle', { core, ...(month ? { month } : {}) }, storyOpen)
+
+  useEffect(() => {
+    const onInspect = (e) => {
+      const code = e?.detail?.customerCode
+      if (code) setInspectCustomer(String(code))
+    }
+    window.addEventListener('sr-quick-inspect', onInspect)
+    return () => window.removeEventListener('sr-quick-inspect', onInspect)
+  }, [])
 
   useEffect(() => {
     const onGlobalKey = (e) => {
@@ -973,6 +988,7 @@ export function ExecShell({
           allowedPages={allowedPages}
           page={page}
           onOpenCommand={() => setCommandOpen(true)}
+          onOpenStory={() => setStoryOpen(true)}
           boardroom={boardroom}
           onToggleBoardroom={() => setBoardroom((prev) => !prev)}
           rightSlot={isAdmin ? <AdminLoginAlerts currentUser={user} onNavigate={onNavigate} isAdmin={isAdmin} /> : null}
@@ -1439,6 +1455,31 @@ export function ExecShell({
         allowedPages={allowedPages}
         isAdmin={isAdmin}
       />
+      <ExecutiveStoryModal
+        open={storyOpen}
+        onClose={() => setStoryOpen(false)}
+        core={core}
+        overview={storyBundle.data?.overview}
+        pace={storyBundle.data?.pace}
+        target={storyBundle.data?.target}
+        returnsTotal={storyBundle.data?.returns_summary?.available ? storyBundle.data.returns_summary.total : null}
+        onNavigate={onNavigate}
+      />
+      <QuickInspectorSheet
+        core={core}
+        customerCode={inspectCustomer}
+        onClose={() => setInspectCustomer('')}
+        onOpenFullProfile={(code) => onNavigate?.(`customer/${encodeURIComponent(code)}`)}
+      />
+      {!boardroom && (!allowedPages || isAdmin || allowedPages.includes('chat')) && (
+        <FloatingCoPilotOrb
+          page={page}
+          core={core}
+          month={month}
+          dims={dims}
+          onOpenFullChat={() => onNavigate?.('chat')}
+        />
+      )}
     </div>
   )
 }

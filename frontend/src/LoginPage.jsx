@@ -606,6 +606,15 @@ export default function LoginPage({ onSuccess }) {
                 backgroundSize: '24px 24px',
               }}
             />
+            {/* Slow Orbital Observatory Rings */}
+            <div
+              aria-hidden="true"
+              className="ag-orbit-ring absolute -top-24 -left-24 w-72 h-72 rounded-full border border-emerald-400/15 pointer-events-none"
+            />
+            <div
+              aria-hidden="true"
+              className="ag-orbit-ring absolute -bottom-28 -right-28 w-80 h-80 rounded-full border border-amber-400/10 pointer-events-none"
+            />
 
             {/* Showcase Top Header + Pulse (stacked cleanly so heading never collides with OLAP box) */}
             <div className="relative z-10 flex flex-col gap-4 pb-5 border-b border-white/10 min-w-0">

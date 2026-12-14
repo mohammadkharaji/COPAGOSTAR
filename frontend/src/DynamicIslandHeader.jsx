@@ -8,6 +8,8 @@ import {
   X,
   Activity,
   Command,
+  Rows3,
+  Sparkles,
   Tv,
 } from 'lucide-react'
 import { useAppearance } from './AppearanceContext'
@@ -33,8 +35,9 @@ export default function DynamicIslandHeader({
   onOpenCommand = null,
   boardroom = false,
   onToggleBoardroom = null,
+  onOpenStory = null,
 }) {
-  const { isDark, isSolid } = useAppearance()
+  const { isDark, isSolid, density, cycleDensity } = useAppearance()
   const [expanded, setExpanded] = useState(false)
   const [morphing, setMorphing] = useState(false)
   const containerRef = useRef(null)
@@ -188,6 +191,41 @@ export default function DynamicIslandHeader({
             </div>
 
             <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+              {onOpenStory && (
+                <button
+                  type="button"
+                  title="مرور ۶۰ ثانیه‌ای نبض امروز"
+                  aria-label="مرور ۶۰ ثانیه‌ای نبض امروز"
+                  onClick={onOpenStory}
+                  className={`sr-pressable hidden sm:inline-flex items-center gap-1 px-2.5 min-h-[32px] rounded-full text-[11px] font-bold cursor-pointer border ${
+                    isDark
+                      ? 'bg-emerald-500/15 hover:bg-emerald-500/25 border-emerald-500/30 text-emerald-300'
+                      : 'bg-emerald-50 hover:bg-emerald-100 border-emerald-200 text-emerald-800'
+                  }`}
+                >
+                  <Sparkles size={12} />
+                  <span>۶۰ث</span>
+                </button>
+              )}
+              {cycleDensity && (
+                <button
+                  type="button"
+                  title={`چگالی نمایش: ${density === 'airy' ? 'راحت' : density === 'analyst' ? 'تحلیل‌گر' : 'استاندارد'}`}
+                  aria-label="تغییر چگالی نمایش"
+                  onClick={cycleDensity}
+                  className={`sr-pressable hidden sm:inline-flex items-center justify-center min-w-[32px] min-h-[32px] rounded-full cursor-pointer border ${
+                    density === 'analyst'
+                      ? 'bg-sky-600 text-white border-sky-500'
+                      : density === 'airy'
+                      ? 'bg-violet-600 text-white border-violet-500'
+                      : isDark
+                      ? 'bg-white/[0.05] hover:bg-white/10 border-white/10 text-slate-300'
+                      : 'bg-slate-100 hover:bg-slate-200/70 border-slate-200 text-slate-600'
+                  }`}
+                >
+                  <Rows3 size={13} />
+                </button>
+              )}
               {onToggleBoardroom && (
                 <button
                   type="button"
