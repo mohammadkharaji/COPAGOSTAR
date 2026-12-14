@@ -30,9 +30,9 @@ const AdminPage = lazy(() => import('./AdminPage'))
 const ChatPage = lazy(() => import('./ChatPage'))
 const KnowledgeBasePage = lazy(() => import('./KnowledgeBasePage'))
 const MobileWidgetView = lazy(() => import('./MobileWidgetView'))
-const ClubPage = lazy(() => import('./ClubPages').then((m) => ({ default: m.ClubPage })))
-const MyClub = lazy(() => import('./ClubPages').then((m) => ({ default: m.MyClub })))
-const MyVisitorClub = lazy(() => import('./ClubPages').then((m) => ({ default: m.MyVisitorClub })))
+const ClubPage = lazy(() => import('./club/ClubAdminPage').then((m) => ({ default: m.ClubPage })))
+const MyClub = lazy(() => import('./club/B2BClubPage').then((m) => ({ default: m.MyClub })))
+const MyVisitorClub = lazy(() => import('./club/VisitorClubPage').then((m) => ({ default: m.MyVisitorClub })))
 const pageLoading = <div className="banner" dir="rtl" role="status">در حال بارگذاری صفحه…</div>
 
 const CORES = { kg: 'کوپا گستر', ch: 'زنجیره‌ای' }

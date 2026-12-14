@@ -83,7 +83,7 @@ describe('AdminPage tabs render', () => {
   it('renders the audit tab and shows the device column', async () => {
     render(<AppearanceProvider><AdminPage /></AppearanceProvider>)
     await waitFor(() => expect(screen.getByText('کاربران سامانه')).toBeInTheDocument())
-    screen.getByRole('button', { name: /گزارش رویدادها/ }).click()
+    fireEvent.click(screen.getByRole('button', { name: /گزارش رویدادها/ }))
     await waitFor(() => expect(screen.getByText('گزارش رویدادها (Audit Logs)')).toBeInTheDocument())
     expect(screen.getByText('دستگاه')).toBeInTheDocument()
     const blockedRow = screen.getByText('login.blocked').closest('tr')
@@ -94,8 +94,8 @@ describe('AdminPage tabs render', () => {
   it('renders the online users tab with MAC and domain columns', async () => {
     render(<AppearanceProvider><AdminPage /></AppearanceProvider>)
     await waitFor(() => expect(screen.getByText('کاربران سامانه')).toBeInTheDocument())
-    screen.getByRole('button', { name: /کاربران آنلاین/ }).click()
-    await waitFor(() => expect(screen.getByText('کاربران آنلاین')).toBeInTheDocument())
+    fireEvent.click(screen.getByRole('button', { name: /کاربران آنلاین/ }))
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'کاربران آنلاین' })).toBeInTheDocument())
     expect(screen.getByText('MAC دستگاه')).toBeInTheDocument()
     expect(screen.getByText('دامین')).toBeInTheDocument()
     expect(screen.getByText('AA:BB:CC:DD:EE:FF')).toBeInTheDocument()
@@ -106,9 +106,9 @@ describe('AdminPage tabs render', () => {
   it('renders the network security tab with allowed IP ranges and blocklist', async () => {
     render(<AppearanceProvider><AdminPage /></AppearanceProvider>)
     await waitFor(() => expect(screen.getByText('کاربران سامانه')).toBeInTheDocument())
-    screen.getByRole('button', { name: /امنیت IP و دستگاه‌ها/ }).click()
+    fireEvent.click(screen.getByRole('button', { name: /امنیت IP و دستگاه‌ها/ }))
     await waitFor(() => expect(screen.getByText('رنج‌های IP مجاز (IP Allowlist)')).toBeInTheDocument())
-    expect(screen.getByText('192.168.1.0/24')).toBeInTheDocument()
+    expect(await screen.findByText('192.168.1.0/24')).toBeInTheDocument()
     expect(screen.getByText('IPها و دستگاه‌های مسدودشده (Blocklist)')).toBeInTheDocument()
     expect(screen.getByText('10.0.0.99/32')).toBeInTheDocument()
   })
@@ -116,13 +116,13 @@ describe('AdminPage tabs render', () => {
   it('renders the roles tab and shows updated permission groups without chain-only roles', async () => {
     render(<AppearanceProvider><AdminPage /></AppearanceProvider>)
     await waitFor(() => expect(screen.getByText('کاربران سامانه')).toBeInTheDocument())
-    screen.getByRole('button', { name: /نقش‌ها و دسترسی‌ها/ }).click()
+    fireEvent.click(screen.getByRole('button', { name: /نقش‌ها و دسترسی‌ها/ }))
     await waitFor(() => expect(screen.getByText('نقش جدید')).toBeInTheDocument())
     expect(screen.getByText('معاونت فروش')).toBeInTheDocument()
     expect(screen.getByText('مدیر شعبه')).toBeInTheDocument()
     expect(screen.queryByText('مدیر واحد زنجیره‌ای')).not.toBeInTheDocument()
 
-    screen.getByRole('button', { name: 'نقش جدید' }).click()
+    fireEvent.click(screen.getByRole('button', { name: 'نقش جدید' }))
     await waitFor(() => expect(screen.getByText('شعب، کالا و پارتو')).toBeInTheDocument())
     expect(screen.getByText('مشتریان و فاکتورها')).toBeInTheDocument()
     expect(screen.getByText('امکانات و پشتیبانی')).toBeInTheDocument()

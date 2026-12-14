@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import {
   Activity,
   Bell,
@@ -15,9 +15,10 @@ import { useAppearance } from './AppearanceContext'
 import { fa } from './format'
 import { AppleCard } from './ui'
 import { AuditTab, Msg, OnlineTab, WidgetTokensTab, useAction } from './admin/AdminActivityTabs'
-import ChainAccessTab from './admin/ChainAccessTab'
-import LoginAlertsTab from './admin/LoginAlertsTab'
-import NetworkSecurityTab from './admin/NetworkSecurityTab'
+const ChainAccessTab = lazy(() => import('./admin/ChainAccessTab'))
+const LoginAlertsTab = lazy(() => import('./admin/LoginAlertsTab'))
+const NetworkSecurityTab = lazy(() => import('./admin/NetworkSecurityTab'))
+const adminTabFallback = <div className="banner" dir="rtl" role="status">در حال بارگذاری…</div>
 import {
   Checks,
   PAGE_LABEL,
@@ -787,15 +788,17 @@ export default function AdminPage({ initialTab = '' }) {
       </div>
 
       {failed && <div className="banner err" role="alert">دریافت اطلاعات مدیریت ناموفق بود: {failed}</div>}
-      {tab === 'online' && <OnlineTab />}
-      {tab === 'security' && <NetworkSecurityTab />}
-      {tab === 'alerts' && <LoginAlertsTab />}
-      {tab === 'widgets' && <WidgetTokensTab />}
-      {tab === 'audit' && <AuditTab />}
-      {tab !== 'audit' && tab !== 'online' && tab !== 'security' && tab !== 'alerts' && tab !== 'widgets' && !failed && (!options.data || !roles.data) && <div className="banner">در حال بارگذاری…</div>}
-      {tab === 'users' && options.data && roles.data && <UsersTab options={options.data} roles={roles.data} ver={ver} bump={bump} />}
-      {tab === 'roles' && options.data && roles.data && <RolesTab options={options.data} roles={roles.data} bump={bump} />}
-      {tab === 'chain' && options.data && roles.data && <ChainAccessTab options={options.data} roles={roles.data} ver={ver} bump={bump} />}
+      <Suspense fallback={adminTabFallback}>
+        {tab === 'online' && <OnlineTab />}
+        {tab === 'security' && <NetworkSecurityTab />}
+        {tab === 'alerts' && <LoginAlertsTab />}
+        {tab === 'widgets' && <WidgetTokensTab />}
+        {tab === 'audit' && <AuditTab />}
+        {tab !== 'audit' && tab !== 'online' && tab !== 'security' && tab !== 'alerts' && tab !== 'widgets' && !failed && (!options.data || !roles.data) && <div className="banner">در حال بارگذاری…</div>}
+        {tab === 'users' && options.data && roles.data && <UsersTab options={options.data} roles={roles.data} ver={ver} bump={bump} />}
+        {tab === 'roles' && options.data && roles.data && <RolesTab options={options.data} roles={roles.data} bump={bump} />}
+        {tab === 'chain' && options.data && roles.data && <ChainAccessTab options={options.data} roles={roles.data} ver={ver} bump={bump} />}
+      </Suspense>
     </div>
   )
 }

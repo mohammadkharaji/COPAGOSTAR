@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AppearanceProvider } from './AppearanceContext'
 import { pagesForCore, dimsForCore } from './App'
@@ -101,11 +101,11 @@ describe('chain separation in navigation and filters', () => {
     expect(dimsForCore(dims, 'kg')).toBe(dims)
   })
 
-  const renderShell = (core) => {
+  const renderShell = (core, page = 'branch') => {
     mockApi()
     render(
       <AppearanceProvider>
-        <ExecShell page="customer" onNavigate={vi.fn()} core={core} cores={CORES} setCore={vi.fn()} allowedPages={pagesForCore(ALL_PAGES, core)} isAdmin>
+        <ExecShell page={page} onNavigate={vi.fn()} core={core} cores={CORES} setCore={vi.fn()} allowedPages={pagesForCore(ALL_PAGES, core)} isAdmin>
           <div />
         </ExecShell>
       </AppearanceProvider>,
@@ -113,14 +113,14 @@ describe('chain separation in navigation and filters', () => {
   }
 
   it('hides the club tab and the visitor tab in the sidebar for ch', () => {
-    renderShell('ch')
+    renderShell('ch', 'branch')
     expect(screen.queryByText('باشگاه‌ها')).not.toBeInTheDocument()
-    expect(screen.getAllByText('پروفایل مشتری').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('شعب و مناطق').length).toBeGreaterThan(0)
     expect(screen.queryByText('پروفایل ویزیتور')).not.toBeInTheDocument()
   })
 
   it('still shows the club tab and the visitor tab for kg', () => {
-    renderShell('kg')
+    renderShell('kg', 'branch')
     expect(screen.getAllByText('باشگاه‌ها').length).toBeGreaterThan(0)
     expect(screen.getAllByText('پروفایل ویزیتور').length).toBeGreaterThan(0)
   })
@@ -140,17 +140,21 @@ describe('health page core switch', () => {
     bi_core: { rows: 1200, invoices: 340, net_rial: 5_000_000_000, max_invoice_date: '1405/09/12', last_successful_sync: '2026-12-01T05:00:00+00:00' },
   }
 
-  it('shows a chain report with the per-core BI block when ch is selected', () => {
+  it('shows a chain report with the per-core BI block when ch is selected', async () => {
+    const getSpy = vi.spyOn(apiMod, 'get').mockResolvedValue({})
     const onChange = vi.fn()
     render(<AppearanceProvider><HealthPage health={{ status: 'ready' }} quality={quality} isAdmin healthCore="ch" healthCores={CORES} onHealthCoreChange={onChange} /></AppearanceProvider>)
+    await waitFor(() => expect(getSpy).toHaveBeenCalled())
     expect(screen.getByText('گزارش سلامت داده زنجیره‌ای')).toBeInTheDocument()
     expect(screen.getByText('1405/09/12')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'کوپا گستر' }))
     expect(onChange).toHaveBeenCalledWith('kg')
   })
 
-  it('does not show the chain report for kg', () => {
+  it('does not show the chain report for kg', async () => {
+    const getSpy = vi.spyOn(apiMod, 'get').mockResolvedValue({})
     render(<AppearanceProvider><HealthPage health={{ status: 'ready' }} quality={quality} isAdmin healthCore="kg" healthCores={CORES} onHealthCoreChange={vi.fn()} /></AppearanceProvider>)
+    await waitFor(() => expect(getSpy).toHaveBeenCalled())
     expect(screen.queryByText('گزارش سلامت داده زنجیره‌ای')).not.toBeInTheDocument()
   })
 })

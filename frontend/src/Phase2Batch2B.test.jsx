@@ -8,15 +8,15 @@ describe('Phase 2 Frontend Performance, Fonts, and Dead-Code Cleanup', () => {
     expect(html).not.toContain('fonts.gstatic.com')
   })
 
-  it('main.jsx imports only 400-800 Vazirmatn weights and renders a skeleton while Gate checks auth', () => {
+  it('main.jsx imports only 400-800 Vazirmatn arabic/latin subsets and renders a skeleton while Gate checks auth', () => {
     const main = readFileSync(resolve(__dirname, './main.jsx'), 'utf8')
-    expect(main).toContain('@fontsource/vazirmatn/400.css')
-    expect(main).toContain('@fontsource/vazirmatn/500.css')
-    expect(main).toContain('@fontsource/vazirmatn/600.css')
-    expect(main).toContain('@fontsource/vazirmatn/700.css')
-    expect(main).toContain('@fontsource/vazirmatn/800.css')
+    for (const w of ['400', '500', '600', '700', '800']) {
+      expect(main).toContain(`@fontsource/vazirmatn/arabic-${w}.css`)
+      expect(main).toContain(`@fontsource/vazirmatn/latin-${w}.css`)
+    }
     expect(main).not.toContain('@fontsource/vazirmatn/300.css')
     expect(main).not.toContain('@fontsource/vazirmatn/900.css')
+    expect(main).not.toContain('latin-ext')
     expect(main).not.toMatch(/if\s*\(\s*state\s*===\s*'checking'\s*\)\s*return\s+null/)
   })
 

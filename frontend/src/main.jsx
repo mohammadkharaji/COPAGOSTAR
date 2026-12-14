@@ -1,18 +1,33 @@
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import '@fontsource/vazirmatn/400.css'
-import '@fontsource/vazirmatn/500.css'
-import '@fontsource/vazirmatn/600.css'
-import '@fontsource/vazirmatn/700.css'
-import '@fontsource/vazirmatn/800.css'
+import '@fontsource/vazirmatn/arabic-400.css'
+import '@fontsource/vazirmatn/arabic-500.css'
+import '@fontsource/vazirmatn/arabic-600.css'
+import '@fontsource/vazirmatn/arabic-700.css'
+import '@fontsource/vazirmatn/arabic-800.css'
+import '@fontsource/vazirmatn/latin-400.css'
+import '@fontsource/vazirmatn/latin-500.css'
+import '@fontsource/vazirmatn/latin-600.css'
+import '@fontsource/vazirmatn/latin-700.css'
+import '@fontsource/vazirmatn/latin-800.css'
 import './styles/tokens.css'
 import './styles.css'
 import './kokonut.css'
 import { MotionConfig } from './lib/motionShim'
-import App from './App.jsx'
-import LoginPage from './LoginPage.jsx'
 import { AppearanceProvider } from './AppearanceContext'
 import { UNAUTHORIZED, logout } from './api'
+
+const App = lazy(() => import('./App.jsx'))
+const LoginPage = lazy(() => import('./LoginPage.jsx'))
+
+const bootFallback = (
+  <div className="min-h-screen flex items-center justify-center bg-[var(--sr-bg-canvas)] text-[var(--sr-text-secondary)] text-xs" dir="rtl" role="status">
+    <div className="animate-pulse flex flex-col items-center gap-2">
+      <div className="w-10 h-10 rounded-2xl bg-emerald-500/20" />
+      <span>در حال آماده‌سازی سامانه…</span>
+    </div>
+  </div>
+)
 
 function Gate() {
   const [state, setState] = useState('checking')
@@ -31,18 +46,19 @@ function Gate() {
     setState('out')
   }, [])
 
-  if (state === 'checking') {
+  if (state === 'checking') return bootFallback
+  if (state === 'out') {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F5F5F7] dark:bg-[#090C0B] text-slate-500 text-xs" dir="rtl" role="status">
-        <div className="animate-pulse flex flex-col items-center gap-2">
-          <div className="w-10 h-10 rounded-2xl bg-emerald-500/20" />
-          <span>در حال آماده‌سازی سامانه…</span>
-        </div>
-      </div>
+      <Suspense fallback={bootFallback}>
+        <LoginPage onSuccess={() => { setSession((n) => n + 1); setState('in') }} />
+      </Suspense>
     )
   }
-  if (state === 'out') return <LoginPage onSuccess={() => { setSession((n) => n + 1); setState('in') }} />
-  return <App key={session} onLogout={signOut} />
+  return (
+    <Suspense fallback={bootFallback}>
+      <App key={session} onLogout={signOut} />
+    </Suspense>
+  )
 }
 
 if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {

@@ -27,12 +27,6 @@ export default defineConfig({
           ) {
             return 'charts-vendor'
           }
-          if (
-            normalized.includes('/node_modules/motion/') ||
-            normalized.includes('/node_modules/framer-motion/')
-          ) {
-            return 'motion-vendor'
-          }
         },
       },
     },
