@@ -297,13 +297,13 @@ export function ReturnsPage({ p, arg, setArg, openCustomer, onReason }) {
       )}
 
       {/* 2. Unified Glass Floating Toolbar (Dimension Switcher + Filters) */}
-      <div className={`rounded-2xl border p-3.5 sm:p-4 flex items-center justify-between gap-4 flex-wrap transition-colors ${
+      <div data-tour="returns-controls" className={`rounded-2xl border p-3.5 sm:p-4 flex items-center justify-between gap-3 sm:gap-4 flex-wrap min-w-0 transition-colors ${
         isDark
           ? 'bg-[var(--sr-bg-surface)] border-emerald-500/15 shadow-[0_4px_20px_rgba(0,0,0,0.35)]'
           : 'bg-white/95 border-slate-200/90 shadow-xs'
       }`}>
         {/* Right: Dimension Segmented Control */}
-        <div className={`inline-flex items-center gap-1 p-1 rounded-2xl border transition-colors ${
+        <div className={`flex flex-wrap sm:inline-flex w-full sm:w-auto items-center gap-1 p-1 rounded-2xl border transition-colors ${
           isDark ? 'bg-black/40 border-emerald-500/20' : 'bg-slate-100/90 border-slate-200'
         }`}>
           {VIEWS.map(([k, label, Icon]) => {
@@ -313,13 +313,13 @@ export function ReturnsPage({ p, arg, setArg, openCustomer, onReason }) {
                 key={k}
                 type="button"
                 onClick={() => setView(k)}
-                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                className={`flex flex-1 sm:flex-initial items-center justify-center gap-1.5 px-2.5 sm:px-3.5 py-2 sm:py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
                   active
                     ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-sm shadow-emerald-500/20'
                     : isDark ? 'text-slate-400 hover:text-slate-100 hover:bg-white/5' : 'text-slate-600 hover:text-slate-900 hover:bg-white'
                 }`}
               >
-                <Icon size={14} />
+                <Icon size={14} className="shrink-0" />
                 <span>{label}</span>
               </button>
             )
@@ -327,14 +327,15 @@ export function ReturnsPage({ p, arg, setArg, openCustomer, onReason }) {
         </div>
 
         {/* Left: Filters */}
-        <div className="flex items-center gap-3 flex-wrap">
-          <div className="flex items-center gap-2">
-            <Filter size={14} className={isDark ? 'text-emerald-400' : 'text-emerald-600'} />
-            <span className={`text-xs font-bold ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>علت برگشت:</span>
+        <div className="flex items-center gap-2.5 sm:gap-3 flex-wrap w-full sm:w-auto min-w-0">
+          <div className="flex items-center gap-2 w-full sm:w-auto min-w-0">
+            <Filter size={14} className={`shrink-0 ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`} />
+            <span className={`text-xs font-bold whitespace-nowrap shrink-0 ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>علت برگشت:</span>
             <select
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              className={`border rounded-xl px-3 py-1.5 text-xs sr-focus-ring transition-colors cursor-pointer ${
+              aria-label="فیلتر علت برگشت"
+              className={`flex-1 sm:flex-initial min-w-0 max-w-full border rounded-xl px-3 py-1.5 text-xs sr-focus-ring transition-colors cursor-pointer ${
                 isDark
                   ? 'bg-black/40 border-emerald-500/25 text-slate-100 focus:border-emerald-500/60'
                   : 'bg-slate-50 border-slate-200 text-slate-800 focus:border-emerald-600'
@@ -345,12 +346,13 @@ export function ReturnsPage({ p, arg, setArg, openCustomer, onReason }) {
             </select>
           </div>
 
-          <div className="flex items-center gap-2">
-            <span className={`text-xs font-bold ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>وضعیت:</span>
+          <div className="flex items-center gap-2 w-full sm:w-auto min-w-0">
+            <span className={`text-xs font-bold whitespace-nowrap shrink-0 ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>وضعیت:</span>
             <select
               value={status}
               onChange={(e) => setStatus(e.target.value)}
-              className={`border rounded-xl px-3 py-1.5 text-xs sr-focus-ring transition-colors cursor-pointer ${
+              aria-label="فیلتر وضعیت برگشتی"
+              className={`flex-1 sm:flex-initial min-w-0 max-w-full border rounded-xl px-3 py-1.5 text-xs sr-focus-ring transition-colors cursor-pointer ${
                 isDark
                   ? 'bg-black/40 border-emerald-500/25 text-slate-100 focus:border-emerald-500/60'
                   : 'bg-slate-50 border-slate-200 text-slate-800 focus:border-emerald-600'
@@ -401,19 +403,21 @@ export function ReturnsPage({ p, arg, setArg, openCustomer, onReason }) {
             </div>
 
             {/* 3. Main Dimensional Analysis Section */}
-            <AppleCard
-              title={
-                view === 'month' ? 'تحلیل روند زمانی و سهم ماهانه برگشتی' :
-                view === 'branch' ? 'تحلیل و رتبه‌بندی برگشتی بر تفکیک شعب' :
-                'تحلیل سهم و رتبه‌بندی علت‌های برگشت حواله'
-              }
-              subtitle="مبالغ به ریال · مبالغ بدون پروموشن و مرجوعی داخلی"
-            >
-              <ViewPanel view={view} s={s} reason={reason} setReason={setReason} />
-            </AppleCard>
+            <div data-tour="returns-analysis">
+              <AppleCard
+                title={
+                  view === 'month' ? 'تحلیل روند زمانی و سهم ماهانه برگشتی' :
+                  view === 'branch' ? 'تحلیل و رتبه‌بندی برگشتی بر تفکیک شعب' :
+                  'تحلیل سهم و رتبه‌بندی علت‌های برگشت حواله'
+                }
+                subtitle="مبالغ به ریال · مبالغ بدون پروموشن و مرجوعی داخلی"
+              >
+                <ViewPanel view={view} s={s} reason={reason} setReason={setReason} />
+              </AppleCard>
+            </div>
 
             {/* 4. Top Return Customers and Visitors */}
-            <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 w-full items-start">
+            <div data-tour="returns-tables" className="grid grid-cols-1 xl:grid-cols-2 gap-6 w-full items-start">
               {scope?.by !== 'customer' && s.customers.length > 0 && (
                 <AppleCard title="مشتریان با بیشترین برگشتی" subtitle="۱۵ مشتری برتر بر پایه مبلغ برگشتی">
                   <Table name="برگشتی-مشتریان" rows={s.customers} rowClassName={(r) => podiumClass(s.customers.indexOf(r))} onRow={openCustomer ? (x) => x.code && openCustomer(x.code) : undefined}

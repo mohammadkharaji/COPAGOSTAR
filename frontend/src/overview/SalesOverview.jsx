@@ -643,7 +643,7 @@ export default function SalesOverview({
         )
       })()}
 
-      <div className="grid grid-cols-2 md:grid-cols-6 lg:grid-cols-12 gap-4 sm:gap-5 items-stretch">
+      <div data-tour="overview-grid" className="grid grid-cols-2 md:grid-cols-6 lg:grid-cols-12 gap-4 sm:gap-5 items-stretch">
         {order.map((cardId) => {
           if (compactMode && (cardId.startsWith('mainKpi:') || cardId.startsWith('cartonKpi:'))) {
             return null
@@ -667,7 +667,7 @@ export default function SalesOverview({
       </div>
 
       {/* Collapsible Deep Visual Insights (Observatory) */}
-      <section className="mt-5">
+      <section data-tour="overview-observatory" className="mt-5">
         <button
           type="button"
           onClick={() => setObservatoryOpen((v) => !v)}

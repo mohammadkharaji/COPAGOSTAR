@@ -357,7 +357,9 @@ export function MyVisitorClub({ arg }) {
       </AppleCard>}
 
       {/* EGM Dual Economy, Missions, Rewards & Ledger */}
-      <EgmClubPanel arg={arg} />
+      <div data-tour="club-egm">
+        <EgmClubPanel arg={arg} />
+      </div>
     </div>
   )
 }

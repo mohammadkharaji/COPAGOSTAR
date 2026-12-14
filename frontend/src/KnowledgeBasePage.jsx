@@ -253,7 +253,7 @@ export default function KnowledgeBasePage({ isAdmin = false, initialSlug = '' })
   return (
     <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 space-y-5" dir="rtl">
       {/* Header & Search */}
-      <div className={`${cardCls} rounded-2xl p-5 space-y-4`}>
+      <div data-tour="kb-header" className={`${cardCls} rounded-2xl p-5 space-y-4`}>
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <span className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-cyan-500 to-emerald-500 text-white flex items-center justify-center shadow-sm shadow-cyan-500/25">
@@ -314,7 +314,7 @@ export default function KnowledgeBasePage({ isAdmin = false, initialSlug = '' })
         </div>
 
         {/* Category Pills */}
-        <div className="flex items-center gap-2 flex-wrap pt-1">
+        <div data-tour="kb-categories" className="flex items-center gap-2 flex-wrap pt-1">
           <button
             type="button"
             onClick={() => setCategory('all')}
@@ -408,7 +408,7 @@ export default function KnowledgeBasePage({ isAdmin = false, initialSlug = '' })
         </div>
 
         {/* Article Reader */}
-        <div className={`${cardCls} rounded-2xl p-6 lg:col-span-8 min-h-[460px]`}>
+        <div data-tour="kb-reader" className={`${cardCls} rounded-2xl p-6 lg:col-span-8 min-h-[460px]`}>
           {!activeArticle ? (
             <div className="flex flex-col items-center justify-center h-80 text-center space-y-2">
               <BookOpen size={36} className="text-slate-500" />

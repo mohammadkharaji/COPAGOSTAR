@@ -54,7 +54,7 @@ export function ProfileCommon({ j, core = 'kg', back, openProfile, openCustomer,
   return (
     <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 space-y-5">
       {/* Hero Header */}
-      <div className={`rounded-2xl border p-4 sm:p-5 flex items-center justify-between flex-wrap gap-4 ${
+      <div data-tour="profile-header" className={`rounded-2xl border p-4 sm:p-5 flex items-center justify-between flex-wrap gap-4 ${
         isDark
           ? 'bg-[var(--sr-bg-surface)] border-emerald-500/15 shadow-[0_8px_30px_rgba(0,0,0,0.45)]'
           : 'bg-white/90 border-slate-200/80 shadow-xs'
@@ -170,7 +170,7 @@ export function ProfileCommon({ j, core = 'kg', back, openProfile, openCustomer,
       )}
 
       {/* 12 Compact KPI Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-3 w-full">
+      <div data-tour="profile-kpis" className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-3 w-full">
         <AppleKpiCard label="فروش عادی" value={rial(j.sales_rial)} unit="ریال" icon={CircleDollarSign} tone="teal" />
         <AppleKpiCard label="ریال خالص" value={rial(j.net_rial)} unit="خالص از پروموشن" icon={Award} tone="green" />
         <AppleKpiCard label="تعداد کالا فروش" value={fa(totalCartons)} unit={`سهم ${pct(j.carton_share ?? 0, 1)} از کل هسته`} icon={Package} tone="violet" />
@@ -300,7 +300,7 @@ export function ProfileCommon({ j, core = 'kg', back, openProfile, openCustomer,
       </div>
 
       {/* Donut Charts Bento Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4.5 w-full items-stretch">
+      <div data-tour="profile-charts" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4.5 w-full items-stretch">
         {Object.entries(PROFILE_SPLITS)
           .filter(([key]) => key !== j.by)
           .map(([key, label]) => (
@@ -429,7 +429,7 @@ export function BranchProfileDirectory({ p, openProfile }) {
         return (
           <div className="space-y-5">
             {/* Filter & Search Bar */}
-            <div className={`rounded-2xl border p-3.5 sm:p-4 flex items-center justify-between gap-3 flex-wrap ${
+            <div data-tour="profile-directory" className={`rounded-2xl border p-3.5 sm:p-4 flex items-center justify-between gap-3 flex-wrap ${
               isDark
                 ? 'bg-[var(--sr-bg-surface)] border-emerald-500/15 shadow-[0_4px_20px_rgba(0,0,0,0.35)]'
                 : 'bg-white/90 border-slate-200/80 shadow-xs'

@@ -163,7 +163,9 @@ export function MyClub({ arg }) {
         </div>
       )}
 
-      <EgmClubPanel kind="b2b" />
+      <div data-tour="club-egm">
+        <EgmClubPanel kind="b2b" />
+      </div>
     </div>
   )
 }

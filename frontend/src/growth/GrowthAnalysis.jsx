@@ -187,7 +187,7 @@ export default function GrowthPage({ p, branch = '', branches = [], onBranchChan
         return (
           <>
             {/* ── 1. Top Segmented Period Control Bar ── */}
-            <div className={`rounded-2xl sm:rounded-3xl p-3 sm:px-6 sm:py-4 flex items-center justify-between gap-4 flex-wrap transition-colors border ${
+            <div data-tour="growth-controls" className={`rounded-2xl sm:rounded-3xl p-3 sm:px-6 sm:py-4 flex items-center justify-between gap-4 flex-wrap transition-colors border ${
               isDark
                 ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
                 : 'bg-white border-slate-200/90 text-slate-900 shadow-sm'
@@ -267,7 +267,7 @@ export default function GrowthPage({ p, branch = '', branches = [], onBranchChan
               <>
                 {/* ── 2. Top 5-Card Executive KPI Strip ── */}
                 {last && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4 w-full">
+                  <div data-tour="growth-kpis" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4 w-full">
                     {/* Card 1: Current Period Sales */}
                     <div className={`rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex flex-col justify-between transition-colors border ${
                       isDark
@@ -441,7 +441,7 @@ export default function GrowthPage({ p, branch = '', branches = [], onBranchChan
                 )}
 
                 {/* ── 3. Growth Trend Comparison Glow Bar Chart ── */}
-                <div className={`rounded-[24px] sm:rounded-[28px] p-5 sm:p-7 flex flex-col justify-between transition-colors border ${
+                <div data-tour="growth-chart" className={`rounded-[24px] sm:rounded-[28px] p-5 sm:p-7 flex flex-col justify-between transition-colors border ${
                   isDark
                     ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
                     : 'bg-white border-slate-200/90 text-slate-900 shadow-[0_4px_24px_rgba(15,23,42,0.05)]'
@@ -569,7 +569,7 @@ export default function GrowthPage({ p, branch = '', branches = [], onBranchChan
                 </div>
 
                 {/* ── 4. Detailed Growth Matrix Table ── */}
-                <div className={`rounded-[24px] sm:rounded-[28px] p-5 sm:p-7 overflow-hidden transition-colors border ${
+                <div data-tour="growth-matrix" className={`rounded-[24px] sm:rounded-[28px] p-5 sm:p-7 overflow-hidden transition-colors border ${
                   isDark
                     ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
                     : 'bg-white border-slate-200/90 text-slate-900 shadow-[0_4px_24px_rgba(15,23,42,0.05)]'

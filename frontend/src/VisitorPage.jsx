@@ -106,7 +106,7 @@ export function VisitorList({ p, openVisitor }) {
         return (
           <>
             {/* 6 Compact Dark Emerald KPI Cards */}
-            <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-2.5 sm:gap-3 w-full">
+            <div data-tour="visitor-summary" className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-2.5 sm:gap-3 w-full">
               <AppleKpiCard label="تعداد ویزیتور دارای فروش" value={fa(rows.length)} unit="کد ویزیتور" icon={UserCheck} tone="teal" />
               <AppleKpiCard label="جمع فروش عادی" value={rial(sales)} unit="ریال" icon={CircleDollarSign} tone="green" />
               <AppleKpiCard label="جمع تعداد کالا" value={fa(Math.round(cartons))} unit="قلم کالا" icon={Package} tone="violet" />
@@ -116,28 +116,31 @@ export function VisitorList({ p, openVisitor }) {
             </div>
 
             {/* Top Visitors Chart Bento */}
-            <AppleCard title="ویزیتورهای برتر — ۱۵ مورد" subtitle="فروش عادی به میلیارد ریال" badge="۱۵ ویزیتور برتر">
-              <div className="h-80 w-full mt-2" dir="ltr">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={top} margin={{ top: 8, right: 8, left: 8, bottom: 20 }}>
-                    <defs>
-                      <linearGradient id="emeraldVisitorTopBar" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#10B981" />
-                        <stop offset="100%" stopColor="#059669" />
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid vertical={false} stroke={isDark ? 'rgba(255,255,255,0.06)' : '#E5E5EA'} strokeDasharray="3 3" />
-                    <XAxis dataKey="label" reversed tickLine={false} axisLine={false} interval={0} angle={-25} textAnchor="end" height={60} tick={{ fill: isDark ? '#94A3B8' : '#86868B', fontSize: 11, fontFamily: 'Vazirmatn' }} />
-                    <YAxis orientation="right" tickFormatter={(v) => fa(v)} tickLine={false} axisLine={false} width={55} tick={{ fill: isDark ? '#94A3B8' : '#86868B', fontSize: 12, fontFamily: 'Vazirmatn' }} />
-                    <Tooltip content={<ChartTip unit="میلیارد ریال" />} cursor={{ fill: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)' }} />
-                    <Bar dataKey="gross" name="فروش عادی" fill="url(#emeraldVisitorTopBar)" radius={[6, 6, 0, 0]} maxBarSize={32} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </AppleCard>
+            <div data-tour="visitor-chart">
+              <AppleCard title="ویزیتورهای برتر — ۱۵ مورد" subtitle="فروش عادی به میلیارد ریال" badge="۱۵ ویزیتور برتر">
+                <div className="h-80 w-full mt-2" dir="ltr">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={top} margin={{ top: 8, right: 8, left: 8, bottom: 20 }}>
+                      <defs>
+                        <linearGradient id="emeraldVisitorTopBar" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor="#10B981" />
+                          <stop offset="100%" stopColor="#059669" />
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid vertical={false} stroke={isDark ? 'rgba(255,255,255,0.06)' : '#E5E5EA'} strokeDasharray="3 3" />
+                      <XAxis dataKey="label" reversed tickLine={false} axisLine={false} interval={0} angle={-25} textAnchor="end" height={60} tick={{ fill: isDark ? '#94A3B8' : '#86868B', fontSize: 11, fontFamily: 'Vazirmatn' }} />
+                      <YAxis orientation="right" tickFormatter={(v) => fa(v)} tickLine={false} axisLine={false} width={55} tick={{ fill: isDark ? '#94A3B8' : '#86868B', fontSize: 12, fontFamily: 'Vazirmatn' }} />
+                      <Tooltip content={<ChartTip unit="میلیارد ریال" />} cursor={{ fill: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)' }} />
+                      <Bar dataKey="gross" name="فروش عادی" fill="url(#emeraldVisitorTopBar)" radius={[6, 6, 0, 0]} maxBarSize={32} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </AppleCard>
+            </div>
 
             {/* Visitors Table Bento */}
-            <AppleCard title="جدول ویزیتورها" subtitle="هر کد ویزیتور یک ردیف است؛ برای دیدن پروفایل روی ردیف کلیک کنید">
+            <div data-tour="visitor-table">
+              <AppleCard title="جدول ویزیتورها" subtitle="هر کد ویزیتور یک ردیف است؛ برای دیدن پروفایل روی ردیف کلیک کنید">
               {/* Mobile stacked summary cards (prevent blind horizontal scroll on 360px screens) */}
               <div className="sm:hidden space-y-2.5">
                 {rows.map((x) => (
@@ -190,6 +193,7 @@ export function VisitorList({ p, openVisitor }) {
               ]} />
               </div>
             </AppleCard>
+            </div>
           </>
         )
       }}</Status>
@@ -286,6 +290,7 @@ export function VisitorProfile({ p, code, back, openCustomer, openReturns }) {
           <>
             {/* Executive Visitor Hero Card */}
             <div
+              data-tour="visitor-summary"
               className={`rounded-2xl sm:rounded-3xl border transition-colors p-5 sm:p-6 relative ${
                 isDark
                   ? 'bg-[var(--sr-bg-surface)] border-emerald-500/20 shadow-[0_12px_40px_rgba(0,0,0,0.5)]'
@@ -586,7 +591,7 @@ export function VisitorProfile({ p, code, back, openCustomer, openReturns }) {
             </div>
 
             {/* Charts Row */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 w-full items-stretch">
+            <div data-tour="visitor-chart" className="grid grid-cols-1 lg:grid-cols-2 gap-5 w-full items-stretch">
               <AppleCard title="روند ماهانه فروش ویزیتور" subtitle="میلیارد ریال؛ مستقل از فیلتر ماه" badge="ماهانه">
                 <div className="h-72 w-full mt-2" dir="ltr">
                   <ResponsiveContainer width="100%" height="100%">
@@ -647,7 +652,7 @@ export function VisitorProfile({ p, code, back, openCustomer, openReturns }) {
             </div>
 
             {/* Tables Row: Top Customers + Top Products with Podium Ranking */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 w-full items-start">
+            <div data-tour="visitor-table" className="grid grid-cols-1 lg:grid-cols-2 gap-5 w-full items-start">
               <AppleCard title="مشتریان برتر" subtitle="۲۰ مشتری پرخرید؛ برای مشاهده پروفایل روی هر ردیف کلیک کنید" badge={`${fa(customers.length)} مشتری`}>
                 <Table
                   name={`مشتریان-ویزیتور-${j.code}`}

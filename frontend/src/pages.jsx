@@ -308,21 +308,26 @@ export const QuantityPage = ({ p }) => {
   return (
     <div className="w-full max-w-[1600px] mx-auto space-y-6">
       {/* 1. Master Executive Hero Card */}
-      <QuantityHeroCard p={p} />
+      <div data-tour="quantity-hero">
+        <QuantityHeroCard p={p} />
+      </div>
 
       {/* 2. Monthly Growth Trend Card */}
-      <QuantityGrowth p={p} />
+      <div data-tour="quantity-growth">
+        <QuantityGrowth p={p} />
+      </div>
 
       {/* 3. Top 20 Products Chart with Podium Highlighting */}
-      <AppleCard
-        title="تحلیل تیراژ ۲۰ کالای برتر"
-        subtitle="بر اساس تعداد خالص فروش (فروش منهای مرجوعی، بدون پروموشن)"
-        action={
-          <span className="text-xs px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/25 font-bold tabular-nums">
-            مجموع ۲۰ برتر: {fa(totalTopQty)} عدد
-          </span>
-        }
-      >
+      <div data-tour="quantity-top">
+        <AppleCard
+          title="تحلیل تیراژ ۲۰ کالای برتر"
+          subtitle="بر اساس تعداد خالص فروش (فروش منهای مرجوعی، بدون پروموشن)"
+          action={
+            <span className="text-xs px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/25 font-bold tabular-nums">
+              مجموع ۲۰ برتر: {fa(totalTopQty)} عدد
+            </span>
+          }
+        >
         <div className="h-[520px] w-full mt-2" dir="ltr">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={data} layout="vertical" margin={{ top: 8, right: 24, left: 8, bottom: 0 }}>
@@ -491,6 +496,7 @@ export const QuantityPage = ({ p }) => {
           ]}
         />
       </AppleCard>
+      </div>
     </div>
   )
 }

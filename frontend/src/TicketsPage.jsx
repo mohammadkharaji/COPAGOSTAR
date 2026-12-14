@@ -55,11 +55,12 @@ export function TicketsPage({ isAdmin }) {
 
       {/* New Ticket Form (User view) */}
       {!isAdmin && (
-        <AppleCard
-          title="ثبت تیکت جدید"
-          subtitle="پیام و درخواست پشتیبانی شما برای مدیر سامانه ارسال می‌شود"
-          badge="پشتیبانی"
-        >
+        <div data-tour="tickets-create">
+          <AppleCard
+            title="ثبت تیکت جدید"
+            subtitle="پیام و درخواست پشتیبانی شما برای مدیر سامانه ارسال می‌شود"
+            badge="پشتیبانی"
+          >
           <form className="space-y-4" onSubmit={send}>
             <div>
               <label className={`block text-xs font-semibold mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>موضوع تیکت</label>
@@ -104,12 +105,13 @@ export function TicketsPage({ isAdmin }) {
             </div>
           </form>
         </AppleCard>
+        </div>
       )}
 
       {/* Bento Grid: Master-Detail Tickets */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start w-full">
         {/* Ticket List */}
-        <div className={`${openId ? 'lg:col-span-5' : 'lg:col-span-12'} w-full`}>
+        <div data-tour="tickets-list" className={`${openId ? 'lg:col-span-5' : 'lg:col-span-12'} w-full`}>
           <AppleCard
             title={isAdmin ? 'همه تیکت‌ها' : 'تیکت‌های من'}
             subtitle="فهرست تیکت‌های پشتیبانی"
@@ -164,7 +166,7 @@ export function TicketsPage({ isAdmin }) {
 
         {/* Selected Ticket Conversation Thread */}
         {openId && one.data && (
-          <div className="lg:col-span-7 w-full">
+          <div data-tour="tickets-thread" className="lg:col-span-7 w-full">
             <AppleCard
               title={`تیکت: ${one.data.subject}`}
               subtitle={isAdmin ? `مالک: ${one.data.owner ?? ''}` : 'گفت‌وگو با پشتیبانی'}

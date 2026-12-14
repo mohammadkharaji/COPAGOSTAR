@@ -257,7 +257,8 @@ function PointsView({ kind, core, chosenPlanId, onPlanChange }) {
           <select
             value={chosen ?? ''}
             onChange={(e) => handlePlanChange(Number(e.target.value))}
-            className={`border rounded-xl px-3 py-1.5 text-xs ${
+            aria-label="انتخاب طرح نردبان تحقق"
+            className={`w-full sm:w-auto min-w-0 max-w-full border rounded-xl px-3 py-1.5 text-xs sr-focus-ring ${
               isDark ? 'bg-[var(--sr-bg-surface)] border-white/10 text-slate-100' : 'bg-[#F5F5F7] border-black/[0.06] text-[#1D1D1F]'
             }`}
           >
@@ -277,12 +278,13 @@ function PointsView({ kind, core, chosenPlanId, onPlanChange }) {
       subtitle={kind === 'b2b' ? 'فهرست امتیازات اعضای Customer Club بر اساس فروش خالص (پس از کسر مرجوعی)' : 'فهرست امتیازات اعضای Sales Power Club بر اساس فروش خالص (پس از کسر مرجوعی)'}
       badge={`${rows.length} ${kind === 'b2b' ? 'مشتری' : 'عضو'}`}
       action={
-        <div className="flex items-center gap-2">
-          <span className={`text-xs font-medium ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>طرح فعال:</span>
+        <div className="flex items-center gap-2 min-w-0 max-w-full flex-1 sm:flex-initial">
+          <span className={`text-xs font-medium whitespace-nowrap shrink-0 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>طرح فعال:</span>
           <select
             value={chosen ?? ''}
             onChange={(e) => handlePlanChange(Number(e.target.value))}
-            className={`border rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/25 ${
+            aria-label="انتخاب طرح فعال"
+            className={`min-w-0 flex-1 sm:flex-initial max-w-full border rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/25 ${
               isDark ? 'bg-[var(--sr-bg-surface)] border-white/10 text-slate-100' : 'bg-[#F5F5F7] border-black/[0.06] text-[#1D1D1F]'
             }`}
           >
@@ -516,6 +518,7 @@ export function ClubPage({ kind, core, arg }) {
 
         {/* Animated Tab Controls */}
         <div
+          data-tour="club-admin-tabs"
           className={`flex items-center gap-1 p-1 rounded-2xl border flex-wrap ${
             isDark ? 'bg-white/[0.04] border-white/[0.08]' : 'bg-slate-100/90 border-slate-200/80'
           }`}
@@ -581,7 +584,7 @@ export function ClubPage({ kind, core, arg }) {
       {/* Dynamic View based on Active Tab */}
       {activeTab === 'dashboard' && (
         <>
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div data-tour="club-admin-rings" className="grid grid-cols-1 lg:grid-cols-12 gap-5">
             {/* Top 3 Champions Podium */}
             <div className="lg:col-span-5">
               <AppleCard
@@ -670,7 +673,9 @@ export function ClubPage({ kind, core, arg }) {
             </div>
           </div>
 
-          <PointsView kind={kind} core={core} chosenPlanId={chosen} onPlanChange={setChosenPlanId} />
+          <div data-tour="club-admin-points">
+            <PointsView kind={kind} core={core} chosenPlanId={chosen} onPlanChange={setChosenPlanId} />
+          </div>
         </>
       )}
 
@@ -683,7 +688,9 @@ export function ClubPage({ kind, core, arg }) {
 
       {activeTab === 'points' && (
         <div className="space-y-6">
-          <PointsView kind={kind} core={core} chosenPlanId={chosen} onPlanChange={setChosenPlanId} />
+          <div data-tour="club-admin-points">
+            <PointsView kind={kind} core={core} chosenPlanId={chosen} onPlanChange={setChosenPlanId} />
+          </div>
         </div>
       )}
     </div>

@@ -491,7 +491,7 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
       </div>
 
       {/* ── 2. Top 5-Card Unified Executive KPI Strip ── */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 sm:gap-2.5 w-full">
+      <div data-tour="target-kpis" className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 sm:gap-2.5 w-full">
         {/* Card 1: Target Month */}
         <div className={`rounded-xl sm:rounded-2xl p-2.5 sm:p-3 flex flex-col justify-between transition-colors border ${cardSurface}`}>
           <div className="flex items-center justify-between text-xs font-semibold">
@@ -624,8 +624,9 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
             >
               {pct(mainAchievedPct)}
             </div>
-            <div className={`text-xs font-sans font-medium truncate ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
-              انتظار تا امروز: <b>{pct(exp)}</b> ({fa(d.elapsed_working_days)}/{fa(d.working_days)} روز)
+            <div className={`text-xs font-sans font-medium flex flex-wrap items-center gap-x-1.5 gap-y-0.5 ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
+              <span>انتظار تا امروز: <b className="sr-num-inline">{pct(exp)}</b></span>
+              <span>(<span className="sr-num-inline">{fa(d.elapsed_working_days)}/{fa(d.working_days)}</span> روز)</span>
             </div>
           </div>
           <div
@@ -672,8 +673,10 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
                 {mainUnit}
               </span>
             </div>
-            <div className={`text-xs font-sans font-medium truncate ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
-              میانگین فعلی: <b>{fmtMain(mainActualPerDay)}</b> · {fa(d.remaining_working_days)} روز مانده
+            <div className={`text-xs font-sans font-medium flex flex-wrap items-center gap-x-1.5 gap-y-0.5 ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
+              <span>میانگین فعلی: <b className="sr-num-inline">{fmtMain(mainActualPerDay)}</b></span>
+              <span aria-hidden="true">|</span>
+              <span><b className="sr-num-inline">{fa(d.remaining_working_days)}</b> روز مانده</span>
             </div>
           </div>
           <div
@@ -763,7 +766,7 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
       )}
 
       {/* ── 3. Middle Grid: Trajectory Chart + Status Distribution ── */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch w-full">
+      <div data-tour="target-trajectory" className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch w-full">
         <div
           className={`lg:col-span-8 rounded-[24px] sm:rounded-[28px] p-5 sm:p-7 flex flex-col justify-between transition-colors border ${
             isDark
@@ -936,6 +939,7 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
 
       {/* ── 4. Main Target Ledger Table ── */}
       <div
+        data-tour="target-table"
         className={`rounded-[24px] sm:rounded-[28px] p-5 sm:p-7 overflow-hidden transition-colors border ${
           isDark
             ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'

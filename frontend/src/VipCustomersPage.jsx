@@ -243,7 +243,7 @@ export default function VipCustomersPage({ core = 'kg', isAdmin = false, isVipSt
   return (
     <div className="space-y-5" dir="rtl">
       {/* ── Filter Bar + View Switcher ── */}
-      <div className={`${cardCls} relative overflow-hidden p-4 sm:p-5 space-y-3.5`}>
+      <div data-tour="vip-controls" className={`${cardCls} relative overflow-hidden p-4 sm:p-5 space-y-3.5`}>
         <div className="absolute top-0 inset-x-6 h-[1.5px] bg-gradient-to-l from-amber-500/0 via-amber-400/80 to-emerald-400/65 pointer-events-none" />
 
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -390,15 +390,16 @@ export default function VipCustomersPage({ core = 'kg', isAdmin = false, isVipSt
       </div>
 
       {/* ── Obsidian & Gold VIP Spotlight + At-Risk Ribbon ── */}
-      <VipObsidianSpotlight
-        customers={spotlightCustomers.data?.items ?? customers.data?.items ?? []}
-        kpis={{ ...k, inactive_vips: k.non_buying_vips }}
-        onOpenCustomer={openCustomer}
-        onFilterInactive={() => { setTab('customers'); setBuyingStatus('non_buying'); setPage(0) }}
-      />
+      <div data-tour="vip-spotlight" className="space-y-3">
+        <VipObsidianSpotlight
+          customers={spotlightCustomers.data?.items ?? customers.data?.items ?? []}
+          kpis={{ ...k, inactive_vips: k.non_buying_vips }}
+          onOpenCustomer={openCustomer}
+          onFilterInactive={() => { setTab('customers'); setBuyingStatus('non_buying'); setPage(0) }}
+        />
 
-      {/* ── 6-Column KPI Bento Strip ── */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+        {/* ── 6-Column KPI Bento Strip ── */}
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
         <div className={`${cardCls} relative overflow-hidden p-4 space-y-1.5`}>
           <div className="absolute top-0 inset-x-4 h-[1.5px] bg-gradient-to-l from-transparent via-amber-400/75 to-transparent" />
           <div className={`flex items-center justify-between text-xs font-semibold ${textSub}`}>
@@ -531,9 +532,10 @@ export default function VipCustomersPage({ core = 'kg', isAdmin = false, isVipSt
           </div>
         </div>
       </div>
+      </div>
 
       {tab === 'matrix' && (
-        <div className="space-y-4">
+        <div data-tour="vip-matrix" className="space-y-4">
           <div className={`${cardCls} p-4 sm:p-5 space-y-3`}>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h3 className={`text-sm font-extrabold ${textMain}`}>جدول پوشش و فروش بر اساس گروه‌بندی اکسل</h3>

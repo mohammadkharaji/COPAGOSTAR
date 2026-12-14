@@ -310,7 +310,7 @@ export function InvoicePage({ p }) {
         return (
           <>
             {/* 8 Unified Symmetrical Apple Bento KPI Cards */}
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-3.5 w-full">
+            <div data-tour="invoice-kpis" className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-3.5 w-full">
               <AppleKpiCard label="تعداد فاکتور فروش" value={fa(totalInvoices)} unit="فقره فاکتور صادرشده" icon={FileText} tone="blue" />
               <AppleKpiCard label="جمع فروش فاکتورها" value={rial(totalRial)} unit={`${billions(totalRial).toFixed(1)} میلیارد ریال`} icon={CircleDollarSign} tone="teal" />
               <AppleKpiCard label="تعداد کالا فروش" value={fa(Math.round(totalCartons))} unit="قلم کالا معادل فاکتورها" icon={Package} tone="violet" />
@@ -322,10 +322,14 @@ export function InvoicePage({ p }) {
             </div>
 
             {/* Comparison with same day last month (Executive Bento Cards) */}
-            <InvoiceCompare p={p} />
+            <div data-tour="invoice-compare">
+              <InvoiceCompare p={p} />
+            </div>
 
             {/* Invoice Lines Section (Distribution Chart + 2 Tables) */}
-            <InvoiceLinesSection p={p} linesState={linesApi} />
+            <div data-tour="invoice-lines">
+              <InvoiceLinesSection p={p} linesState={linesApi} />
+            </div>
           </>
         )
       }}</Status>

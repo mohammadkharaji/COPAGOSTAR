@@ -35,6 +35,7 @@ export function CustomerPage({ core, code, setCode, openReturns }) {
     <div className="w-full max-w-[1600px] mx-auto space-y-5">
       {/* Floating Glass Search & Quick Access Bar */}
       <form
+        data-tour="customer-search"
         className={`rounded-2xl border p-3.5 sm:p-4 flex items-center justify-between gap-4 flex-wrap ${
           isDark
             ? 'bg-[var(--sr-bg-surface)] border-emerald-500/15 shadow-[0_4px_20px_rgba(0,0,0,0.35)]'
@@ -87,7 +88,7 @@ export function CustomerPage({ core, code, setCode, openReturns }) {
         )}
       </form>
 
-      {code && <ChurnAndNboCard core={core || 'kg'} customerCode={code} />}
+      {code && <div data-tour="customer-churn"><ChurnAndNboCard core={core || 'kg'} customerCode={code} /></div>}
 
       {!code && (
         <AppleCard>
@@ -130,6 +131,7 @@ export function CustomerPage({ core, code, setCode, openReturns }) {
             <div className="space-y-5">
               {/* Executive Customer Identity Bento Card */}
               <div
+                data-tour="customer-identity"
                 className={`rounded-2xl sm:rounded-3xl border transition-colors p-5 sm:p-6 overflow-hidden relative ${
                   isDark
                     ? 'bg-[var(--sr-bg-surface)] border-emerald-500/20 shadow-[0_12px_40px_rgba(0,0,0,0.5)]'
@@ -283,39 +285,41 @@ export function CustomerPage({ core, code, setCode, openReturns }) {
               </div>
 
               {/* Monthly Pattern Bar Chart Bento */}
-              <AppleCard
-                title="الگوی ماهانه خرید مشتری"
-                subtitle={maxMonth && maxMonth.sales_rial > 0 ? `فروش ناخالص به میلیارد ریال • اوج خرید در ${monthName(maxMonth.year_month)} (${billions(maxMonth.sales_rial).toFixed(1)} م.ر)` : 'فروش ناخالص به میلیارد ریال'}
-                badge="روند ماهانه"
-              >
-                <div className="h-72 w-full mt-2" dir="ltr">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={d} margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>
-                      <defs>
-                        <linearGradient id="emeraldCustMonthly" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0%" stopColor="#10B981" />
-                          <stop offset="100%" stopColor="#059669" />
-                        </linearGradient>
-                      </defs>
-                      <CartesianGrid vertical={false} stroke={isDark ? 'rgba(255,255,255,0.06)' : '#E5E5EA'} strokeDasharray="3 3" />
-                      <XAxis dataKey="year_month" reversed tickFormatter={monthName} tickLine={false} axisLine={false} tick={{ fill: isDark ? '#94A3B8' : '#86868B', fontSize: 12, fontFamily: 'Vazirmatn' }} />
-                      <YAxis
-                        orientation="right"
-                        tickFormatter={(v) => (v % 1 === 0 && Math.abs(v) >= 10 ? fa(v) : Number(v).toLocaleString('fa-IR', { maximumFractionDigits: 2 }))}
-                        tickLine={false}
-                        axisLine={false}
-                        width={55}
-                        tick={{ fill: isDark ? '#94A3B8' : '#86868B', fontSize: 12, fontFamily: 'Vazirmatn' }}
-                      />
-                      <Tooltip
-                        content={<ChartTip labelFn={monthName} unit="میلیارد ریال" valueFn={(v) => (v == null ? '—' : Number(v).toLocaleString('fa-IR', { minimumFractionDigits: (Number(v) % 1 === 0 && Number(v) >= 10 ? 0 : 1), maximumFractionDigits: 2 }))} />}
-                        cursor={{ fill: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)' }}
-                      />
-                      <Bar dataKey="gross" name="فروش عادی" fill="url(#emeraldCustMonthly)" radius={[6, 6, 0, 0]} maxBarSize={36} />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-              </AppleCard>
+              <div data-tour="customer-history">
+                <AppleCard
+                  title="الگوی ماهانه خرید مشتری"
+                  subtitle={maxMonth && maxMonth.sales_rial > 0 ? `فروش ناخالص به میلیارد ریال • اوج خرید در ${monthName(maxMonth.year_month)} (${billions(maxMonth.sales_rial).toFixed(1)} م.ر)` : 'فروش ناخالص به میلیارد ریال'}
+                  badge="روند ماهانه"
+                >
+                  <div className="h-72 w-full mt-2" dir="ltr">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart data={d} margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>
+                        <defs>
+                          <linearGradient id="emeraldCustMonthly" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stopColor="#10B981" />
+                            <stop offset="100%" stopColor="#059669" />
+                          </linearGradient>
+                        </defs>
+                        <CartesianGrid vertical={false} stroke={isDark ? 'rgba(255,255,255,0.06)' : '#E5E5EA'} strokeDasharray="3 3" />
+                        <XAxis dataKey="year_month" reversed tickFormatter={monthName} tickLine={false} axisLine={false} tick={{ fill: isDark ? '#94A3B8' : '#86868B', fontSize: 12, fontFamily: 'Vazirmatn' }} />
+                        <YAxis
+                          orientation="right"
+                          tickFormatter={(v) => (v % 1 === 0 && Math.abs(v) >= 10 ? fa(v) : Number(v).toLocaleString('fa-IR', { maximumFractionDigits: 2 }))}
+                          tickLine={false}
+                          axisLine={false}
+                          width={55}
+                          tick={{ fill: isDark ? '#94A3B8' : '#86868B', fontSize: 12, fontFamily: 'Vazirmatn' }}
+                        />
+                        <Tooltip
+                          content={<ChartTip labelFn={monthName} unit="میلیارد ریال" valueFn={(v) => (v == null ? '—' : Number(v).toLocaleString('fa-IR', { minimumFractionDigits: (Number(v) % 1 === 0 && Number(v) >= 10 ? 0 : 1), maximumFractionDigits: 2 }))} />}
+                          cursor={{ fill: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)' }}
+                        />
+                        <Bar dataKey="gross" name="فروش عادی" fill="url(#emeraldCustMonthly)" radius={[6, 6, 0, 0]} maxBarSize={36} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                </AppleCard>
+              </div>
 
               {/* Products & Brands Bento Row (Zero Horizontal Scroll) */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 w-full items-start">

@@ -356,6 +356,7 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
 
         {/* Section Filter Tabs */}
         <div
+          data-tour="health-tabs"
           className={`flex items-center gap-1 p-1 rounded-2xl border flex-wrap ${
             isDark ? 'bg-white/[0.04] border-white/[0.08]' : 'bg-slate-100/90 border-slate-200/80'
           }`}
@@ -442,7 +443,7 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
 
       {/* KPI Cards Row (Always visible on All or BI tab) */}
       {showSection('bi') && (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 w-full">
+        <div data-tour="health-kpis" className="grid grid-cols-2 lg:grid-cols-4 gap-3 w-full">
           <AppleKpiCard
             label="کل ردیف‌های تحلیلی"
             value={effectiveQuality ? fa(effectiveQuality.rows) : '—'}
@@ -624,14 +625,15 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
 
       {/* Direct Excel Upload to Server */}
       {showSection('uploads') && isAdmin && (
-        <HealthCard
-          title="بارگزاری مستقیم فایل‌های اکسل روی سرور"
-          subtitle="انتخاب مستقیم فایل اکسل (.xlsx) برای تبدیل خودکار و اعمال فوری در پایگاه داده بدون نیاز به اجرای sr.bat"
-          badge="تبدیل مستقیم روی سرور"
-          accent="sky"
-        >
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mt-2">
-            {EXCEL_UPLOAD_SLOTS.map((slot) => {
+        <div data-tour="health-uploads">
+          <HealthCard
+            title="بارگزاری مستقیم فایل‌های اکسل روی سرور"
+            subtitle="انتخاب مستقیم فایل اکسل (.xlsx) برای تبدیل خودکار و اعمال فوری در پایگاه داده بدون نیاز به اجرای sr.bat"
+            badge="تبدیل مستقیم روی سرور"
+            accent="sky"
+          >
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mt-2">
+              {EXCEL_UPLOAD_SLOTS.map((slot) => {
               const busy = uploadBusy === slot.kind
               const disabled = Boolean(uploadBusy)
               const fb = uploadFeedback[slot.kind]
@@ -739,6 +741,7 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
             })}
           </div>
         </HealthCard>
+        </div>
       )}
 
       {/* Business Managers Mapping Health */}
@@ -1004,9 +1007,11 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
 
       {/* Agent Service Status & Model Configuration (Admin Only) */}
       {showSection('agent') && isAdmin && (
-        <Suspense fallback={<div className="banner" dir="rtl" role="status">در حال بارگذاری تنظیمات سرویس ایجنت…</div>}>
-          <AgentHealthSection />
-        </Suspense>
+        <div data-tour="health-agent">
+          <Suspense fallback={<div className="banner" dir="rtl" role="status">در حال بارگذاری تنظیمات سرویس ایجنت…</div>}>
+            <AgentHealthSection />
+          </Suspense>
+        </div>
       )}
 
       {/* Diagnostics & Log Export (Admin Only) */}

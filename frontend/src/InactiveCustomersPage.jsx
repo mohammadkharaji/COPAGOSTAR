@@ -36,7 +36,7 @@ export function PotentialCustomersPage({ p, openCustomer, openVisitor }) {
     <div className="w-full max-w-[1600px] mx-auto space-y-5">
       <ChurnAndNboCard core={p?.core || 'kg'} onOpenCustomer={openCustomer} />
       {/* Dark Emerald Floating Filter Bar */}
-      <div className={`rounded-2xl border p-3 sm:p-4 flex items-center justify-between gap-4 flex-wrap ${
+      <div data-tour="potential-filters" className={`rounded-2xl border p-3 sm:p-4 flex items-center justify-between gap-4 flex-wrap ${
         isDark
           ? 'bg-[var(--sr-bg-surface)] border-emerald-500/15 shadow-[0_4px_20px_rgba(0,0,0,0.35)]'
           : 'bg-white/90 border-slate-200/80 shadow-xs'
@@ -70,7 +70,7 @@ export function PotentialCustomersPage({ p, openCustomer, openVisitor }) {
         return (
           <>
             {/* 4 Compact Dark Emerald KPI Cards */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3 w-full">
+            <div data-tour="potential-kpis" className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3 w-full">
               <AppleKpiCard
                 label="مشتری در حال بازگشت"
                 value={fa(lapsed.count)}
@@ -101,6 +101,7 @@ export function PotentialCustomersPage({ p, openCustomer, openVisitor }) {
               />
             </div>
 
+            <div data-tour="potential-tables" className="space-y-5">
             <AppleCard
               title="مشتریان در حال بازگشت"
               subtitle="آخرین خرید قبل از بازه، ولی در بازهٔ اخیر‌تر (پیش از این بازه) · با کلیک روی ردیف، پروفایل باز می‌شود"
@@ -136,6 +137,7 @@ export function PotentialCustomersPage({ p, openCustomer, openVisitor }) {
                 { label: 'فروش کل (ریال)', render: (x) => rial(x.sales_rial), value: (x) => x.sales_rial },
               ]} />
             </AppleCard>
+            </div>
           </>
         )
       }}</Status>
@@ -181,7 +183,7 @@ export function InactiveCustomersPage({ p, openCustomer, openVisitor }) {
       )}
       <ChurnAndNboCard core={p?.core || 'kg'} onOpenCustomer={openCustomer} />
       {/* Dark Emerald Floating Filter Bar */}
-      <div className={`rounded-2xl border p-3 sm:p-4 flex items-center justify-between gap-4 flex-wrap ${
+      <div data-tour="inactive-filters" className={`rounded-2xl border p-3 sm:p-4 flex items-center justify-between gap-4 flex-wrap ${
         isDark
           ? 'bg-[var(--sr-bg-surface)] border-emerald-500/15 shadow-[0_4px_20px_rgba(0,0,0,0.35)]'
           : 'bg-white/90 border-slate-200/80 shadow-xs'
@@ -224,7 +226,7 @@ export function InactiveCustomersPage({ p, openCustomer, openVisitor }) {
         return (
           <>
             {/* 4 Compact Dark Emerald KPI Cards */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3 w-full">
+            <div data-tour="inactive-kpis" className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3 w-full">
               <AppleKpiCard
                 label="مشتری غیرفعال"
                 value={fa(j.inactive_customers)}
@@ -256,18 +258,20 @@ export function InactiveCustomersPage({ p, openCustomer, openVisitor }) {
             </div>
 
             {/* Visitor Breakdown Table Bento */}
-            <AppleCard
-              title="ویزیتورها با بیشترین مشتری غیرفعال"
-              subtitle="ویزیتور = آخرین ویزیتور خرید مشتری · برای فیلتر مشتریان، روی تعداد کلیک کنید"
-              badge={`${j.by_visitor?.length ?? 0} ویزیتور`}
-            >
-              <Table name="غیرفعال-ویزیتور" rows={j.by_visitor} pageSize={INACTIVE_PAGE_SIZE} onRow={(x) => x.code && openVisitor(x.code)} columns={[
-                { label: 'کد', render: (x) => x.code ?? '—', value: (x) => String(x.code ?? '') },
-                { label: 'ویزیتور', render: (x) => <span className={`font-semibold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>{x.name ?? '—'}</span>, value: (x) => String(x.name ?? '') },
-                { label: 'مشتری غیرفعال', render: (x) => <ProfileLink onClick={() => setSelVisitor(x.code ?? '')}>{fa(x.customers)}</ProfileLink>, value: (x) => x.customers },
-                { label: 'فروش قبلی (ریال)', render: (x) => <span className={`tabular-nums font-bold ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>{rial(x.sales_rial)}</span>, value: (x) => x.sales_rial },
-              ]} />
-            </AppleCard>
+            <div data-tour="inactive-table">
+              <AppleCard
+                title="ویزیتورها با بیشترین مشتری غیرفعال"
+                subtitle="ویزیتور = آخرین ویزیتور خرید مشتری · برای فیلتر مشتریان، روی تعداد کلیک کنید"
+                badge={`${j.by_visitor?.length ?? 0} ویزیتور`}
+              >
+                <Table name="غیرفعال-ویزیتور" rows={j.by_visitor} pageSize={INACTIVE_PAGE_SIZE} onRow={(x) => x.code && openVisitor(x.code)} columns={[
+                  { label: 'کد', render: (x) => x.code ?? '—', value: (x) => String(x.code ?? '') },
+                  { label: 'ویزیتور', render: (x) => <span className={`font-semibold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>{x.name ?? '—'}</span>, value: (x) => String(x.name ?? '') },
+                  { label: 'مشتری غیرفعال', render: (x) => <ProfileLink onClick={() => setSelVisitor(x.code ?? '')}>{fa(x.customers)}</ProfileLink>, value: (x) => x.customers },
+                  { label: 'فروش قبلی (ریال)', render: (x) => <span className={`tabular-nums font-bold ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>{rial(x.sales_rial)}</span>, value: (x) => x.sales_rial },
+                ]} />
+              </AppleCard>
+            </div>
 
             {/* Selected Visitor Inactive List */}
             {selVisitor !== null && (() => {

@@ -22,7 +22,7 @@ export function SupervisorList({ p, openSupervisor }) {
         const top = rows.slice(0, 15).map((x) => ({ ...x, label: x.name, gross: billions(x.sales_rial) }))
         return (
           <>
-            <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-2.5 sm:gap-3 w-full">
+            <div data-tour="supervisor-summary" className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-2.5 sm:gap-3 w-full">
               <AppleKpiCard label="تعداد سرپرست فروش" value={fa(rows.length)} unit="نفر" icon={Users} tone="teal" />
               <AppleKpiCard label="جمع فروش عادی" value={rial(sales)} unit="ریال" icon={CircleDollarSign} tone="green" />
               <AppleKpiCard label="جمع تعداد کالا" value={fa(Math.round(rows.reduce((s, x) => s + (x.sum_qty || 0), 0)))} unit="قلم کالا" icon={Package} tone="violet" />
@@ -31,27 +31,30 @@ export function SupervisorList({ p, openSupervisor }) {
               <AppleKpiCard label="مشتریان خریدار" value={fa(rows.reduce((s, x) => s + (x.buying_customers || 0), 0))} unit="مشتری" icon={Award} tone="pink" />
             </div>
 
-            <AppleCard title="سرپرستان فروش برتر — ۱۵ مورد" subtitle="فروش عادی به میلیارد ریال" badge="۱۵ نفر برتر">
-              <div className="h-80 w-full mt-2" dir="ltr">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={top} margin={{ top: 8, right: 8, left: 8, bottom: 20 }}>
-                    <defs>
-                      <linearGradient id="supTopBar" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#14B8A6" />
-                        <stop offset="100%" stopColor="#0F766E" />
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid vertical={false} stroke={isDark ? 'rgba(255,255,255,0.06)' : '#E5E5EA'} strokeDasharray="3 3" />
-                    <XAxis dataKey="label" reversed tickLine={false} axisLine={false} interval={0} angle={-25} textAnchor="end" height={60} tick={{ fill: isDark ? '#94A3B8' : '#86868B', fontSize: 11, fontFamily: 'Vazirmatn' }} />
-                    <YAxis orientation="right" tickFormatter={(v) => fa(v)} tickLine={false} axisLine={false} width={55} tick={{ fill: isDark ? '#94A3B8' : '#86868B', fontSize: 12, fontFamily: 'Vazirmatn' }} />
-                    <Tooltip content={<ChartTip unit="میلیارد ریال" />} cursor={{ fill: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)' }} />
-                    <Bar dataKey="gross" name="فروش عادی" fill="url(#supTopBar)" radius={[6, 6, 0, 0]} maxBarSize={32} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </AppleCard>
+            <div data-tour="supervisor-chart">
+              <AppleCard title="سرپرستان فروش برتر — ۱۵ مورد" subtitle="فروش عادی به میلیارد ریال" badge="۱۵ نفر برتر">
+                <div className="h-80 w-full mt-2" dir="ltr">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={top} margin={{ top: 8, right: 8, left: 8, bottom: 20 }}>
+                      <defs>
+                        <linearGradient id="supTopBar" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor="#14B8A6" />
+                          <stop offset="100%" stopColor="#0F766E" />
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid vertical={false} stroke={isDark ? 'rgba(255,255,255,0.06)' : '#E5E5EA'} strokeDasharray="3 3" />
+                      <XAxis dataKey="label" reversed tickLine={false} axisLine={false} interval={0} angle={-25} textAnchor="end" height={60} tick={{ fill: isDark ? '#94A3B8' : '#86868B', fontSize: 11, fontFamily: 'Vazirmatn' }} />
+                      <YAxis orientation="right" tickFormatter={(v) => fa(v)} tickLine={false} axisLine={false} width={55} tick={{ fill: isDark ? '#94A3B8' : '#86868B', fontSize: 12, fontFamily: 'Vazirmatn' }} />
+                      <Tooltip content={<ChartTip unit="میلیارد ریال" />} cursor={{ fill: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)' }} />
+                      <Bar dataKey="gross" name="فروش عادی" fill="url(#supTopBar)" radius={[6, 6, 0, 0]} maxBarSize={32} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </AppleCard>
+            </div>
 
-            <AppleCard title="جدول سرپرستان فروش" subtitle="برای دیدن پروفایل روی ردیف کلیک کنید؛ مرتب‌سازی روی هر سرتیتر">
+            <div data-tour="supervisor-table">
+              <AppleCard title="جدول سرپرستان فروش" subtitle="برای دیدن پروفایل روی ردیف کلیک کنید؛ مرتب‌سازی روی هر سرتیتر">
               <Table name="جدول-سرپرستان" rows={rows} onRow={(x) => openSupervisor('sales', x.name)} columns={[
                 { label: 'رتبه', render: (x) => fa(x.rank), value: (x) => x.rank },
                 { label: 'نام سرپرست', render: (x) => <span className="font-semibold">{x.name}</span>, value: (x) => x.name },
@@ -69,6 +72,7 @@ export function SupervisorList({ p, openSupervisor }) {
                 { label: 'آخرین فروش', render: (x) => x.last_sale ?? '—', value: (x) => x.last_sale ?? '' },
               ]} />
             </AppleCard>
+            </div>
           </>
         )
       }}</Status>
@@ -281,7 +285,7 @@ export function SupervisorProfile({ p, kind, code, back, openCustomer, openRetur
         return (
           <>
             {/* Hero Card */}
-            <div className={`rounded-2xl sm:rounded-3xl border transition-colors p-5 sm:p-6 overflow-hidden relative ${
+            <div data-tour="supervisor-summary" className={`rounded-2xl sm:rounded-3xl border transition-colors p-5 sm:p-6 overflow-hidden relative ${
               isDark
                 ? 'bg-[var(--sr-bg-surface)] border-teal-500/20 shadow-[0_12px_40px_rgba(0,0,0,0.5)]'
                 : 'bg-white/95 border-slate-200/90 shadow-[0_8px_30px_rgb(0,0,0,0.04)]'
@@ -396,7 +400,7 @@ export function SupervisorProfile({ p, kind, code, back, openCustomer, openRetur
             </div>
 
             {/* Charts */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 w-full items-stretch">
+            <div data-tour="supervisor-chart" className="grid grid-cols-1 lg:grid-cols-2 gap-5 w-full items-stretch">
               <AppleCard title="روند ماهانه فروش سرپرست" subtitle="میلیارد ریال" badge="ماهانه">
                 <div className="h-72 w-full mt-2" dir="ltr">
                   <ResponsiveContainer width="100%" height="100%">
@@ -449,7 +453,7 @@ export function SupervisorProfile({ p, kind, code, back, openCustomer, openRetur
             </div>
 
             {/* Lists */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 w-full items-start">
+            <div data-tour="supervisor-table" className="grid grid-cols-1 lg:grid-cols-2 gap-5 w-full items-start">
               {j.kind === 'vip' ? (
                 <AppleCard title="سرپرستان فروش زیرمجموعه" subtitle="سرپرستان فروشی که مشتریان VIP این سرپرست ترید زیر آن‌ها هستند" badge={`${fa(j.sales_supervisors.length)} سرپرست`}>
                   <RankList rows={j.sales_supervisors} empty="سرپرست فروشی برای این سرپرست ترید ثبت نشده است." sub={(x) => `${fa(x.buying_vips)} از ${fa(x.total_vips)} مشتری خریدار`} />

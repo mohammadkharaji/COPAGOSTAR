@@ -108,3 +108,12 @@ def test_tour_state_rbac_and_per_user_isolation(tmp_path, monkeypatch):
     # Invalid tour_id is rejected
     bad = u1.post("/api/tour/state", json={"tour_id": "bad id!", "status": "completed"})
     assert bad.status_code == 400
+
+
+def test_tour_labels_cover_all_rbac_pages():
+    from app import rbac, tour
+
+    missing = [pid for pid in rbac.PAGES if pid not in tour._TOUR_LABELS]
+    assert missing == [], f"Missing _TOUR_LABELS entries for pages: {missing}"
+    assert "welcome" in tour._TOUR_LABELS
+    assert "whats_new" in tour._TOUR_LABELS

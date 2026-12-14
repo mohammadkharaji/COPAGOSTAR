@@ -1,13 +1,27 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import axe from 'axe-core'
 import { AppearanceProvider } from '../AppearanceContext'
 import GuidedTour, { WhatsNewModal } from './GuidedTour'
 import HelpMenuButton from './HelpMenuButton'
-import { getWelcomeSteps, WHATS_NEW_ITEMS } from './tourSteps'
+import { getWelcomeSteps, PAGE_KB_MAP, PAGE_TOURS, TOUR_VERSIONS, WHATS_NEW_ITEMS } from './tourSteps'
+import { NAV } from '../layout/navConfig'
 import AppShell from '../shell/AppShell'
 import KnowledgeBasePage from '../KnowledgeBasePage'
 import * as apiMod from '../api'
+
+function walkSrc(dir, out = []) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name === 'node_modules' || entry.name === 'dist') continue
+    const full = path.join(dir, entry.name)
+    if (entry.isDirectory()) walkSrc(full, out)
+    else if (/\.(js|jsx)$/.test(entry.name) && !/\.test\./.test(entry.name)) out.push(full)
+  }
+  return out
+}
 
 async function runAxe(container) {
   const results = await axe.run(container, {
@@ -229,5 +243,35 @@ describe('3-Layer Guided Tour & Contextual Help System', () => {
     expect(screen.getByText('تازه‌های سامانه نبض فروش')).toBeInTheDocument()
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('defines multi-step section tours, versions, KB links, and valid DOM data-tour anchors for all 29 menus', () => {
+    const allMenuIds = [...NAV.map(([id]) => id), 'admin']
+    expect(allMenuIds.length).toBe(29)
+
+    const srcRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+    const corpus = walkSrc(srcRoot).map((f) => fs.readFileSync(f, 'utf8')).join('\n')
+    const seenStepIds = new Set()
+
+    for (const id of allMenuIds) {
+      const tour = PAGE_TOURS[id]
+      expect(tour, `Missing PAGE_TOURS entry for menu "${id}"`).toBeTruthy()
+      expect(tour.id).toBe(id)
+      expect(tour.steps.length, `Tour "${id}" should cover multiple sections`).toBeGreaterThanOrEqual(2)
+      expect(tour.steps[0].allowCenteredFallback, `First step of "${id}" should support fallback`).toBe(true)
+      expect(TOUR_VERSIONS[id], `Missing TOUR_VERSIONS for "${id}"`).toBeGreaterThanOrEqual(1)
+      expect(PAGE_KB_MAP[id]?.slug, `Missing PAGE_KB_MAP for "${id}"`).toBeTruthy()
+
+      for (const step of tour.steps) {
+        expect(seenStepIds.has(step.id), `Duplicate step id "${step.id}"`).toBe(false)
+        seenStepIds.add(step.id)
+        const matches = [...step.selector.matchAll(/\[data-tour="([^"]+)"\]/g)]
+        expect(matches.length, `Step "${step.id}" must reference [data-tour="..."]`).toBeGreaterThanOrEqual(1)
+        for (const m of matches) {
+          const anchor = `data-tour="${m[1]}"`
+          expect(corpus, `Anchor ${anchor} referenced by ${id}/${step.id} is missing in frontend/src`).toContain(anchor)
+        }
+      }
+    }
   })
 })

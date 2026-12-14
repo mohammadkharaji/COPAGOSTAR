@@ -387,14 +387,14 @@ export default function BranchRegionPage({ p, openProfile, openVisitor }) {
 
       {/* Spatial Iran Distribution Hub Map & Head-to-Head Duel */}
       {!sel && (by === 'branch' || by === 'region') && (r.data?.rows?.length ?? 0) > 0 && (
-        <>
+        <div data-tour="branch-map">
           <IranSpatialMap
             rows={r.data.rows}
             onSelectBranch={(name) => handleItemNavigation(name)}
             onOpenDuel={() => setDuelOpen(true)}
           />
           <BranchDuelModal open={duelOpen} onClose={() => setDuelOpen(false)} rows={r.data.rows} />
-        </>
+        </div>
       )}
 
       {/* Branch Target & Pace Comparison (BI-03) */}
@@ -624,7 +624,7 @@ export default function BranchRegionPage({ p, openProfile, openVisitor }) {
         return (
           <>
             {/* ── 3. Top 4-Card Executive KPI Strip ── */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 w-full">
+            <div data-tour="branch-kpis" className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 w-full">
               {/* Card 1: Total Sales */}
               <div className={`rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex flex-col justify-between transition-colors border ${
                 isDark
@@ -777,7 +777,7 @@ export default function BranchRegionPage({ p, openProfile, openVisitor }) {
                     </p>
                   </div>
 
-                  <div className={`flex items-center gap-1 p-1 rounded-xl border ${
+                  <div data-tour="branch-chart" className={`flex items-center gap-1 p-1 rounded-xl border ${
                     isDark ? 'bg-white/[0.04] border-white/[0.06]' : 'bg-slate-100 border-slate-200'
                   }`}>
                     <button

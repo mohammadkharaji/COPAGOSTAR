@@ -232,7 +232,7 @@ export default function InventoryPage({ core = 'kg' }) {
       {/* TAB 1: OVERVIEW */}
       {tab === 'overview' && (
         <>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div data-tour="inventory-kpis" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div className={CARD}>
               <div className="text-xs text-zinc-400">موجودی قابل فروش (انبارهای فروش)</div>
               <div className="text-2xl font-bold text-violet-300 mt-1">{fa1(kpis.sellable_carton)} <span className="text-xs font-normal text-zinc-400">کارتن</span></div>
@@ -425,7 +425,7 @@ export default function InventoryPage({ core = 'kg' }) {
               </div>
 
               {/* Coverage table */}
-              <div className={CARD}>
+              <div data-tour="inventory-coverage" className={CARD}>
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                   <div className="flex items-center gap-2 font-semibold text-sm text-white">
                     <AlertTriangle className="w-4 h-4 text-amber-400" />
@@ -542,7 +542,7 @@ export default function InventoryPage({ core = 'kg' }) {
           ) : (
             <>
               <div className={CARD}>
-                <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div data-tour="inventory-matrix" className="flex flex-wrap items-center justify-between gap-2 mb-3">
                   <div className="font-semibold text-sm text-white">ماتریس توزیع موجودی انبار × کالا (کارتن قابل فروش)</div>
                   <button
                     type="button"

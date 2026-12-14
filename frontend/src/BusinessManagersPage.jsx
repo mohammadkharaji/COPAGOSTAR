@@ -216,7 +216,7 @@ export default function BusinessManagersPage({ core = 'kg', principal, isAdmin =
   return (
     <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 space-y-5" dir="rtl">
       {/* Header & Mode Switcher */}
-      <div className="sr-surface-card relative overflow-hidden rounded-2xl sm:rounded-3xl p-4 sm:p-6 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
+      <div data-tour="bm-header" className="sr-surface-card relative overflow-hidden rounded-2xl sm:rounded-3xl p-4 sm:p-6 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
         <div className="absolute top-0 inset-x-6 h-[2px] bg-gradient-to-l from-emerald-500/0 via-emerald-400/85 to-sky-400/60 pointer-events-none" />
 
         <div className="flex items-start gap-3.5">
@@ -579,7 +579,7 @@ export default function BusinessManagersPage({ core = 'kg', principal, isAdmin =
               </div>
 
               {/* Sub-Navigation Tabs */}
-              <div className="flex items-center gap-1.5 flex-wrap">
+              <div data-tour="bm-tabs" className="flex items-center gap-1.5 flex-wrap">
                 {TABS.map((t) => {
                   const Icon = t.icon
                   const active = tab === t.id

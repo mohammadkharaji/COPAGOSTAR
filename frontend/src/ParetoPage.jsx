@@ -27,7 +27,7 @@ export function ParetoPage({ p, openCustomer, openVisitor, openProfile }) {
   return (
     <div className="w-full max-w-[1600px] mx-auto space-y-5">
       {/* Dark Emerald Floating Filter Bar */}
-      <div className={`rounded-2xl border p-3 sm:p-4 flex items-center justify-between gap-4 flex-wrap ${
+      <div data-tour="pareto-controls" className={`rounded-2xl border p-3 sm:p-4 flex items-center justify-between gap-4 flex-wrap ${
         isDark
           ? 'bg-[var(--sr-bg-surface)] border-emerald-500/15 shadow-[0_4px_20px_rgba(0,0,0,0.35)]'
           : 'bg-white/90 border-slate-200/80 shadow-xs'
@@ -109,7 +109,7 @@ export function ParetoPage({ p, openCustomer, openVisitor, openProfile }) {
       <Status state={r}>{(j) => (
         <>
           {/* 4 Compact Dark Emerald KPI Cards */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3 w-full">
+          <div data-tour="pareto-kpis" className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3 w-full">
             <AppleKpiCard
               label={isCarton ? 'جمع حجم (کارتن)' : metric === 'net' ? 'جمع فروش خالص' : 'جمع فروش عادی'}
               value={valFmt(j.total_rial)}
@@ -142,7 +142,7 @@ export function ParetoPage({ p, openCustomer, openVisitor, openProfile }) {
 
           {/* Pareto Top-20 Visual + Cumulative Share Split Charts (No Dual Axis) */}
           {j.items?.length > 0 && (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div data-tour="pareto-chart" className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               <AppleCard title={`توزیع فروش ۲۰ ${PARETO_NAMES[by]} برتر`} subtitle="میله‌های سبز جزو آستانه پارتو هستند">
                 <div className="h-[270px] w-full" dir="ltr">
                   <ResponsiveContainer width="100%" height="100%">
@@ -195,11 +195,12 @@ export function ParetoPage({ p, openCustomer, openVisitor, openProfile }) {
           )}
 
           {/* Pareto Table Bento */}
-          <AppleCard
-            title={`جدول تحلیل پارتو ${PARETO_NAMES[by]}`}
-            subtitle={rowOpen ? `برای دیدن پروفایل، روی ${PARETO_NAMES[by]} کلیک کنید · ردیف‌های دارای نشان سبز شامل قانون پارتو هستند` : 'فقط فروش عادی؛ پروموشن و مرجوعی حذف است'}
-            badge={`${j.items?.length ?? 0} ردیف`}
-          >
+          <div data-tour="pareto-table">
+            <AppleCard
+              title={`جدول تحلیل پارتو ${PARETO_NAMES[by]}`}
+              subtitle={rowOpen ? `برای دیدن پروفایل، روی ${PARETO_NAMES[by]} کلیک کنید · ردیف‌های دارای نشان سبز شامل قانون پارتو هستند` : 'فقط فروش عادی؛ پروموشن و مرجوعی حذف است'}
+              badge={`${j.items?.length ?? 0} ردیف`}
+            >
             <Table
               name={`پارتو-${by}`}
               rows={j.items}
@@ -317,6 +318,7 @@ export function ParetoPage({ p, openCustomer, openVisitor, openProfile }) {
               ]}
             />
           </AppleCard>
+          </div>
         </>
       )}</Status>
     </div>

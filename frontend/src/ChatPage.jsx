@@ -249,6 +249,7 @@ export default function ChatPage() {
           </div>
           <div className="flex items-center gap-2 flex-wrap">
             <div
+              data-tour="chat-models"
               role="radiogroup"
               aria-label="انتخاب مدل هوش مصنوعی"
               className={`inline-flex items-center p-0.5 rounded-xl border text-xs ${
@@ -296,7 +297,7 @@ export default function ChatPage() {
         </div>
 
         {/* Chat message scroll area */}
-        <div className="flex-1 overflow-y-auto py-5 space-y-4 px-2" ref={scroller} aria-live="polite">
+        <div data-tour="chat-stream" className="flex-1 overflow-y-auto py-5 space-y-4 px-2" ref={scroller} aria-live="polite">
           {empty && (
             <div className="h-full flex flex-col items-center justify-center text-center max-w-md mx-auto space-y-4 py-8">
               <span className={`w-14 h-14 rounded-3xl flex items-center justify-center shadow-inner ${
@@ -361,7 +362,7 @@ export default function ChatPage() {
         )}
 
         {/* Compose area */}
-        <div className={`shrink-0 pt-3 border-t ${isDark ? 'border-emerald-500/15' : 'border-black/[0.05]'}`}>
+        <div data-tour="chat-composer" className={`shrink-0 pt-3 border-t ${isDark ? 'border-emerald-500/15' : 'border-black/[0.05]'}`}>
           <form className={`relative border rounded-2xl p-2 flex items-center gap-2 transition-colors ${
             isDark
               ? 'bg-[var(--sr-bg-surface)] border-emerald-500/20 focus-within:ring-2 focus-within:ring-emerald-500/30 focus-within:border-emerald-500/40'

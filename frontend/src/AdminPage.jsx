@@ -751,7 +751,7 @@ export default function AdminPage({ initialTab = '' }) {
   return (
     <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 space-y-6">
       {/* Apple Tabs Bar */}
-      <div className={`apple-card rounded-2xl sm:rounded-3xl border p-2.5 sm:p-3 flex items-center justify-between flex-wrap gap-3 transition-colors ${
+      <div data-tour="admin-tabs" className={`apple-card rounded-2xl sm:rounded-3xl border p-2.5 sm:p-3 flex items-center justify-between flex-wrap gap-3 transition-colors ${
         isDark
           ? 'bg-[var(--sr-bg-surface)] border-emerald-500/15 text-[#F5F5F7] shadow-[0_4px_20px_rgba(0,0,0,0.3)]'
           : 'bg-white border-black/[0.04] text-[#1D1D1F] shadow-[0_4px_20px_rgb(0,0,0,0.03)]'
@@ -789,7 +789,8 @@ export default function AdminPage({ initialTab = '' }) {
       </div>
 
       {failed && <div className="banner err" role="alert">دریافت اطلاعات مدیریت ناموفق بود: {failed}</div>}
-      <Suspense fallback={adminTabFallback}>
+      <div data-tour="admin-content">
+        <Suspense fallback={adminTabFallback}>
         {tab === 'online' && <OnlineTab />}
         {tab === 'security' && <NetworkSecurityTab />}
         {tab === 'alerts' && <LoginAlertsTab />}
@@ -800,7 +801,8 @@ export default function AdminPage({ initialTab = '' }) {
         {tab === 'users' && options.data && roles.data && <UsersTab options={options.data} roles={roles.data} ver={ver} bump={bump} />}
         {tab === 'roles' && options.data && roles.data && <RolesTab options={options.data} roles={roles.data} bump={bump} />}
         {tab === 'chain' && options.data && roles.data && <ChainAccessTab options={options.data} roles={roles.data} ver={ver} bump={bump} />}
-      </Suspense>
+        </Suspense>
+      </div>
     </div>
   )
 }

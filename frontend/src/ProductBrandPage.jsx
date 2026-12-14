@@ -235,7 +235,7 @@ export function ProductBrandPage({ p, openProfile }) {
   return (
     <div className="w-full max-w-[1600px] mx-auto space-y-5 sm:space-y-6">
       {/* ── 1. Floating Dimension & Drilldown Selector ── */}
-      <div className={`rounded-2xl sm:rounded-3xl p-3.5 sm:p-4 flex items-center justify-between gap-3 flex-wrap border transition-colors ${cardCls}`}>
+      <div data-tour="product-controls" className={`rounded-2xl sm:rounded-3xl p-3.5 sm:p-4 flex items-center justify-between gap-3 flex-wrap border transition-colors ${cardCls}`}>
         <div className="flex items-center gap-3 flex-wrap">
           <div className="flex items-center gap-2">
             <span className={`w-2.5 h-2.5 rounded-full ${isDark ? 'bg-emerald-400 shadow-[0_0_10px_#10B981]' : 'bg-emerald-500'}`} />
@@ -348,7 +348,7 @@ export function ProductBrandPage({ p, openProfile }) {
       </div>
 
       {/* ── 2. Top 5-Card Unified Executive KPI Strip (Responsive Grid) ── */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 w-full">
+      <div data-tour="product-kpis" className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 w-full">
         {/* KPI 1: خرید تعدادی */}
         <div className={`rounded-xl sm:rounded-2xl p-2.5 sm:p-3 flex flex-col justify-between transition-colors border ${cardCls}`}>
           <div className="flex items-center justify-between text-xs font-semibold">
@@ -481,7 +481,7 @@ export function ProductBrandPage({ p, openProfile }) {
       </div>
 
       {/* ── 3. Three Analytical Trend Charts ── */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5 items-stretch">
+      <div data-tour="product-patterns" className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5 items-stretch">
         {/* Chart 1: الگوی تناوب خرید مشتریان */}
         <div className={`rounded-[24px] sm:rounded-[28px] p-5 flex flex-col justify-between border transition-colors ${cardCls}`}>
           <div>
@@ -667,7 +667,7 @@ export function ProductBrandPage({ p, openProfile }) {
       </div>
 
       {/* ── 4. Top 20 Breakdown Ranking Bar Chart ── */}
-      <div className={`rounded-[24px] sm:rounded-[28px] p-5 sm:p-7 border transition-colors ${cardCls}`}>
+      <div data-tour="product-ranking" className={`rounded-[24px] sm:rounded-[28px] p-5 sm:p-7 border transition-colors ${cardCls}`}>
         <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
           <div className="flex items-center gap-2">
             <span className={`w-2.5 h-2.5 rounded-full ${isDark ? 'bg-emerald-400 shadow-[0_0_10px_#10B981]' : 'bg-emerald-500'}`} />

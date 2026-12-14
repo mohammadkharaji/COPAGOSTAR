@@ -378,7 +378,7 @@ export default function MonthlyTrendPage({ p, branch = '', branches = [], onBran
       return (
         <div className="w-full max-w-[1600px] mx-auto space-y-5 sm:space-y-6">
           {/* ── 1. Top 4-Card Executive KPI Strip ── */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 w-full">
+          <div data-tour="monthly-kpis" className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 w-full">
             {/* Card 1: Total Gross Sales */}
             <div className={`rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex flex-col justify-between transition-colors border ${
               isDark
@@ -507,7 +507,7 @@ export default function MonthlyTrendPage({ p, branch = '', branches = [], onBran
           {/* ── 2. Middle Row: Monthly Sales Bar Chart (8 Cols) + Share Donut (4 Cols) ── */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch w-full">
             {/* Right Card: Monthly Sales Chart */}
-            <div className={`lg:col-span-8 rounded-[24px] sm:rounded-[28px] p-5 sm:p-7 flex flex-col justify-between transition-colors border ${
+            <div data-tour="monthly-chart" className={`lg:col-span-8 rounded-[24px] sm:rounded-[28px] p-5 sm:p-7 flex flex-col justify-between transition-colors border ${
               isDark
                 ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
                 : 'bg-white border-slate-200/90 text-slate-900 shadow-[0_4px_24px_rgba(15,23,42,0.05)]'
@@ -697,13 +697,13 @@ export default function MonthlyTrendPage({ p, branch = '', branches = [], onBran
             </div>
 
             {/* Left Card: Monthly Share of Sales Donut */}
-            <div className="lg:col-span-4">
+            <div data-tour="monthly-share" className="lg:col-span-4">
               <ShareHorizontalBarCard p={p} defaultBy="month" options={PIE_OPTIONS} />
             </div>
           </div>
 
           {/* ── 3. Bottom Row: Invoices and Active Customers Across Months ── */}
-          <div className={`rounded-[24px] sm:rounded-[28px] p-5 sm:p-7 transition-colors border ${
+          <div data-tour="monthly-flow" className={`rounded-[24px] sm:rounded-[28px] p-5 sm:p-7 transition-colors border ${
             isDark
               ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
               : 'bg-white border-slate-200/90 text-slate-900 shadow-[0_4px_24px_rgba(15,23,42,0.05)]'
@@ -788,7 +788,7 @@ export default function MonthlyTrendPage({ p, branch = '', branches = [], onBran
           </div>
 
           {/* ── 4. Full Monthly Summary Table ── */}
-          <div className={`rounded-[24px] sm:rounded-[28px] p-5 sm:p-7 overflow-hidden transition-colors border ${
+          <div data-tour="monthly-table" className={`rounded-[24px] sm:rounded-[28px] p-5 sm:p-7 overflow-hidden transition-colors border ${
             isDark
               ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
               : 'bg-white border-slate-200/90 text-slate-900 shadow-[0_4px_24px_rgba(15,23,42,0.05)]'

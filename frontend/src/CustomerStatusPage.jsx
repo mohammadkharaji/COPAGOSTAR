@@ -233,7 +233,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
   return (
     <div className="w-full max-w-[1600px] mx-auto space-y-6" dir="rtl">
       {/* ── 1. Advanced Interactive Filter Toolbar ── */}
-      <div className={`rounded-3xl p-6 border transition-colors ${
+      <div data-tour="cust-status-filters" className={`rounded-3xl p-6 border transition-colors ${
         isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
       }`}>
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4">
@@ -365,7 +365,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
         const k = data.kpis || {}
         return (
           <>
-            <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-3 sm:gap-3.5 w-full">
+            <div data-tour="cust-status-kpis" className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-3 sm:gap-3.5 w-full">
               {/* Card 1: Total Customers */}
               <div className={`rounded-2xl p-3.5 flex flex-col justify-between border transition-colors ${
                 isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-sm' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
@@ -683,7 +683,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
             </div>
 
             {/* ── 3. Visual Analytics & Charts ── */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div data-tour="cust-status-charts" className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               {/* Chart 1: Monthly Customer Flow (Buyers, Added, Churned) */}
               <div className={`lg:col-span-2 rounded-3xl p-6 border transition-colors ${
                 isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
@@ -992,16 +992,18 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
       }}</Status>
 
       {/* ── 5. Detailed Searchable & Sortable Table ── */}
-      <CustomerStatusTable
-        isDark={isDark}
-        list={list}
-        page={page}
-        setPage={setPage}
-        handleSort={handleSort}
-        openCustomer={openCustomer}
-        searchQuery={searchQuery}
-        onSearchChange={(val) => { setSearchQuery(val); setPage(1) }}
-      />
+      <div data-tour="cust-status-table">
+        <CustomerStatusTable
+          isDark={isDark}
+          list={list}
+          page={page}
+          setPage={setPage}
+          handleSort={handleSort}
+          openCustomer={openCustomer}
+          searchQuery={searchQuery}
+          onSearchChange={(val) => { setSearchQuery(val); setPage(1) }}
+        />
+      </div>
     </div>
   )
 }
