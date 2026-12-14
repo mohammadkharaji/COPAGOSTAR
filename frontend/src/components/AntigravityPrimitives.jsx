@@ -95,19 +95,19 @@ export function CoreHorizonGlow({ core = 'kg' }) {
 }
 
 const WAREHOUSE_PALETTE = {
-  central: { bar: 'from-violet-500 to-indigo-400', glow: 'rgba(139,92,246,0.35)', tag: 'مرکزی' },
-  branch: { bar: 'from-emerald-500 to-teal-400', glow: 'rgba(16,185,129,0.35)', tag: 'شعبه' },
-  chain_sales: { bar: 'from-sky-500 to-cyan-400', glow: 'rgba(14,165,233,0.35)', tag: 'زنجیره‌ای' },
-  central_payam: { bar: 'from-cyan-500 to-sky-400', glow: 'rgba(6,182,212,0.35)', tag: 'پیام/گیشا' },
-  factory: { bar: 'from-amber-500 to-yellow-400', glow: 'rgba(245,158,11,0.35)', tag: 'کارخانه' },
-  special_old_price: { bar: 'from-amber-600 to-orange-400', glow: 'rgba(245,158,11,0.35)', tag: 'قیمت قدیم' },
-  special_unsellable: { bar: 'from-rose-500 to-pink-400', glow: 'rgba(244,63,94,0.38)', tag: 'غیرقابل فروش' },
-  consignment: { bar: 'from-fuchsia-500 to-purple-400', glow: 'rgba(217,70,239,0.32)', tag: 'امانی' },
+  central: { top: '#A78BFA', left: '#8B5CF6', right: '#5B21B6', glow: 'rgba(139,92,246,0.35)', tag: 'مرکزی' },
+  branch: { top: '#34D399', left: '#10B981', right: '#047857', glow: 'rgba(16,185,129,0.35)', tag: 'شعبه' },
+  chain_sales: { top: '#38BDF8', left: '#0EA5E9', right: '#0369A1', glow: 'rgba(14,165,233,0.35)', tag: 'زنجیره‌ای' },
+  central_payam: { top: '#22D3EE', left: '#06B6D4', right: '#0E7490', glow: 'rgba(6,182,212,0.35)', tag: 'پیام/گیشا' },
+  factory: { top: '#FBBF24', left: '#F59E0B', right: '#B45309', glow: 'rgba(245,158,11,0.35)', tag: 'کارخانه' },
+  special_old_price: { top: '#FB923C', left: '#F97316', right: '#C2410C', glow: 'rgba(249,115,22,0.35)', tag: 'قیمت قدیم' },
+  special_unsellable: { top: '#FB7185', left: '#F43F5E', right: '#BE123C', glow: 'rgba(244,63,94,0.38)', tag: 'غیرقابل فروش' },
+  consignment: { top: '#E879F9', left: '#D946EF', right: '#A21CAF', glow: 'rgba(217,70,239,0.32)', tag: 'امانی' },
 }
 
 /**
- * IsometricWarehouseDeck — Interactive 3D CSS isometric carton stack for InventoryPage.
- * Clicking a column filters the page by that warehouse; hovering reveals full metrics.
+ * IsometricWarehouseDeck — Upright 3-face 3D isometric carton pillars with crisp Persian labels.
+ * Uses square-root height scaling so both central and branch warehouses remain clearly legible.
  */
 export function IsometricWarehouseDeck({
   warehouses = [],
@@ -134,7 +134,7 @@ export function IsometricWarehouseDeck({
   return (
     <section
       aria-label="نمای ایزومتریک سه‌بعدی انبارها"
-      className={`rounded-2xl border p-4 sm:p-5 overflow-hidden ${
+      className={`rounded-2xl border p-4 sm:p-5 ${
         isDark
           ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] shadow-[0_8px_32px_rgba(0,0,0,0.36)]'
           : 'bg-white border-slate-200/90 shadow-[0_6px_24px_rgba(15,23,42,0.05)]'
@@ -150,7 +150,7 @@ export function IsometricWarehouseDeck({
               نمای ایزومتریک موجودی انبارها
             </h3>
             <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-              ارتفاع هر ستون متناسب با حجم کارتن است · برای فیلتر روی هر انبار کلیک کنید
+              ارتفاع ستون‌ها متناسب با موجودی کارتن است · برای فیلتر روی هر انبار کلیک کنید
             </p>
           </div>
         </div>
@@ -171,7 +171,7 @@ export function IsometricWarehouseDeck({
               {fa1(activeItem.sellable_carton ?? activeItem.on_hand_carton)} کارتن
             </span>
             <span className="tabular-nums text-emerald-400 font-bold">
-              {billions1(activeItem.estimated_value_rial)}
+              {billions1(activeItem.estimated_value_rial)} م.ر
             </span>
             <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>
               {kindLabels[activeItem.warehouse_kind] || activeItem.warehouse_kind}
@@ -180,14 +180,17 @@ export function IsometricWarehouseDeck({
         )}
       </div>
 
-      <div className="ag-iso-stage py-4 sm:py-6 flex items-end justify-center overflow-x-auto">
-        <div className="ag-iso-grid flex items-end gap-3 sm:gap-4 px-6 py-4 min-h-[170px]">
+      <div className="overflow-x-auto pb-1">
+        <div className="grid grid-cols-5 lg:grid-cols-10 gap-2.5 sm:gap-3 min-w-[680px] items-end pt-2">
           {topItems.map((w, idx) => {
             const val = Number(w.sellable_carton ?? w.on_hand_carton ?? 0)
-            const ratio = Math.max(0.14, val / maxCarton)
-            const heightPx = Math.round(28 + ratio * 108)
+            const ratio = Math.sqrt(Math.max(0, val) / maxCarton)
+            const bodyH = Math.round(22 + ratio * 84) // 22..106 in SVG units
+            const baseY = 128
+            const topY = baseY - bodyH
             const palette = WAREHOUSE_PALETTE[w.warehouse_kind] || WAREHOUSE_PALETTE.branch
             const selected = selectedCode === w.warehouse_code
+            const active = selected || hoveredCode === w.warehouse_code
 
             return (
               <button
@@ -200,40 +203,73 @@ export function IsometricWarehouseDeck({
                 onClick={() => onSelect?.(selected ? '' : w.warehouse_code)}
                 style={{ '--ag-i': idx }}
                 title={`${w.warehouse_name} — ${fa1(val)} کارتن`}
-                className={`ag-iso-column ag-stagger-item group flex flex-col items-center gap-2 focus:outline-none cursor-pointer`}
+                className={`ag-iso-column ag-stagger-item group flex flex-col items-center gap-1.5 p-2 rounded-2xl border transition-colors cursor-pointer focus:outline-none ${
+                  selected
+                    ? isDark
+                      ? 'bg-violet-500/15 border-violet-400/45'
+                      : 'bg-violet-50 border-violet-300'
+                    : isDark
+                    ? 'bg-white/[0.02] hover:bg-white/[0.05] border-transparent hover:border-white/10'
+                    : 'bg-slate-50/70 hover:bg-slate-100/80 border-transparent hover:border-slate-200'
+                }`}
               >
                 <span
-                  className={`text-[11px] font-bold tabular-nums px-1.5 py-0.5 rounded-md transition-opacity ${
-                    selected || hoveredCode === w.warehouse_code
-                      ? 'opacity-100 bg-violet-500/20 text-violet-300'
-                      : isDark
-                      ? 'opacity-75 text-slate-300'
-                      : 'opacity-80 text-slate-700'
-                  }`}
-                >
-                  {fa1(val)}
-                </span>
-                <div
-                  className={`ag-iso-prism w-10 sm:w-12 bg-gradient-to-t ${palette.bar} ${
-                    selected ? 'ring-2 ring-white/80' : ''
-                  }`}
-                  style={{
-                    height: `${heightPx}px`,
-                    boxShadow: selected
-                      ? `0 0 24px ${palette.glow}, -6px 10px 18px rgba(0,0,0,0.32)`
-                      : undefined,
-                  }}
-                />
-                <span
-                  className={`text-[11px] font-semibold max-w-[74px] truncate ${
-                    selected
-                      ? 'text-violet-400 font-bold'
+                  className={`text-[11px] font-extrabold tabular-nums px-1.5 py-0.5 rounded-md whitespace-nowrap ${
+                    active
+                      ? isDark
+                        ? 'bg-violet-500/20 text-violet-300'
+                        : 'bg-violet-100 text-violet-800'
                       : isDark
                       ? 'text-slate-300'
                       : 'text-slate-700'
                   }`}
                 >
+                  {fa1(val)}
+                </span>
+
+                <svg viewBox="0 0 64 142" className="w-14 h-32 overflow-visible" aria-hidden="true">
+                  {/* Ground shadow */}
+                  <ellipse
+                    cx="32"
+                    cy="134"
+                    rx={active ? '23' : '20'}
+                    ry="5.5"
+                    fill={active ? palette.glow : isDark ? 'rgba(0,0,0,0.45)' : 'rgba(15,23,42,0.12)'}
+                  />
+                  {/* Left face */}
+                  <polygon
+                    points={`12,${topY + 9} 32,${topY + 18} 32,${baseY + 9} 12,${baseY}`}
+                    fill={palette.left}
+                  />
+                  {/* Right shaded face */}
+                  <polygon
+                    points={`32,${topY + 18} 52,${topY + 9} 52,${baseY} 32,${baseY + 9}`}
+                    fill={palette.right}
+                  />
+                  {/* Top isometric diamond cap */}
+                  <polygon
+                    points={`32,${topY} 52,${topY + 9} 32,${topY + 18} 12,${topY + 9}`}
+                    fill={palette.top}
+                    stroke="rgba(255,255,255,0.42)"
+                    strokeWidth="0.9"
+                  />
+                </svg>
+
+                <span
+                  className={`text-[11px] font-bold w-full text-center truncate ${
+                    selected
+                      ? isDark
+                        ? 'text-violet-300'
+                        : 'text-violet-800'
+                      : isDark
+                      ? 'text-slate-200'
+                      : 'text-slate-800'
+                  }`}
+                >
                   {w.warehouse_name}
+                </span>
+                <span className={`text-[10px] font-semibold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                  {palette.tag}
                 </span>
               </button>
             )

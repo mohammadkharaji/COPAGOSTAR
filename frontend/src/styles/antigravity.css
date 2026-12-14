@@ -113,36 +113,14 @@
 }
 
 /* 5. Isometric 3D Warehouse Stack (InventoryPage) */
-.ag-iso-stage {
-  perspective: 1100px;
-  overflow: visible;
-}
-
-.ag-iso-grid {
-  transform: rotateX(48deg) rotateZ(-28deg);
-  transform-style: preserve-3d;
-  transition: transform 380ms cubic-bezier(0.23, 1, 0.32, 1);
-}
-
 .ag-iso-column {
   position: relative;
-  transform-style: preserve-3d;
   transition: transform 240ms cubic-bezier(0.23, 1, 0.32, 1), filter 200ms ease;
 }
 
 .ag-iso-column:hover,
 .ag-iso-column[data-selected="true"] {
-  transform: translateZ(16px);
-}
-
-.ag-iso-prism {
-  position: relative;
-  border-radius: 10px 10px 6px 6px;
-  transform-style: preserve-3d;
-  box-shadow:
-    -6px 10px 18px rgba(0, 0, 0, 0.28),
-    inset 0 1px 0 rgba(255, 255, 255, 0.35);
-  transition: height 420ms cubic-bezier(0.23, 1, 0.32, 1), transform 240ms cubic-bezier(0.23, 1, 0.32, 1);
+  transform: translateY(-6px);
 }
 
 /* 6. Holographic Iridescent Collector Card (Sales Power Club) */
