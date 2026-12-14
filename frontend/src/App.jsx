@@ -420,7 +420,7 @@ export default function App({ initialPrincipal = null, onLogout }) {
         <Suspense fallback={pageLoading}>
         {page === 'admin' && isAdmin && <AdminPage initialTab={arg} />}
         {page === 'chat' && <ChatPage />}
-        {page === 'knowledge_base' && <KnowledgeBasePage isAdmin={isAdmin} />}
+        {page === 'knowledge_base' && <KnowledgeBasePage isAdmin={isAdmin} initialSlug={arg} />}
         {page in CLUB_KIND && reports && (principal.is_admin
           ? <ClubPage kind={CLUB_KIND[page]} core={core} arg={arg} />
           : CLUB_KIND[page] === 'visitor' ? <MyVisitorClub arg={arg} /> : <MyClub arg={arg} />)}

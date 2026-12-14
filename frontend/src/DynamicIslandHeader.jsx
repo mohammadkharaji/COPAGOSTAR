@@ -41,6 +41,7 @@ export default function DynamicIslandHeader({
   onRefresh,
   canSync = false,
   rightSlot = null,
+  helpSlot = null,
   onOpenCommand = null,
   boardroom = false,
   onToggleBoardroom = null,
@@ -138,6 +139,7 @@ export default function DynamicIslandHeader({
           <div className="flex items-center justify-between gap-2.5 sm:gap-3 text-xs">
             {/* 1. Core Switcher */}
             <div
+              data-tour="core-switcher"
               className={`flex items-center p-0.5 rounded-full border ${
                 isDark ? 'bg-white/[0.05] border-white/[0.08]' : 'bg-slate-100 border-slate-200/80'
               }`}
@@ -205,11 +207,12 @@ export default function DynamicIslandHeader({
               </button>
             </div>
 
-            {/* 3. Quick Command + 4. Tools Menu */}
+            {/* 3. Quick Command + 4. Tools Menu + Help */}
             <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
               {onOpenCommand && (
                 <button
                   type="button"
+                  data-tour="command-palette"
                   title="فرمان سریع (Ctrl+K)"
                   aria-label="فرمان سریع"
                   onClick={onOpenCommand}
@@ -225,7 +228,7 @@ export default function DynamicIslandHeader({
               )}
 
               {hasTools && (
-                <div className="relative" ref={toolsRef}>
+                <div className="relative" ref={toolsRef} data-tour="header-tools">
                   <button
                     type="button"
                     data-header-tools-btn
@@ -363,6 +366,7 @@ export default function DynamicIslandHeader({
                   )}
                 </div>
               )}
+              {helpSlot}
             </div>
           </div>
         ) : (

@@ -104,15 +104,18 @@ export function MyVisitorClub({ arg }) {
       />
 
       {/* Apple-Fitness-Style Triple Telemetry Rings */}
-      <TripleTelemetryRings
-        salesPct={visTarget?.achieved_pct != null ? visTarget.achieved_pct * 100 : (sc.data?.sales_rial ? 82 : 60)}
-        coveragePct={Math.min(100, ((sc.data?.customers_count ?? summary.customers_count ?? 0) / Math.max(1, (customers?.length || 20))) * 100)}
-        pointsPct={Math.min(100, Number(sc.data?.month_score ?? summary.points ?? 0))}
-      />
+      <div data-tour="club-rings">
+        <TripleTelemetryRings
+          salesPct={visTarget?.achieved_pct != null ? visTarget.achieved_pct * 100 : (sc.data?.sales_rial ? 82 : 60)}
+          coveragePct={Math.min(100, ((sc.data?.customers_count ?? summary.customers_count ?? 0) / Math.max(1, (customers?.length || 20))) * 100)}
+          pointsPct={Math.min(100, Number(sc.data?.month_score ?? summary.points ?? 0))}
+        />
+      </div>
 
       {/* Visitor Plan Selector & Status */}
-      <AppleCard
-        title="طرح و دورهٔ کارنامه"
+      <div data-tour="club-plan">
+        <AppleCard
+          title="طرح و دورهٔ کارنامه"
         subtitle={`بازه طرح: ${faDigits(plan.start_key)} تا ${faDigits(plan.end_key)}`}
         badge={isLadder ? (sc.data?.month ? monthLabel(sc.data.month) : 'نردبانی') : 'خطی'}
         action={
@@ -136,12 +139,13 @@ export function MyVisitorClub({ arg }) {
         }
       >
         {isLadder && (
-          <p className={`text-xs ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
+          <p className={`mt-2 text-xs ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
             ماه کارنامه: <b className="text-emerald-400">{sc.data?.month ? monthLabel(sc.data.month) : 'بدون داده'}</b>؛{' '}
             {sc.data?.month_provisional ? 'امتیاز موقت و قابل تغییر' : 'ماه پایان‌یافته؛ قابل بازنگری با اصلاح داده'}
           </p>
         )}
       </AppleCard>
+      </div>
 
       {/* First-fold Next Step Action Card for Mobile Visitors */}
       {isLadder && !sc.loading && !sc.error && sc.data?.kpis?.some((k) => k.next_step) && (

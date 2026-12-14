@@ -126,7 +126,7 @@ export function OverviewHeader({
 
         {/* Left side: Primary Branch filter + Month switcher + Floating Advanced Filter Popover */}
         {showFilters && (
-          <div className="flex items-center flex-wrap gap-2 lg:justify-end">
+          <div data-tour="page-filters" className="flex items-center flex-wrap gap-2 lg:justify-end">
           {/* Branch / Supervisor Filter Dropdown */}
           <div className="relative" ref={dropdownRef}>
             <button

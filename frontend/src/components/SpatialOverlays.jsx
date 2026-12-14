@@ -147,7 +147,7 @@ export function FloatingCoPilotOrb({ page = 'overview', core = 'kg', month = '',
   }
 
   return (
-    <div className="fixed bottom-20 lg:bottom-6 left-4 sm:left-6 z-40" dir="rtl">
+    <div data-tour="copilot-orb" className="fixed bottom-20 lg:bottom-6 left-4 sm:left-6 z-40" dir="rtl">
       {open && (
         <div
           role="dialog"

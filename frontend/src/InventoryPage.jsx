@@ -132,7 +132,7 @@ export default function InventoryPage({ core = 'kg' }) {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 bg-black/30 p-1 rounded-xl border border-white/5">
+        <div data-tour="inventory-tabs" className="flex flex-wrap items-center gap-1.5 bg-black/30 p-1 rounded-xl border border-white/5">
           {[
             ['overview', 'نمای کلی و انبارها'],
             ['coverage', 'پوشش موجودی و تارگت'],
@@ -277,12 +277,14 @@ export default function InventoryPage({ core = 'kg' }) {
           </div>
 
           {/* Isometric 3D Warehouse Stack */}
-          <IsometricWarehouseDeck
-            warehouses={data?.by_warehouse ?? []}
-            selectedCode={warehouseCode}
-            onSelect={setWarehouseCode}
-            kindLabels={KIND_LABELS}
-          />
+          <div data-tour="inventory-deck">
+            <IsometricWarehouseDeck
+              warehouses={data?.by_warehouse ?? []}
+              selectedCode={warehouseCode}
+              onSelect={setWarehouseCode}
+              kindLabels={KIND_LABELS}
+            />
+          </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             {/* Warehouses Table */}

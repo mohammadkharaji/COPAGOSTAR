@@ -501,7 +501,7 @@ export default function BusinessManagersPage({ core = 'kg', principal, isAdmin =
           return (
             <>
               {/* Hero Dual-KPI Cards */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <div data-tour="bm-summary" className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                 <ModeComparisonCard
                   title="۱. میانگین سطر فاکتور"
                   subtitle="تعداد سطر کالای فروخته‌شده به ازای هر فاکتور دارای کالا"

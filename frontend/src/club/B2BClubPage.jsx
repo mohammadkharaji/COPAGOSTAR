@@ -51,25 +51,29 @@ export function MyClub({ arg }) {
       </div>
 
       {/* Activity Rings for Customer Club B2B */}
-      <ActivityRingsWidget
-        type="b2b"
-        data={{
-          tier: activeTier,
-          tier_progress: plan?.tier?.progress,
-          points: plan?.points,
-          sku_diversity: plan?.sku_diversity ?? null,
-          purchase_frequency: plan?.purchase_frequency ?? null,
-        }}
-        title="حلقه‌های رشد وفاداری (Apple Activity Rings)"
-        subtitle="فاصله تا سطح بعدی (برنزی ➔ نقره‌ای ➔ طلایی)، تنوع کالایی و تکرار خرید ماهانه"
-      />
+      <div data-tour="club-rings">
+        <ActivityRingsWidget
+          type="b2b"
+          data={{
+            tier: activeTier,
+            tier_progress: plan?.tier?.progress,
+            points: plan?.points,
+            sku_diversity: plan?.sku_diversity ?? null,
+            purchase_frequency: plan?.purchase_frequency ?? null,
+          }}
+          title="حلقه‌های رشد وفاداری (Apple Activity Rings)"
+          subtitle="فاصله تا سطح بعدی (برنزی ➔ نقره‌ای ➔ طلایی)، تنوع کالایی و تکرار خرید ماهانه"
+        />
+      </div>
 
       {!plan ? (
-        <AppleCard title="طرح‌های من">
-          <div className="text-center py-12 text-xs text-[#86868B]">هیچ طرح فعالی برای شما تعریف نشده است.</div>
-        </AppleCard>
+        <div data-tour="club-plan">
+          <AppleCard title="طرح‌های من">
+            <div className="text-center py-12 text-xs text-[#86868B]">هیچ طرح فعالی برای شما تعریف نشده است.</div>
+          </AppleCard>
+        </div>
       ) : (
-        <>
+        <div data-tour="club-plan" className="space-y-6">
           {/* Active Plan Bento Card */}
           <AppleCard
             title={plan.plan.name}
@@ -156,7 +160,7 @@ export function MyClub({ arg }) {
               { label: 'فاصله تا پله بعد', render: (r) => <span className="text-xs text-slate-400">{r.tier?.points_needed_label || '—'}</span>, value: (r) => r.tier?.points_needed ?? 0 },
             ]} />
           </AppleCard>
-        </>
+        </div>
       )}
 
       <EgmClubPanel kind="b2b" />

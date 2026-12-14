@@ -162,6 +162,15 @@ CREATE TABLE IF NOT EXISTS kb_articles(
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS kb_articles_cat ON kb_articles(category, sort_order);
+CREATE TABLE IF NOT EXISTS user_tour_progress(
+    username TEXT NOT NULL,
+    tour_id TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'completed',
+    version INTEGER NOT NULL DEFAULT 1,
+    last_step INTEGER NOT NULL DEFAULT 0,
+    completed_at TEXT,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (username, tour_id));
 """
 
 write_lock = threading.RLock()   # reentrant lock for SQLite check-then-write operations
@@ -996,7 +1005,7 @@ def core_clause(col: str = "core") -> tuple[str, list]:
 # sales numbers in them is still limited to the user's cores and branches.
 SHELL = {"/api/auth/me", "/api/auth/logout", "/api/admin/me/password", "/api/health", "/api/meta",
          "/api/calendar", "/api/sync-status", "/api/filters", "/api/bi-sync/status", "/api/mobile/widget-pulse",
-         "/api/mobile/widget-token"}
+         "/api/mobile/widget-token", "/api/tour/state", "/api/tour/reset"}
 # Pages only an admin role may hold. `health` reads /api/data-health, which exposes data-quality and row counts across
 # the whole dataset; it is not a per-core report, so it cannot be narrowed by scope and is admin-only instead.
 ADMIN_ONLY_PAGES = frozenset({"health"})
@@ -1068,7 +1077,7 @@ def migrate_sqlite_to_pg(sqlite_path: Path | None = None, dsn: str | None = None
         "roles", "users", "audit_log", "sessions",
         "allowed_ip_ranges", "blocked_entries", "tickets", "ticket_messages",
         "login_failures", "schema_migrations", "kb_articles",
-        "widget_tokens", "widget_token_block",
+        "user_tour_progress", "widget_tokens", "widget_token_block",
     )
     try:
         pg_con.execute("TRUNCATE TABLE " + ", ".join(tables) + " RESTART IDENTITY CASCADE")

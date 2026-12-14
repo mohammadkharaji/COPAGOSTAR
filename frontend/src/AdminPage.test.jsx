@@ -56,6 +56,18 @@ const payloads = {
     allowed_ranges: [{ id: 1, cidr: '192.168.1.0/24', label: 'دفتر مرکزی', is_active: true, updated_at: '2026-11-21T10:00:00' }],
     blocked: [{ id: 2, kind: 'ip', value: '10.0.0.99/32', label: 'مشکوک', blocked_by: 'admin', created_at: '2026-11-21T10:00:00' }],
   },
+  '/api/admin/tour/stats': {
+    active_users: 12,
+    welcome_completed: 9,
+    welcome_skipped: 2,
+    welcome_completion_rate: 75.0,
+    by_tour: [
+      { tour_id: 'welcome', label: 'تور خوش‌آمدگویی سامانه', completed: 9, skipped: 2, in_progress: 1, total: 12 },
+    ],
+    recent: [
+      { username: 'kg.user', display_name: 'کاربر مویرگی', tour_id: 'welcome', tour_label: 'تور خوش‌آمدگویی سامانه', status: 'completed', version: 1, last_step: 4, updated_at: '2026-12-14T10:00:00' },
+    ],
+  },
 }
 
 beforeEach(() => {
@@ -158,5 +170,15 @@ describe('AdminPage tabs render', () => {
     fireEvent.change(chainUserRoleSelect, { target: { value: '3' } })
     expect(screen.getByRole('button', { name: 'زنجیره ای آماده لذیذ' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'شعبه تهران' })).not.toBeInTheDocument()
+  })
+
+  it('renders the tour adoption tab with completion rate and breakdown', async () => {
+    render(<AppearanceProvider><AdminPage /></AppearanceProvider>)
+    await waitFor(() => expect(screen.getByText('کاربران سامانه')).toBeInTheDocument())
+    fireEvent.click(screen.getByRole('button', { name: /تور آموزشی/ }))
+    await waitFor(() => expect(screen.getByText('آمار و وضعیت تور آموزشی کاربران')).toBeInTheDocument())
+    expect(screen.getByText('۷۵٪ تکمیل خوش‌آمدگویی')).toBeInTheDocument()
+    expect(screen.getAllByText('تور خوش‌آمدگویی سامانه').length).toBeGreaterThanOrEqual(1)
+    expect(screen.getByText('کاربر مویرگی')).toBeInTheDocument()
   })
 })

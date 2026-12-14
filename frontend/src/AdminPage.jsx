@@ -2,6 +2,7 @@ import { Suspense, useEffect, useMemo, useState } from 'react'
 import {
   Activity,
   Bell,
+  Compass,
   History,
   KeyRound,
   Shield,
@@ -14,7 +15,7 @@ import { send, useApi } from './api'
 import { useAppearance } from './AppearanceContext'
 import { fa } from './format'
 import { AppleCard } from './ui'
-import { AuditTab, Msg, OnlineTab, WidgetTokensTab, useAction } from './admin/AdminActivityTabs'
+import { AuditTab, Msg, OnlineTab, TourStatsTab, WidgetTokensTab, useAction } from './admin/AdminActivityTabs'
 import { lazyWithRetry } from './lib/lazyWithRetry'
 const ChainAccessTab = lazyWithRetry(() => import('./admin/ChainAccessTab'))
 const LoginAlertsTab = lazyWithRetry(() => import('./admin/LoginAlertsTab'))
@@ -734,7 +735,7 @@ function RolesTab({ options, roles, bump }) {
   )
 }
 
-const VALID_ADMIN_TABS = new Set(['users', 'online', 'security', 'widgets', 'roles', 'chain', 'audit', 'alerts'])
+const VALID_ADMIN_TABS = new Set(['users', 'online', 'security', 'widgets', 'roles', 'chain', 'audit', 'alerts', 'tour'])
 
 export default function AdminPage({ initialTab = '' }) {
   const { isDark } = useAppearance()
@@ -765,6 +766,7 @@ export default function AdminPage({ initialTab = '' }) {
             ['roles', 'نقش‌ها و دسترسی‌ها', KeyRound],
             ['chain', 'دسترسی‌های زنجیره‌ای', Store],
             ['audit', 'گزارش رویدادها', History],
+            ['tour', 'تور آموزشی', Compass],
           ].map(([k, label, Icon]) => (
             <button
               key={k}
@@ -793,7 +795,8 @@ export default function AdminPage({ initialTab = '' }) {
         {tab === 'alerts' && <LoginAlertsTab />}
         {tab === 'widgets' && <WidgetTokensTab />}
         {tab === 'audit' && <AuditTab />}
-        {tab !== 'audit' && tab !== 'online' && tab !== 'security' && tab !== 'alerts' && tab !== 'widgets' && !failed && (!options.data || !roles.data) && <div className="banner">در حال بارگذاری…</div>}
+        {tab === 'tour' && <TourStatsTab />}
+        {tab !== 'audit' && tab !== 'online' && tab !== 'security' && tab !== 'alerts' && tab !== 'widgets' && tab !== 'tour' && !failed && (!options.data || !roles.data) && <div className="banner">در حال بارگذاری…</div>}
         {tab === 'users' && options.data && roles.data && <UsersTab options={options.data} roles={roles.data} ver={ver} bump={bump} />}
         {tab === 'roles' && options.data && roles.data && <RolesTab options={options.data} roles={roles.data} bump={bump} />}
         {tab === 'chain' && options.data && roles.data && <ChainAccessTab options={options.data} roles={roles.data} ver={ver} bump={bump} />}

@@ -74,11 +74,15 @@ export default function RailSidebar({
   })
   const [hovered, setHovered] = useState(false)
   const [focusWithin, setFocusWithin] = useState(false)
+  const [tourExpanded, setTourExpanded] = useState(false)
   const [menuQuery, setMenuQuery] = useState('')
   const hoverTimerRef = useRef(null)
 
   useEffect(() => {
+    const onTourSidebar = (e) => setTourExpanded(Boolean(e?.detail?.expand))
+    window.addEventListener('sr-tour-sidebar', onTourSidebar)
     return () => {
+      window.removeEventListener('sr-tour-sidebar', onTourSidebar)
       if (hoverTimerRef.current) clearTimeout(hoverTimerRef.current)
     }
   }, [])
@@ -105,7 +109,7 @@ export default function RailSidebar({
     hoverTimerRef.current = setTimeout(() => setHovered(false), 180)
   }
 
-  const isExpanded = pinnedOpen || hovered || focusWithin || menuQuery.trim().length > 0
+  const isExpanded = pinnedOpen || hovered || focusWithin || tourExpanded || menuQuery.trim().length > 0
 
   const renderMenuItem = (item, pillar, { allowPin = true, keyPrefix = '' } = {}) => {
     const isWs = Array.isArray(item.tabs)
@@ -223,6 +227,7 @@ export default function RailSidebar({
     >
       <aside
         data-desktop-sidebar
+        data-tour="sidebar-nav"
         data-rail-expanded={isExpanded ? 'true' : 'false'}
         data-rail-pinned={pinnedOpen ? 'true' : 'false'}
         onMouseEnter={handleMouseEnter}

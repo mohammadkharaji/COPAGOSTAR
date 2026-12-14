@@ -679,7 +679,7 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
       {/* ─────────────────────────────────────────────────────────────
           5. بخش سوم: ابزار تعاملی انتخاب شاخص تحلیلی (Segmented Metric Switcher)
       ───────────────────────────────────────────────────────────── */}
-      <div className={`rounded-2xl sm:rounded-3xl p-3 sm:p-4 transition-colors ${glassCard}`}>
+      <div data-tour="metrics-selector" className={`rounded-2xl sm:rounded-3xl p-3 sm:p-4 transition-colors ${glassCard}`}>
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
@@ -987,18 +987,20 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
         </div>
       </div>
 
-      <CohortRfmChurnPanel
-        cohortRetention={data?.cohort_retention || []}
-        rfmSegments={data?.rfm_segments || []}
-        earlyChurnRisk={data?.early_churn_risk || []}
-        decliningCustomers={data?.declining_customers || []}
-        targetMonth={data?.target_month || targetMonth}
-        lookback={lookback}
-        openCustomer={openCustomer}
-        core={core}
-        branch={branch}
-        v={p?.v}
-      />
+      <div data-tour="metrics-cohort">
+        <CohortRfmChurnPanel
+          cohortRetention={data?.cohort_retention || []}
+          rfmSegments={data?.rfm_segments || []}
+          earlyChurnRisk={data?.early_churn_risk || []}
+          decliningCustomers={data?.declining_customers || []}
+          targetMonth={data?.target_month || targetMonth}
+          lookback={lookback}
+          openCustomer={openCustomer}
+          core={core}
+          branch={branch}
+          v={p?.v}
+        />
+      </div>
     </div>
   )
 }

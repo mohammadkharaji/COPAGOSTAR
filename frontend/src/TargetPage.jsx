@@ -315,6 +315,7 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
 
       {/* ── 1. Floating Filter Strip ── */}
       <div
+        data-tour="target-axes"
         className={`rounded-2xl sm:rounded-3xl p-3.5 sm:p-4 flex flex-col gap-3 transition-colors border ${
           isDark
             ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
@@ -425,6 +426,7 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
             )}
             <button
               type="button"
+              data-tour="target-simulator"
               onClick={() => setSimOpen(true)}
               className={`sr-pressable sr-focus-ring inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border cursor-pointer transition-colors ${
                 isDark

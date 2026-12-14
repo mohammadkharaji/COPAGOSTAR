@@ -14,6 +14,7 @@ export default function MobileDock({
   return (
     <nav
       data-mobile-dock
+      data-tour="mobile-dock"
       className="flex lg:!hidden fixed bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] inset-x-3 z-40 h-16 rounded-[26px] px-2 items-center justify-around select-none transition-colors duration-200 sr-liquid-glass-heavy"
       aria-label="ناوبری اصلی موبایل"
     >

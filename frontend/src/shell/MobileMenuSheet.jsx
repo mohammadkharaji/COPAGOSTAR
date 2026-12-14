@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { LogOut, UserRound, X } from 'lucide-react'
+import { HelpCircle, LogOut, UserRound, X } from 'lucide-react'
 import { useAppearance } from '../AppearanceContext'
 import AppearanceSwitcher from '../AppearanceSwitcher'
 import { isItemActive } from '../layout/navConfig'
@@ -40,6 +40,7 @@ export default function MobileMenuSheet({
   filteredPillars = [],
   filteredUtility = { items: [], label: '' },
   resolvedWorkspaces = [],
+  onStartTour,
 }) {
   const { isDark } = useAppearance()
   const sheetRef = useRef(null)
@@ -317,6 +318,23 @@ export default function MobileMenuSheet({
             </div>
 
             <div className="flex items-center gap-2">
+              {onStartTour && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose()
+                    onStartTour()
+                  }}
+                  className={`sr-pressable sr-focus-ring flex items-center gap-1 text-xs font-semibold px-2.5 py-2 min-h-[40px] rounded-xl shrink-0 border ${
+                    isDark ? 'border-white/10 text-emerald-300 hover:bg-white/10' : 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
+                  }`}
+                  aria-label="راهنما و تور آموزشی"
+                  title="شروع تور آموزشی"
+                >
+                  <HelpCircle size={14} />
+                  <span>راهنما</span>
+                </button>
+              )}
               <AppearanceSwitcher compact={false} />
               {onLogout && (
                 <button

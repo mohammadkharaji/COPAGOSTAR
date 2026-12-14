@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { History } from 'lucide-react'
+import { Compass, History } from 'lucide-react'
 import { send, useApi } from '../api'
 import { useAppearance } from '../AppearanceContext'
 import { fa } from '../format'
@@ -484,6 +484,121 @@ export function WidgetTokensTab() {
           <p className={`mt-3 text-xs ${isDark ? 'text-slate-500' : 'text-[#86868B]'}`}>
             برای بستن صدور یک حساب، از تب «کاربران» یا از دکمهٔ زیر روی نام کاربر (بدون فاصله) استفاده کنید.
           </p>
+        </div>
+      )}
+    </AppleCard>
+  )
+}
+
+const TOUR_STATUS_BADGE = {
+  completed: { label: 'تکمیل‌شده', dark: 'bg-emerald-500/15 text-emerald-300', light: 'bg-emerald-50 text-emerald-800' },
+  skipped: { label: 'ردشده', dark: 'bg-amber-500/15 text-amber-300', light: 'bg-amber-50 text-amber-800' },
+  in_progress: { label: 'در جریان', dark: 'bg-sky-500/15 text-sky-300', light: 'bg-sky-50 text-sky-800' },
+}
+
+export function TourStatsTab() {
+  const { isDark } = useAppearance()
+  const stats = useApi('/admin/tour/stats', {})
+  const d = stats.data
+
+  return (
+    <AppleCard
+      title="آمار و وضعیت تور آموزشی کاربران"
+      subtitle="پایش میزان آشنایی کاربران با سامانه، نرخ تکمیل تور خوش‌آمدگویی و راهنماهای هر صفحه"
+      badge={d ? `${fa(d.welcome_completion_rate ?? 0)}٪ تکمیل خوش‌آمدگویی` : 'در حال بارگذاری'}
+    >
+      {stats.error && <div className="banner err" role="alert">دریافت آمار تور ناموفق بود: {stats.error}</div>}
+      {stats.loading && !d && <div className="banner" role="status">در حال بارگذاری…</div>}
+      {d && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            {[
+              { label: 'کاربران فعال سامانه', value: fa(d.active_users ?? 0), cls: isDark ? 'text-slate-100' : 'text-slate-900' },
+              { label: 'تکمیل تور خوش‌آمدگویی', value: fa(d.welcome_completed ?? 0), cls: 'text-emerald-600 dark:text-emerald-400' },
+              { label: 'نرخ تکمیل خوش‌آمدگویی', value: `${fa(d.welcome_completion_rate ?? 0)}٪`, cls: 'text-sky-600 dark:text-sky-400' },
+              { label: 'ردشده / بسته‌شده', value: fa(d.welcome_skipped ?? 0), cls: 'text-amber-600 dark:text-amber-400' },
+            ].map((k) => (
+              <div
+                key={k.label}
+                className={`rounded-2xl p-4 border ${
+                  isDark ? 'bg-white/[0.03] border-white/[0.08]' : 'bg-slate-50 border-slate-200/80'
+                }`}
+              >
+                <div className={`text-xs font-semibold ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>{k.label}</div>
+                <div className={`text-xl font-black tabular-nums mt-1 ${k.cls}`}>{k.value}</div>
+              </div>
+            ))}
+          </div>
+
+          <div>
+            <h4 className={`text-xs font-bold mb-3 flex items-center gap-1.5 ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
+              <Compass size={14} className="text-emerald-500" />
+              <span>تفکیک به ازای هر تور و راهنمای صفحه</span>
+            </h4>
+            {(d.by_tour ?? []).length === 0 ? (
+              <div className="text-center py-6 text-xs text-[var(--sr-text-secondary)]">هنوز هیچ کاربری تور آموزشی را شروع نکرده است.</div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-right text-xs">
+                  <thead>
+                    <tr className={`border-b ${isDark ? 'border-white/10 text-slate-400' : 'border-black/[0.06] text-[#86868B]'}`}>
+                      <th className="py-2.5 px-3 font-semibold">عنوان راهنما</th>
+                      <th className="py-2.5 px-3 font-semibold">تکمیل‌شده</th>
+                      <th className="py-2.5 px-3 font-semibold">ردشده</th>
+                      <th className="py-2.5 px-3 font-semibold">در حال اجرا</th>
+                      <th className="py-2.5 px-3 font-semibold">مجموع</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {d.by_tour.map((row) => (
+                      <tr key={row.tour_id} className={`border-b ${isDark ? 'border-white/[0.04]' : 'border-black/[0.03]'}`}>
+                        <td className="py-2.5 px-3 font-bold">{row.label}</td>
+                        <td className="py-2.5 px-3 tabular-nums text-emerald-600 dark:text-emerald-400 font-bold">{fa(row.completed)}</td>
+                        <td className="py-2.5 px-3 tabular-nums text-amber-600 dark:text-amber-400">{fa(row.skipped)}</td>
+                        <td className="py-2.5 px-3 tabular-nums text-sky-600 dark:text-sky-400">{fa(row.in_progress)}</td>
+                        <td className="py-2.5 px-3 tabular-nums font-semibold">{fa(row.total)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
+          {(d.recent ?? []).length > 0 && (
+            <div>
+              <h4 className={`text-xs font-bold mb-3 ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>آخرین فعالیت‌های کاربران</h4>
+              <div className="overflow-x-auto">
+                <table className="w-full text-right text-xs">
+                  <thead>
+                    <tr className={`border-b ${isDark ? 'border-white/10 text-slate-400' : 'border-black/[0.06] text-[#86868B]'}`}>
+                      <th className="py-2.5 px-3 font-semibold">کاربر</th>
+                      <th className="py-2.5 px-3 font-semibold">بخش آموزشی</th>
+                      <th className="py-2.5 px-3 font-semibold">وضعیت</th>
+                      <th className="py-2.5 px-3 font-semibold">زمان</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {d.recent.map((item, idx) => {
+                      const badge = TOUR_STATUS_BADGE[item.status] || TOUR_STATUS_BADGE.in_progress
+                      return (
+                        <tr key={`${item.username}-${item.tour_id}-${idx}`} className={`border-b ${isDark ? 'border-white/[0.04]' : 'border-black/[0.03]'}`}>
+                          <td className="py-2.5 px-3 font-semibold">{item.display_name || item.username}</td>
+                          <td className="py-2.5 px-3">{item.tour_label}</td>
+                          <td className="py-2.5 px-3">
+                            <span className={`inline-flex px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${isDark ? badge.dark : badge.light}`}>
+                              {badge.label}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-3 text-[var(--sr-text-secondary)]">{when(item.updated_at)}</td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </AppleCard>

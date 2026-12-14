@@ -527,7 +527,7 @@ export default function SalesOverview({
         onFilterChange={onFilterChange}
         onReset={onReset}
         extraActions={
-          <>
+          <div data-tour="overview-actions" className="flex items-center gap-2 flex-wrap">
             <LiveTelemetryButton
               core={p?.core || 'kg'}
               open={telemetryOpen}
@@ -544,7 +544,7 @@ export default function SalesOverview({
               ]}
             />
             {layoutActions}
-          </>
+          </div>
         }
         core={p?.core}
       />
@@ -571,6 +571,7 @@ export default function SalesOverview({
         return (
           <section
             aria-label="خلاصه اجرایی ۵ ثانیه‌ای"
+            data-tour="overview-hero"
             className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4"
           >
             <div className={`rounded-2xl border p-3.5 ${isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.06]' : 'bg-white border-slate-200/90 shadow-xs'}`}>

@@ -320,7 +320,7 @@ export default function BranchRegionPage({ p, openProfile, openVisitor }) {
   return (
     <div className="w-full max-w-[1600px] mx-auto space-y-5 sm:space-y-6">
       {/* ── 1. Top Geographical Dimension Selector ── */}
-      <div className={`rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex items-center justify-between gap-4 flex-wrap transition-colors border ${
+      <div data-tour="branch-view" className={`rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex items-center justify-between gap-4 flex-wrap transition-colors border ${
         isDark
           ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
           : 'bg-white border-slate-200/90 text-slate-900 shadow-sm'

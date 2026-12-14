@@ -13,6 +13,8 @@ import { useKeyboardShortcuts } from './useKeyboardShortcuts'
 
 const BoardPackModal = lazyWithRetry(() => import('../components/BoardPackModal'))
 const QuickTicketModal = lazyWithRetry(() => import('../components/QuickTicketModal'))
+const GuidedTour = lazyWithRetry(() => import('../tour/GuidedTour'))
+const WhatsNewModal = lazyWithRetry(() => import('../tour/GuidedTour').then((m) => ({ default: m.WhatsNewModal })))
 import { PasswordDialog } from '../exec/ExecWidgets'
 import { useApi } from '../api'
 import { useAppearance } from '../AppearanceContext'
@@ -40,6 +42,10 @@ import MobileDock from './MobileDock'
 import MobileMenuSheet from './MobileMenuSheet'
 import NotificationBell from './NotificationBell'
 import PwaInstallBanner from './PwaInstallBanner'
+import HelpMenuButton from '../tour/HelpMenuButton'
+import TourInvitationBanner from '../tour/TourInvitationBanner'
+import { useTourState } from '../tour/useTourState'
+import { getWelcomeSteps, PAGE_TOURS, WHATS_NEW_ITEMS } from '../tour/tourSteps'
 
 /**
  * Shared Application Shell (Adaptive Role-Shaped + 68px Rail-First + Unified Header).
@@ -96,6 +102,9 @@ export default function AppShell({
   const [boardroom, setBoardroom] = useState(false)
   const [boardroomCycle, setBoardroomCycle] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [activeTourId, setActiveTourId] = useState(null)
+  const [whatsNewOpen, setWhatsNewOpen] = useState(false)
+  const { serverReady, isTourUnseen, markTour, resetTours } = useTourState(user)
 
   // Focused lightweight app shell for field visitors & B2B club members (no analytical sidebar or dense filters)
   const isRoleFocusedApp = Boolean(
@@ -324,6 +333,45 @@ export default function AppShell({
     />
   )
 
+  const canOpenKb = Boolean(isAdmin || !allowedPages || allowedPages.includes('knowledge_base'))
+  const activePageTour = PAGE_TOURS[page] || null
+  const showWelcomeInvite = Boolean(serverReady && !activeTourId && !whatsNewOpen && !boardroom && isTourUnseen('welcome'))
+  const showPageMicroTip = Boolean(
+    serverReady && !activeTourId && !whatsNewOpen && !boardroom && !showWelcomeInvite && activePageTour && isTourUnseen(page),
+  )
+
+  const tourDescriptor = useMemo(() => {
+    if (!activeTourId) return null
+    if (activeTourId === 'welcome') {
+      const isMobile = typeof window !== 'undefined' && window.innerWidth < 1024
+      return {
+        id: 'welcome',
+        title: 'تور آشنایی با نبض فروش',
+        steps: getWelcomeSteps({ isRoleFocusedApp, core, cores, allowedPages, isAdmin, isMobile }),
+      }
+    }
+    const pTour = PAGE_TOURS[activeTourId]
+    if (!pTour) return null
+    return {
+      id: pTour.id,
+      title: pTour.title,
+      steps: pTour.steps,
+    }
+  }, [activeTourId, isRoleFocusedApp, core, cores, allowedPages, isAdmin])
+
+  const helpButtonEl = (
+    <HelpMenuButton
+      page={page}
+      canOpenKb={canOpenKb}
+      compact={!isRoleFocusedApp}
+      onStartWelcome={() => setActiveTourId('welcome')}
+      onStartPageTour={(pg) => setActiveTourId(pg)}
+      onOpenWhatsNew={() => setWhatsNewOpen(true)}
+      onOpenKbArticle={(slug) => onNavigate?.('knowledge_base', slug)}
+      onResetAllTours={() => resetTours(null)}
+    />
+  )
+
   return (
     <div
       data-shell-mode={isRoleFocusedApp ? 'focused-app' : 'analytics'}
@@ -357,6 +405,7 @@ export default function AppShell({
 
         <button
           type="button"
+          data-tour="mobile-topbar-menu"
           onClick={() => setMobileMenuOpen(true)}
           className={`sr-focus-ring border rounded-full min-w-[44px] min-h-[44px] p-2.5 transition-colors shrink-0 flex items-center justify-center shadow-xs ${
             isDark
@@ -412,7 +461,7 @@ export default function AppShell({
               </div>
             </div>
 
-            <nav aria-label="ناوبری باشگاه" className="flex items-center gap-1.5">
+            <nav data-tour="focused-nav" aria-label="ناوبری باشگاه" className="flex items-center gap-1.5">
               {focusedAppItems.map((item) => {
                 const Icon = item.icon || LayoutDashboard
                 const active = page === item.id
@@ -438,6 +487,7 @@ export default function AppShell({
             </nav>
 
             <div className="flex items-center gap-2">
+              {helpButtonEl}
               <AppearanceSwitcher compact={false} />
               <button
                 type="button"
@@ -482,6 +532,7 @@ export default function AppShell({
             boardroom={boardroom}
             onToggleBoardroom={() => setBoardroom((prev) => !prev)}
             savedViewsContent={savedViewsPanel}
+            helpSlot={helpButtonEl}
             rightSlot={(
               <div className="flex items-center gap-1.5">
                 <NotificationBell
@@ -535,6 +586,7 @@ export default function AppShell({
                 role="tablist"
                 aria-label={`بخش‌های ${activeWorkspace.label}`}
                 data-workspace-tabs
+                data-tour="workspace-tabs"
                 className={`flex items-center gap-1.5 overflow-x-auto p-1.5 rounded-2xl border [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] ${
                   isDark
                     ? 'bg-[var(--sr-bg-surface)] border-white/[0.07]'
@@ -603,6 +655,7 @@ export default function AppShell({
         filteredPillars={filteredPillars}
         filteredUtility={filteredUtility}
         resolvedWorkspaces={resolvedWorkspaces}
+        onStartTour={() => setActiveTourId(activePageTour ? page : 'welcome')}
       />
 
       {pwOpen && <PasswordDialog onClose={() => setPwOpen(false)} />}
@@ -660,7 +713,43 @@ export default function AppShell({
             onClose={() => setPinTicketPayload(null)}
           />
         )}
+        {tourDescriptor && (
+          <GuidedTour
+            open={Boolean(tourDescriptor)}
+            tourTitle={tourDescriptor.title}
+            steps={tourDescriptor.steps}
+            onStepChange={(idx) => markTour(tourDescriptor.id, 'in_progress', idx)}
+            onComplete={(idx) => {
+              markTour(tourDescriptor.id, 'completed', idx)
+              setActiveTourId(null)
+            }}
+            onSkip={(idx) => {
+              markTour(tourDescriptor.id, 'skipped', idx)
+              setActiveTourId(null)
+            }}
+          />
+        )}
+        {whatsNewOpen && (
+          <WhatsNewModal
+            open={whatsNewOpen}
+            items={WHATS_NEW_ITEMS}
+            onClose={() => {
+              markTour('whats_new', 'completed', 0)
+              setWhatsNewOpen(false)
+            }}
+            onStartWelcome={() => setActiveTourId('welcome')}
+          />
+        )}
       </Suspense>
+      <TourInvitationBanner
+        showWelcomeInvite={showWelcomeInvite}
+        pageTour={activePageTour}
+        showPageMicroTip={showPageMicroTip}
+        onStartWelcome={() => setActiveTourId('welcome')}
+        onDismissWelcome={() => markTour('welcome', 'skipped', 0)}
+        onStartPageTour={(id) => setActiveTourId(id)}
+        onDismissPageMicroTip={(id) => markTour(id, 'skipped', 0)}
+      />
       {chordPending && (
         <div
           role="status"

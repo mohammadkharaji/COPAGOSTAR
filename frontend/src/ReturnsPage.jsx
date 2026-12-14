@@ -396,7 +396,9 @@ export function ReturnsPage({ p, arg, setArg, openCustomer, onReason }) {
             {ignored.length > 0 && <Note>فیلتر {ignored.join('، ')} روی حواله پخش قابل اعمال نیست و نادیده گرفته شد.</Note>}
 
             {/* Returns Gravity Radar & Top 3 Leakage Hotspots */}
-            <ReturnsGravityRadar summary={s} onSelectReason={setReason} />
+            <div data-tour="returns-summary">
+              <ReturnsGravityRadar summary={s} onSelectReason={setReason} />
+            </div>
 
             {/* 3. Main Dimensional Analysis Section */}
             <AppleCard

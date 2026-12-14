@@ -110,13 +110,21 @@ const EMPTY_FORM = {
   sort_order: 100,
 }
 
-export default function KnowledgeBasePage({ isAdmin = false }) {
+export default function KnowledgeBasePage({ isAdmin = false, initialSlug = '' }) {
   const { isDark } = useAppearance()
   const [category, setCategory] = useState('all')
   const [query, setQuery] = useState('')
   const [debouncedQuery, setDebouncedQuery] = useState('')
   const [selectedId, setSelectedId] = useState(null)
   const [refreshTick, setRefreshTick] = useState(0)
+
+  useEffect(() => {
+    if (initialSlug) {
+      setCategory('all')
+      setQuery('')
+      setDebouncedQuery('')
+    }
+  }, [initialSlug])
 
   const [modalOpen, setModalOpen] = useState(false)
   const [editingId, setEditingId] = useState(null)
@@ -150,10 +158,17 @@ export default function KnowledgeBasePage({ isAdmin = false }) {
       setSelectedId(null)
       return
     }
+    if (initialSlug) {
+      const slugHit = articles.find((a) => a.slug === initialSlug)
+      if (slugHit) {
+        setSelectedId(slugHit.id)
+        return
+      }
+    }
     if (!selectedId || !articles.some((a) => a.id === selectedId)) {
       setSelectedId(articles[0].id)
     }
-  }, [articles, selectedId])
+  }, [articles, selectedId, initialSlug])
 
   const activeArticle = useMemo(
     () => articles.find((a) => a.id === selectedId) || null,
