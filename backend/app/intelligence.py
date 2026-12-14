@@ -215,8 +215,8 @@ def get_anomalies(
     request: Request,
     core: str = Query(DEFAULT_CORE),
 ):
-    core_name = _core(core, request)
-    scope_where, scope_args = rbac.scope_sql(request)
+    core_name = _core(core)
+    scope_where, scope_args = rbac.scope_clause()
     con = _con()
     try:
         items = compute_anomalies(con, core_name, scope_where, scope_args)
@@ -238,8 +238,8 @@ def get_churn_and_nbo(
     limit: int = Query(20, ge=1, le=100),
 ):
     """Compute customer inter-purchase churn risk and Next-Best-Order peer SKU suggestions."""
-    core_name = _core(core, request)
-    scope_where, scope_args = rbac.scope_sql(request)
+    core_name = _core(core)
+    scope_where, scope_args = rbac.scope_clause()
     extra = f" AND {scope_where}" if scope_where else ""
 
     con = _con()
