@@ -18,14 +18,13 @@ def month_sales(con, core_name: str, ym: str, scope: str = "", scope_args: list 
                     COALESCE(s.jdate_key, 0) % 100, SUM(s.rial_vat)
                     {', s.customer_code' if include_customer else ''}
            FROM fact_sales s
-           LEFT JOIN dim_product d_u ON s.unique_product_code IS NOT NULL AND d_u.unique_product_code = s.unique_product_code
+           LEFT JOIN dim_product d_u ON d_u.unique_product_code = s.unique_product_code
            LEFT JOIN (
                SELECT product_code, FIRST(target_category) AS target_category
                FROM dim_product
                WHERE product_code IS NOT NULL AND target_category IS NOT NULL
                GROUP BY product_code
-           ) d_p ON (s.unique_product_code IS NULL OR d_u.target_category IS NULL)
-                AND s.product_code IS NOT NULL AND d_p.product_code = s.product_code
+           ) d_p ON d_p.product_code = s.product_code
            WHERE s.core=? AND s.year_month=?{scope}
             GROUP BY 1, 2, 3, 4, 5{', 7' if include_customer else ''}""", [core_name, ym, *(scope_args or [])]).fetchall()
 

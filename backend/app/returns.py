@@ -102,12 +102,24 @@ def _open():
 
 
 
-def _returned_slice(con, col, val, returned_where, returned_args):
-    """Returned-side figures (counts, return_rial) of one group, computed on the status-filtered set."""
-    r = con.execute(f"SELECT {_AGG} FROM fact_returns WHERE {returned_where} AND {col} = ?", [*returned_args, val]).fetchone()
-    a = _agg(r)
-    return {k: a[k] for k in ("returned_orders", "full_orders", "partial_orders", "return_rial",
-                              "full_return_rial", "partial_return_rial", "returned_customers")}
+_RETURNED_FIELDS = (
+    "returned_orders", "full_orders", "partial_orders", "return_rial",
+    "full_return_rial", "partial_return_rial", "returned_customers",
+)
+_EMPTY_RETURNED = {k: 0 for k in _RETURNED_FIELDS}
+
+
+def _returned_slices(con, col, returned_where, returned_args):
+    """Returned-side figures (counts, return_rial) grouped by `col` in a single query."""
+    rows = con.execute(
+        f"SELECT {col}, {_AGG} FROM fact_returns WHERE {returned_where} GROUP BY 1",
+        returned_args,
+    ).fetchall()
+    out = {}
+    for r in rows:
+        a = _agg(r[1:])
+        out[r[0]] = {k: a[k] for k in _RETURNED_FIELDS}
+    return out
 
 
 UNAVAILABLE = {"available": False, "reason": "هنوز هیچ برگشتی حواله‌ای بارگذاری نشده است."}
@@ -136,7 +148,7 @@ def summary(request: Request, core: str = "kg", start: str | None = None, end: s
         if not have[0]:
             return {**UNAVAILABLE, "core": core}
         all_orders = _agg(con.execute(f"SELECT {_AGG} FROM fact_returns WHERE {where}", args).fetchone())
-        returned = _agg(con.execute(f"SELECT {_AGG} FROM fact_returns WHERE {returned_where}", returned_args).fetchone())
+        returned = _agg(con.execute(f"SELECT {_AGG} FROM fact_returns WHERE {returned_where}", returned_args).fetchone()) if status_vals else all_orders
         total = {**all_orders,
                  "returned_orders": returned["returned_orders"], "full_orders": returned["full_orders"],
                  "partial_orders": returned["partial_orders"], "return_rial": returned["return_rial"],
@@ -144,12 +156,20 @@ def summary(request: Request, core: str = "kg", start: str | None = None, end: s
                  "returned_customers": returned["returned_customers"],
                  "return_percent": (returned["return_rial"] / all_orders["order_rial"]) if all_orders["order_rial"] else None,
                  "returned_order_percent": (returned["returned_orders"] / all_orders["orders"]) if all_orders["orders"] else None}
-        months = [{**{"year_month": r[0], **_agg(r[1:])}, **_returned_slice(con, "year_month", r[0], returned_where, returned_args)}
-                  for r in con.execute(
-            f"SELECT year_month, {_AGG} FROM fact_returns WHERE {where} GROUP BY 1 ORDER BY 1", args).fetchall()]
-        branches = [{"branch": r[0], **_agg(r[1:]), **_returned_slice(con, "branch", r[0], returned_where, returned_args)}
-                  for r in con.execute(
-            f"SELECT branch, {_AGG} FROM fact_returns WHERE {where} GROUP BY 1 ORDER BY SUM(return_rial) DESC", args).fetchall()]
+        m_rows = con.execute(f"SELECT year_month, {_AGG} FROM fact_returns WHERE {where} GROUP BY 1 ORDER BY 1", args).fetchall()
+        m_ret = _returned_slices(con, "year_month", returned_where, returned_args) if status_vals else None
+        months = []
+        for r in m_rows:
+            a = _agg(r[1:])
+            ret = m_ret.get(r[0], _EMPTY_RETURNED) if m_ret is not None else {k: a[k] for k in _RETURNED_FIELDS}
+            months.append({"year_month": r[0], **a, **ret})
+        b_rows = con.execute(f"SELECT branch, {_AGG} FROM fact_returns WHERE {where} GROUP BY 1 ORDER BY SUM(return_rial) DESC", args).fetchall()
+        b_ret = _returned_slices(con, "branch", returned_where, returned_args) if status_vals else None
+        branches = []
+        for r in b_rows:
+            a = _agg(r[1:])
+            ret = b_ret.get(r[0], _EMPTY_RETURNED) if b_ret is not None else {k: a[k] for k in _RETURNED_FIELDS}
+            branches.append({"branch": r[0], **a, **ret})
         reasons = [{"reason": r[0], "orders": r[1], "return_rial": r[2]} for r in con.execute(
             f"""SELECT COALESCE(return_reason, '{NO_REASON}'), COUNT(*), COALESCE(SUM(return_rial), 0) FROM fact_returns
                 WHERE {where} AND return_status <> 'none' GROUP BY 1 ORDER BY 3 DESC""", args).fetchall()]

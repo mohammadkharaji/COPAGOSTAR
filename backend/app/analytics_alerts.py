@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
+from functools import lru_cache
 
 from fastapi import APIRouter, HTTPException, Query, Request
 
@@ -29,12 +30,15 @@ def _table_exists(con, table_name: str) -> bool:
     )
 
 
+@lru_cache(maxsize=4096)
+def _jdate_ordinal(jk: int) -> int:
+    return jalali_to_gregorian(jk // 10000, jk // 100 % 100, jk % 100).toordinal()
+
+
 def _jdate_span(min_jk: int | None, max_jk: int | None) -> int:
     if not min_jk or not max_jk or min_jk == max_jk:
         return 0
-    g1 = jalali_to_gregorian(min_jk // 10000, min_jk // 100 % 100, min_jk % 100)
-    g2 = jalali_to_gregorian(max_jk // 10000, max_jk // 100 % 100, max_jk % 100)
-    return max(0, (g2 - g1).days)
+    return max(0, _jdate_ordinal(max_jk) - _jdate_ordinal(min_jk))
 
 
 def weighted_eom_forecast(
