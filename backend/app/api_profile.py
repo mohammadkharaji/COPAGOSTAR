@@ -18,16 +18,25 @@ PROFILE_SPLITS = {"branch": "branch", "brand": "brand", "group": "group_name", "
 
 @router.get("/api/profile/{by}/{key:path}")
 def dimension_profile(by: str, key: str, request: Request, core: str = DEFAULT_CORE, start: str | None = None,
-                      end: str | None = None):
+                      end: str | None = None, office: str | None = None):
     """Performance profile of one branch / brand / line / product (the dimension itself is never filtered twice)."""
     if by not in PROFILE_BY:
         raise HTTPException(400, "بعد گزارش نامعتبر است")
     col = PROFILE_BY[by]
     name = _core(core)
     rng, args = _range(start, end)
-    dim, dargs = _dims(request, skip=(by,))
-    base = f"core=? AND {col}=?{rng}{dim}"
-    bargs = [name, key, *args, *dargs]
+    selected_office = (office or "").strip() or None if by == "branch" else None
+    skip_dims = ("branch", "office") if by == "branch" else (by,)
+    dim_no_office, dargs_no_office = _dims(request, skip=skip_dims)
+    if selected_office:
+        if selected_office == "بدون دفتر":
+            office_sql, office_args = " AND (account_class IS NULL OR account_class = '')", []
+        else:
+            office_sql, office_args = " AND account_class = ?", [selected_office]
+    else:
+        office_sql, office_args = "", []
+    base = f"core=? AND {col}=?{rng}{dim_no_office}{office_sql}"
+    bargs = [name, key, *args, *dargs_no_office, *office_args]
     scope, sargs = rbac.scope_clause()
     con = _con()
     try:
@@ -46,13 +55,13 @@ def dimension_profile(by: str, key: str, request: Request, core: str = DEFAULT_C
                        COALESCE(SUM(qty) FILTER (WHERE {SALES_ONLY}), 0)
                 FROM fact_sales WHERE {base}""", [*PROMO_KALA_SOURCES, *bargs]).fetchone()
         total_sales, total_cartons = con.execute(
-            f"SELECT COALESCE(SUM(rial_vat), 0), COALESCE(SUM(qty), 0) FROM fact_sales WHERE core=? AND {SALES_ONLY}{rng}{dim}",
-            [name, *args, *dargs]).fetchone()
+            f"SELECT COALESCE(SUM(rial_vat), 0), COALESCE(SUM(qty), 0) FROM fact_sales WHERE core=? AND {SALES_ONLY}{rng}{dim_no_office}",
+            [name, *args, *dargs_no_office]).fetchone()
         months = con.execute(
             f"""SELECT year_month, {METRICS_SQL}, COALESCE(SUM(rial_vat) FILTER (WHERE {SALES_ONLY}), 0),
                        COALESCE(SUM(qty) FILTER (WHERE {SALES_ONLY}), 0)
-                FROM fact_sales WHERE core=? AND {col}=? AND year_month IS NOT NULL{dim} GROUP BY 1 ORDER BY 1""",
-            [*PROMO_KALA_SOURCES, name, key, *dargs]).fetchall()
+                FROM fact_sales WHERE core=? AND {col}=? AND year_month IS NOT NULL{dim_no_office}{office_sql} GROUP BY 1 ORDER BY 1""",
+            [*PROMO_KALA_SOURCES, name, key, *dargs_no_office, *office_args]).fetchall()
         days = con.execute(
             f"""SELECT jdate_key, SUM(rial_vat), COUNT(DISTINCT customer_code), COALESCE(SUM(qty), 0) FROM fact_sales
                 WHERE {base} AND {SALES_ONLY} AND jdate_key IS NOT NULL GROUP BY 1 ORDER BY 1""", bargs).fetchall()
@@ -75,13 +84,67 @@ def dimension_profile(by: str, key: str, request: Request, core: str = DEFAULT_C
             f"""SELECT visitor_code, MODE(visitor), SUM(rial_vat), COUNT(DISTINCT customer_code), COALESCE(SUM(qty), 0)
                 FROM fact_sales WHERE {base} AND {SALES_ONLY} AND visitor_code IS NOT NULL
                 GROUP BY 1 HAVING SUM(rial_vat) > 0 ORDER BY 3 DESC LIMIT 15""", bargs).fetchall()
+        branch_total_sales, branch_total_cartons = 0, 0
+        offices_rows = []
+        supervisor_rows = []
+        if by == "branch":
+            branch_total_sales, branch_total_cartons = con.execute(
+                f"SELECT COALESCE(SUM(rial_vat), 0), COALESCE(SUM(qty), 0) FROM fact_sales WHERE core=? AND branch=? AND {SALES_ONLY}{rng}{dim_no_office}",
+                [name, key, *args, *dargs_no_office],
+            ).fetchone()
+            offices_rows = con.execute(
+                f"""SELECT COALESCE(NULLIF(account_class, ''), 'بدون دفتر') AS off,
+                           {METRICS_SQL},
+                           COALESCE(SUM(rial_vat) FILTER (WHERE {SALES_ONLY}), 0) AS sales_rial,
+                           COALESCE(SUM(qty) FILTER (WHERE {SALES_ONLY}), 0) AS sales_cartons
+                    FROM fact_sales
+                    WHERE core=? AND branch=?{rng}{dim_no_office}
+                    GROUP BY 1
+                    ORDER BY sales_rial DESC""",
+                [*PROMO_KALA_SOURCES, name, key, *args, *dargs_no_office],
+            ).fetchall()
+            supervisor_rows = con.execute(
+                f"""SELECT supervisor, SUM(rial_vat), COUNT(DISTINCT customer_code), COUNT(DISTINCT visitor_code), COALESCE(SUM(qty), 0)
+                    FROM fact_sales
+                    WHERE {base} AND {SALES_ONLY} AND supervisor IS NOT NULL AND supervisor <> ''
+                    GROUP BY 1 HAVING SUM(rial_vat) > 0 ORDER BY 2 DESC LIMIT 20""",
+                bargs,
+            ).fetchall()
     finally:
         con.close()
     m = _metrics(row[:9])
     sales, invoices, buyers, active_days, first, last_sale, lines, sales_cartons = row[9:]
     month_end = lambda ym: int(ym) * 100 + days_in_jalali_month(int(ym) // 100, int(ym) % 100)
+    offices_list = [
+        {
+            "office": r[0],
+            **_metrics(r[1:10]),
+            "sales_rial": r[10],
+            "sales_cartons": r[11] or 0,
+            "share": (r[10] / branch_total_sales) if branch_total_sales > 0 and r[10] > 0 else 0,
+        }
+        for r in offices_rows
+    ]
+    supervisors_list = [
+        {"name": n, "sales_rial": s, "customers": u, "visitors": v, "sum_qty": q or 0}
+        for n, s, u, v, q in supervisor_rows
+    ]
+    if by == "branch":
+        if selected_office:
+            branch_share = (sales / branch_total_sales) if branch_total_sales > 0 and sales > 0 else 0
+            branch_carton_share = (sales_cartons / branch_total_cartons) if branch_total_cartons > 0 and sales_cartons > 0 else 0
+        else:
+            branch_share = 1.0 if sales > 0 else 0
+            branch_carton_share = 1.0 if sales_cartons > 0 else 0
+    else:
+        branch_share = 0
+        branch_carton_share = 0
     m.update(
-        by=by, key=key, sales_rial=sales, sales_cartons=sales_cartons, sales_invoices=invoices, buying_customers=buyers, active_days=active_days,
+        by=by, key=key, selected_office=selected_office,
+        offices=offices_list, office_count=len(offices_list),
+        branch_share=branch_share, branch_carton_share=branch_carton_share,
+        supervisors=supervisors_list,
+        sales_rial=sales, sales_cartons=sales_cartons, sales_invoices=invoices, buying_customers=buyers, active_days=active_days,
         sales_lines=lines, avg_lines_per_invoice=(lines / invoices) if invoices else None,
         first_sale=_jdate(first), last_sale=_jdate(last_sale), core_last_date=_jdate(last),
         share=(sales / total_sales) if total_sales > 0 and sales > 0 else 0,

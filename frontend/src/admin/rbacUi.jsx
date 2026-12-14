@@ -27,7 +27,7 @@ export const PERMISSION_GROUPS = [
       { id: 'branch', label: 'شعب و مناطق' },
       { id: 'product', label: 'کالا و برند' },
       { id: 'business_managers', label: 'گزارش مدیران بیزینس' },
-      { id: 'profile', label: 'تحلیل شعبه و برند' },
+      { id: 'profile', label: 'پروفایل شعبه' },
       { id: 'pareto', label: 'تحلیل پارتو' },
       { id: 'returns', label: 'برگشتی حواله' },
       { id: 'quantity', label: 'تحلیل تعداد کالا' },

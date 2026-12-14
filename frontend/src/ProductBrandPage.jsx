@@ -30,7 +30,6 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
-import { motion, AnimatePresence } from './lib/motionShim'
 import { useApi } from './api'
 import { useAppearance } from './AppearanceContext'
 import { billions1, fa, fa1, fa2, monthLabel } from './format'
@@ -266,10 +265,8 @@ export function ProductBrandPage({ p, openProfile }) {
                   }`}
                 >
                   {active && (
-                    <motion.span
-                      layoutId="productDimTab"
+                    <span
                       className="absolute inset-0 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 shadow-sm"
-                      transition={{ type: 'spring', stiffness: 420, damping: 32 }}
                     />
                   )}
                   <span className="relative z-10">{label}</span>
@@ -318,6 +315,17 @@ export function ProductBrandPage({ p, openProfile }) {
               </div>
             )}
 
+            {openProfile && (sel.by === 'brand' || sel.by === 'product') && (
+              <button
+                type="button"
+                onClick={() => openProfile(sel.by, sel.key)}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 transition-colors shadow-xs cursor-pointer"
+              >
+                <Sparkles size={13} />
+                <span>مشاهده پروفایل تحلیلی {sel.key}</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => {
@@ -352,7 +360,7 @@ export function ProductBrandPage({ p, openProfile }) {
             </span>
           </div>
           <div className="my-1">
-            <div className={`text-base sm:text-lg font-black tabular-nums font-sans tracking-tight break-words ${
+            <div className={`text-base sm:text-lg font-black tabular-nums font-sans break-words ${
               isDark ? 'text-slate-100' : 'text-slate-900'
             }`}>
               {fa(Math.round(kpis.total_cartons || 0))} <span className={`text-xs font-bold ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>قلم کالا</span>
@@ -378,7 +386,7 @@ export function ProductBrandPage({ p, openProfile }) {
             </span>
           </div>
           <div className="my-1">
-            <div className={`text-base sm:text-lg font-black tabular-nums font-sans tracking-tight break-words ${
+            <div className={`text-base sm:text-lg font-black tabular-nums font-sans break-words ${
               isDark ? 'text-teal-400' : 'text-teal-700'
             }`}>
               {rial(kpis.total_rial || 0)}
@@ -404,7 +412,7 @@ export function ProductBrandPage({ p, openProfile }) {
             </span>
           </div>
           <div className="my-1">
-            <div className={`text-base sm:text-lg font-black tabular-nums font-sans tracking-tight break-words ${
+            <div className={`text-base sm:text-lg font-black tabular-nums font-sans break-words ${
               isDark ? 'text-cyan-400' : 'text-cyan-700'
             }`}>
               {fa(kpis.unique_customers || 0)} <span className="text-xs font-bold">مشتری</span>
@@ -430,7 +438,7 @@ export function ProductBrandPage({ p, openProfile }) {
             </span>
           </div>
           <div className="my-1">
-            <div className={`text-base sm:text-lg font-black tabular-nums font-sans tracking-tight break-words ${
+            <div className={`text-base sm:text-lg font-black tabular-nums font-sans break-words ${
               isDark ? 'text-amber-400' : 'text-amber-700'
             }`}>
               {fa(kpis.unique_sellers || 0)} <span className="text-xs font-bold">ویزیتور</span>
@@ -456,7 +464,7 @@ export function ProductBrandPage({ p, openProfile }) {
             </span>
           </div>
           <div className="my-1">
-            <div className={`text-base sm:text-lg font-black tabular-nums font-sans tracking-tight break-words ${
+            <div className={`text-base sm:text-lg font-black tabular-nums font-sans break-words ${
               isDark ? 'text-purple-400' : 'text-purple-700'
             }`}>
               {faDate(kpis.last_purchase_date)}

@@ -1,0 +1,102 @@
+"""Branch 360-degree profile & sub-office (account_class) breakdown and RBAC isolation tests."""
+import pytest
+from fastapi.testclient import TestClient
+
+from test_api import COLS, TEST_PASSWORD, build_client, make_row
+
+S = "SRSalesProcedure1405"
+FS = chr(31)
+OFFICE_COL = COLS.index("SR[طبقه حساب مشتری]")
+
+
+def _row(inv, cust, rv, qty, branch, office, sup="سرپرست ۱", vcode="11", vname="علی رضایی"):
+    line = make_row(S, inv, cust, str(rv), str(qty), branch=branch, sup=sup, vcode=vcode, vname=vname, date="1405/07/05", brand="A")
+    vals = line.split(FS)
+    vals[OFFICE_COL] = office
+    return FS.join(vals)
+
+
+@pytest.fixture()
+def client(tmp_path, monkeypatch):
+    # Note: کرج also uses "شعبه غرب تهران" intentionally in one row to ensure `share` denominator uses core total,
+    # never cross-branch account_class totals.
+    rows = [
+        _row("1", "C1", 1000, 10, "شعبه تهران", "شعبه غرب تهران", sup="سرپرست غرب", vcode="11", vname="علی"),
+        _row("2", "C2", 3000, 30, "شعبه تهران", "شعبه شرق تهران", sup="سرپرست شرق", vcode="12", vname="رضا"),
+        _row("3", "C3", 2000, 20, "شعبه کرج", "شعبه غرب تهران", sup="سرپرست کرج", vcode="13", vname="سهراب"),
+    ]
+    return build_client(tmp_path, monkeypatch, {"sr_kg_140507": rows})
+
+
+def test_branch_profile_lists_offices_and_supervisors(client):
+    r = client.get("/api/profile/branch/شعبه تهران")
+    assert r.status_code == 200, r.text
+    j = r.json()
+    assert j["selected_office"] is None
+    assert j["sales_rial"] == 4000
+    assert j["office_count"] == 2
+    assert [o["office"] for o in j["offices"]] == ["شعبه شرق تهران", "شعبه غرب تهران"]
+    assert j["offices"][0]["share"] == pytest.approx(3000 / 4000)
+    assert j["offices"][1]["share"] == pytest.approx(1000 / 4000)
+    assert j["branch_share"] == pytest.approx(1.0)
+    assert {s["name"] for s in j["supervisors"]} == {"سرپرست غرب", "سرپرست شرق"}
+
+
+def test_branch_profile_filters_single_office_and_keeps_core_and_branch_shares(client):
+    r = client.get("/api/profile/branch/شعبه تهران", params={"office": "شعبه غرب تهران"})
+    assert r.status_code == 200, r.text
+    j = r.json()
+    assert j["selected_office"] == "شعبه غرب تهران"
+    assert j["sales_rial"] == 1000
+    assert j["sales_cartons"] == pytest.approx(10.0)
+    # Branch share is relative to شعبه تهران (1000 / 4000), core share is relative to total core (1000 / 6000)
+    assert j["branch_share"] == pytest.approx(1000 / 4000)
+    assert j["share"] == pytest.approx(1000 / 6000)
+    # Office switcher list still contains all offices of شعبه تهران
+    assert j["office_count"] == 2
+    assert {o["office"] for o in j["offices"]} == {"شعبه غرب تهران", "شعبه شرق تهران"}
+    assert [s["name"] for s in j["supervisors"]] == ["سرپرست غرب"]
+
+
+def test_office_scoped_user_only_sees_assigned_office_in_branch_profile(client):
+    role_id = client.post(
+        "/api/admin/roles",
+        json={"name": "مدیر دفتر غرب", "pages": ["profile"], "cores": ["kg"], "scope_mode": "office"},
+    ).json()["id"]
+    r_user = client.post(
+        "/api/admin/users",
+        json={
+            "username": "tehran.west",
+            "password": TEST_PASSWORD,
+            "role_id": role_id,
+            "offices": ["شعبه تهران|شعبه غرب تهران"],
+        },
+    )
+    assert r_user.status_code == 201, r_user.text
+
+    c2 = TestClient(client.app, base_url="https://testserver")
+    assert c2.post("/api/auth/login", json={"username": "tehran.west", "password": TEST_PASSWORD}).status_code == 200
+
+    # Whole-branch view for this user is scoped strictly to their assigned office
+    whole = c2.get("/api/profile/branch/شعبه تهران").json()
+    assert whole["sales_rial"] == 1000
+    assert [o["office"] for o in whole["offices"]] == ["شعبه غرب تهران"]
+
+    # Requesting the other office in the same branch returns 0 sales (never leaks شرق)
+    other = c2.get("/api/profile/branch/شعبه تهران", params={"office": "شعبه شرق تهران"}).json()
+    assert other["sales_rial"] == 0
+    assert [o["office"] for o in other["offices"]] == ["شعبه غرب تهران"]
+
+
+def test_profile_only_role_can_access_branch_offices(client):
+    role_id = client.post(
+        "/api/admin/roles",
+        json={"name": "فقط پروفایل شعبه", "pages": ["profile"], "cores": ["kg"], "scope_mode": "all"},
+    ).json()["id"]
+    client.post(
+        "/api/admin/users",
+        json={"username": "profile.reader", "password": TEST_PASSWORD, "role_id": role_id},
+    )
+    c2 = TestClient(client.app, base_url="https://testserver")
+    assert c2.post("/api/auth/login", json={"username": "profile.reader", "password": TEST_PASSWORD}).status_code == 200
+    assert c2.get("/api/branch-offices", params={"core": "kg"}).status_code == 200

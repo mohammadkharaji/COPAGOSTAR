@@ -11,7 +11,6 @@ import {
   Pie,
   Cell,
 } from 'recharts'
-import { motion, AnimatePresence } from '../lib/motionShim'
 import {
   MapPin,
   Building2,
@@ -73,7 +72,7 @@ const PALETTE = [
  * Per-branch offices (دفتر): account_class splits a branch like تهران into غرب/شرق/جنوب/حومه offices.
  * Rendered only for a selected branch that has more than one office.
  */
-function BranchOffices({ branch, p }) {
+function BranchOffices({ branch, p, openProfile }) {
   const { isDark } = useAppearance()
   const r = useApi('/branch-offices', p)
   const rows = r.data?.find((b) => b.branch === branch)?.offices ?? []
@@ -104,6 +103,7 @@ function BranchOffices({ branch, p }) {
               <th className="py-2.5 px-3 font-bold">سهم از شعبه</th>
               <th className="py-2.5 px-3 font-bold">تعداد فاکتور</th>
               <th className="py-2.5 px-3 font-bold">مشتری فعال</th>
+              {openProfile && <th className="py-2.5 px-3 font-bold text-center">پروفایل</th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-white/[0.04]">
@@ -111,7 +111,11 @@ function BranchOffices({ branch, p }) {
               const share = (o.sum_rial_vat || 0) / total
               const color = PALETTE[i % PALETTE.length]
               return (
-                <tr key={o.office}>
+                <tr
+                  key={o.office}
+                  onClick={openProfile ? () => openProfile('branch', branch, o.office) : undefined}
+                  className={openProfile ? `cursor-pointer transition-colors ${isDark ? 'hover:bg-white/[0.03]' : 'hover:bg-slate-50'}` : ''}
+                >
                   <td className="py-2.5 px-3 font-semibold">
                     <span className="flex items-center gap-2">
                       <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: color }} />
@@ -130,6 +134,25 @@ function BranchOffices({ branch, p }) {
                   </td>
                   <td className="py-2.5 px-3 tabular-nums">{fa(o.invoice_count)}</td>
                   <td className="py-2.5 px-3 tabular-nums">{fa(o.active_customers)}</td>
+                  {openProfile && (
+                    <td className="py-2.5 px-3 text-center">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          openProfile('branch', branch, o.office)
+                        }}
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                          isDark
+                            ? 'bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20'
+                            : 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
+                        }`}
+                      >
+                        <span>پروفایل دفتر</span>
+                        <ChevronLeft size={11} />
+                      </button>
+                    </td>
+                  )}
                 </tr>
               )
             })}
@@ -336,10 +359,8 @@ export default function BranchRegionPage({ p, openProfile, openVisitor }) {
                   }`}
                 >
                   {active && (
-                    <motion.span
-                      layoutId="branchDimTab"
+                    <span
                       className="absolute inset-0 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 shadow-sm"
-                      transition={{ type: 'spring', stiffness: 420, damping: 32 }}
                     />
                   )}
                   <span className="relative z-10">{label}</span>
@@ -359,7 +380,7 @@ export default function BranchRegionPage({ p, openProfile, openVisitor }) {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={`جستجو در ${activeLabel}…`}
-            className="bg-transparent px-2.5 py-1.5 text-xs outline-none w-36 sm:w-48 text-right font-medium"
+            className="bg-transparent px-2.5 py-1.5 text-xs sr-focus-ring w-36 sm:w-48 text-right font-medium"
           />
         </div>
       </div>
@@ -467,13 +488,9 @@ export default function BranchRegionPage({ p, openProfile, openVisitor }) {
       )}
 
       {/* ── 2. Drill-down Breadcrumb Banner (if item is clicked) ── */}
-      <AnimatePresence>
-        {sel && (
-          <motion.div
-            initial={{ opacity: 0, y: -6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
-            className={`rounded-2xl p-3.5 sm:px-5 sm:py-3 flex items-center justify-between gap-3 flex-wrap border ${
+      {sel && (
+        <div
+          className={`rounded-2xl p-3.5 sm:px-5 sm:py-3 flex items-center justify-between gap-3 flex-wrap border ${
               isDark
                 ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
                 : 'bg-emerald-50 border-emerald-200 text-emerald-900'
@@ -559,11 +576,10 @@ export default function BranchRegionPage({ p, openProfile, openVisitor }) {
                 <span>مشاهده پروفایل تحلیلی {sel.key}</span>
               </button>
             )}
-          </motion.div>
+          </div>
         )}
-      </AnimatePresence>
 
-      {sel?.by === 'branch' && <BranchOffices key={sel.key} branch={sel.key} p={p} />}
+      {sel?.by === 'branch' && <BranchOffices key={sel.key} branch={sel.key} p={p} openProfile={openProfile} />}
 
       <Status state={r}>{(rawRows) => {
         const rows = rawRows.filter((x) => x.sum_rial_vat > 0)
@@ -624,7 +640,7 @@ export default function BranchRegionPage({ p, openProfile, openVisitor }) {
                   </span>
                 </div>
                 <div className="my-2">
-                  <div className={`text-xl sm:text-2xl font-black tabular-nums font-sans tracking-tight truncate ${
+                  <div className={`text-xl sm:text-2xl font-black tabular-nums font-sans truncate ${
                     isDark ? 'text-slate-100' : 'text-slate-900'
                   }`}>
                     {billions1(totalGross)} <span className={`text-xs font-bold ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>م. ریال</span>
@@ -692,7 +708,7 @@ export default function BranchRegionPage({ p, openProfile, openVisitor }) {
                   </span>
                 </div>
                 <div className="my-2">
-                  <div className={`text-xl sm:text-2xl font-black tabular-nums font-sans tracking-tight truncate ${
+                  <div className={`text-xl sm:text-2xl font-black tabular-nums font-sans truncate ${
                     isDark ? 'text-slate-100' : 'text-slate-900'
                   }`}>
                     {fa(totalInvoices)} <span className="text-xs font-bold text-slate-400">فاکتور</span>
@@ -722,7 +738,7 @@ export default function BranchRegionPage({ p, openProfile, openVisitor }) {
                   </span>
                 </div>
                 <div className="my-2">
-                  <div className={`text-xl sm:text-2xl font-black tabular-nums font-sans tracking-tight truncate ${
+                  <div className={`text-xl sm:text-2xl font-black tabular-nums font-sans truncate ${
                     isDark ? 'text-slate-100' : 'text-slate-900'
                   }`}>
                     {billions1(avgGrossPerUnit)} <span className={`text-xs font-bold ${isDark ? 'text-teal-400' : 'text-teal-700'}`}>م. ریال</span>
