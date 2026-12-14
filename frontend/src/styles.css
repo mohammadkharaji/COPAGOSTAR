@@ -259,7 +259,7 @@ tbody tr:hover, tbody tr.sel { background: #fbf3e0; }
 .exec-logo { display: grid; place-items: center; width: 44px; height: 36px; overflow: hidden; border-radius: 9px; color: #fff; background: #fff; box-shadow: 0 8px 18px #0f172a88; flex: none; }.exec-logo img { width: 100%; height: 100%; object-fit: contain; }
 .exec-brand-copy { display: grid; line-height: 1.35; flex: 1; }.exec-brand-copy b { color: #1D1D1F; font-size: 15px; }.exec-brand-copy small { color: #94a3b8; font-size: 11px; }
 .exec-collapse, .exec-menu { border: 0; background: transparent; color: #94a3b8; padding: 5px; border-radius: 8px; }.exec-collapse:hover, .exec-menu:hover { color: #fff; background: #ffffff12; }
-.exec-nav-label { color: #64748b; font-size: 11px; padding: 0 12px 8px; }.exec-nav { display: grid; gap: 4px; align-content: start; flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #334155 transparent; }.exec-nav button { display: flex; align-items: center; gap: 11px; width: 100%; border: 0; background: transparent; color: #94a3b8; text-align: right; padding: 10px 12px; border-radius: 10px; transition: .18s ease; }.exec-nav button:not(.active):not([aria-current="page"]):hover { color: #f8fafc; background: #ffffff0d; }
+.exec-nav-label { color: #64748b; font-size: 11px; padding: 0 12px 8px; }.exec-nav { display: grid; gap: 4px; align-content: start; flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #334155 transparent; }.exec-nav button:not(.exec-nav-pin) { display: flex; align-items: center; gap: 11px; width: 100%; border: 0; background: transparent; color: #94a3b8; text-align: right; padding: 10px 12px; border-radius: 10px; transition: .18s ease; }.exec-nav button:not(.exec-nav-pin):not(.active):not([aria-current="page"]):hover { color: #f8fafc; background: #ffffff0d; }
 .exec-sidebar-bottom { margin-top: auto; display: grid; gap: 10px; flex: none; padding-top: 10px; }.exec-system { display: flex; align-items: center; gap: 9px; padding: 11px 10px; border-top: 1px solid #ffffff12; }.exec-system b, .exec-system small { display: block; }.exec-system b { color: #e2e8f0; font-size: 12px; }.exec-system small { color: #64748b; font-size: 10px; margin-top: 2px; }.exec-dot, .exec-live i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #14b8a6; box-shadow: 0 0 0 4px #14b8a622; flex: none; }.exec-dot.bad { background: #f87171; }.exec-refresh { display: flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid #334155; background: #1e293b; color: #e2e8f0; border-radius: 10px; padding: 10px; font-size: 12px; font-weight: 700; }.exec-refresh:hover:not(:disabled) { background: #334155; }.exec-refresh:disabled { opacity: .65; cursor: wait; }.spin { animation: exec-spin 1s linear infinite; }@keyframes exec-spin { to { transform: rotate(360deg); } }
 .exec-collapsed { grid-template-columns: 80px minmax(0, 1fr) !important; }.exec-collapsed .exec-brand-copy, .exec-collapsed .exec-nav-label, .exec-collapsed .exec-nav span, .exec-collapsed .exec-system div, .exec-collapsed .exec-refresh span { display: none; }.exec-collapsed .exec-brand { justify-content: center; padding-inline: 0; }.exec-collapsed .exec-collapse { position: absolute; top: 24px; left: 8px; }.exec-collapsed .exec-nav button { justify-content: center; }.exec-collapsed .exec-system { justify-content: center; }.exec-collapsed .exec-refresh { padding-inline: 8px; }
 .exec-main { min-width: 0 !important; width: 100%; padding: 24px clamp(14px, 3vw, 44px) 50px; overflow-x: hidden !important; background: transparent; }.exec-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; max-width: 1600px; width: 100%; margin: 0 auto 24px; }.exec-eyebrow { color: #2563eb; font-size: 11px; font-weight: 800; letter-spacing: .2px; }.exec-header h1 { margin: 4px 0 0; font-size: clamp(25px, 3vw, 34px); letter-spacing: -.6px; }.exec-header p { color: var(--exec-muted); margin: 5px 0 0; font-size: 13px; }.exec-header-actions { display: flex; align-items: center; gap: 14px; }.exec-live { display: inline-flex; align-items: center; gap: 8px; color: #0f766e; background: #ccfbf1; border: 1px solid #99f6e4; border-radius: 999px; padding: 7px 11px; font-size: 11px; font-weight: 700; }
@@ -759,12 +759,12 @@ tbody tr:hover, tbody tr.sel { background: #fbf3e0; }
 .dark .exec-nav {
   scrollbar-color: rgba(255, 255, 255, 0.15) transparent !important;
 }
-[data-appearance="dark"] .exec-nav button:not(.active):not([aria-current="page"]),
-.dark .exec-nav button:not(.active):not([aria-current="page"]) {
+[data-appearance="dark"] .exec-nav button:not(.exec-nav-pin):not(.active):not([aria-current="page"]),
+.dark .exec-nav button:not(.exec-nav-pin):not(.active):not([aria-current="page"]) {
   color: #CBD5E1 !important;
 }
-[data-appearance="dark"] .exec-nav button:not(.active):not([aria-current="page"]):hover,
-.dark .exec-nav button:not(.active):not([aria-current="page"]):hover {
+[data-appearance="dark"] .exec-nav button:not(.exec-nav-pin):not(.active):not([aria-current="page"]):hover,
+.dark .exec-nav button:not(.exec-nav-pin):not(.active):not([aria-current="page"]):hover {
   color: #FFFFFF !important;
   background: rgba(255, 255, 255, 0.08) !important;
 }
@@ -894,8 +894,9 @@ tbody tr:hover, tbody tr.sel { background: #fbf3e0; }
 .exec-nav-group { display: grid; gap: 1px; }
 .exec-nav-group + .exec-nav-group { margin-top: 4px; }
 .exec-nav-label { color: var(--exec-muted); font-size: 11px; font-weight: 700; letter-spacing: 0.05em; padding: 0 10px 4px; }
-.exec-nav button { gap: 10px; padding: 7px 10px; border-radius: 12px; color: var(--exec-ink); font-size: 13px; }
-.exec-nav button:not(.active):not([aria-current="page"]):hover { color: var(--exec-ink); background: rgba(0, 0, 0, 0.04); }
+.exec-nav button:not(.exec-nav-pin) { gap: 10px; padding: 7px 10px; border-radius: 12px; color: var(--exec-ink); font-size: 13px; }
+.exec-nav button.exec-nav-item-pinnable { padding-inline-end: 2.25rem; }
+.exec-nav button:not(.exec-nav-pin):not(.active):not([aria-current="page"]):hover { color: var(--exec-ink); background: rgba(0, 0, 0, 0.04); }
 .exec-nav-icon { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: transparent; flex: none; font-style: normal; }
 
 /* Active Menu Item Rules with Sleek Modern Accents */

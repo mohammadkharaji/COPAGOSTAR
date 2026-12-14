@@ -98,6 +98,36 @@ describe('Phase 3 & 4 Workspaces, Role Landing & Dock', () => {
     )
     expect(container.querySelector('[data-workspace-tabs]')).toBeNull()
   })
+
+  it('isolates sidebar pin buttons from full-width nav button styles and toggles pin without navigating', () => {
+    localStorage.clear()
+    const onNav = vi.fn()
+    const { container } = render(
+      <AppearanceProvider>
+        <ExecShell
+          page="inventory"
+          onNavigate={onNav}
+          core="kg"
+          cores={{ kg: 'کوپا گستر', ch: 'زنجیره‌ای' }}
+          setCore={() => {}}
+          title="موجودی انبارها"
+          allowedPages={['overview', 'inventory', 'returns']}
+          user="pin_tester"
+        >
+          <div>inventory content</div>
+        </ExecShell>
+      </AppearanceProvider>,
+    )
+    const pinBtn = container.querySelector('[data-pin-btn="inventory"]')
+    expect(pinBtn).not.toBeNull()
+    expect(pinBtn.className).toContain('exec-nav-pin')
+    const itemBtn = pinBtn.previousElementSibling
+    expect(itemBtn.className).toContain('exec-nav-item-pinnable')
+
+    fireEvent.click(pinBtn)
+    expect(onNav).not.toHaveBeenCalled()
+    expect(container.querySelector('[data-pinned-section]')).not.toBeNull()
+  })
 })
 
 describe('Phase 3 & 4 Analytical & Club UI Components', () => {

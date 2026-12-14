@@ -526,7 +526,7 @@ export function ExecShell({
         <button
           type="button"
           className={`sr-pressable relative flex items-center gap-2.5 w-full min-h-[38px] px-2.5 py-1.5 rounded-xl text-xs text-right select-none border outline-none ${
-            allowPin ? 'pe-8' : ''
+            allowPin ? 'exec-nav-item-pinnable pe-9' : ''
           } ${
             active
               ? (isDark ? theme.activeClassDark : theme.activeClassLight)
@@ -571,15 +571,16 @@ export function ExecShell({
         {allowPin && (
           <button
             type="button"
+            data-pin-btn={pinId}
             onClick={(e) => {
               e.stopPropagation()
               togglePin(pinId)
             }}
             aria-label={isPinned ? `برداشتن پین ${item.label}` : `پین کردن ${item.label}`}
             title={isPinned ? 'برداشتن از پین‌شده‌ها' : 'پین به بالای منو'}
-            className={`absolute end-1.5 w-6 h-6 rounded-lg flex items-center justify-center transition-opacity outline-none ${
+            className={`exec-nav-pin absolute end-1.5 top-1/2 -translate-y-1/2 w-6 h-6 p-0 rounded-lg flex items-center justify-center shrink-0 transition-opacity outline-none ${
               isPinned
-                ? 'opacity-100 text-amber-400 hover:bg-amber-500/15'
+                ? (isDark ? 'opacity-100 text-amber-400 hover:bg-amber-500/15' : 'opacity-100 text-amber-500 hover:bg-amber-500/15')
                 : `opacity-0 group-hover:opacity-100 focus:opacity-100 ${
                     isDark ? 'text-slate-500 hover:text-slate-200 hover:bg-white/10' : 'text-slate-400 hover:text-slate-700 hover:bg-slate-200/70'
                   }`
