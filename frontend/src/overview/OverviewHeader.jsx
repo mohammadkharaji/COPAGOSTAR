@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useMemo, useEffect, useRef } from 'react'
 import {
   Building,
+  Calendar,
   ChevronDown,
   SlidersHorizontal,
   Check,
@@ -74,14 +75,19 @@ export function OverviewHeader({
   const filterKeys = filterKeysForCore(core)
   const { isDark } = useAppearance()
   const [dropdownOpen, setDropdownOpen] = useState(false)
+  const [monthOpen, setMonthOpen] = useState(false)
   const [filterOpen, setFilterOpen] = useState(false)
   const dropdownRef = useRef(null)
+  const monthDropdownRef = useRef(null)
   const filterPopoverRef = useRef(null)
 
   useEffect(() => {
     const handleClickOutside = (e) => {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
         setDropdownOpen(false)
+      }
+      if (monthDropdownRef.current && !monthDropdownRef.current.contains(e.target)) {
+        setMonthOpen(false)
       }
       if (filterPopoverRef.current && !filterPopoverRef.current.contains(e.target)) {
         setFilterOpen(false)
@@ -186,33 +192,65 @@ export function OverviewHeader({
             )}
           </div>
 
-          {/* Month Selector Filter */}
+          {/* Month Selector Filter (Custom glass dropdown matching Branch & Advanced Filter buttons) */}
           {!hideMonth && monthList.length > 0 && (
-            <div className="relative inline-flex items-center">
-              <select
-                value={month || ''}
-                onChange={(e) => setMonth?.(e.target.value)}
+            <div className="relative" ref={monthDropdownRef}>
+              <button
+                type="button"
+                onClick={() => setMonthOpen((v) => !v)}
                 aria-label="انتخاب ماه"
-                className={`sr-focus-ring appearance-none h-10 leading-none py-0 text-xs sm:text-sm font-semibold pl-8 pr-3.5 rounded-xl transition-colors cursor-pointer border ${
+                aria-expanded={monthOpen}
+                className={`sr-pressable sr-focus-ring h-10 inline-flex items-center gap-2 text-xs sm:text-sm font-semibold px-3.5 rounded-xl transition-colors border cursor-pointer select-none ${
                   isDark
-                    ? 'bg-[var(--sr-bg-surface)] border-[var(--sr-border-subtle)] text-slate-200'
-                    : 'bg-white border-slate-200/90 hover:border-emerald-500 text-slate-800 shadow-xs'
+                    ? 'bg-[var(--sr-bg-surface)] hover:bg-[var(--sr-bg-surface-2)] border-[var(--sr-border-subtle)] text-slate-200'
+                    : 'bg-white hover:bg-slate-50 border-slate-200/90 text-slate-800 shadow-xs'
                 }`}
               >
-                <option value="" className={isDark ? 'bg-[var(--sr-bg-surface)] text-slate-200' : 'bg-white text-slate-800'}>
-                  همه ماه‌ها
-                </option>
-                {monthList.map((m) => (
-                  <option key={m} value={m} className={isDark ? 'bg-[var(--sr-bg-surface)] text-slate-200' : 'bg-white text-slate-800'}>
-                    {monthLabel(m)}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown
-                size={14}
-                aria-hidden="true"
-                className={`pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}
-              />
+                <Calendar size={14} className={isDark ? 'text-emerald-400' : 'text-emerald-700'} />
+                <span>{month ? monthLabel(month) : 'همه ماه‌ها'}</span>
+                <ChevronDown size={14} className={`transition-transform duration-200 ${isDark ? 'text-slate-400' : 'text-slate-600'} ${monthOpen ? 'rotate-180' : ''}`} />
+              </button>
+
+              {monthOpen && (
+                <div
+                  style={{ transformOrigin: 'top left' }}
+                  className="sr-liquid-glass-heavy sr-popover-enter absolute left-0 top-full mt-1.5 z-50 w-48 max-h-60 overflow-y-auto exec-hover-scrollbar rounded-2xl p-1.5 space-y-0.5 text-right"
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMonth?.('')
+                      setMonthOpen(false)
+                    }}
+                    className={`sr-focus-ring w-full flex items-center justify-between px-3 py-2 text-xs rounded-xl transition-colors cursor-pointer ${
+                      !month
+                        ? (isDark ? 'bg-emerald-500/15 text-emerald-400 font-bold' : 'bg-emerald-50 text-emerald-800 font-bold')
+                        : (isDark ? 'text-slate-300 hover:bg-white/[0.05]' : 'text-slate-700 hover:bg-slate-100')
+                    }`}
+                  >
+                    <span>همه ماه‌ها</span>
+                    {!month && <Check size={13} className={isDark ? 'text-emerald-400' : 'text-emerald-700'} />}
+                  </button>
+                  {monthList.map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => {
+                        setMonth?.(m)
+                        setMonthOpen(false)
+                      }}
+                      className={`sr-focus-ring w-full flex items-center justify-between px-3 py-2 text-xs rounded-xl transition-colors cursor-pointer ${
+                        month === m
+                          ? (isDark ? 'bg-emerald-500/15 text-emerald-400 font-bold' : 'bg-emerald-50 text-emerald-800 font-bold')
+                          : (isDark ? 'text-slate-300 hover:bg-white/[0.05]' : 'text-slate-700 hover:bg-slate-100')
+                      }`}
+                    >
+                      <span className="truncate">{monthLabel(m)}</span>
+                      {month === m && <Check size={13} className={isDark ? 'text-emerald-400' : 'text-emerald-700'} />}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
