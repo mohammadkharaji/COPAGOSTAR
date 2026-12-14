@@ -519,7 +519,44 @@ export function MonthlyReturnTrend({ rows = [] }) {
           </span>
         </div>
 
-        <div className="h-72 w-full" dir="ltr" role="img" aria-label="روند ماهانه برگشتی">
+        {/* Mobile horizontal monthly return bars */}
+        <div className="sm:hidden space-y-2 mt-1" role="img" aria-label="روند ماهانه برگشتی">
+          {(() => {
+            const maxR = Math.max(...chartData.map((d) => d.returnRial || 0), 1)
+            return chartData.map((d) => {
+              const isPeak = stats && d.ym === stats.peak.ym
+              const pctW = Math.max(4, Math.round(((d.returnRial || 0) / maxR) * 100))
+              return (
+                <div
+                  key={d.ym}
+                  className={`rounded-xl px-3 py-2 border ${
+                    isPeak
+                      ? isDark ? 'bg-rose-500/10 border-rose-500/30' : 'bg-rose-50/90 border-rose-200'
+                      : isDark ? 'bg-white/[0.02] border-white/[0.06]' : 'bg-slate-50/80 border-slate-200/70'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2 text-xs mb-1.5">
+                    <span className={`font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
+                      {d.fullMonth || d.month}
+                      {isPeak && <span className="text-[10px] ms-1.5 px-1.5 py-0.5 rounded-full bg-rose-500/20 text-rose-400">اوج</span>}
+                    </span>
+                    <span className="tabular-nums font-extrabold text-rose-500 whitespace-nowrap">
+                      {(d.returnRial / 1e9).toFixed(1)} م.ر
+                    </span>
+                  </div>
+                  <div className={`h-2 w-full rounded-full overflow-hidden ${isDark ? 'bg-white/[0.06]' : 'bg-slate-200/80'}`}>
+                    <div
+                      className={`h-full rounded-full ${isPeak ? 'bg-gradient-to-l from-rose-300 to-rose-600' : 'bg-gradient-to-l from-rose-400 to-rose-600'}`}
+                      style={{ width: `${pctW}%` }}
+                    />
+                  </div>
+                </div>
+              )
+            })
+          })()}
+        </div>
+
+        <div className="hidden sm:block h-72 w-full" dir="ltr" role="img" aria-label="روند ماهانه برگشتی">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={chartData} margin={{ top: 15, right: 10, left: 14, bottom: 8 }}>
               <defs>

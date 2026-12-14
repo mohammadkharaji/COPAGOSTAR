@@ -12,7 +12,7 @@ import {
   X,
 } from 'lucide-react'
 import { useAppearance } from '../AppearanceContext'
-import { billions1, fa, fa1, faDigits } from '../format'
+import { billions1, fa, fa1, fa2, faDigits } from '../format'
 
 const GLARE_MAP = {
   emerald: 'rgba(16, 185, 129, 0.16)',
@@ -169,13 +169,13 @@ export function IsometricWarehouseDeck({
               <Building2 size={13} className="text-violet-400" />
               {activeItem.warehouse_name}
             </span>
-            <span className="tabular-nums font-extrabold text-violet-400">
+            <span className={`tabular-nums font-extrabold ${isDark ? 'text-violet-400' : 'text-violet-700'}`}>
               {fa1(activeItem.sellable_carton ?? activeItem.on_hand_carton)} کارتن
             </span>
-            <span className="tabular-nums text-emerald-400 font-bold">
+            <span className={`tabular-nums font-bold ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>
               {billions1(activeItem.estimated_value_rial)} م.ر
             </span>
-            <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>
+            <span className={isDark ? 'text-slate-400' : 'text-slate-600'}>
               {kindLabels[activeItem.warehouse_kind] || activeItem.warehouse_kind}
             </span>
           </div>
@@ -183,7 +183,7 @@ export function IsometricWarehouseDeck({
       </div>
 
       <div className="overflow-x-auto pb-1">
-        <div className="grid grid-cols-5 lg:grid-cols-10 gap-2.5 sm:gap-3 min-w-[680px] items-end pt-2">
+        <div className="grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-10 gap-2.5 sm:gap-3 sm:min-w-[680px] lg:min-w-0 items-end pt-2">
           {topItems.map((w, idx) => {
             const val = Number(w.sellable_carton ?? w.on_hand_carton ?? 0)
             const ratio = Math.sqrt(Math.max(0, val) / maxCarton)
@@ -375,7 +375,14 @@ export function FloatingPodium({ rows = [], onSelect }) {
   if (!Array.isArray(rows) || rows.length < 3) return null
 
   const sorted = [...rows]
-    .sort((a, b) => (a.rank_national ?? 9999) - (b.rank_national ?? 9999))
+    .sort((a, b) => {
+      const ra = a.rank_national ?? 9999
+      const rb = b.rank_national ?? 9999
+      if (ra !== rb) return ra - rb
+      const sa = Number(a.total || a.provisional_month?.score || 0)
+      const sb = Number(b.total || b.provisional_month?.score || 0)
+      return sb - sa
+    })
     .slice(0, 3)
 
   // Podium order visually: 2nd (right in RTL), 1st (center), 3rd (left in RTL)
@@ -387,7 +394,7 @@ export function FloatingPodium({ rows = [], onSelect }) {
       accent: isDark
         ? 'border-slate-300/35 bg-slate-500/10 text-slate-200'
         : 'border-slate-300 bg-slate-50 text-slate-800',
-      badge: 'bg-slate-400/20 text-slate-300',
+      badge: isDark ? 'bg-slate-400/20 text-slate-200' : 'bg-slate-200 text-slate-800',
       height: 'sm:mt-4',
     },
     {
@@ -397,7 +404,7 @@ export function FloatingPodium({ rows = [], onSelect }) {
       accent: isDark
         ? 'border-amber-400/45 bg-amber-500/12 text-amber-200 shadow-[0_12px_32px_rgba(245,158,11,0.16)]'
         : 'border-amber-300 bg-amber-50/90 text-amber-900 shadow-[0_10px_24px_rgba(245,158,11,0.12)]',
-      badge: 'bg-amber-500/25 text-amber-300',
+      badge: isDark ? 'bg-amber-500/25 text-amber-200' : 'bg-amber-200/80 text-amber-900',
       height: 'sm:-mt-2',
     },
     {
@@ -407,41 +414,48 @@ export function FloatingPodium({ rows = [], onSelect }) {
       accent: isDark
         ? 'border-orange-400/35 bg-orange-500/10 text-orange-200'
         : 'border-orange-300 bg-orange-50/80 text-orange-900',
-      badge: 'bg-orange-500/20 text-orange-300',
+      badge: isDark ? 'bg-orange-500/20 text-orange-200' : 'bg-orange-200/80 text-orange-900',
       height: 'sm:mt-6',
     },
   ]
 
   return (
     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4" aria-label="سکوی برترین‌های طرح">
-      {slots.map(({ row, place, label, accent, badge, height }, idx) => (
-        <button
-          key={row.code || place}
-          type="button"
-          onClick={() => onSelect?.(row.code)}
-          style={{ '--ag-i': idx }}
-          className={`ag-podium-slot ag-stagger-item text-right rounded-2xl border p-4 cursor-pointer flex flex-col justify-between gap-2 ${accent} ${height}`}
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-black ${badge}`}>
-              {place === 1 ? <Crown size={12} /> : <Medal size={12} />}
-              {label}
-            </span>
-            <span className="text-xs font-bold opacity-80">{row.branch || '—'}</span>
-          </div>
-          <div>
-            <div className={`text-sm font-black truncate ${isDark ? 'text-white' : 'text-slate-900'}`}>
-              {row.name || row.code}
+      {slots.map(({ row, place, label, accent, badge, height }, idx) => {
+        const hasTotal = Number(row.total ?? 0) > 0
+        const hasProvisional = !hasTotal && row.provisional_month?.score != null
+        const scoreVal = hasTotal ? Number(row.total ?? 0) : Number(row.provisional_month?.score ?? 0)
+        return (
+          <button
+            key={row.code || place}
+            type="button"
+            onClick={() => onSelect?.(row.code)}
+            style={{ '--ag-i': idx }}
+            className={`ag-podium-slot ag-stagger-item text-right rounded-2xl border p-4 cursor-pointer flex flex-col justify-between gap-2 ${accent} ${height}`}
+          >
+            <div className="flex items-center justify-between gap-2 w-full">
+              <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-black ${badge}`}>
+                {place === 1 ? <Crown size={12} /> : <Medal size={12} />}
+                {label}
+              </span>
+              <span className="text-xs font-bold opacity-80 truncate">{row.branch || '—'}</span>
             </div>
-            <div className="flex items-center justify-between mt-1.5 text-xs">
-              <span className="opacity-75">جمع امتیاز:</span>
-              <b className="tabular-nums font-extrabold text-emerald-400">
-                {fa(Number((row.total ?? 0).toFixed(2)))}
-              </b>
+            <div className="w-full">
+              <div className={`text-sm font-black truncate ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                {row.name || row.code}
+              </div>
+              <div className="flex items-center justify-between gap-2 mt-1.5 text-xs">
+                <span className="opacity-80">
+                  {hasProvisional ? 'امتیاز ماه جاری:' : 'جمع امتیاز:'}
+                </span>
+                <b className={`sr-num-inline text-sm font-extrabold ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>
+                  {fa2(scoreVal)}
+                </b>
+              </div>
             </div>
-          </div>
-        </button>
-      ))}
+          </button>
+        )
+      })}
     </div>
   )
 }

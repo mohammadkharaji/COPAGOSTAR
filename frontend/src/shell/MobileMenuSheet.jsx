@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react'
-import { HelpCircle, LogOut, UserRound, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { HelpCircle, LogOut, Search, UserRound, X } from 'lucide-react'
 import { useAppearance } from '../AppearanceContext'
 import AppearanceSwitcher from '../AppearanceSwitcher'
 import { isItemActive } from '../layout/navConfig'
@@ -43,6 +43,7 @@ export default function MobileMenuSheet({
   onStartTour,
 }) {
   const { isDark } = useAppearance()
+  const [menuQuery, setMenuQuery] = useState('')
   const sheetRef = useRef(null)
   const backdropRef = useRef(null)
   const dragStateRef = useRef({ active: false, startY: 0, startTime: 0, offsetY: 0 })
@@ -119,8 +120,7 @@ export default function MobileMenuSheet({
       <div
         ref={sheetRef}
         data-mobile-sheet
-        style={{ paddingBottom: 'calc(1.5rem + env(safe-area-inset-bottom, 0px))' }}
-        className="fixed bottom-0 inset-x-0 z-50 rounded-t-[32px] max-h-[85dvh] flex flex-col text-right shadow-[0_-10px_40px_rgb(0,0,0,0.28)] sr-liquid-glass-heavy !border-x-0 !border-b-0 lg:!hidden sr-popover-enter"
+        className="fixed bottom-0 inset-x-0 z-50 rounded-t-[32px] max-h-[85dvh] flex flex-col overflow-hidden text-right shadow-[0_-10px_40px_rgb(0,0,0,0.28)] sr-liquid-glass-heavy !border-x-0 !border-b-0 lg:!hidden sr-popover-enter"
         role="dialog"
         aria-modal="true"
         aria-label="منوی بخش‌ها"
@@ -138,13 +138,13 @@ export default function MobileMenuSheet({
           <div className="w-10 h-1.5 bg-black/25 dark:bg-white/25 rounded-full mx-auto" />
         </div>
 
-        <div className="sr-sheet-scroll px-5 pb-2 flex flex-col gap-4 flex-1 min-h-0">
-          {/* Sheet Header */}
-          <div
-            className={`flex items-center justify-between pb-2 border-b shrink-0 ${
-              isDark ? 'border-white/10' : 'border-slate-200/80'
-            }`}
-          >
+        {/* Fixed Sheet Header + Quick Search */}
+        <div
+          className={`px-5 pb-3 border-b shrink-0 space-y-2.5 ${
+            isDark ? 'border-white/10' : 'border-slate-200/80'
+          }`}
+        >
+          <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
               <h3 className={`text-sm font-bold ${isDark ? 'text-[#F5F5F7]' : 'text-[#1D1D1F]'}`}>
@@ -164,9 +164,106 @@ export default function MobileMenuSheet({
               <X size={16} />
             </button>
           </div>
+          <div className="relative flex items-center">
+            <Search
+              size={14}
+              className={`absolute start-3 pointer-events-none ${
+                menuQuery ? 'text-emerald-600 dark:text-emerald-400' : isDark ? 'text-slate-400' : 'text-slate-500'
+              }`}
+            />
+            <input
+              type="text"
+              value={menuQuery}
+              onChange={(e) => setMenuQuery(e.target.value)}
+              placeholder="جستجوی سریع صفحه..."
+              className={`sr-focus-ring w-full h-10 rounded-xl ps-9 pe-8 text-xs font-medium border ${
+                isDark
+                  ? 'bg-white/[0.05] border-white/[0.09] text-slate-100 placeholder:text-slate-400'
+                  : 'bg-slate-100/90 border-slate-200 text-slate-900 placeholder:text-slate-500'
+              }`}
+            />
+            {menuQuery && (
+              <button
+                type="button"
+                onClick={() => setMenuQuery('')}
+                className="sr-focus-ring absolute end-2 p-1 rounded-md text-slate-400 hover:text-slate-200"
+                aria-label="پاک کردن جستجو"
+              >
+                <X size={13} />
+              </button>
+            )}
+          </div>
+        </div>
 
-          {/* Modular 3-Pillars */}
-          <div className="space-y-4 flex-1">
+        {/* Scrollable Menu Body */}
+        <div className="sr-sheet-scroll px-5 py-3 flex flex-col gap-4 flex-1 min-h-0 overflow-y-auto">
+          {menuQuery.trim() ? (
+            (() => {
+              const q = menuQuery.trim().toLowerCase()
+              const matches = []
+              filteredPillars.forEach((p) => {
+                const items = p.id === 'sales' ? p.subgroups.flatMap((sg) => sg.items) : p.items
+                items.forEach((item) => {
+                  if (item.label.toLowerCase().includes(q)) matches.push({ item, pillar: p })
+                })
+              })
+              filteredUtility.items.forEach((item) => {
+                if (item.label.toLowerCase().includes(q)) matches.push({ item, pillar: filteredUtility })
+              })
+              if (matches.length === 0) {
+                return (
+                  <div className="py-8 text-center text-xs text-slate-500 dark:text-slate-400">
+                    صفحه‌ای با این عنوان یافت نشد
+                  </div>
+                )
+              }
+              return (
+                <div
+                  className={`rounded-2xl p-1.5 grid grid-cols-2 gap-1.5 shadow-xs border ${
+                    isDark ? 'bg-white/[0.03] border-white/[0.06]' : 'bg-white border-slate-200/80'
+                  }`}
+                >
+                  {matches.map(({ item, pillar }) => {
+                    const active = isItemActive(item, page, arg)
+                    const Icon = item.icon
+                    const theme = PILLAR_THEMES[pillar.id] || PILLAR_THEMES.sales
+                    return (
+                      <button
+                        key={`msearch-${item.id}-${item.arg || ''}`}
+                        type="button"
+                        onClick={() => {
+                          if (item.arg) onNavigate(item.id, item.arg === 'dashboard' ? '' : item.arg)
+                          else onNavigate(item.id)
+                          setMenuQuery('')
+                          onClose()
+                        }}
+                        className={`sr-focus-ring flex items-center gap-2 p-2 rounded-xl text-xs transition-colors text-right select-none border ${
+                          active
+                            ? (isDark ? theme.activeClassDark : theme.activeClassLight)
+                            : (isDark
+                                ? 'border-transparent text-slate-300 hover:bg-white/10'
+                                : 'border-transparent text-slate-700 hover:bg-slate-100')
+                        }`}
+                      >
+                        <div
+                          className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
+                            active
+                              ? (isDark ? theme.iconActiveDark : theme.iconActiveLight)
+                              : (isDark ? 'bg-white/5 text-slate-300' : 'bg-black/[0.05] text-slate-600')
+                          }`}
+                        >
+                          <Icon size={14} />
+                        </div>
+                        <span className="truncate flex-1 font-medium text-xs">{item.label}</span>
+                      </button>
+                    )
+                  })}
+                </div>
+              )
+            })()
+          ) : (
+          /* Modular 3-Pillars */
+          <div className="space-y-4">
             {filteredPillars.map((pillar) => {
               const PillarIcon = pillar.icon
               const items = pillar.id === 'sales' ? resolvedWorkspaces : pillar.items
@@ -288,11 +385,19 @@ export default function MobileMenuSheet({
               </div>
             )}
           </div>
+          )}
+        </div>
 
-          {/* User Profile & Appearance */}
+        {/* Fixed Bottom User Profile & Actions Footer (never clipped on Android/iOS) */}
+        <div
+          style={{ paddingBottom: 'calc(1rem + env(safe-area-inset-bottom, 0px))' }}
+          className={`shrink-0 px-5 pt-3 border-t ${
+            isDark ? 'border-white/10 bg-black/25' : 'border-slate-200/80 bg-white/80'
+          }`}
+        >
           <div
-            className={`relative mt-2 pt-3 border-t flex items-center justify-between p-3 rounded-2xl shrink-0 ${
-              isDark ? 'border-white/10 bg-white/5' : 'border-slate-200/80 bg-black/[0.02]'
+            className={`relative flex items-center justify-between gap-2 p-2.5 rounded-2xl ${
+              isDark ? 'bg-white/5' : 'bg-black/[0.03]'
             }`}
           >
             <div className="flex items-center gap-2.5 min-w-0">
@@ -317,7 +422,7 @@ export default function MobileMenuSheet({
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5 shrink-0">
               {onStartTour && (
                 <button
                   type="button"
@@ -325,7 +430,7 @@ export default function MobileMenuSheet({
                     onClose()
                     onStartTour()
                   }}
-                  className={`sr-pressable sr-focus-ring flex items-center gap-1 text-xs font-semibold px-2.5 py-2 min-h-[40px] rounded-xl shrink-0 border ${
+                  className={`sr-pressable sr-focus-ring flex items-center gap-1 text-xs font-semibold px-2 py-2 min-h-[40px] rounded-xl shrink-0 border ${
                     isDark ? 'border-white/10 text-emerald-300 hover:bg-white/10' : 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
                   }`}
                   aria-label="راهنما و تور آموزشی"
@@ -343,7 +448,7 @@ export default function MobileMenuSheet({
                     onClose()
                     onLogout()
                   }}
-                  className="sr-pressable sr-focus-ring flex items-center gap-1.5 text-xs font-semibold text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/40 px-3 py-2 min-h-[40px] rounded-xl shrink-0"
+                  className="sr-pressable sr-focus-ring flex items-center gap-1 text-xs font-semibold text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/40 px-2.5 py-2 min-h-[40px] rounded-xl shrink-0"
                   aria-label="خروج از حساب"
                 >
                   <LogOut size={14} />

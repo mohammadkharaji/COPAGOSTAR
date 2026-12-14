@@ -80,14 +80,14 @@ export function AppleCard({ title, subtitle, badge, action, children, className 
           <div className="absolute top-0 inset-x-6 h-[1.5px] pointer-events-none bg-gradient-to-l from-amber-500/0 via-amber-400/75 to-emerald-400/60" />
         )}
         {(title || subtitle || badge || action || canFocus) && (
-          <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
-            <div>
+          <div className="flex items-start sm:items-center justify-between mb-4 flex-wrap gap-2.5 min-w-0">
+            <div className="min-w-0 max-w-full">
               {title && <h2 className={`text-sm sm:text-base font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>{title}</h2>}
               {subtitle && <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{subtitle}</p>}
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center flex-wrap gap-2 min-w-0 max-w-full w-full sm:w-auto">
               {badge && (
-                <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${
+                <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 ${
                   goldAccent
                     ? isDark ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30' : 'bg-amber-50 text-amber-700 border border-amber-200'
                     : isDark ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/25' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'

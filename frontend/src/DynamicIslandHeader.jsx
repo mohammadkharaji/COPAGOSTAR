@@ -114,16 +114,16 @@ export default function DynamicIslandHeader({
   return (
     <div
       ref={containerRef}
-      className="relative md:sticky md:top-2.5 z-30 md:z-40 w-full flex items-start justify-center gap-2 px-3 sm:px-6 pointer-events-none mb-3"
+      className={`relative md:sticky md:top-2.5 z-30 w-full flex flex-wrap sm:flex-nowrap ${expanded ? 'items-start' : 'items-center'} justify-center gap-2 px-2 sm:px-6 pointer-events-none mb-3`}
     >
       <div
         onClick={() => !expanded && setExpanded(true)}
-        className={`pointer-events-auto relative select-none transition-colors duration-200 sr-liquid-glass-heavy ${
+        className={`pointer-events-auto relative select-none transition-colors duration-200 sr-liquid-glass-heavy max-w-full ${
           morphing ? 'ag-island-morph' : ''
         } ${
           expanded
-            ? 'w-full max-w-3xl rounded-3xl p-5 shadow-[0_24px_70px_rgba(0,0,0,0.45)] overflow-hidden'
-            : 'min-h-[44px] rounded-full px-3.5 py-1.5 cursor-pointer flex items-center overflow-visible'
+            ? 'w-full max-w-3xl rounded-3xl p-4 sm:p-5 shadow-[0_24px_70px_rgba(0,0,0,0.45)] overflow-hidden'
+            : 'max-sm:w-full min-h-[44px] rounded-2xl sm:rounded-full px-2.5 sm:px-3.5 py-1.5 cursor-pointer flex items-center overflow-visible'
         }`}
       >
         {running && !expanded && (
@@ -136,11 +136,11 @@ export default function DynamicIslandHeader({
         )}
 
         {!expanded ? (
-          <div className="flex items-center justify-between gap-2.5 sm:gap-3 text-xs">
+          <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-3 text-xs max-sm:w-full min-w-0">
             {/* 1. Core Switcher */}
             <div
               data-tour="core-switcher"
-              className={`flex items-center p-0.5 rounded-full border ${
+              className={`flex items-center p-0.5 rounded-full border shrink-0 ${
                 isDark ? 'bg-white/[0.05] border-white/[0.08]' : 'bg-slate-100 border-slate-200/80'
               }`}
               onClick={(e) => e.stopPropagation()}
@@ -153,7 +153,7 @@ export default function DynamicIslandHeader({
                       key={k}
                       type="button"
                       onClick={(e) => handleCoreSwitch(e, k)}
-                      className={`sr-pressable sr-focus-ring min-h-[34px] px-3 py-1 rounded-full text-xs font-bold cursor-pointer flex items-center ${
+                      className={`sr-pressable sr-focus-ring min-h-[34px] px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-bold cursor-pointer flex items-center whitespace-nowrap ${
                         active
                           ? k === 'ch'
                             ? 'bg-sky-700 text-white shadow-sm shadow-sky-600/25'
@@ -174,16 +174,16 @@ export default function DynamicIslandHeader({
               )}
             </div>
 
-            <div className={`h-3.5 w-px ${isDark ? 'bg-white/10' : 'bg-slate-300'}`} />
+            <div className={`hidden sm:block h-3.5 w-px ${isDark ? 'bg-white/10' : 'bg-slate-300'}`} />
 
             {/* 2. Compact Status + Expand Sentinel */}
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
               <span
                 className={`inline-flex rounded-full h-2 w-2 shrink-0 ${
                   running ? 'bg-amber-500 ag-sync-pulse' : isHealthy ? 'bg-emerald-500' : 'bg-rose-500'
                 }`}
               />
-              <span className="text-xs font-semibold whitespace-nowrap">
+              <span className="text-xs font-semibold whitespace-nowrap truncate max-w-[155px] sm:max-w-none">
                 {running
                   ? syncMessage || 'در حال دریافت از سرور BI…'
                   : lastDataDate
@@ -199,7 +199,7 @@ export default function DynamicIslandHeader({
                 }}
                 aria-label="باز کردن دیده‌بان"
                 title="جزئیات سلامت داده و همگام‌سازی"
-                className={`sr-pressable sr-focus-ring min-w-[32px] min-h-[32px] flex items-center justify-center rounded-full cursor-pointer ${
+                className={`sr-pressable sr-focus-ring min-w-[32px] min-h-[32px] flex items-center justify-center rounded-full cursor-pointer shrink-0 ${
                   isDark ? 'hover:bg-white/10 text-slate-300' : 'hover:bg-slate-200/70 text-slate-700'
                 }`}
               >
@@ -207,8 +207,9 @@ export default function DynamicIslandHeader({
               </button>
             </div>
 
-            {/* 3. Quick Command + 4. Tools Menu + Help */}
-            <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+            {/* 3. Quick Command + 4. Tools Menu + Help (+ Mobile inline rightSlot) */}
+            <div className="flex items-center max-sm:justify-between max-sm:w-full gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
+              <div className="flex items-center gap-1.5 shrink-0">
               {onOpenCommand && (
                 <button
                   type="button"
@@ -228,7 +229,7 @@ export default function DynamicIslandHeader({
               )}
 
               {hasTools && (
-                <div className="relative" ref={toolsRef} data-tour="header-tools">
+                <div className="relative inline-flex items-center" ref={toolsRef} data-tour="header-tools">
                   <button
                     type="button"
                     data-header-tools-btn
@@ -253,8 +254,8 @@ export default function DynamicIslandHeader({
                       role="menu"
                       aria-label="ابزارهای نمایش و همگام‌سازی"
                       data-header-tools-menu
-                      style={{ transformOrigin: 'top left' }}
-                      className="sr-liquid-glass-heavy sr-popover-enter absolute left-0 top-full mt-2 z-50 w-72 rounded-2xl p-2 space-y-1 text-right"
+                      style={{ transformOrigin: 'top right' }}
+                      className="sr-liquid-glass-heavy sr-popover-enter absolute right-0 sm:right-auto sm:left-0 top-full mt-2 z-50 w-[min(18rem,calc(100vw-2rem))] rounded-2xl p-2 space-y-1 text-right"
                     >
                       {onOpenStory && (
                         <button
@@ -367,6 +368,12 @@ export default function DynamicIslandHeader({
                 </div>
               )}
               {helpSlot}
+              </div>
+              {rightSlot && (
+                <div className="flex sm:hidden items-center shrink-0">
+                  {rightSlot}
+                </div>
+              )}
             </div>
           </div>
         ) : (
@@ -493,7 +500,7 @@ export default function DynamicIslandHeader({
       </div>
 
       {rightSlot && (
-        <div className="pointer-events-auto flex items-center shrink-0 pt-0.5">
+        <div className="pointer-events-auto hidden sm:flex items-center shrink-0">
           {rightSlot}
         </div>
       )}

@@ -268,7 +268,7 @@ export default function BusinessManagersPage({ core = 'kg', principal, isAdmin =
         <div
           role="group"
           aria-label="حالت محاسبه شاخص‌ها"
-          className={`flex items-center gap-1 p-1 rounded-2xl border flex-wrap shrink-0 ${
+          className={`flex items-center gap-1 p-1 rounded-2xl border flex-nowrap sm:flex-wrap overflow-x-auto max-w-full [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] shrink-0 ${
             isDark ? 'bg-white/[0.04] border-white/[0.08]' : 'bg-slate-100/90 border-slate-200/80'
           }`}
         >
@@ -672,7 +672,38 @@ export default function BusinessManagersPage({ core = 'kg', principal, isAdmin =
                 <div className="space-y-5">
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
                     <AppleCard title="مقایسه میانگین سطر فاکتور به تفکیک شعبه" subtitle="گروه من در مقایسه با کل سبد پخش">
-                      <div className="h-72 w-full mt-2" dir="ltr">
+                      {/* Mobile horizontal branch comparison bars */}
+                      <div className="sm:hidden space-y-2 mt-2">
+                        {(() => {
+                          const list = branchesData.slice(0, 12)
+                          const maxVal = Math.max(...list.flatMap((b) => [b.managed_avg_lines || 0, b.all_avg_lines || 0]), 1)
+                          return list.map((b) => (
+                            <div key={b.branch} className={`rounded-xl p-2.5 border ${isDark ? 'bg-white/[0.02] border-white/[0.06]' : 'bg-slate-50/80 border-slate-200/70'}`}>
+                              <div className="flex items-center justify-between gap-2 text-xs mb-1.5">
+                                <span className="font-bold truncate">{b.branch}</span>
+                                <span className="tabular-nums text-[11px] whitespace-nowrap shrink-0">
+                                  {mode !== 'all_basket' && <span className="text-emerald-400 font-bold">{fa2(b.managed_avg_lines)}</span>}
+                                  {mode === 'both' && <span className="opacity-50 mx-1">/</span>}
+                                  {mode !== 'managed' && <span className="text-slate-400">{fa2(b.all_avg_lines)}</span>}
+                                </span>
+                              </div>
+                              <div className="space-y-1">
+                                {mode !== 'all_basket' && (
+                                  <div className={`h-1.5 w-full rounded-full overflow-hidden ${isDark ? 'bg-white/[0.06]' : 'bg-slate-200'}`}>
+                                    <div className="h-full rounded-full bg-emerald-500" style={{ width: `${Math.max(4, Math.round(((b.managed_avg_lines || 0) / maxVal) * 100))}%` }} />
+                                  </div>
+                                )}
+                                {mode !== 'managed' && (
+                                  <div className={`h-1.5 w-full rounded-full overflow-hidden ${isDark ? 'bg-white/[0.06]' : 'bg-slate-200'}`}>
+                                    <div className="h-full rounded-full bg-slate-500" style={{ width: `${Math.max(4, Math.round(((b.all_avg_lines || 0) / maxVal) * 100))}%` }} />
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          ))
+                        })()}
+                      </div>
+                      <div className="hidden sm:block h-72 w-full mt-2" dir="ltr">
                         <ResponsiveContainer width="100%" height="100%">
                           <BarChart data={branchesData.slice(0, 12)} margin={{ top: 8, right: 8, left: 8, bottom: 24 }}>
                             <CartesianGrid vertical={false} stroke={isDark ? 'rgba(255,255,255,0.06)' : '#E5E5EA'} strokeDasharray="3 3" />

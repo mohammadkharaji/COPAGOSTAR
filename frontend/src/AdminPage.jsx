@@ -43,6 +43,19 @@ function UsersTab({ options, roles, ver, bump }) {
   const [form, setForm] = useState(null)
   const [q, setQ] = useState('')
   const act = useAction()
+  const [isMobileView, setIsMobileView] = useState(() => (
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(max-width: 767px)').matches
+      : false
+  ))
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return undefined
+    const mq = window.matchMedia('(max-width: 767px)')
+    const onChange = (e) => setIsMobileView(e.matches)
+    setIsMobileView(mq.matches)
+    mq.addEventListener?.('change', onChange)
+    return () => mq.removeEventListener?.('change', onChange)
+  }, [])
   const kgRoles = useMemo(() => roles.filter((r) => !isChainOnlyRole(r)), [roles])
   const kgOptions = useMemo(
     () => ({
@@ -312,6 +325,90 @@ function UsersTab({ options, roles, ver, bump }) {
       {users.error && <div className="banner err" role="alert">دریافت کاربران ناموفق بود.</div>}
       {users.loading && !users.data && <div className="banner">در حال بارگذاری…</div>}
       {users.data && (rows.length ? (
+        isMobileView ? (
+        /* Mobile stacked user cards (all actions directly accessible on narrow phones) */
+        <div className="space-y-2.5">
+          {rows.map((u) => {
+            const uRole = roleOf(u.role_id)
+            const sharedNonAdmin = !u.is_admin && (isSharedRole(uRole) || (Array.isArray(u.cores) && u.cores.includes('kg') && u.cores.includes('ch')))
+            const t = tokensByUser[u.username] ?? []
+            return (
+              <div
+                key={u.id}
+                className={`rounded-2xl border p-3 space-y-2.5 text-right ${
+                  isDark ? 'bg-white/[0.025] border-white/[0.08]' : 'bg-slate-50/80 border-slate-200/80'
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className={`font-bold text-sm truncate ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`} dir="ltr">{u.username}</div>
+                    <div className={`text-xs truncate ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>{u.display_name || '—'}</div>
+                  </div>
+                  <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold shrink-0 ${
+                    u.is_active
+                      ? isDark ? 'bg-emerald-500/20 text-emerald-300' : 'bg-emerald-500/15 text-emerald-700'
+                      : isDark ? 'bg-rose-500/20 text-rose-300' : 'bg-rose-500/15 text-rose-700'
+                  }`}>
+                    {u.is_active ? 'فعال' : 'غیرفعال'}
+                  </span>
+                </div>
+                <div className="flex items-center flex-wrap gap-1.5 text-xs">
+                  <span className={`font-semibold ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>{u.role}</span>
+                  {u.is_admin && (
+                    <span className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${isDark ? 'bg-amber-500/20 text-amber-300' : 'bg-amber-500/15 text-amber-700'}`}>مدیر</span>
+                  )}
+                  {sharedNonAdmin && (
+                    <span className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${isDark ? 'bg-cyan-500/20 text-cyan-300' : 'bg-cyan-50 text-cyan-800'}`}>مشترک</span>
+                  )}
+                  <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>· {scopeText(u)}</span>
+                  {t.length > 0 && (
+                    <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${isDark ? 'bg-emerald-500/20 text-emerald-300' : 'bg-emerald-500/15 text-emerald-700'}`}>
+                      {fa(t.length)} دستگاه ویجت
+                    </span>
+                  )}
+                </div>
+                <div className={`flex items-center flex-wrap gap-1.5 pt-2 border-t ${isDark ? 'border-white/[0.06]' : 'border-slate-200/80'}`}>
+                  <button
+                    type="button"
+                    className={`px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer ${isDark ? 'bg-white/10 hover:bg-white/15 text-slate-100' : 'bg-black/[0.05] hover:bg-black/[0.09] text-[#1D1D1F]'}`}
+                    onClick={() => open(u)}
+                  >
+                    ویرایش
+                  </button>
+                  {u.is_active ? (
+                    <button
+                      type="button"
+                      className={`px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer ${isDark ? 'bg-rose-500/15 hover:bg-rose-500/25 text-rose-300' : 'bg-rose-500/10 hover:bg-rose-500/20 text-rose-700'}`}
+                      onClick={() => deactivate(u)}
+                      disabled={act.busy}
+                    >
+                      غیرفعال‌سازی
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className={`px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer ${isDark ? 'bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300' : 'bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700'}`}
+                      onClick={() => reactivate(u)}
+                      disabled={act.busy}
+                    >
+                      فعال‌سازی
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className={`px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer ${isDark ? 'bg-rose-500/25 hover:bg-rose-500/35 text-rose-200' : 'bg-rose-500/15 hover:bg-rose-500/25 text-rose-800'}`}
+                    onClick={() => remove(u)}
+                    disabled={act.busy}
+                  >
+                    حذف
+                  </button>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+        ) : (
+        /* Desktop / Tablet users table */
         <div className="overflow-x-auto">
           <table className="w-full text-right text-xs">
             <thead>
@@ -443,6 +540,7 @@ function UsersTab({ options, roles, ver, bump }) {
             </tbody>
           </table>
         </div>
+        )
       ) : <div className="text-center py-10 text-xs text-[#86868B]">{kgUsers.length ? 'کاربری با این جستجو پیدا نشد.' : 'هنوز کاربری ساخته نشده است.'}</div>)}
     </AppleCard>
   )
@@ -455,6 +553,19 @@ function RolesTab({ options, roles, bump }) {
   const { isDark } = useAppearance()
   const [form, setForm] = useState(null)
   const act = useAction()
+  const [isMobileView, setIsMobileView] = useState(() => (
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(max-width: 767px)').matches
+      : false
+  ))
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return undefined
+    const mq = window.matchMedia('(max-width: 767px)')
+    const onChange = (e) => setIsMobileView(e.matches)
+    setIsMobileView(mq.matches)
+    mq.addEventListener?.('change', onChange)
+    return () => mq.removeEventListener?.('change', onChange)
+  }, [])
   const kgRoles = useMemo(() => roles.filter((r) => !isChainOnlyRole(r)), [roles])
   const set = (patch) => setForm((f) => ({ ...f, ...patch }))
   const coreItems = Object.entries(options.cores ?? {})
@@ -750,13 +861,16 @@ export default function AdminPage({ initialTab = '' }) {
   const failed = options.error || roles.error
   return (
     <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 space-y-6">
-      {/* Apple Tabs Bar */}
-      <div data-tour="admin-tabs" className={`apple-card rounded-2xl sm:rounded-3xl border p-2.5 sm:p-3 flex items-center justify-between flex-wrap gap-3 transition-colors ${
+      {/* Apple Tabs Bar (Single-row horizontal scroll on mobile, wrapped on desktop) */}
+      <div data-tour="admin-tabs" className={`apple-card rounded-2xl sm:rounded-3xl border p-2 sm:p-3 flex items-center justify-between gap-3 transition-colors ${
         isDark
           ? 'bg-[var(--sr-bg-surface)] border-emerald-500/15 text-[#F5F5F7] shadow-[0_4px_20px_rgba(0,0,0,0.3)]'
           : 'bg-white border-black/[0.04] text-[#1D1D1F] shadow-[0_4px_20px_rgb(0,0,0,0.03)]'
       }`}>
-        <div className={`flex items-center gap-1 p-1 rounded-2xl flex-wrap ${isDark ? 'bg-white/[0.06]' : 'bg-[#E8E8ED]/80'}`}>
+        <div
+          aria-label="بخش‌های مدیریت سامانه"
+          className={`flex items-center gap-1 p-1 rounded-2xl flex-nowrap lg:flex-wrap overflow-x-auto max-w-full [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] ${isDark ? 'bg-white/[0.06]' : 'bg-[#E8E8ED]/80'}`}
+        >
           {[
             ['users', 'کاربران', Users],
             ['online', 'کاربران آنلاین', Activity],
@@ -771,8 +885,12 @@ export default function AdminPage({ initialTab = '' }) {
             <button
               key={k}
               type="button"
-              onClick={() => setTab(k)}
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
+              aria-pressed={tab === k}
+              onClick={(e) => {
+                setTab(k)
+                e.currentTarget.scrollIntoView?.({ behavior: 'smooth', inline: 'center', block: 'nearest' })
+              }}
+              className={`flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                 tab === k
                   ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-sm shadow-emerald-500/25'
                   : isDark
@@ -785,7 +903,7 @@ export default function AdminPage({ initialTab = '' }) {
             </button>
           ))}
         </div>
-        <span className={`text-xs font-medium px-2 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>مدیریت امنیت و کاربران سامانه</span>
+        <span className={`hidden lg:inline text-xs font-medium px-2 shrink-0 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>مدیریت امنیت و کاربران سامانه</span>
       </div>
 
       {failed && <div className="banner err" role="alert">دریافت اطلاعات مدیریت ناموفق بود: {failed}</div>}

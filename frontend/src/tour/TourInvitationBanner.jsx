@@ -24,7 +24,7 @@ export default function TourInvitationBanner({
         aria-label="دعوت به تور آشنایی با سامانه"
         dir="rtl"
         data-tour-welcome-invite
-        className="sr-liquid-glass-heavy sr-popover-enter fixed bottom-24 lg:bottom-6 start-4 lg:start-20 z-40 max-w-sm rounded-3xl p-4 shadow-[0_16px_44px_rgba(0,0,0,0.32)]"
+        className="sr-liquid-glass-heavy sr-popover-enter fixed bottom-[calc(5.75rem+env(safe-area-inset-bottom,0px))] lg:bottom-6 start-3 end-[4.5rem] sm:end-auto lg:start-20 z-[35] max-w-[calc(100vw-5.75rem)] sm:max-w-sm rounded-3xl p-4 shadow-[0_16px_44px_rgba(0,0,0,0.32)]"
       >
         <div className="flex items-start gap-3">
           <span className="w-9 h-9 rounded-2xl bg-emerald-600/20 border border-emerald-500/35 text-emerald-600 dark:text-emerald-300 flex items-center justify-center shrink-0">
@@ -78,16 +78,16 @@ export default function TourInvitationBanner({
       aria-label="نکته آموزشی این صفحه"
       dir="rtl"
       data-tour-microtip={pageTour.id}
-      className="sr-liquid-glass-heavy sr-popover-enter fixed bottom-24 lg:bottom-6 start-4 lg:start-20 z-40 rounded-full px-3.5 py-2 flex items-center gap-2.5 shadow-[0_12px_36px_rgba(0,0,0,0.26)]"
+      className="sr-liquid-glass-heavy sr-popover-enter fixed bottom-[calc(5.75rem+env(safe-area-inset-bottom,0px))] lg:bottom-6 start-3 end-[4.5rem] sm:end-auto lg:start-20 z-[35] max-w-[calc(100vw-5.75rem)] sm:max-w-md rounded-full px-3 sm:px-3.5 py-1.5 sm:py-2 flex items-center gap-2 shadow-[0_12px_36px_rgba(0,0,0,0.26)]"
     >
       <Sparkles size={14} className="text-sky-600 dark:text-sky-400 shrink-0" />
-      <span className="text-xs font-bold text-[var(--sr-text-primary)] whitespace-nowrap">
+      <span className="text-[11px] sm:text-xs font-bold text-[var(--sr-text-primary)] truncate min-w-0 flex-1">
         {pageTour.title}
       </span>
       <button
         type="button"
         onClick={() => onStartPageTour(pageTour.id)}
-        className="sr-pressable sr-focus-ring px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-700 hover:bg-emerald-800 text-white cursor-pointer whitespace-nowrap"
+        className="sr-pressable sr-focus-ring px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-700 hover:bg-emerald-800 text-white cursor-pointer whitespace-nowrap shrink-0"
       >
         نمایش ({pageTour.steps.length} گام)
       </button>
@@ -95,7 +95,7 @@ export default function TourInvitationBanner({
         type="button"
         onClick={() => onDismissPageMicroTip(pageTour.id)}
         aria-label="بستن نکته این صفحه"
-        className={`sr-focus-ring p-1 rounded-full cursor-pointer ${
+        className={`sr-focus-ring p-1 rounded-full cursor-pointer shrink-0 ${
           isDark ? 'text-slate-400 hover:bg-white/10' : 'text-slate-500 hover:bg-black/5'
         }`}
       >

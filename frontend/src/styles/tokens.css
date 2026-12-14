@@ -224,7 +224,12 @@ a,
   transform: scale(0.97);
 }
 
-/* Prevent iOS Safari zoom on coarse-pointer inputs (<16px) */
+/* Prevent iOS Safari zoom on coarse-pointer inputs (<16px) and keep native selects bounded */
+select {
+  max-width: 100%;
+  min-width: 0;
+}
+
 @media (pointer: coarse) {
   input,
   textarea,

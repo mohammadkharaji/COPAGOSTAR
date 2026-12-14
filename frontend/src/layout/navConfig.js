@@ -120,8 +120,13 @@ export function getDockTabs(allowedPages = [], isAdmin = false, scopeMode = 'all
     candidates = [
       { id: 'overview', label: 'نمای کلی', icon: LayoutDashboard },
       { id: 'target', label: 'تارگت', icon: Target },
-      { id: 'branch', label: 'شعب', icon: MapPin },
-      { id: 'vip_customers', label: 'VIP و مشتریان', icon: Crown },
+      { id: 'branch', label: 'شعب', icon: MapPin, matchPages: ['branch', 'profile', 'supervisor', 'visitor'] },
+      {
+        id: 'vip_customers',
+        label: 'VIP و مشتریان',
+        icon: Crown,
+        matchPages: ['vip_customers', 'customer_status', 'customer_metrics', 'inactive', 'potential', 'customer'],
+      },
     ]
   }
   const filtered = candidates.filter((c) => can(c.id))

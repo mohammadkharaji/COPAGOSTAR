@@ -303,7 +303,7 @@ export function ReturnsPage({ p, arg, setArg, openCustomer, onReason }) {
           : 'bg-white/95 border-slate-200/90 shadow-xs'
       }`}>
         {/* Right: Dimension Segmented Control */}
-        <div className={`flex flex-wrap sm:inline-flex w-full sm:w-auto items-center gap-1 p-1 rounded-2xl border transition-colors ${
+        <div className={`flex flex-nowrap sm:inline-flex w-full sm:w-auto max-w-full overflow-x-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] items-center gap-1 p-1 rounded-2xl border transition-colors ${
           isDark ? 'bg-black/40 border-emerald-500/20' : 'bg-slate-100/90 border-slate-200'
         }`}>
           {VIEWS.map(([k, label, Icon]) => {
@@ -313,7 +313,7 @@ export function ReturnsPage({ p, arg, setArg, openCustomer, onReason }) {
                 key={k}
                 type="button"
                 onClick={() => setView(k)}
-                className={`flex flex-1 sm:flex-initial items-center justify-center gap-1.5 px-2.5 sm:px-3.5 py-2 sm:py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                className={`flex shrink-0 sm:flex-initial items-center justify-center gap-1.5 px-3 sm:px-3.5 py-2 sm:py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
                   active
                     ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-sm shadow-emerald-500/20'
                     : isDark ? 'text-slate-400 hover:text-slate-100 hover:bg-white/5' : 'text-slate-600 hover:text-slate-900 hover:bg-white'

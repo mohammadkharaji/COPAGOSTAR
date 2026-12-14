@@ -147,12 +147,12 @@ export function FloatingCoPilotOrb({ page = 'overview', core = 'kg', month = '',
   }
 
   return (
-    <div data-tour="copilot-orb" className="fixed bottom-20 lg:bottom-6 left-4 sm:left-6 z-40" dir="rtl">
+    <div data-tour="copilot-orb" className="fixed bottom-[calc(5.75rem+env(safe-area-inset-bottom,0px))] lg:bottom-6 left-3 sm:left-6 z-[38]" dir="rtl">
       {open && (
         <div
           role="dialog"
           aria-label="همیار هوشمند صفحه"
-          className={`sr-liquid-glass-heavy mb-3 w-80 sm:w-96 rounded-3xl border p-4 space-y-3 shadow-[0_24px_70px_rgba(0,0,0,0.5)] ${
+          className={`sr-liquid-glass-heavy mb-3 w-[min(22rem,calc(100vw-1.5rem))] sm:w-96 rounded-3xl border p-4 space-y-3 shadow-[0_24px_70px_rgba(0,0,0,0.5)] ${
             isDark ? 'border-white/15 text-slate-100' : 'border-slate-200 text-slate-900'
           }`}
         >

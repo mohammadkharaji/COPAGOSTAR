@@ -20,7 +20,7 @@ export default function MobileDock({
     >
       {tabs.map((tab) => {
         const Icon = tab.icon
-        const active = page === tab.id
+        const active = Array.isArray(tab.matchPages) ? tab.matchPages.includes(page) : page === tab.id
         return (
           <button
             key={tab.id}

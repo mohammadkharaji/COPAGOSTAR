@@ -188,12 +188,12 @@ export function OverviewHeader({
 
           {/* Month Selector Filter */}
           {!hideMonth && monthList.length > 0 && (
-            <div className="relative">
+            <div className="relative inline-flex items-center">
               <select
                 value={month || ''}
                 onChange={(e) => setMonth?.(e.target.value)}
                 aria-label="انتخاب ماه"
-                className={`sr-focus-ring appearance-none h-10 text-xs sm:text-sm font-semibold pl-8 pr-3.5 rounded-xl transition-colors cursor-pointer border ${
+                className={`sr-focus-ring appearance-none h-10 leading-none py-0 text-xs sm:text-sm font-semibold pl-8 pr-3.5 rounded-xl transition-colors cursor-pointer border ${
                   isDark
                     ? 'bg-[var(--sr-bg-surface)] border-[var(--sr-border-subtle)] text-slate-200'
                     : 'bg-white border-slate-200/90 hover:border-emerald-500 text-slate-800 shadow-xs'

@@ -357,7 +357,7 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
         {/* Section Filter Tabs */}
         <div
           data-tour="health-tabs"
-          className={`flex items-center gap-1 p-1 rounded-2xl border flex-wrap ${
+          className={`flex items-center gap-1 p-1 rounded-2xl border flex-nowrap lg:flex-wrap overflow-x-auto max-w-full [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] ${
             isDark ? 'bg-white/[0.04] border-white/[0.08]' : 'bg-slate-100/90 border-slate-200/80'
           }`}
         >

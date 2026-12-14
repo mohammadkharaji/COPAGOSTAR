@@ -76,6 +76,22 @@ describe('AntigravityPrimitives', () => {
     expect(onSelect).toHaveBeenCalledWith('V1')
   })
 
+  it('shows provisional_month score on FloatingPodium when completed total is zero', () => {
+    render(
+      wrap(
+        <FloatingPodium
+          rows={[
+            { code: 'V1', name: 'نفر اول', branch: 'تهران', rank_national: null, total: 0, provisional_month: { month: '140509', score: 84.25 } },
+            { code: 'V2', name: 'نفر دوم', branch: 'کرج', rank_national: null, total: 0, provisional_month: { month: '140509', score: 91.5 } },
+            { code: 'V3', name: 'نفر سوم', branch: 'شیراز', rank_national: null, total: 0, provisional_month: { month: '140509', score: 77 } },
+          ]}
+        />,
+      ),
+    )
+    expect(screen.getAllByText('امتیاز ماه جاری:')).toHaveLength(3)
+    expect(screen.getByText('۹۱٫۵')).toBeInTheDocument()
+  })
+
   it('filters and runs navigation in SpatialCommandPalette', () => {
     const onNavigate = vi.fn()
     const onClose = vi.fn()

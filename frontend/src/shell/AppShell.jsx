@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useMemo, useState } from 'react'
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import {
   LayoutDashboard,
   LogOut,
@@ -91,6 +91,12 @@ export default function AppShell({
   const [boardPackOpen, setBoardPackOpen] = useState(false)
   const [pinTicketPayload, setPinTicketPayload] = useState(null)
   const [inspectCustomer, setInspectCustomer] = useState('')
+  const workspaceTabsRef = useRef(null)
+
+  useEffect(() => {
+    const activeEl = workspaceTabsRef.current?.querySelector('[aria-selected="true"]')
+    activeEl?.scrollIntoView?.({ behavior: 'smooth', inline: 'center', block: 'nearest' })
+  }, [page])
 
   useEffect(() => {
     const onPin = (e) => {
@@ -159,9 +165,16 @@ export default function AppShell({
   }, [boardroom, boardroomCycle, page, allowedPages, isAdmin, onNavigate])
 
   const commandNavItems = useMemo(() => {
-    const base = NAV.map(([id, label, icon]) => ({ id, label, icon })).filter(
-      (item) => isAdmin || !allowedPages || allowedPages.includes(item.id),
-    )
+    const can = (id) => (id === 'admin' ? isAdmin : isAdmin || !allowedPages || allowedPages.includes(id))
+    const base = NAV.map(([id, label, icon]) => ({ id, label, icon })).filter((item) => can(item.id))
+    const existingLabels = new Set(base.map((i) => i.label))
+    SIDEBAR_WORKSPACES.forEach((ws) => {
+      const wsTabs = ws.tabs.filter(can)
+      if (wsTabs.length > 1 && !existingLabels.has(ws.label)) {
+        base.push({ id: wsTabs[0], label: ws.label, icon: ws.icon })
+        existingLabels.add(ws.label)
+      }
+    })
     if (isAdmin && !base.some((i) => i.id === 'admin')) {
       base.push({ id: 'admin', label: 'مدیریت سامانه', icon: ShieldCheck })
     }
@@ -304,8 +317,14 @@ export default function AppShell({
     return found ? found[1] : (title || 'صفحه اصلی')
   }, [page, title])
 
+  useEffect(() => {
+    if (typeof document === 'undefined') return
+    const coreTitle = cores?.[core] || (core === 'ch' ? 'فروشگاه‌های زنجیره‌ای' : 'کوپا گستر')
+    document.title = `${currentPageLabel} | نبض فروش · ${coreTitle}`
+  }, [core, cores, currentPageLabel])
+
   const DOCK_TABS = useMemo(() => getDockTabs(allowedPages ?? [], isAdmin, scopeMode), [allowedPages, isAdmin, scopeMode])
-  const isMoreActive = mobileMenuOpen || !DOCK_TABS.some((t) => t.id === page)
+  const isMoreActive = mobileMenuOpen || !DOCK_TABS.some((t) => (Array.isArray(t.matchPages) ? t.matchPages.includes(page) : t.id === page))
 
   const focusedAppItems = useMemo(() => {
     if (!isRoleFocusedApp) return []
@@ -584,6 +603,7 @@ export default function AppShell({
           {!isRoleFocusedApp && activeWorkspace && activeWorkspace.tabs.length > 1 && (
             <div className="w-full max-w-[1600px] mx-auto px-2 sm:px-6 mb-3">
               <div
+                ref={workspaceTabsRef}
                 role="tablist"
                 aria-label={`بخش‌های ${activeWorkspace.label}`}
                 data-workspace-tabs
@@ -629,7 +649,7 @@ export default function AppShell({
             </div>
           )}
 
-          <div className="exec-page w-full max-w-[1600px] mx-auto px-2 sm:px-6 pb-24 lg:pb-6">
+          <div className="exec-page w-full max-w-[1600px] mx-auto px-2 sm:px-6 pb-[calc(9.5rem+env(safe-area-inset-bottom,0px))] lg:pb-6">
             <PwaInstallBanner />
             {children}
           </div>

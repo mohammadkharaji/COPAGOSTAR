@@ -316,7 +316,7 @@ export default function AdminLoginAlerts({ currentUser = '', onNavigate, isAdmin
         {open && (
           <div
             style={{ transformOrigin: 'top left' }}
-            className={`sr-popover-enter absolute left-0 mt-2 w-80 sm:w-96 rounded-3xl overflow-hidden z-50 shadow-[0_24px_70px_rgba(0,0,0,0.45)] ${surfaceCls}`}
+            className={`sr-popover-enter absolute left-0 mt-2 w-[min(21rem,calc(100vw-1.5rem))] sm:w-96 rounded-3xl overflow-hidden z-50 shadow-[0_24px_70px_rgba(0,0,0,0.45)] ${surfaceCls}`}
             dir="rtl"
           >
               {/* Popover Header */}

@@ -831,7 +831,41 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
                   </div>
                 </div>
 
-                <div className="h-64 w-full" dir="ltr">
+                {/* Mobile horizontal branch coverage bars */}
+                <div className="sm:hidden space-y-2.5">
+                  {(() => {
+                    const branchList = (data.breakdowns?.by_branch || []).slice(0, 10)
+                    const maxTotal = Math.max(...branchList.map((b) => b.total || 0), 1)
+                    return branchList.map((b) => {
+                      const activePct = Math.max(3, Math.round(((b.active || 0) / maxTotal) * 100))
+                      const buyingPct = Math.max(2, Math.round(((b.buying || 0) / maxTotal) * 100))
+                      return (
+                        <div
+                          key={b.branch}
+                          className={`rounded-xl p-2.5 border ${
+                            isDark ? 'bg-white/[0.02] border-white/[0.06]' : 'bg-slate-50/80 border-slate-200/70'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2 text-xs mb-1.5">
+                            <span className="font-bold truncate">{b.branch}</span>
+                            <span className="tabular-nums text-[11px] whitespace-nowrap shrink-0">
+                              <span className="text-cyan-400 font-bold">{fa(b.buying)}</span>
+                              <span className="opacity-60"> / </span>
+                              <span className="text-emerald-400 font-semibold">{fa(b.active)}</span>
+                              <span className="opacity-60"> از {fa(b.total)}</span>
+                            </span>
+                          </div>
+                          <div className={`h-2 w-full rounded-full overflow-hidden relative ${isDark ? 'bg-white/[0.08]' : 'bg-slate-200'}`}>
+                            <div className="absolute inset-y-0 right-0 rounded-full bg-emerald-500/60" style={{ width: `${activePct}%` }} />
+                            <div className="absolute inset-y-0 right-0 rounded-full bg-cyan-400" style={{ width: `${buyingPct}%` }} />
+                          </div>
+                        </div>
+                      )
+                    })
+                  })()}
+                </div>
+
+                <div className="hidden sm:block h-64 w-full" dir="ltr">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart
                       data={(data.breakdowns?.by_branch || []).slice(0, 10)}

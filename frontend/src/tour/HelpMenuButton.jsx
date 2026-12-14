@@ -43,7 +43,7 @@ export default function HelpMenuButton({
   }, [open])
 
   return (
-    <div className="relative" ref={containerRef} data-tour="help-trigger">
+    <div className="relative inline-flex items-center" ref={containerRef} data-tour="help-trigger">
       <button
         type="button"
         onClick={(e) => {
@@ -73,9 +73,9 @@ export default function HelpMenuButton({
           role="menu"
           aria-label="منوی راهنما و تور آموزشی"
           data-help-menu
-          style={{ transformOrigin: 'top left' }}
+          style={{ transformOrigin: 'top right' }}
           onClick={(e) => e.stopPropagation()}
-          className="sr-liquid-glass-heavy sr-popover-enter absolute left-0 top-full mt-2 z-50 w-72 rounded-2xl p-2 space-y-1 text-right"
+          className="sr-liquid-glass-heavy sr-popover-enter absolute right-0 sm:right-auto sm:left-0 top-full mt-2 z-50 w-[min(18rem,calc(100vw-2rem))] sm:w-72 rounded-2xl p-2 space-y-1 text-right"
         >
           <div className="px-2.5 py-1.5 text-[11px] font-bold text-[var(--sr-text-secondary)]">
             راهنما و آموزش تعاملی

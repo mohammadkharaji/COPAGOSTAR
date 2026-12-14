@@ -24,18 +24,56 @@ export function SupervisorList({ p, openSupervisor }) {
           <>
             <div data-tour="supervisor-summary" className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-2.5 sm:gap-3 w-full">
               <AppleKpiCard label="تعداد سرپرست فروش" value={fa(rows.length)} unit="نفر" icon={Users} tone="teal" />
-              <AppleKpiCard label="جمع فروش عادی" value={rial(sales)} unit="ریال" icon={CircleDollarSign} tone="green" />
+              <AppleKpiCard label="جمع فروش عادی" value={billions1(sales)} unit="میلیارد ریال" icon={CircleDollarSign} tone="green" />
               <AppleKpiCard label="جمع تعداد کالا" value={fa(Math.round(rows.reduce((s, x) => s + (x.sum_qty || 0), 0)))} unit="قلم کالا" icon={Package} tone="violet" />
-              <AppleKpiCard label="میانگین فروش هر سرپرست" value={rows.length ? rial(sales / rows.length) : '—'} unit="ریال" icon={TrendingUp} tone="blue" />
+              <AppleKpiCard label="میانگین فروش هر سرپرست" value={rows.length ? billions1(sales / rows.length) : '—'} unit="میلیارد ریال" icon={TrendingUp} tone="blue" />
               <AppleKpiCard label="تعداد ویزیتورهای فعال" value={fa(rows.reduce((s, x) => s + (x.visitor_count || 0), 0))} unit="ویزیتور" icon={UserRound} tone="amber" />
               <AppleKpiCard label="مشتریان خریدار" value={fa(rows.reduce((s, x) => s + (x.buying_customers || 0), 0))} unit="مشتری" icon={Award} tone="pink" />
             </div>
 
             <div data-tour="supervisor-chart">
               <AppleCard title="سرپرستان فروش برتر — ۱۵ مورد" subtitle="فروش عادی به میلیارد ریال" badge="۱۵ نفر برتر">
-                <div className="h-80 w-full mt-2" dir="ltr">
+                {/* Mobile horizontal ranked bars */}
+                <div className="sm:hidden space-y-2 mt-1">
+                  {(() => {
+                    const maxGross = Math.max(...top.map((x) => x.gross || 0), 1)
+                    return top.map((x, idx) => {
+                      const pctW = Math.max(4, Math.round(((x.gross || 0) / maxGross) * 100))
+                      return (
+                        <button
+                          key={x.name || idx}
+                          type="button"
+                          onClick={() => openSupervisor('sales', x.name)}
+                          className={`w-full text-right rounded-xl px-3 py-2 border transition-colors cursor-pointer ${
+                            isDark
+                              ? 'bg-white/[0.02] border-white/[0.06] active:bg-white/[0.06]'
+                              : 'bg-slate-50/80 border-slate-200/70 active:bg-slate-100'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2 text-xs mb-1.5">
+                            <span className={`font-bold truncate min-w-0 ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
+                              {fa(idx + 1)}. {x.name}
+                            </span>
+                            <span className="tabular-nums font-extrabold text-teal-400 whitespace-nowrap shrink-0">
+                              {billions1(x.sales_rial)} م.ر
+                            </span>
+                          </div>
+                          <div className={`h-2 w-full rounded-full overflow-hidden ${isDark ? 'bg-white/[0.06]' : 'bg-slate-200/80'}`}>
+                            <div
+                              className="h-full rounded-full bg-gradient-to-l from-teal-400 to-teal-600"
+                              style={{ width: `${pctW}%` }}
+                            />
+                          </div>
+                        </button>
+                      )
+                    })
+                  })()}
+                </div>
+
+                {/* Desktop / Tablet vertical bar chart */}
+                <div className="hidden sm:block h-80 w-full mt-2" dir="ltr">
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={top} margin={{ top: 8, right: 8, left: 8, bottom: 20 }}>
+                    <BarChart data={top} margin={{ top: 8, right: 8, left: 8, bottom: 28 }}>
                       <defs>
                         <linearGradient id="supTopBar" x1="0" y1="0" x2="0" y2="1">
                           <stop offset="0%" stopColor="#14B8A6" />
@@ -43,7 +81,7 @@ export function SupervisorList({ p, openSupervisor }) {
                         </linearGradient>
                       </defs>
                       <CartesianGrid vertical={false} stroke={isDark ? 'rgba(255,255,255,0.06)' : '#E5E5EA'} strokeDasharray="3 3" />
-                      <XAxis dataKey="label" reversed tickLine={false} axisLine={false} interval={0} angle={-25} textAnchor="end" height={60} tick={{ fill: isDark ? '#94A3B8' : '#86868B', fontSize: 11, fontFamily: 'Vazirmatn' }} />
+                      <XAxis dataKey="label" reversed tickLine={false} axisLine={false} interval={0} angle={-25} textAnchor="end" height={74} tickFormatter={(v) => (v && v.length > 18 ? `${v.slice(0, 17)}…` : v)} tick={{ fill: isDark ? '#94A3B8' : '#86868B', fontSize: 11, fontFamily: 'Vazirmatn' }} />
                       <YAxis orientation="right" tickFormatter={(v) => fa(v)} tickLine={false} axisLine={false} width={55} tick={{ fill: isDark ? '#94A3B8' : '#86868B', fontSize: 12, fontFamily: 'Vazirmatn' }} />
                       <Tooltip content={<ChartTip unit="میلیارد ریال" />} cursor={{ fill: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)' }} />
                       <Bar dataKey="gross" name="فروش عادی" fill="url(#supTopBar)" radius={[6, 6, 0, 0]} maxBarSize={32} />

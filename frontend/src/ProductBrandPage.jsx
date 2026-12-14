@@ -386,10 +386,11 @@ export function ProductBrandPage({ p, openProfile }) {
             </span>
           </div>
           <div className="my-1">
-            <div className={`text-base sm:text-lg font-black tabular-nums font-sans break-words ${
+            <div className={`text-base sm:text-lg font-black tabular-nums font-sans ${
               isDark ? 'text-teal-400' : 'text-teal-700'
             }`}>
-              {rial(kpis.total_rial || 0)}
+              {billions1(kpis.total_rial || 0)}
+              <span className="text-xs font-semibold ms-1 opacity-80">میلیارد ریال</span>
             </div>
             <div className={`text-xs font-sans font-medium ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
               فروش با احتساب مالیات

@@ -77,6 +77,7 @@ export default function RailSidebar({
   const [tourExpanded, setTourExpanded] = useState(false)
   const [menuQuery, setMenuQuery] = useState('')
   const hoverTimerRef = useRef(null)
+  const searchInputRef = useRef(null)
 
   useEffect(() => {
     const onTourSidebar = (e) => setTourExpanded(Boolean(e?.detail?.expand))
@@ -137,10 +138,16 @@ export default function RailSidebar({
       >
         <button
           type="button"
+          onPointerDown={() => {
+            if (!isExpanded && hoverTimerRef.current) {
+              clearTimeout(hoverTimerRef.current)
+              hoverTimerRef.current = null
+            }
+          }}
           className={`sr-pressable sr-focus-ring relative flex items-center rounded-xl text-xs text-right select-none border ${
             isExpanded
               ? `gap-2.5 w-full min-h-[38px] px-2.5 py-1.5 ${allowPin ? 'exec-nav-item-pinnable pe-9' : ''}`
-              : `justify-center w-11 h-11 mx-auto ${allowPin ? 'exec-nav-item-pinnable' : ''}`
+              : `justify-center w-10 h-10 mx-auto ${allowPin ? 'exec-nav-item-pinnable' : ''}`
           } ${
             active
               ? (isDark ? theme.activeClassDark : theme.activeClassLight)
@@ -238,14 +245,14 @@ export default function RailSidebar({
             setFocusWithin(false)
           }
         }}
-        className={`exec-sidebar hidden lg:flex flex-col fixed top-3 start-3 h-[calc(100dvh-24px)] rounded-3xl select-none transition-[width,box-shadow] duration-200 ease-[var(--ease-out)] z-30 sr-liquid-glass overflow-hidden ${
+        className={`exec-sidebar hidden lg:flex flex-col fixed top-3 start-3 h-[calc(100dvh-24px)] rounded-3xl select-none transition-[width,box-shadow] duration-200 ease-[var(--ease-out)] z-40 sr-liquid-glass overflow-hidden ${
           isExpanded
             ? 'w-72 min-w-72 max-w-72 px-2.5 shadow-[0_20px_60px_rgba(0,0,0,0.35)]'
             : 'w-[68px] min-w-[68px] max-w-[68px] px-1.5'
         }`}
       >
         {/* Top Emerald-Gold Hairline Glow */}
-        <div className="absolute top-0 inset-x-3 h-[2px] rounded-full bg-gradient-to-l from-emerald-500/0 via-emerald-400/75 to-amber-400/60 pointer-events-none z-20" />
+        <div className="absolute top-0 inset-x-6 h-[2px] rounded-full bg-gradient-to-l from-emerald-500/0 via-emerald-400/75 to-amber-400/60 pointer-events-none z-20" />
 
         {/* Brand Header */}
         <div
@@ -292,10 +299,10 @@ export default function RailSidebar({
           )}
         </div>
 
-        {/* Quick Search Filter (Expanded only) */}
-        {isExpanded && (
-          <div className="px-1 mb-2.5 shrink-0">
-            <div className="relative flex items-center">
+        {/* Quick Search Filter (Constant height in rail & expanded modes to prevent vertical shift) */}
+        <div className={`mb-2 shrink-0 h-9 flex items-center ${isExpanded ? 'px-1' : 'justify-center px-0'}`}>
+          {isExpanded ? (
+            <div className="relative flex items-center w-full">
               <Search
                 size={14}
                 className={`absolute start-3 pointer-events-none transition-colors ${
@@ -307,11 +314,12 @@ export default function RailSidebar({
                 }`}
               />
               <input
+                ref={searchInputRef}
                 type="text"
                 value={menuQuery}
                 onChange={(e) => setMenuQuery(e.target.value)}
                 placeholder="جستجوی سریع صفحه..."
-                className={`sr-focus-ring w-full rounded-xl ps-8 pe-7 py-1.5 text-xs font-medium transition-colors border ${
+                className={`sr-focus-ring w-full h-9 rounded-xl ps-8 pe-7 text-xs font-medium transition-colors border ${
                   isDark
                     ? 'bg-white/[0.04] border-white/[0.08] text-slate-100 placeholder:text-slate-400 focus:bg-white/[0.06] focus:border-emerald-500/50'
                     : 'bg-slate-100/80 border-slate-200/90 text-slate-900 placeholder:text-slate-600 focus:bg-white focus:border-emerald-600/60'
@@ -330,15 +338,32 @@ export default function RailSidebar({
                 </button>
               )}
             </div>
-          </div>
-        )}
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                setHovered(true)
+                setTimeout(() => searchInputRef.current?.focus(), 60)
+              }}
+              title="جستجوی سریع صفحه"
+              aria-label="جستجوی سریع صفحه"
+              className={`sr-pressable sr-focus-ring w-9 h-9 rounded-xl flex items-center justify-center border transition-colors ${
+                isDark
+                  ? 'bg-white/[0.04] border-white/[0.08] text-slate-300 hover:text-white hover:bg-white/[0.08]'
+                  : 'bg-slate-100/80 border-slate-200/80 text-slate-600 hover:text-slate-900 hover:bg-slate-200/80'
+              }`}
+            >
+              <Search size={14} />
+            </button>
+          )}
+        </div>
 
         {/* Navigation Pillars */}
         <nav
-          className={`exec-nav flex-1 py-1 ${
+          className={`exec-nav flex-1 pt-1.5 pb-2 overflow-y-auto ${
             isExpanded
-              ? 'overflow-y-auto [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-white/10'
-              : 'overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]'
+              ? '[&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-400/30 dark:[&::-webkit-scrollbar-thumb]:bg-white/15'
+              : '[&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]'
           }`}
           aria-label="بخش‌های اصلی سامانه"
         >
@@ -376,7 +401,7 @@ export default function RailSidebar({
               )
             })()
           ) : (
-            <div className={isExpanded ? 'space-y-2 px-0.5' : 'space-y-2.5 py-0.5'}>
+            <div className={isExpanded ? 'space-y-2 px-0.5' : 'space-y-1.5 py-0.5'}>
               {pinnedEntries.length > 0 && (
                 <div
                   data-pinned-section
@@ -490,7 +515,7 @@ export default function RailSidebar({
                       }
                     >
                       <div className="overflow-hidden min-w-0">
-                        <div className={isExpanded ? 'px-2 pb-2 pt-0.5 space-y-0.5' : 'space-y-1.5 flex flex-col items-center'}>
+                        <div className={isExpanded ? 'px-2 pb-2 pt-0.5 space-y-0.5' : 'space-y-1 flex flex-col items-center'}>
                           {pillar.id === 'sales'
                             ? resolvedWorkspaces.map((ws) => renderMenuItem(ws, pillar))
                             : pillar.items.map((item) => renderMenuItem(item, pillar))}

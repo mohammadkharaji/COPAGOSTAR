@@ -227,14 +227,14 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
           isDark ? 'border-white/10' : 'border-slate-200'
         }`}>
           {/* Target Month + Lookback Window */}
-          <div className="flex flex-wrap items-center gap-3 sm:gap-6">
+          <div className="flex flex-wrap items-center gap-3 sm:gap-6 w-full sm:w-auto min-w-0">
             {/* Target Month */}
-            <div className="flex items-center gap-2">
-              <span className={`text-xs font-bold flex items-center gap-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+            <div className="flex items-center gap-2 w-full sm:w-auto min-w-0">
+              <span className={`text-xs font-bold flex items-center gap-1.5 shrink-0 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                 <Calendar className="w-3.5 h-3.5 text-emerald-400" />
                 <span>ماه هدف:</span>
               </span>
-              <div className={`p-0.5 rounded-xl flex items-center gap-1 border ${
+              <div className={`p-0.5 rounded-xl flex items-center gap-1 border overflow-x-auto max-w-full min-w-0 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] ${
                 isDark ? 'bg-black/30 border-white/5' : 'bg-slate-100 border-slate-200'
               }`}>
                 {(data?.available_months || []).map((m) => (
@@ -242,7 +242,7 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
                     key={m.value}
                     type="button"
                     onClick={() => setTargetMonth(m.value)}
-                    className={`px-3 py-1 rounded-lg text-xs font-bold tabular-nums transition-colors cursor-pointer ${
+                    className={`px-3 py-1 rounded-lg text-xs font-bold tabular-nums whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                       (targetMonth || data?.target_month) === m.value
                         ? glassPillActive
                         : isDark ? 'text-slate-400 hover:text-slate-200' : 'text-slate-600 hover:text-slate-900'
@@ -255,12 +255,12 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
             </div>
 
             {/* Lookback Window */}
-            <div className="flex items-center gap-2">
-              <span className={`text-xs font-bold flex items-center gap-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+            <div className="flex items-center gap-2 w-full sm:w-auto min-w-0">
+              <span className={`text-xs font-bold flex items-center gap-1.5 shrink-0 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                 <Clock className="w-3.5 h-3.5 text-indigo-400" />
                 <span>بازه مقایسه:</span>
               </span>
-              <div className={`p-0.5 rounded-xl flex items-center gap-1 border ${
+              <div className={`p-0.5 rounded-xl flex items-center gap-1 border overflow-x-auto max-w-full min-w-0 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] ${
                 isDark ? 'bg-black/30 border-white/5' : 'bg-slate-100 border-slate-200'
               }`}>
                 {[
@@ -272,7 +272,7 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
                     key={opt.id}
                     type="button"
                     onClick={() => setLookback(opt.id)}
-                    className={`px-3 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                    className={`px-3 py-1 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                       lookback === opt.id
                         ? 'bg-indigo-600 text-white shadow-sm shadow-indigo-500/25'
                         : isDark ? 'text-slate-400 hover:text-slate-200' : 'text-slate-600 hover:text-slate-900'
@@ -691,8 +691,8 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
             </span>
           </div>
 
-          {/* 6 Metric Pills (Wrap cleanly without ugly horizontal scrollbars) */}
-          <div className={`p-1 rounded-2xl flex flex-wrap items-center gap-1.5 max-w-full no-scrollbar border ${
+          {/* 6 Metric Pills (Single-row scroll on mobile, wrap cleanly on desktop) */}
+          <div className={`p-1 rounded-2xl flex flex-nowrap sm:flex-wrap overflow-x-auto items-center gap-1.5 max-w-full [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] border ${
             isDark ? 'bg-black/30 border-white/5' : 'bg-slate-100 border-slate-200'
           }`}>
             {METRIC_OPTIONS.map((opt) => {

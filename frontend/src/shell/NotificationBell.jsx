@@ -157,7 +157,7 @@ export default function NotificationBell({
           role="dialog"
           aria-label="نبض فروش و موجودی"
           style={{ transformOrigin: 'top left' }}
-          className="sr-liquid-glass-heavy sr-popover-enter absolute left-0 top-full mt-2 z-50 w-80 sm:w-96 rounded-2xl border overflow-hidden shadow-2xl text-right"
+          className="sr-liquid-glass-heavy sr-popover-enter absolute -left-11 sm:left-0 top-full mt-2 z-50 w-[min(21rem,calc(100vw-1.5rem))] sm:w-96 rounded-2xl border overflow-hidden shadow-2xl text-right"
         >
           <div className={`flex items-center justify-between gap-2 px-4 py-3 border-b ${
             isDark ? 'border-white/10' : 'border-slate-200/80'

@@ -11,7 +11,7 @@ export default function LadderLeaderboard({ data, onSelect }) {
   const primaryText = isDark ? 'text-slate-100' : 'text-[#1D1D1F]'
 
   const columns = [
-    { label: 'رتبه', render: (r) => <span className={`font-bold ${primaryText}`}>{fa(r.rank_national ?? '—')}</span>, value: (r) => r.rank_national ?? 0 },
+    { label: 'رتبه', render: (r) => <span className={`font-bold ${primaryText}`}>{r.rank_national != null ? fa(r.rank_national) : '—'}</span>, value: (r) => r.rank_national ?? 0 },
     { label: 'رتبه سرپرستی', render: (r) => <span className="tabular-nums">{r.rank_supervisor != null ? fa(r.rank_supervisor) : '—'}</span>, value: (r) => r.rank_supervisor ?? 0 },
     { label: 'درجه', render: (r) => <b className={`font-bold ${primaryText}`}>{r.grade ?? '—'}</b>, value: (r) => r.grade ?? '' },
     { label: 'نام', render: (r) => r.name, value: (r) => r.name },
