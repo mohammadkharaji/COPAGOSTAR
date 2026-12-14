@@ -95,7 +95,7 @@ export function HeroSalesCard({ rows = [], period, o, growth, growthLabel }) {
       }`}
     >
       {sparklineData && (
-        <div className={`absolute inset-x-0 bottom-0 h-24 sm:h-28 pointer-events-none z-0 ${isDark ? 'opacity-50' : 'opacity-35'}`}>
+        <div className={`absolute inset-x-0 bottom-0 h-24 sm:h-28 pointer-events-none z-0 ${isDark ? 'opacity-25' : 'opacity-20'}`}>
           <svg className="w-full h-full" viewBox="0 0 300 70" preserveAspectRatio="none">
             <defs>
               <linearGradient id="heroSparklineGrad" x1="0" y1="0" x2="0" y2="1">
@@ -142,10 +142,10 @@ export function HeroSalesCard({ rows = [], period, o, growth, growthLabel }) {
       </div>
 
       <div className="relative z-10 ag-depth-layer-sm grid grid-cols-3 gap-2 sm:gap-3 w-full">
-        <div className={`rounded-2xl p-3 sm:px-4 sm:py-3.5 min-w-0 transition-colors ${
+        <div className={`rounded-2xl p-3 sm:px-4 sm:py-3.5 min-w-0 transition-colors border ${
           isDark
-            ? 'bg-white/[0.045] hover:bg-white/[0.07]'
-            : 'bg-black/[0.035] hover:bg-black/[0.055]'
+            ? 'bg-[var(--sr-bg-surface-2)]/95 border-white/[0.06] hover:bg-white/[0.08]'
+            : 'bg-slate-50/95 border-slate-200/70 hover:bg-slate-100'
         }`}>
           <span className="text-xs font-medium block truncate text-[var(--sr-text-secondary)]">فروش خالص (پس از کسر پروموشن)</span>
           <div className={`text-xs sm:text-sm font-bold tabular-nums font-sans mt-1 truncate ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
@@ -153,10 +153,10 @@ export function HeroSalesCard({ rows = [], period, o, growth, growthLabel }) {
           </div>
         </div>
 
-        <div className={`rounded-2xl p-3 sm:px-4 sm:py-3.5 min-w-0 transition-colors ${
+        <div className={`rounded-2xl p-3 sm:px-4 sm:py-3.5 min-w-0 transition-colors border ${
           isDark
-            ? 'bg-white/[0.045] hover:bg-white/[0.07]'
-            : 'bg-black/[0.035] hover:bg-black/[0.055]'
+            ? 'bg-[var(--sr-bg-surface-2)]/95 border-white/[0.06] hover:bg-white/[0.08]'
+            : 'bg-slate-50/95 border-slate-200/70 hover:bg-slate-100'
         }`}>
           <span className="text-xs font-medium block truncate text-[var(--sr-text-secondary)]">مجموع پروموشن</span>
           <div className={`text-xs sm:text-sm font-bold tabular-nums font-sans mt-1 truncate ${isDark ? 'text-amber-400' : 'text-amber-700'}`}>
@@ -164,10 +164,10 @@ export function HeroSalesCard({ rows = [], period, o, growth, growthLabel }) {
           </div>
         </div>
 
-        <div className={`rounded-2xl p-3 sm:px-4 sm:py-3.5 min-w-0 transition-colors ${
+        <div className={`rounded-2xl p-3 sm:px-4 sm:py-3.5 min-w-0 transition-colors border ${
           isDark
-            ? 'bg-white/[0.045] hover:bg-white/[0.07]'
-            : 'bg-black/[0.035] hover:bg-black/[0.055]'
+            ? 'bg-[var(--sr-bg-surface-2)]/95 border-white/[0.06] hover:bg-white/[0.08]'
+            : 'bg-slate-50/95 border-slate-200/70 hover:bg-slate-100'
         }`}>
           <span className="text-xs font-medium block truncate text-[var(--sr-text-secondary)]">درصد پروموشن</span>
           <div className={`text-xs sm:text-sm font-bold tabular-nums font-sans mt-1 truncate ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
@@ -357,7 +357,7 @@ export function CartonHeroCard({ rows = [], period, o, growth, growthLabel }) {
       }`}
     >
       {sparklineData && (
-        <div className={`absolute inset-x-0 bottom-0 h-24 sm:h-28 pointer-events-none z-0 ${isDark ? 'opacity-50' : 'opacity-35'}`}>
+        <div className={`absolute inset-x-0 bottom-0 h-24 sm:h-28 pointer-events-none z-0 ${isDark ? 'opacity-25' : 'opacity-20'}`}>
           <svg className="w-full h-full" viewBox="0 0 300 70" preserveAspectRatio="none">
             <defs>
               <linearGradient id="cartonSparklineGrad" x1="0" y1="0" x2="0" y2="1">

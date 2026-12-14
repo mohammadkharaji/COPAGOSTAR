@@ -192,7 +192,8 @@ export function OverviewHeader({
               <select
                 value={month || ''}
                 onChange={(e) => setMonth?.(e.target.value)}
-                className={`sr-focus-ring h-10 text-xs sm:text-sm font-semibold px-3.5 rounded-xl transition-colors cursor-pointer border ${
+                aria-label="انتخاب ماه"
+                className={`sr-focus-ring appearance-none h-10 text-xs sm:text-sm font-semibold pl-8 pr-3.5 rounded-xl transition-colors cursor-pointer border ${
                   isDark
                     ? 'bg-[var(--sr-bg-surface)] border-[var(--sr-border-subtle)] text-slate-200'
                     : 'bg-white border-slate-200/90 hover:border-emerald-500 text-slate-800 shadow-xs'
@@ -207,6 +208,11 @@ export function OverviewHeader({
                   </option>
                 ))}
               </select>
+              <ChevronDown
+                size={14}
+                aria-hidden="true"
+                className={`pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}
+              />
             </div>
           )}
 

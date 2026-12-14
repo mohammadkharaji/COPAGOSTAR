@@ -292,18 +292,18 @@ export default function AdminLoginAlerts({ currentUser = '', onNavigate, isAdmin
           }}
           aria-label="اعلان‌های ورود کاربران"
           aria-expanded={open}
-          title="اعلان‌های ورود کاربران"
-          className={`sr-pressable relative w-11 h-11 rounded-full flex items-center justify-center cursor-pointer transition-colors ${surfaceCls} ${
+          title="اعلان‌های ورود و امنیت"
+          className={`sr-focus-ring sr-pressable relative w-9 h-9 rounded-full flex items-center justify-center cursor-pointer transition-colors ${surfaceCls} ${
             unreadIds.length > 0
               ? isDark
-                ? 'text-emerald-300'
-                : 'text-emerald-700'
+                ? 'text-amber-300'
+                : 'text-amber-700'
               : isDark
               ? 'text-slate-300 hover:text-white'
               : 'text-slate-600 hover:text-slate-900'
           }`}
         >
-          <Bell size={18} />
+          <ShieldAlert size={17} aria-hidden="true" />
           {unreadIds.length > 0 && (
             <span
               className={`absolute -top-1 -left-1 min-w-[20px] h-5 px-1 rounded-full text-[11px] font-extrabold flex items-center justify-center shadow-sm ${badgeColor}`}

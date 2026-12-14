@@ -221,8 +221,8 @@ tbody tr:hover, tbody tr.sel { background: #fbf3e0; }
 }
 
 /* Executive dashboard */
-.exec-root { --exec-ink: #0f172a; --exec-muted: #64748b; --exec-line: #e2e8f0; --exec-bg: #f8fafc; --exec-card: #fff; min-height: 100vh; display: grid; grid-template-columns: 280px minmax(0, 1fr); background: transparent; color: var(--exec-ink); font-family: 'Vazirmatn', system-ui, sans-serif; direction: rtl; width: 100%; overflow-x: hidden; }
-.exec-sidebar { background: rgba(255, 255, 255, 0.85); color: #1D1D1F; display: flex; flex-direction: column; padding: 18px 12px 16px; z-index: 30; }
+.exec-root { --exec-ink: #0f172a; --exec-muted: #64748b; --exec-line: #e2e8f0; --exec-bg: #f8fafc; --exec-card: #fff; min-height: 100vh; display: flex; background: transparent; color: var(--exec-ink); font-family: 'Vazirmatn', system-ui, sans-serif; direction: rtl; width: 100%; overflow-x: hidden; }
+.exec-sidebar { background: rgba(255, 255, 255, 0.85); color: #1D1D1F; display: flex; flex-direction: column; padding: 14px 6px; z-index: 30; }
 @media (min-width: 1024px) {
   .exec-sidebar {
     position: fixed !important;
@@ -230,6 +230,27 @@ tbody tr:hover, tbody tr.sel { background: #fbf3e0; }
     right: 12px !important;
     height: calc(100vh - 24px) !important;
     z-index: 30 !important;
+  }
+  .exec-sidebar[data-rail-expanded="false"] {
+    width: 68px !important;
+    min-width: 68px !important;
+    max-width: 68px !important;
+    padding-inline: 6px !important;
+    overflow: hidden !important;
+  }
+  .exec-sidebar[data-rail-expanded="true"] {
+    width: 288px !important;
+    min-width: 288px !important;
+    max-width: 288px !important;
+    padding-inline: 10px !important;
+    overflow: hidden !important;
+  }
+  .exec-sidebar[data-rail-expanded="false"] .exec-nav {
+    scrollbar-width: none !important;
+    -ms-overflow-style: none !important;
+  }
+  .exec-sidebar[data-rail-expanded="false"] .exec-nav::-webkit-scrollbar {
+    display: none !important;
   }
 }
 .exec-brand { display: flex; align-items: center; gap: 10px; padding: 2px 8px 16px; }
@@ -839,15 +860,10 @@ tbody tr:hover, tbody tr.sel { background: #fbf3e0; }
 
 /* Sidebar — Apple macOS Light Glass HIG Aesthetic */
 .exec-sidebar {
-  width: 280px;
-  min-width: 0 !important;
-  max-width: 280px;
   background: var(--glass-bg);
   border-left: 1px solid var(--glass-border);
   color: var(--exec-ink);
-  padding: 14px 10px 14px;
-  overflow-y: auto;
-  overflow-x: hidden;
+  overflow: hidden;
   box-shadow: var(--glass-shadow);
   backdrop-filter: blur(var(--glass-blur));
   -webkit-backdrop-filter: blur(var(--glass-blur));
