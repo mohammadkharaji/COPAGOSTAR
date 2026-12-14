@@ -52,7 +52,7 @@ export function CustomerPage({ core, code, setCode, openReturns }) {
               onChange={(e) => setDraft(e.target.value)}
               placeholder="جستجوی کد مشتری (مثلاً Gol100101)..."
               dir="ltr"
-              className={`w-full pr-10 pl-4 py-2 text-sm rounded-xl border focus:outline-none transition-colors ${
+              className={`w-full pr-10 pl-4 py-2 text-sm rounded-xl border sr-focus-ring transition-colors ${
                 isDark
                   ? 'bg-black/40 border-white/10 text-slate-100 placeholder-slate-500 focus:border-emerald-500/60 focus:bg-black/60'
                   : 'bg-slate-50 border-slate-200 text-slate-800 placeholder-slate-400 focus:border-emerald-600 focus:bg-white'
@@ -360,7 +360,7 @@ export function CustomerPage({ core, code, setCode, openReturns }) {
                             value={productQuery}
                             onChange={(e) => setProductQuery(e.target.value)}
                             placeholder="جستجوی کالا..."
-                            className={`w-full rounded-xl pr-8 pl-7 py-1.5 text-xs border outline-none transition-colors ${
+                            className={`w-full rounded-xl pr-8 pl-7 py-1.5 text-xs border sr-focus-ring transition-colors ${
                               isDark
                                 ? 'bg-white/[0.04] border-white/10 text-slate-100 placeholder:text-slate-500 focus:border-emerald-500/50'
                                 : 'bg-slate-50 border-slate-200 text-slate-800 placeholder:text-slate-400 focus:border-emerald-500/50'

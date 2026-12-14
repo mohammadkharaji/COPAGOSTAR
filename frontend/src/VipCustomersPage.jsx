@@ -189,8 +189,8 @@ export default function VipCustomersPage({ core = 'kg', isAdmin = false, isVipSt
     : 'bg-slate-50/85 border border-slate-200/80 rounded-2xl'
 
   const selectCls = isDark
-    ? 'bg-[#0F1512] border border-white/10 rounded-xl px-3 py-2 text-xs font-medium text-slate-100 focus:outline-none focus:border-emerald-500/60'
-    : 'bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:border-emerald-500/60'
+    ? 'bg-[#0F1512] border border-white/10 rounded-xl px-3 py-2 text-xs font-medium text-slate-100 sr-focus-ring focus:border-emerald-500/60'
+    : 'bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 sr-focus-ring focus:border-emerald-500/60'
 
   const textMain = isDark ? 'text-slate-100' : 'text-slate-900'
   const textSub = isDark ? 'text-slate-400' : 'text-slate-500'
@@ -676,7 +676,7 @@ export default function VipCustomersPage({ core = 'kg', isAdmin = false, isVipSt
                 value={search}
                 onChange={(e) => { setSearch(e.target.value); setPage(0) }}
                 placeholder="جستجوی نام فروشگاه یا کد مشتری…"
-                className={`w-full rounded-xl pr-9 pl-3 py-2 text-xs border focus:outline-none focus:border-emerald-500/60 ${
+                className={`w-full rounded-xl pr-9 pl-3 py-2 text-xs border sr-focus-ring focus:border-emerald-500/60 ${
                   isDark
                     ? 'bg-[#0F1512] border-white/10 text-slate-100 placeholder:text-slate-500'
                     : 'bg-slate-50 border-slate-200 text-slate-900 placeholder:text-slate-400'

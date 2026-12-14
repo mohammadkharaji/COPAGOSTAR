@@ -44,7 +44,7 @@ export default function PwaInstallCard({ glassCard = '', subCard = '', onDismiss
     <div className={`rounded-3xl p-4 ${glassCard} space-y-3`} dir="rtl">
       <div className="flex items-start justify-between gap-2">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-[#0071E3]/15 text-[#0071E3] flex items-center justify-center">
+          <div className="w-8 h-8 rounded-xl bg-emerald-700/15 text-emerald-700 dark:text-emerald-300 flex items-center justify-center">
             <MonitorSmartphone className="w-4 h-4" />
           </div>
           <div>
@@ -53,16 +53,17 @@ export default function PwaInstallCard({ glassCard = '', subCard = '', onDismiss
           </div>
         </div>
         {onDismiss && (
-          <button onClick={onDismiss} aria-label="بستن" className="p-1 rounded-lg text-slate-400 hover:bg-black/5 dark:hover:bg-white/5">
+          <button type="button" onClick={onDismiss} aria-label="بستن" className="sr-focus-ring p-1 rounded-lg text-slate-400 hover:bg-black/5 dark:hover:bg-white/5">
             <X className="w-4 h-4" />
           </button>
         )}
       </div>
 
       <button
+        type="button"
         onClick={handleInstall}
         disabled={busy}
-        className="w-full py-3 rounded-2xl bg-gradient-to-r from-[#0071E3] to-[#2563EB] text-white font-black text-sm flex items-center justify-center gap-2 shadow-lg shadow-[#0071E3]/25 disabled:opacity-60 active:scale-[0.99] transition-[background-color,border-color,color,transform,opacity]"
+        className="sr-focus-ring w-full py-3 rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white font-black text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-900/20 disabled:opacity-60 active:scale-[0.99] transition-[background-color,border-color,color,transform,opacity] cursor-pointer"
       >
         <Download className="w-4 h-4" />
         <span>{canInstall ? 'نصب برنامه روی این گوشی' : 'راهنمای نصب'}</span>

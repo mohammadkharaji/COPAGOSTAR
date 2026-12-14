@@ -167,7 +167,7 @@ export function scriptableCode(origin, query = '') {
 }
 
 export default function MobileWidgetView({ principal, core, month = '', filters, onNavigate, onLogout }) {
-  const { isDark, isSolid, setMode } = useAppearance()
+  const { isDark, setMode } = useAppearance()
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -295,21 +295,18 @@ export default function MobileWidgetView({ principal, core, month = '', filters,
   // Theme styling tokens
   const containerClass = useMemo(() => {
     if (isDark) return 'bg-[#060911] text-slate-100 min-h-screen w-full'
-    if (isSolid) return 'bg-[#EEF2F6] text-slate-900 min-h-screen w-full'
     return 'bg-[#F4F6F9] text-slate-900 min-h-screen w-full'
-  }, [isDark, isSolid])
+  }, [isDark])
 
   const glassCard = useMemo(() => {
     if (isDark) return 'bg-[#121826]/85 backdrop-blur-2xl border border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.5)]'
-    if (isSolid) return 'bg-white border border-slate-200 shadow-sm'
     return 'bg-white/85 backdrop-blur-2xl border border-slate-200/80 shadow-[0_8px_30px_rgba(15,23,42,0.06)]'
-  }, [isDark, isSolid])
+  }, [isDark])
 
   const subCard = useMemo(() => {
     if (isDark) return 'bg-white/[0.04] border border-white/[0.07]'
-    if (isSolid) return 'bg-slate-50 border border-slate-200'
     return 'bg-black/[0.02] border border-black/[0.04]'
-  }, [isDark, isSolid])
+  }, [isDark])
 
   const isVisitor = data?.role_view === 'visitor'
 

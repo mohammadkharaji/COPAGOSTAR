@@ -19,7 +19,7 @@
   --sr-text-primary: #1D1D1F;
   --sr-text-secondary: #52525B;
   --sr-text-tertiary: #6E6E73;
-  --sr-focus-ring: #0071E3;
+  --sr-focus-ring: #047857;
 
   /* 3. Functional Layer (Liquid Glass — ONLY for floating chrome & overlays) */
   --sr-glass-bg: rgba(255, 255, 255, 0.78);
@@ -31,7 +31,11 @@
   --sr-glass-shadow: 0 12px 36px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.85);
 
   /* 4. Semantic Data & Brand Accents */
-  --sr-accent: #0071E3;
+  --sr-accent: #047857;
+  --sr-accent-ch: #0369A1;
+  --sr-status-ok: #047857;
+  --sr-status-warn: #B45309;
+  --sr-status-danger: #BE123C;
   --sr-emerald: #10B981;
   --sr-violet: #8B5CF6;
   --sr-sky: #0EA5E9;
@@ -88,6 +92,11 @@
   --sr-text-secondary: #9CA3AF;
   --sr-text-tertiary: #94A3B8;
   --sr-focus-ring: #34D399;
+  --sr-accent: #34D399;
+  --sr-accent-ch: #38BDF8;
+  --sr-status-ok: #34D399;
+  --sr-status-warn: #FBBF24;
+  --sr-status-danger: #FB7185;
 
   /* 3. Functional Layer (Liquid Glass Dark) */
   --sr-glass-bg: rgba(20, 23, 29, 0.76);
@@ -265,10 +274,31 @@ a,
   color: var(--sr-text-primary);
 }
 
+.sr-focus-ring:focus-visible {
+  outline: 2.5px solid var(--sr-focus-ring);
+  outline-offset: 2px;
+}
+
+.sr-popover-enter {
+  opacity: 1;
+  transform: scale(1) translateY(0);
+  transition: opacity var(--dur-ui) var(--ease-out), transform var(--dur-ui) var(--ease-out);
+}
+
+@starting-style {
+  .sr-popover-enter {
+    opacity: 0;
+    transform: scale(0.96) translateY(4px);
+  }
+}
+
 /* ==========================================================================
    Reduced Motion (Gentle cross-fade fallback, NOT nuclear none)
    ========================================================================== */
 @media (prefers-reduced-motion: reduce) {
+  .sr-popover-enter {
+    transform: none;
+  }
   .sr-pressable:active:not(:disabled) {
     transform: none;
   }
@@ -280,5 +310,26 @@ a,
   .animate-spin-slow,
   .animate-pulse-glow {
     animation: none !important;
+  }
+}
+
+/* ==========================================================================
+   Executive Board Pack A4 Print Rules
+   ========================================================================== */
+@page {
+  size: A4 portrait;
+  margin: 12mm;
+}
+
+@media print {
+  body.sr-printing-board-pack > *:not(.sr-board-pack-print-root) {
+    display: none !important;
+  }
+  body.sr-printing-board-pack > .sr-board-pack-print-root {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
   }
 }

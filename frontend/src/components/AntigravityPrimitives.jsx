@@ -205,7 +205,7 @@ export function IsometricWarehouseDeck({
                 onClick={() => onSelect?.(selected ? '' : w.warehouse_code)}
                 style={{ '--ag-i': idx }}
                 title={`${w.warehouse_name} — ${fa1(val)} کارتن`}
-                className={`ag-iso-column ag-stagger-item group flex flex-col items-center gap-1.5 p-2 rounded-2xl border transition-colors cursor-pointer focus:outline-none ${
+                className={`ag-iso-column ag-stagger-item group flex flex-col items-center gap-1.5 p-2 rounded-2xl border transition-colors cursor-pointer sr-focus-ring ${
                   selected
                     ? isDark
                       ? 'bg-violet-500/15 border-violet-400/45'
@@ -472,6 +472,13 @@ export function SpatialCommandPalette({
     }
   }, [open])
 
+  const SHORTCUT_MAP = {
+    overview: 'G+O',
+    target: 'G+T',
+    inventory: 'G+I',
+    branch: 'G+B',
+  }
+
   const actions = useMemo(() => {
     const q = query.trim().toLowerCase()
     const navActions = items.map((item) => ({
@@ -479,6 +486,7 @@ export function SpatialCommandPalette({
       group: 'صفحات سامانه',
       label: item.label,
       icon: item.icon,
+      shortcut: SHORTCUT_MAP[item.id] || null,
       run: () => onNavigate?.(item.id),
     }))
 
@@ -556,7 +564,7 @@ export function SpatialCommandPalette({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="جستجوی سریع صفحات، هسته فروش یا تم… (Esc برای بستن)"
-            className="flex-1 bg-transparent text-sm outline-none placeholder:text-slate-400"
+            className="flex-1 bg-transparent text-sm sr-focus-ring placeholder:text-slate-400"
           />
           <button
             type="button"
@@ -600,8 +608,22 @@ export function SpatialCommandPalette({
                     {Icon && <Icon size={15} className={active ? 'text-emerald-400' : 'opacity-70'} />}
                     <span>{act.label}</span>
                   </span>
-                  <span className={`text-[11px] font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                    {act.group}
+                  <span className="flex items-center gap-2 shrink-0">
+                    {act.shortcut && (
+                      <kbd
+                        dir="ltr"
+                        className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold border ${
+                          isDark
+                            ? 'bg-white/[0.06] border-white/15 text-slate-300'
+                            : 'bg-slate-100 border-slate-200 text-slate-700'
+                        }`}
+                      >
+                        {act.shortcut}
+                      </kbd>
+                    )}
+                    <span className={`text-[11px] font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                      {act.group}
+                    </span>
                   </span>
                 </button>
               )

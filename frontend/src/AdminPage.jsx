@@ -737,7 +737,7 @@ function RolesTab({ options, roles, bump }) {
 const VALID_ADMIN_TABS = new Set(['users', 'online', 'security', 'widgets', 'roles', 'chain', 'audit', 'alerts'])
 
 export default function AdminPage({ initialTab = '' }) {
-  const { isDark, isSolid } = useAppearance()
+  const { isDark } = useAppearance()
   const [tab, setTab] = useState(VALID_ADMIN_TABS.has(initialTab) ? initialTab : 'users')
   useEffect(() => {
     if (VALID_ADMIN_TABS.has(initialTab)) setTab(initialTab)
@@ -753,9 +753,7 @@ export default function AdminPage({ initialTab = '' }) {
       <div className={`apple-card rounded-2xl sm:rounded-3xl border p-2.5 sm:p-3 flex items-center justify-between flex-wrap gap-3 transition-colors ${
         isDark
           ? 'bg-[var(--sr-bg-surface)] border-emerald-500/15 text-[#F5F5F7] shadow-[0_4px_20px_rgba(0,0,0,0.3)]'
-          : isSolid
-          ? 'bg-white border-slate-200 text-[#1D1D1F] shadow-xs'
-          : 'bg-white/85 border-black/[0.04] text-[#1D1D1F] shadow-[0_4px_20px_rgb(0,0,0,0.03)]'
+          : 'bg-white border-black/[0.04] text-[#1D1D1F] shadow-[0_4px_20px_rgb(0,0,0,0.03)]'
       }`}>
         <div className={`flex items-center gap-1 p-1 rounded-2xl flex-wrap ${isDark ? 'bg-white/[0.06]' : 'bg-[#E8E8ED]/80'}`}>
           {[

@@ -24,7 +24,6 @@ import {
   RotateCcw,
   ShieldAlert,
 } from 'lucide-react'
-import { motion } from './lib/motionShim'
 import { useApi } from './api'
 import { useAppearance } from './AppearanceContext'
 import { fa, monthName, monthLabel, billions1 } from './format'
@@ -241,7 +240,7 @@ export function ReturnsPage({ p, arg, setArg, openCustomer, onReason }) {
                   مبلغ کل حواله‌های برگشتی ثبت‌شده
                 </div>
                 <div className="flex items-baseline gap-3 flex-wrap">
-                  <span className="text-3xl sm:text-4xl lg:text-5xl font-black tabular-nums tracking-tight text-[#1D1D1F] dark:text-white">
+                  <span className="text-3xl sm:text-4xl lg:text-5xl font-black tabular-nums text-[#1D1D1F] dark:text-white">
                     {rial(sum.data.total.return_rial)}
                   </span>
                   <span className="text-sm sm:text-base font-bold text-[#86868B] dark:text-[#98989D]">
@@ -335,7 +334,7 @@ export function ReturnsPage({ p, arg, setArg, openCustomer, onReason }) {
             <select
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              className={`border rounded-xl px-3 py-1.5 text-xs focus:outline-none transition-colors cursor-pointer ${
+              className={`border rounded-xl px-3 py-1.5 text-xs sr-focus-ring transition-colors cursor-pointer ${
                 isDark
                   ? 'bg-black/40 border-emerald-500/25 text-slate-100 focus:border-emerald-500/60'
                   : 'bg-slate-50 border-slate-200 text-slate-800 focus:border-emerald-600'
@@ -351,7 +350,7 @@ export function ReturnsPage({ p, arg, setArg, openCustomer, onReason }) {
             <select
               value={status}
               onChange={(e) => setStatus(e.target.value)}
-              className={`border rounded-xl px-3 py-1.5 text-xs focus:outline-none transition-colors cursor-pointer ${
+              className={`border rounded-xl px-3 py-1.5 text-xs sr-focus-ring transition-colors cursor-pointer ${
                 isDark
                   ? 'bg-black/40 border-emerald-500/25 text-slate-100 focus:border-emerald-500/60'
                   : 'bg-slate-50 border-slate-200 text-slate-800 focus:border-emerald-600'

@@ -1,6 +1,7 @@
 ﻿import { useEffect, useMemo, useState } from 'react'
 import { fa } from './format'
 import { useAppearance } from './AppearanceContext'
+import { FocusLensModal, FocusLensTrigger, useCardFocusLens } from './components/CardFocusLens'
 
 export const pct = (v, d = 1) => (v == null ? '—' : `${new Intl.NumberFormat('fa-IR', { maximumFractionDigits: d }).format(v * 100)}٪`)
 export const rial = (v) => fa(v)
@@ -64,37 +65,57 @@ export function AppleKpiCard({ label, value, unit, icon: Icon, tone = 'teal' }) 
   )
 }
 
-export function AppleCard({ title, subtitle, badge, action, children, className = '', goldAccent = false }) {
+export function AppleCard({ title, subtitle, badge, action, children, className = '', goldAccent = false, focusable = true }) {
   const { isDark } = useAppearance()
+  const { isFocused } = useCardFocusLens()
+  const [lensOpen, setLensOpen] = useState(false)
+  const canFocus = Boolean(focusable && title && !isFocused)
+
   return (
-    <div
-      className={`apple-card sr-surface-card relative rounded-2xl sm:rounded-3xl p-4 sm:p-6 overflow-hidden w-full max-w-full min-w-0 transition-[border-color,box-shadow] duration-200 ${className}`}
-    >
-      {goldAccent && (
-        <div className="absolute top-0 inset-x-6 h-[1.5px] pointer-events-none bg-gradient-to-l from-amber-500/0 via-amber-400/75 to-emerald-400/60" />
-      )}
-      {(title || subtitle || badge || action) && (
-        <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
-          <div>
-            {title && <h2 className={`text-sm sm:text-base font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>{title}</h2>}
-            {subtitle && <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{subtitle}</p>}
+    <>
+      <div
+        className={`apple-card sr-surface-card relative rounded-2xl sm:rounded-3xl p-4 sm:p-6 overflow-hidden w-full max-w-full min-w-0 transition-[border-color,box-shadow] duration-200 ${className}`}
+      >
+        {goldAccent && (
+          <div className="absolute top-0 inset-x-6 h-[1.5px] pointer-events-none bg-gradient-to-l from-amber-500/0 via-amber-400/75 to-emerald-400/60" />
+        )}
+        {(title || subtitle || badge || action || canFocus) && (
+          <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
+            <div>
+              {title && <h2 className={`text-sm sm:text-base font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>{title}</h2>}
+              {subtitle && <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{subtitle}</p>}
+            </div>
+            <div className="flex items-center gap-2">
+              {badge && (
+                <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${
+                  goldAccent
+                    ? isDark ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30' : 'bg-amber-50 text-amber-700 border border-amber-200'
+                    : isDark ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/25' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                }`}>
+                  {badge}
+                </span>
+              )}
+              {action}
+              {canFocus && <FocusLensTrigger onClick={() => setLensOpen(true)} />}
+            </div>
           </div>
-          <div className="flex items-center gap-2">
-            {badge && (
-              <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${
-                goldAccent
-                  ? isDark ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30' : 'bg-amber-50 text-amber-700 border border-amber-200'
-                  : isDark ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/25' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-              }`}>
-                {badge}
-              </span>
-            )}
-            {action}
-          </div>
-        </div>
+        )}
+        {children}
+      </div>
+
+      {canFocus && (
+        <FocusLensModal
+          open={lensOpen}
+          onClose={() => setLensOpen(false)}
+          title={title}
+          subtitle={subtitle}
+          badge={badge}
+          headerActions={action}
+        >
+          {children}
+        </FocusLensModal>
       )}
-      {children}
-    </div>
+    </>
   )
 }
 

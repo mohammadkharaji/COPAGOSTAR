@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { Calendar, CircleDollarSign, RotateCcw, ShoppingBag, TrendingUp, Users } from 'lucide-react'
+import { Calendar, CircleDollarSign, RotateCcw, ShoppingBag, TrendingUp, Users, WifiOff } from 'lucide-react'
 import { useApi } from './api'
 import { useAppearance } from './AppearanceContext'
 import { fa } from './format'
 import { AppleCard, AppleKpiCard, pct, rial, Status, Table } from './ui'
 import { ChurnAndNboCard } from './components/Phase3Intelligence'
+import { loadOfflineSnapshot, saveOfflineSnapshot, useOfflineStatus } from './lib/offlineCache'
 
 const faDate = (k) => (/^\d{8}$/.test(String(k)) ? `${String(k).slice(0, 4)}/${String(k).slice(4, 6)}/${String(k).slice(6)}` : k)
 
@@ -152,10 +153,32 @@ export function InactiveCustomersPage({ p, openCustomer, openVisitor }) {
   }, [selVisitor])
   const { month: _m, start: _s, end: _e, v: _v, ...query } = p
   const r = useApi('/inactive-customers', { ...query, days, limit: 500, v: p.v })
+  const isOffline = useOfflineStatus()
+  const snapKey = `inactive:${p?.core || 'kg'}:${days}`
+  useEffect(() => {
+    if (r.data && !r.error) {
+      saveOfflineSnapshot(snapKey, r.data)
+    }
+  }, [snapKey, r.data, r.error])
+  const offlineSnap = r.error ? loadOfflineSnapshot(snapKey) : null
+  const isShowingOffline = Boolean(r.error && offlineSnap?.data)
+  const effectiveState = isShowingOffline
+    ? { ...r, loading: false, error: null, data: offlineSnap.data }
+    : r
   const exportQs = new URLSearchParams(Object.entries({ ...query, days }).flatMap(([k, v]) => (Array.isArray(v) ? v.map((x) => [k, x]) : v ? [[k, v]] : []))).toString()
 
   return (
     <div className="w-full max-w-[1600px] mx-auto space-y-5">
+      {(isShowingOffline || isOffline) && (
+        <div
+          role="status"
+          dir="rtl"
+          className="rounded-2xl border border-amber-500/35 bg-amber-500/10 px-4 py-2.5 text-xs font-bold text-amber-800 dark:text-amber-200 flex items-center gap-2"
+        >
+          <WifiOff className="w-4 h-4 shrink-0" aria-hidden="true" />
+          <span>حالت آفلاین — نمایش آخرین فهرست مشتریان راکد ذخیره‌شده</span>
+        </div>
+      )}
       <ChurnAndNboCard core={p?.core || 'kg'} onOpenCustomer={openCustomer} />
       {/* Dark Emerald Floating Filter Bar */}
       <div className={`rounded-2xl border p-3 sm:p-4 flex items-center justify-between gap-4 flex-wrap ${
@@ -196,7 +219,7 @@ export function InactiveCustomersPage({ p, openCustomer, openVisitor }) {
         </a>
       </div>
 
-      <Status state={r}>{(j) => {
+      <Status state={effectiveState}>{(j) => {
         if (!j.available) return <div className="rounded-2xl bg-amber-500/10 border border-amber-500/20 p-4 text-xs text-amber-700">{j.reason}</div>
         return (
           <>

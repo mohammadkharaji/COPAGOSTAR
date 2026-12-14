@@ -13,10 +13,9 @@ import '@fontsource/vazirmatn/latin-800.css'
 import './styles/tokens.css'
 import './styles/antigravity.css'
 import './styles.css'
-import './kokonut.css'
-import { MotionConfig } from './lib/motionShim'
 import { AppearanceProvider } from './AppearanceContext'
 import { UNAUTHORIZED, logout } from './api'
+import { clearOfflineSnapshots } from './lib/offlineCache'
 import { lazyWithRetry, reloadOnStaleChunk } from './lib/lazyWithRetry'
 
 if (typeof window !== 'undefined') {
@@ -40,11 +39,30 @@ const bootFallback = (
 
 function Gate() {
   const [state, setState] = useState('checking')
+  const [principal, setPrincipal] = useState(null)
   const [session, setSession] = useState(0)
 
   useEffect(() => {
-    fetch('/api/auth/me').then((r) => setState(r.ok ? 'in' : 'out')).catch(() => setState('out'))
-    const out = () => setState('out')
+    fetch('/api/auth/me')
+      .then(async (r) => {
+        if (!r.ok) {
+          setPrincipal(null)
+          setState('out')
+          return
+        }
+        const data = await r.json().catch(() => null)
+        setPrincipal(data)
+        setState('in')
+      })
+      .catch(() => {
+        setPrincipal(null)
+        setState('out')
+      })
+    const out = () => {
+      clearOfflineSnapshots()
+      setPrincipal(null)
+      setState('out')
+    }
     window.addEventListener(UNAUTHORIZED, out)
     return () => window.removeEventListener(UNAUTHORIZED, out)
   }, [])
@@ -52,6 +70,7 @@ function Gate() {
   const signOut = useCallback(async () => {
     await logout()
     history.replaceState(null, '', location.pathname)
+    setPrincipal(null)
     setState('out')
   }, [])
 
@@ -59,13 +78,13 @@ function Gate() {
   if (state === 'out') {
     return (
       <Suspense fallback={bootFallback}>
-        <LoginPage onSuccess={() => { setSession((n) => n + 1); setState('in') }} />
+        <LoginPage onSuccess={() => { setPrincipal(null); setSession((n) => n + 1); setState('in') }} />
       </Suspense>
     )
   }
   return (
     <Suspense fallback={bootFallback}>
-      <App key={session} onLogout={signOut} />
+      <App key={session} initialPrincipal={principal} onLogout={signOut} />
     </Suspense>
   )
 }
@@ -77,9 +96,7 @@ if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
 }
 
 createRoot(document.getElementById('root')).render(
-  <MotionConfig reducedMotion="user">
-    <AppearanceProvider>
-      <Gate />
-    </AppearanceProvider>
-  </MotionConfig>
+  <AppearanceProvider>
+    <Gate />
+  </AppearanceProvider>
 )

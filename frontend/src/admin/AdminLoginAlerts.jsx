@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import { AnimatePresence, motion } from '../lib/motionShim'
 import {
   Bell,
   BellOff,
@@ -86,7 +85,7 @@ function writeBrowserPref(enabled) {
 }
 
 export default function AdminLoginAlerts({ currentUser = '', onNavigate, isAdmin = false }) {
-  const { isDark, isSolid } = useAppearance()
+  const { isDark } = useAppearance()
   const [open, setOpen] = useState(false)
   const [events, setEvents] = useState([])
   const [unreadIds, setUnreadIds] = useState([])
@@ -276,11 +275,7 @@ export default function AdminLoginAlerts({ currentUser = '', onNavigate, isAdmin
     ? 'bg-amber-500 text-slate-950'
     : 'bg-emerald-600 text-white'
 
-  const surfaceCls = isSolid
-    ? isDark
-      ? 'bg-[#14171D] border border-white/[0.12] text-[#F5F5F7]'
-      : 'bg-white border border-slate-200 text-[#1D1D1F]'
-    : 'sr-liquid-glass-heavy'
+  const surfaceCls = 'sr-liquid-glass-heavy'
 
   const goAdminTab = (subTab) => {
     setOpen(false)
@@ -318,16 +313,12 @@ export default function AdminLoginAlerts({ currentUser = '', onNavigate, isAdmin
           )}
         </button>
 
-        <AnimatePresence>
-          {open && (
-            <motion.div
-              initial={{ opacity: 0, y: -8, scale: 0.98 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -6, scale: 0.98 }}
-              transition={{ duration: 0.16, ease: 'easeOut' }}
-              className={`absolute left-0 mt-2 w-80 sm:w-96 rounded-3xl overflow-hidden z-50 shadow-[0_24px_70px_rgba(0,0,0,0.45)] ${surfaceCls}`}
-              dir="rtl"
-            >
+        {open && (
+          <div
+            style={{ transformOrigin: 'top left' }}
+            className={`sr-popover-enter absolute left-0 mt-2 w-80 sm:w-96 rounded-3xl overflow-hidden z-50 shadow-[0_24px_70px_rgba(0,0,0,0.45)] ${surfaceCls}`}
+            dir="rtl"
+          >
               {/* Popover Header */}
               <div className={`px-4 py-3 border-b flex items-center justify-between gap-2 ${isDark ? 'border-white/10' : 'border-black/[0.06]'}`}>
                 <div className="flex items-center gap-2 min-w-0">
@@ -381,7 +372,7 @@ export default function AdminLoginAlerts({ currentUser = '', onNavigate, isAdmin
               {/* Event List */}
               <div className="max-h-80 overflow-y-auto divide-y divide-black/[0.05] dark:divide-white/[0.06]">
                 {!cfg.in_app_enabled && (
-                  <div className="px-4 py-3 text-[11px] text-amber-500 font-semibold">
+                  <div className="px-4 py-3 text-xs text-amber-700 dark:text-amber-400 font-semibold">
                     اعلان لحظه‌ای داخل داشبورد در تنظیمات غیرفعال است.
                   </div>
                 )}
@@ -472,9 +463,8 @@ export default function AdminLoginAlerts({ currentUser = '', onNavigate, isAdmin
                   <span>تنظیمات اعلان و ایمیل</span>
                 </button>
               </div>
-            </motion.div>
+            </div>
           )}
-        </AnimatePresence>
       </div>
 
       {/* Floating Global Toast Stack */}
@@ -483,27 +473,22 @@ export default function AdminLoginAlerts({ currentUser = '', onNavigate, isAdmin
         dir="rtl"
         aria-live="polite"
       >
-        <AnimatePresence>
-          {toasts.map((ev) => {
-            const sty = styleOf(ev.severity)
-            const DevIcon = isMobileDeviceLabel(ev.device) ? Smartphone : Monitor
-            return (
-              <motion.div
-                key={ev.id}
-                initial={{ opacity: 0, y: 16, scale: 0.96 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: 12, scale: 0.96 }}
-                transition={{ duration: 0.2, ease: 'easeOut' }}
-                onMouseEnter={() => pausedToastIdsRef.current.add(ev.id)}
-                onMouseLeave={() => {
-                  pausedToastIdsRef.current.delete(ev.id)
-                  scheduleToastDismiss(ev.id)
-                }}
-                className={`pointer-events-auto rounded-2xl p-3.5 shadow-[0_18px_50px_rgba(0,0,0,0.45)] border ${
-                  isDark ? sty.borderDark : sty.borderLight
-                } ${surfaceCls}`}
-                role="status"
-              >
+        {toasts.map((ev) => {
+          const sty = styleOf(ev.severity)
+          const DevIcon = isMobileDeviceLabel(ev.device) ? Smartphone : Monitor
+          return (
+            <div
+              key={ev.id}
+              onMouseEnter={() => pausedToastIdsRef.current.add(ev.id)}
+              onMouseLeave={() => {
+                pausedToastIdsRef.current.delete(ev.id)
+                scheduleToastDismiss(ev.id)
+              }}
+              className={`sr-popover-enter pointer-events-auto rounded-2xl p-3.5 shadow-[0_18px_50px_rgba(0,0,0,0.45)] border ${
+                isDark ? sty.borderDark : sty.borderLight
+              } ${surfaceCls}`}
+              role="status"
+            >
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
                     <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${sty.dot}`} />
@@ -553,15 +538,14 @@ export default function AdminLoginAlerts({ currentUser = '', onNavigate, isAdmin
                       dismissToast(ev.id)
                       goAdminTab('online')
                     }}
-                    className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer transition-colors"
+                    className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-700 hover:bg-emerald-800 text-white cursor-pointer transition-colors"
                   >
                     مشاهده نشست‌ها
                   </button>
                 </div>
-              </motion.div>
+              </div>
             )
           })}
-        </AnimatePresence>
       </div>
     </>
   )

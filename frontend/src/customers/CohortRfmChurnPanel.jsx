@@ -184,7 +184,7 @@ export default function CohortRfmChurnPanel({
 
                   <div>
                     <div className="flex items-baseline gap-1.5">
-                      <span className="text-2xl font-black tabular-nums tracking-tight">{fa(s.count)}</span>
+                      <span className="text-2xl font-black tabular-nums">{fa(s.count)}</span>
                       <span className={`text-xs ${sub}`}>مشتری</span>
                     </div>
                     <div className={`h-1.5 w-full rounded-full overflow-hidden mt-2 ${isDark ? 'bg-white/10' : 'bg-slate-200'}`}>
@@ -354,7 +354,7 @@ export default function CohortRfmChurnPanel({
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="جستجوی کد، نام یا شعبه..."
-                  className={`pr-8 pl-3 py-1.5 rounded-xl text-xs border outline-none transition-colors ${
+                  className={`pr-8 pl-3 py-1.5 rounded-xl text-xs border sr-focus-ring transition-colors ${
                     isDark
                       ? 'bg-white/[0.04] border-white/10 text-slate-100 placeholder:text-slate-500 focus:border-emerald-500/50'
                       : 'bg-slate-50 border-slate-200 text-slate-900 placeholder:text-slate-400 focus:border-emerald-500'

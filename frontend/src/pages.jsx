@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Legend, Line, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { motion } from './lib/motionShim'
 import { CircleDollarSign, Calendar, TrendingUp, TrendingDown, Users, Award, BarChart3, PieChart as PieIcon, Activity, FileText, Send, UserRound, UserCheck, Layers, Store, ShoppingBag, Package, RotateCcw, CheckCircle2, RefreshCw, Server, Clock, Database, ChevronDown, ChevronUp, Search, MapPin, Percent } from 'lucide-react'
 import { postJson, useApi } from './api'
 import { useAppearance } from './AppearanceContext'
@@ -138,7 +137,7 @@ function QuantityHeroCard({ p }) {
               تعداد کل کالای فروخته‌شده ماه جاری ({monthLabel(last.month)})
             </div>
             <div className="flex items-baseline gap-3 flex-wrap">
-              <span className="text-3xl sm:text-4xl lg:text-5xl font-black tabular-nums tracking-tight text-[#1D1D1F] dark:text-white">
+              <span className="text-3xl sm:text-4xl lg:text-5xl font-black tabular-nums text-[#1D1D1F] dark:text-white">
                 {fa(last.net_qty)}
               </span>
               <span className="text-sm sm:text-base font-bold text-[#86868B] dark:text-[#98989D]">

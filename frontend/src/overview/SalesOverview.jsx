@@ -17,6 +17,8 @@ import {
   Move,
   Lock,
   RotateCcw,
+  ChevronDown,
+  Sparkles,
 } from 'lucide-react'
 import { useApi } from '../api'
 import { fa, fa2, billions1, monthLabel, monthName } from '../format'
@@ -63,9 +65,10 @@ import {
 } from './OverviewKPICards'
 import { MonthlySalesChart, SalesShareCard, MonthCompareCard, DailyTrendCard } from './OverviewCharts'
 import HoldingAndAlertsSection from './HoldingAndAlertsSection'
-import { DailyBriefingCard, ExecutiveSnapshotButton } from '../components/Phase2SpatialBI'
-import { AnomalyRadarStrip } from '../components/Phase3Intelligence'
+import { ExecutiveSnapshotButton } from '../components/Phase2SpatialBI'
+import { FocusLensModal, FocusLensTrigger } from '../components/CardFocusLens'
 import { SupplyFlowStream, TemporalHeatPulseCalendar, TimeTravelCurtain } from '../components/RedesignObservatory'
+import LiveTelemetryDrawer, { LiveTelemetryButton } from '../shell/LiveTelemetryDrawer'
 
 const pct = (v) => (v == null ? '—' : `${new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 1 }).format(v * 100)}٪`)
 
@@ -294,6 +297,8 @@ export default function SalesOverview({
   } = useOverviewLayout(defaultOrder)
 
   const [compactMode, setCompactMode] = useState(false)
+  const [telemetryOpen, setTelemetryOpen] = useState(false)
+  const [observatoryOpen, setObservatoryOpen] = useState(false)
   const dragHandlers = { dragState, onDragStart, onDragOver, onDrop, onDragEnd, onResize: onResizeCard, editMode }
 
   const layoutActions = (
@@ -478,44 +483,7 @@ export default function SalesOverview({
         defaultCols: 12,
         span: '',
         label: 'خلاصه ماهانه',
-        node: (
-          <div className={`h-full rounded-[24px] p-5 sm:p-6 overflow-hidden w-full transition-colors border ${
-            isDark
-              ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] shadow-[0_8px_30px_rgba(0,0,0,0.35)] text-slate-100'
-              : 'bg-white border-slate-200/90 shadow-[0_4px_24px_rgba(15,23,42,0.05)] text-slate-900'
-          }`}>
-            <div className={`flex items-center justify-between pb-3 mb-3 pl-9 border-b ${
-              isDark ? 'border-white/[0.06]' : 'border-slate-100'
-            }`}>
-              <div>
-                <h2 className={`text-base font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>خلاصهٔ ماهانه</h2>
-                <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>برای تمرکز روی یک ماه، ردیف آن را انتخاب کنید</p>
-              </div>
-              <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full border ${
-                isDark ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20' : 'text-emerald-800 bg-emerald-50 border-emerald-200'
-              }`}>
-                تحلیل عملکرد جامع
-              </span>
-            </div>
-
-            <div className="w-full overflow-x-auto -mx-2 px-2">
-              <Table
-                name="خلاصه-ماهانه"
-                rows={rows}
-                onRow={(r) => toggle(r.year_month)}
-                highlight={(r) => month === r.year_month}
-                columns={[
-                  { label: 'ماه', render: (r) => monthName(r.year_month), value: (r) => r.year_month },
-                  { label: 'فروش ناخالص', render: (r) => fa(r.sum_rial_vat), value: (r) => r.sum_rial_vat },
-                  { label: 'ریال خالص', render: (r) => fa(r.net_rial), value: (r) => r.net_rial },
-                  { label: 'قلم کالا خالص', render: (r) => fa(Math.round(r.sum_qty_net ?? r.sum_qty ?? 0)), value: (r) => r.sum_qty_net ?? r.sum_qty ?? 0 },
-                  { label: 'فاکتور', render: (r) => fa(r.invoice_count), value: (r) => r.invoice_count },
-                  { label: 'پروموشن', render: (r) => pct(r.promo_percent), value: (r) => r.promo_percent * 100, unit: '٪' },
-                ]}
-              />
-            </div>
-          </div>
-        ),
+        node: <MonthlySummaryTableCard rows={rows} month={month} toggle={toggle} isDark={isDark} />,
       },
     }
 
@@ -560,6 +528,11 @@ export default function SalesOverview({
         onReset={onReset}
         extraActions={
           <>
+            <LiveTelemetryButton
+              core={p?.core || 'kg'}
+              open={telemetryOpen}
+              onClick={() => setTelemetryOpen((v) => !v)}
+            />
             <ExecutiveSnapshotButton
               title="نمای کلی فروش"
               subtitle={contextualSubtitle}
@@ -576,62 +549,79 @@ export default function SalesOverview({
         core={p?.core}
       />
 
-      {/* Executive Daily Briefing Strip */}
-      <div className="mb-4">
-        <DailyBriefingCard
-          overview={o}
-          pace={pace.data}
-          target={target.data}
-          returnsTotal={retTotal}
-          onNavigate={onNavigate}
-        />
-      </div>
+      <LiveTelemetryDrawer
+        open={telemetryOpen}
+        onClose={() => setTelemetryOpen(false)}
+        core={p?.core || 'kg'}
+        cal={cal}
+        overview={o}
+        pace={pace.data}
+        target={target.data}
+        returnsTotal={retTotal}
+        onNavigate={onNavigate}
+      />
 
-      {/* Live Anomaly Radar */}
-      <AnomalyRadarStrip core={p?.core || 'kg'} onNavigate={onNavigate} />
-
-      {/* 5-Second Executive Pulse Strip (4 core decision metrics) */}
+      {/* 5-Second Executive Pulse Strip + Target Pace Rail */}
       {(() => {
         const pacePct = targetAchieved ?? target.data?.summary?.achieved_pct ?? null
         const expPct = target.data?.expected_pct ?? target.data?.summary?.expected_pct ?? null
         const returnPct = retTotal?.return_percent ?? o?.return_percent ?? null
+        const paceFill = pacePct != null ? Math.min(100, Math.max(0, pacePct * 100)) : 0
+        const expMarker = expPct != null ? Math.min(100, Math.max(0, expPct * 100)) : null
         return (
           <section
             aria-label="خلاصه اجرایی ۵ ثانیه‌ای"
             className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4"
           >
             <div className={`rounded-2xl border p-3.5 ${isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.06]' : 'bg-white border-slate-200/90 shadow-xs'}`}>
-              <span className={`text-[11px] font-semibold block ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>فروش خالص دوره</span>
+              <span className={`text-xs font-semibold block ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>فروش خالص دوره</span>
               <b className={`text-sm sm:text-base font-extrabold tabular-nums mt-1 block ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
                 {o?.net_rial != null ? `${billions1(o.net_rial)} میلیارد ریال` : '—'}
               </b>
             </div>
             <div className={`rounded-2xl border p-3.5 ${isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.06]' : 'bg-white border-slate-200/90 shadow-xs'}`}>
-              <span className={`text-[11px] font-semibold block ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>تحقق تارگت تا امروز</span>
+              <span className={`text-xs font-semibold block ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>نبض تحقق تارگت (Pace Rail)</span>
               <div className="flex items-baseline justify-between gap-2 mt-1">
                 <b className={`text-sm sm:text-base font-extrabold tabular-nums ${
                   pacePct == null ? (isDark ? 'text-slate-300' : 'text-slate-700')
-                  : pacePct >= (expPct ?? 1) ? 'text-emerald-500'
-                  : pacePct >= (expPct ?? 1) * 0.9 ? 'text-amber-500'
-                  : 'text-rose-500'
+                  : pacePct >= (expPct ?? 1) ? 'text-emerald-700 dark:text-emerald-400'
+                  : pacePct >= (expPct ?? 1) * 0.9 ? 'text-amber-700 dark:text-amber-400'
+                  : 'text-rose-700 dark:text-rose-400'
                 }`}>
                   {pacePct != null ? pct(pacePct) : '—'}
                 </b>
                 {expPct != null && (
-                  <span className={`text-[11px] tabular-nums ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                  <span className={`text-xs tabular-nums ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
                     انتظار: {pct(expPct)}
                   </span>
                 )}
               </div>
+              <div className={`relative h-1.5 rounded-full overflow-hidden mt-2 ${isDark ? 'bg-white/[0.08]' : 'bg-slate-200'}`} aria-hidden="true">
+                <div
+                  className={`h-full rounded-full transition-[width] duration-500 ease-[var(--ease-out)] ${
+                    pacePct == null ? 'bg-slate-400'
+                    : pacePct >= (expPct ?? 1) ? 'bg-emerald-600'
+                    : pacePct >= (expPct ?? 1) * 0.9 ? 'bg-amber-500'
+                    : 'bg-rose-600'
+                  }`}
+                  style={{ width: `${paceFill}%` }}
+                />
+                {expMarker != null && (
+                  <div
+                    className={`absolute inset-y-0 w-0.5 ${isDark ? 'bg-white' : 'bg-slate-900'}`}
+                    style={{ insetInlineStart: `${expMarker}%` }}
+                  />
+                )}
+              </div>
             </div>
             <div className={`rounded-2xl border p-3.5 ${isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.06]' : 'bg-white border-slate-200/90 shadow-xs'}`}>
-              <span className={`text-[11px] font-semibold block ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>حجم خالص (کارتن)</span>
+              <span className={`text-xs font-semibold block ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>حجم خالص (کارتن)</span>
               <b className={`text-sm sm:text-base font-extrabold tabular-nums mt-1 block ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
                 {o?.sum_qty_net != null || o?.sum_qty != null ? fa(Math.round(o?.sum_qty_net ?? o?.sum_qty)) : '—'}
               </b>
             </div>
             <div className={`rounded-2xl border p-3.5 ${isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.06]' : 'bg-white border-slate-200/90 shadow-xs'}`}>
-              <span className={`text-[11px] font-semibold block ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>سلامت فروش (پروموشن / برگشتی)</span>
+              <span className={`text-xs font-semibold block ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>سلامت فروش (پروموشن / برگشتی)</span>
               <b className={`text-sm sm:text-base font-extrabold tabular-nums mt-1 block ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
                 {pct(o?.promo_percent ?? null)} / {pct(returnPct)}
               </b>
@@ -663,30 +653,124 @@ export default function SalesOverview({
         })}
       </div>
 
-      {/* Observatory Visual Insights: Time-Travel Curtain, Gross-to-Net Flow & Jalali Heat Matrix */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5 mt-5">
-        {rows.length >= 2 && (() => {
-          const prev = rows[rows.length - 2]
-          const curr = rows[rows.length - 1]
-          return (
-            <TimeTravelCurtain
-              prevLabel={monthLabel(prev.year_month)}
-              currLabel={monthLabel(curr.year_month)}
-              prevRial={prev.sum_rial_vat ?? prev.net_rial ?? 0}
-              currRial={curr.sum_rial_vat ?? curr.net_rial ?? 0}
-              prevQty={prev.sum_qty_net ?? prev.sum_qty ?? 0}
-              currQty={curr.sum_qty_net ?? curr.sum_qty ?? 0}
-            />
-          )
-        })()}
-        <SupplyFlowStream overview={o} returnsTotal={retTotal} />
+      {/* Collapsible Deep Visual Insights (Observatory) */}
+      <section className="mt-5">
+        <button
+          type="button"
+          onClick={() => setObservatoryOpen((v) => !v)}
+          aria-expanded={observatoryOpen}
+          className={`sr-pressable sr-focus-ring w-full flex items-center justify-between gap-3 px-4 py-3 rounded-2xl border text-xs font-bold cursor-pointer transition-colors ${
+            isDark
+              ? 'bg-[var(--sr-bg-surface)] border-white/[0.08] text-slate-200 hover:bg-[var(--sr-bg-surface-2)]'
+              : 'bg-white border-slate-200/90 text-slate-800 hover:bg-slate-50 shadow-xs'
+          }`}
+        >
+          <span className="flex items-center gap-2">
+            <Sparkles size={15} className={isDark ? 'text-emerald-400' : 'text-emerald-700'} />
+            <span>تحلیل بصری عمیق (Observatory) — پرده مقایسه ماهانه، جریان تبدیل فروش و ماتریس حرارتی شمسی</span>
+          </span>
+          <ChevronDown size={16} className={`transition-transform duration-200 ${observatoryOpen ? 'rotate-180' : ''}`} />
+        </button>
+
+        {observatoryOpen && (
+          <div className="space-y-5 mt-4">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5">
+              {rows.length >= 2 && (() => {
+                const prev = rows[rows.length - 2]
+                const curr = rows[rows.length - 1]
+                return (
+                  <TimeTravelCurtain
+                    prevLabel={monthLabel(prev.year_month)}
+                    currLabel={monthLabel(curr.year_month)}
+                    prevRial={prev.sum_rial_vat ?? prev.net_rial ?? 0}
+                    currRial={curr.sum_rial_vat ?? curr.net_rial ?? 0}
+                    prevQty={prev.sum_qty_net ?? prev.sum_qty ?? 0}
+                    currQty={curr.sum_qty_net ?? curr.sum_qty ?? 0}
+                  />
+                )
+              })()}
+              <SupplyFlowStream overview={o} returnsTotal={retTotal} />
+            </div>
+
+            {days.length > 0 && (
+              <div>
+                <TemporalHeatPulseCalendar days={days} />
+              </div>
+            )}
+          </div>
+        )}
+      </section>
+    </div>
+  )
+}
+
+function MonthlySummaryTableCard({ rows, month, toggle, isDark }) {
+  const [lensOpen, setLensOpen] = useState(false)
+
+  const columns = [
+    { label: 'ماه', render: (r) => monthName(r.year_month), value: (r) => r.year_month },
+    { label: 'فروش ناخالص', render: (r) => fa(r.sum_rial_vat), value: (r) => r.sum_rial_vat },
+    { label: 'ریال خالص', render: (r) => fa(r.net_rial), value: (r) => r.net_rial },
+    { label: 'قلم کالا خالص', render: (r) => fa(Math.round(r.sum_qty_net ?? r.sum_qty ?? 0)), value: (r) => r.sum_qty_net ?? r.sum_qty ?? 0 },
+    { label: 'فاکتور', render: (r) => fa(r.invoice_count), value: (r) => r.invoice_count },
+    { label: 'پروموشن', render: (r) => pct(r.promo_percent), value: (r) => r.promo_percent * 100, unit: '٪' },
+  ]
+
+  return (
+    <>
+      <div className={`h-full rounded-[24px] p-5 sm:p-6 overflow-hidden w-full transition-colors border ${
+        isDark
+          ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] shadow-[0_8px_30px_rgba(0,0,0,0.35)] text-slate-100'
+          : 'bg-white border-slate-200/90 shadow-[0_4px_24px_rgba(15,23,42,0.05)] text-slate-900'
+      }`}>
+        <div className={`flex items-center justify-between gap-2 flex-wrap pb-3 mb-3 pl-9 border-b ${
+          isDark ? 'border-white/[0.06]' : 'border-slate-100'
+        }`}>
+          <div>
+            <h2 className={`text-base font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>خلاصهٔ ماهانه</h2>
+            <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>برای تمرکز روی یک ماه، ردیف آن را انتخاب کنید</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full border ${
+              isDark ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20' : 'text-emerald-800 bg-emerald-50 border-emerald-200'
+            }`}>
+              تحلیل عملکرد جامع
+            </span>
+            <FocusLensTrigger onClick={() => setLensOpen(true)} />
+          </div>
+        </div>
+
+        <div className="w-full overflow-x-auto -mx-2 px-2">
+          <Table
+            name="خلاصه-ماهانه"
+            rows={rows}
+            onRow={(r) => toggle(r.year_month)}
+            highlight={(r) => month === r.year_month}
+            columns={columns}
+          />
+        </div>
       </div>
 
-      {days.length > 0 && (
-        <div className="mt-5">
-          <TemporalHeatPulseCalendar days={days} />
+      <FocusLensModal
+        open={lensOpen}
+        onClose={() => setLensOpen(false)}
+        title="خلاصهٔ ماهانه"
+        subtitle="برای تمرکز روی یک ماه، ردیف آن را انتخاب کنید"
+        badge="تحلیل عملکرد جامع"
+      >
+        <div className="w-full overflow-x-auto">
+          <Table
+            name="خلاصه-ماهانه-تمام-صفحه"
+            rows={rows}
+            onRow={(r) => {
+              toggle(r.year_month)
+              setLensOpen(false)
+            }}
+            highlight={(r) => month === r.year_month}
+            columns={columns}
+          />
         </div>
-      )}
-    </div>
+      </FocusLensModal>
+    </>
   )
 }

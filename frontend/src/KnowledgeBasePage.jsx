@@ -111,7 +111,7 @@ const EMPTY_FORM = {
 }
 
 export default function KnowledgeBasePage({ isAdmin = false }) {
-  const { isDark, isSolid } = useAppearance()
+  const { isDark } = useAppearance()
   const [category, setCategory] = useState('all')
   const [query, setQuery] = useState('')
   const [debouncedQuery, setDebouncedQuery] = useState('')
@@ -161,10 +161,8 @@ export default function KnowledgeBasePage({ isAdmin = false }) {
   )
 
   const cardCls = isDark
-    ? 'bg-[var(--sr-bg-surface)]/90 border border-white/[0.06] shadow-[0_8px_32px_rgba(0,0,0,0.36)] text-[#F5F5F7]'
-    : isSolid
-    ? 'bg-white border border-slate-200 shadow-xs text-[#1D1D1F]'
-    : 'bg-white/85 border border-black/[0.05] shadow-[0_8px_30px_rgb(0,0,0,0.04)] text-[#1D1D1F]'
+    ? 'bg-[var(--sr-bg-surface)] border border-white/[0.06] shadow-[0_8px_32px_rgba(0,0,0,0.36)] text-[#F5F5F7]'
+    : 'bg-white border border-black/[0.05] shadow-[0_8px_30px_rgb(0,0,0,0.04)] text-[#1D1D1F]'
 
   const openCreate = () => {
     setEditingId(null)
@@ -269,7 +267,7 @@ export default function KnowledgeBasePage({ isAdmin = false }) {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="جستجو در مقالات و برچسب‌ها..."
-                className={`w-full pr-9 pl-8 py-2 rounded-xl text-xs border outline-none transition-colors ${
+                className={`w-full pr-9 pl-8 py-2 rounded-xl text-xs border sr-focus-ring transition-colors ${
                   isDark
                     ? 'bg-black/30 border-white/10 text-slate-100 placeholder:text-slate-500 focus:border-cyan-500/50'
                     : 'bg-slate-50 border-slate-200 text-slate-900 placeholder:text-slate-400 focus:border-cyan-500'
@@ -547,7 +545,7 @@ export default function KnowledgeBasePage({ isAdmin = false }) {
                     required
                     value={form.title}
                     onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
-                    className={`w-full px-3 py-2 rounded-xl text-xs border outline-none ${
+                    className={`w-full px-3 py-2 rounded-xl text-xs border sr-focus-ring ${
                       isDark ? 'bg-black/35 border-white/10 text-white' : 'bg-slate-50 border-slate-200 text-slate-900'
                     }`}
                   />
@@ -558,7 +556,7 @@ export default function KnowledgeBasePage({ isAdmin = false }) {
                   <select
                     value={form.category}
                     onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))}
-                    className={`w-full px-3 py-2 rounded-xl text-xs border outline-none ${
+                    className={`w-full px-3 py-2 rounded-xl text-xs border sr-focus-ring ${
                       isDark ? 'bg-[var(--sr-bg-surface)] border-white/10 text-white' : 'bg-slate-50 border-slate-200 text-slate-900'
                     }`}
                   >
@@ -575,7 +573,7 @@ export default function KnowledgeBasePage({ isAdmin = false }) {
                   type="text"
                   value={form.summary}
                   onChange={(e) => setForm((f) => ({ ...f, summary: e.target.value }))}
-                  className={`w-full px-3 py-2 rounded-xl text-xs border outline-none ${
+                  className={`w-full px-3 py-2 rounded-xl text-xs border sr-focus-ring ${
                     isDark ? 'bg-black/35 border-white/10 text-white' : 'bg-slate-50 border-slate-200 text-slate-900'
                   }`}
                 />
@@ -590,7 +588,7 @@ export default function KnowledgeBasePage({ isAdmin = false }) {
                   required
                   value={form.content}
                   onChange={(e) => setForm((f) => ({ ...f, content: e.target.value }))}
-                  className={`w-full px-3 py-2 rounded-xl text-xs border outline-none leading-6 ${
+                  className={`w-full px-3 py-2 rounded-xl text-xs border sr-focus-ring leading-6 ${
                     isDark ? 'bg-black/35 border-white/10 text-white' : 'bg-slate-50 border-slate-200 text-slate-900'
                   }`}
                 />
@@ -604,7 +602,7 @@ export default function KnowledgeBasePage({ isAdmin = false }) {
                     value={form.tagsText}
                     onChange={(e) => setForm((f) => ({ ...f, tagsText: e.target.value }))}
                     placeholder="مثال: تارگت، فرمول، تعداد کالا"
-                    className={`w-full px-3 py-2 rounded-xl text-xs border outline-none ${
+                    className={`w-full px-3 py-2 rounded-xl text-xs border sr-focus-ring ${
                       isDark ? 'bg-black/35 border-white/10 text-white' : 'bg-slate-50 border-slate-200 text-slate-900'
                     }`}
                   />

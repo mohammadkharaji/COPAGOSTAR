@@ -14,7 +14,6 @@ import {
   Cell,
 } from 'recharts'
 import ShareHorizontalBarCard from '../components/ShareHorizontalBarCard'
-import { motion, AnimatePresence } from '../lib/motionShim'
 import {
   CircleDollarSign,
   Calendar,
@@ -194,10 +193,8 @@ function DailyShareDonut({ p, defaultBy = 'branch' }) {
                 }`}
               >
                 {active && (
-                  <motion.span
-                    layoutId={`dailyPieFilter-${defaultBy}`}
+                  <span
                     className="absolute inset-0 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 shadow-sm"
-                    transition={{ type: 'spring', stiffness: 400, damping: 32 }}
                   />
                 )}
                 <span className="relative z-10">{label}</span>
@@ -355,7 +352,7 @@ export default function TrendPage({ p, branch = '', branches = [], onBranchChang
                 </span>
               </div>
               <div className="my-2">
-                <div className={`text-xl sm:text-2xl font-black tabular-nums font-sans tracking-tight truncate ${
+                <div className={`text-xl sm:text-2xl font-black tabular-nums font-sans truncate ${
                   isDark ? 'text-slate-100' : 'text-slate-900'
                 }`}>
                   {billions1(total)} <span className={`text-xs font-bold ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>م. ریال</span>
@@ -387,7 +384,7 @@ export default function TrendPage({ p, branch = '', branches = [], onBranchChang
                 </span>
               </div>
               <div className="my-2">
-                <div className={`text-xl sm:text-2xl font-black tabular-nums font-sans tracking-tight ${
+                <div className={`text-xl sm:text-2xl font-black tabular-nums font-sans ${
                   isDark ? 'text-slate-100' : 'text-slate-900'
                 }`}>
                   {fa(rows.length)} <span className="text-xs font-bold text-slate-400">روز کاری</span>
@@ -417,7 +414,7 @@ export default function TrendPage({ p, branch = '', branches = [], onBranchChang
                 </span>
               </div>
               <div className="my-2">
-                <div className={`text-xl sm:text-2xl font-black tabular-nums font-sans tracking-tight truncate ${
+                <div className={`text-xl sm:text-2xl font-black tabular-nums font-sans truncate ${
                   isDark ? 'text-slate-100' : 'text-slate-900'
                 }`}>
                   {billions1(avgDailySales)} <span className={`text-xs font-bold ${isDark ? 'text-teal-400' : 'text-teal-700'}`}>م. ریال</span>
@@ -506,7 +503,7 @@ export default function TrendPage({ p, branch = '', branches = [], onBranchChang
                       aria-label="فیلتر شعبه"
                       value={branch || ''}
                       onChange={(e) => onBranchChange(e.target.value)}
-                      className={`text-xs font-semibold px-3 py-1.5 rounded-xl border outline-none cursor-pointer transition-colors ${
+                      className={`text-xs font-semibold px-3 py-1.5 rounded-xl border sr-focus-ring cursor-pointer transition-colors ${
                         branch
                           ? (isDark ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300' : 'bg-emerald-50 border-emerald-300 text-emerald-800')
                           : (isDark ? 'bg-white/[0.04] border-white/[0.08] text-slate-200' : 'bg-slate-100 border-slate-200 text-slate-700')
@@ -783,14 +780,9 @@ export default function TrendPage({ p, branch = '', branches = [], onBranchChang
           </div>
 
           {/* ── 4. Detailed Tabular Breakdown (Collapsible) ── */}
-          <AnimatePresence>
-            {showTable && (
-              <motion.div
-                initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: 'auto' }}
-                exit={{ opacity: 0, height: 0 }}
-                transition={{ duration: 0.25 }}
-                className={`rounded-[24px] sm:rounded-[28px] p-5 sm:p-7 overflow-hidden transition-colors border ${
+          {showTable && (
+            <div
+              className={`rounded-[24px] sm:rounded-[28px] p-5 sm:p-7 overflow-hidden transition-colors border ${
                   isDark
                     ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.4)]'
                     : 'bg-white border-slate-200/90 text-slate-900 shadow-[0_4px_24px_rgba(15,23,42,0.05)]'
@@ -873,9 +865,8 @@ export default function TrendPage({ p, branch = '', branches = [], onBranchChang
                     </tbody>
                   </table>
                 </div>
-              </motion.div>
+              </div>
             )}
-          </AnimatePresence>
         </div>
       )
     }}</Status>

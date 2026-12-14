@@ -25,33 +25,10 @@ button, input, select, textarea, optgroup {
   font-family: 'Vazirmatn', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
 }
 
-/* Executive Glassmorphism Theme Tokens */
+/* Legacy palette & shadcn chart variables (never redefine tokens.css bridge vars) */
 :root {
-  --canvas-bg: #F4F6FA;
-  --glass-bg: rgba(255, 255, 255, 0.75);
-  --glass-bg-elevated: rgba(255, 255, 255, 0.86);
-  --glass-border: rgba(255, 255, 255, 0.85);
-  --glass-border-subtle: rgba(15, 23, 42, 0.08);
-  --glass-shadow: 0 8px 32px rgba(15, 23, 42, 0.05);
-  --glass-blur: 20px;
-  --table-bg: rgba(255, 255, 255, 0.72);
-  --table-head-bg: rgba(244, 246, 250, 0.88);
-  --table-divider: rgba(15, 23, 42, 0.06);
-  --executive-bg: #07090E;
-  --executive-card: rgba(22, 27, 38, 0.68);
-  --executive-border: rgba(255, 255, 255, 0.09);
-  --executive-border-hover: rgba(255, 255, 255, 0.16);
-  --executive-emerald: #10B981;
-  --executive-emerald-light: #34D399;
-  --executive-emerald-glow: rgba(16, 185, 129, 0.35);
-  --executive-text-main: #F1F5F9;
-  --executive-text-muted: #94A3B8;
-  --executive-divider: rgba(255, 255, 255, 0.08);
-}
-
-:root {
-  --ink: #10253f; --ink-dim: #9fb0c3; --petrol: #174c5a; --saffron: #e4a53a; --saffron-deep: #b87a12;
-  --teal: #2f9a88; --neg: #b4443a; --paper: #F4F6FA; --card: rgba(255, 255, 255, 0.75); --line: rgba(255, 255, 255, 0.85); --muted: #5d6f7f;
+  --ink-dim: #9fb0c3; --petrol: #174c5a; --saffron: #e4a53a; --saffron-deep: #b87a12;
+  --teal: #2f9a88; --neg: #b4443a;
   --radius: 14px; font-family: 'Vazirmatn', system-ui, sans-serif; --background: oklch(1 0 0); --foreground: oklch(0.145 0 0); --card-foreground: oklch(0.145 0 0); --popover: oklch(1 0 0); --popover-foreground: oklch(0.145 0 0); --primary: oklch(0.205 0 0); --primary-foreground: oklch(0.985 0 0); --secondary: oklch(0.97 0 0); --secondary-foreground: oklch(0.205 0 0); --muted-foreground: oklch(0.556 0 0); --accent: oklch(0.97 0 0); --accent-foreground: oklch(0.205 0 0); --destructive: oklch(0.577 0.245 27.325); --border: oklch(0.922 0 0); --input: oklch(0.922 0 0); --ring: oklch(0.708 0 0); --chart-1: oklch(0.87 0 0); --chart-2: oklch(0.556 0 0); --chart-3: oklch(0.439 0 0); --chart-4: oklch(0.371 0 0); --chart-5: oklch(0.269 0 0); --sidebar: oklch(0.985 0 0); --sidebar-foreground: oklch(0.145 0 0); --sidebar-primary: oklch(0.205 0 0); --sidebar-primary-foreground: oklch(0.985 0 0); --sidebar-accent: oklch(0.97 0 0); --sidebar-accent-foreground: oklch(0.205 0 0); --sidebar-border: oklch(0.922 0 0); --sidebar-ring: oklch(0.708 0 0); --chart-positive: oklch(0.696 0.17 162.48); --chart-negative: oklch(0.637 0.237 25.331); --chart-background: oklch(1 0 0); --chart-foreground: oklch(0.145 0.004 285); --chart-foreground-muted: oklch(0.55 0.014 260); --chart-line-primary: var(--chart-1); --chart-line-secondary: var(--chart-2); --chart-crosshair: oklch(0.4 0.1828 274.34); --chart-grid: oklch(0.9 0 0); --chart-brush-border: var(--chart-grid); --chart-tooltip-background: var(--popover); --chart-tooltip-foreground: var(--popover-foreground); --chart-tooltip-muted: var(--muted-foreground); --chart-marker-background: oklch(0.97 0.005 260); --chart-marker-border: oklch(0.85 0.01 260); --chart-marker-foreground: oklch(0.3 0.01 260); --chart-label: oklch(0.45 0.01 260); --chart-scale-mix: oklch(1 0 0); --chart-scale-01: oklch(0.922 0 0); --chart-scale-02: color-mix(in oklab, var(--chart-1) 35%, var(--chart-scale-mix)); --chart-scale-03: color-mix(in oklab, var(--chart-1) 55%, var(--chart-scale-mix)); --chart-scale-04: color-mix(in oklab, var(--chart-1) 78%, var(--chart-scale-mix)); --chart-scale-05: var(--chart-1); --chart-scale-pattern-color: oklch(1 0 0); --chart-indicator-color: oklch(0.21 0.006 285); --chart-indicator-secondary-color: oklch(0.913 0 0); --chart-marker-badge-background: oklch(0 0 0); --chart-marker-badge-foreground: oklch(0.84 0 0); --chart-segment-background: oklch(0.756 0 0 / 0.06); --chart-segment-line: oklch(0.5 0 0 / 0.25);
 }
 * { box-sizing: border-box; }
@@ -629,17 +606,8 @@ tbody tr:hover, tbody tr.sel { background: #fbf3e0; }
   background: rgba(16, 185, 129, 0.16) !important;
 }
 
-/* Appearance Modes */
+/* Appearance Modes (legacy --exec-* tokens only; bridge vars owned by tokens.css) */
 [data-appearance="dark"], .dark {
-  --canvas-bg: #07090E;
-  --glass-bg: rgba(22, 27, 38, 0.68);
-  --glass-bg-elevated: rgba(22, 27, 38, 0.82);
-  --glass-border: rgba(255, 255, 255, 0.09);
-  --glass-border-subtle: rgba(255, 255, 255, 0.07);
-  --glass-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
-  --table-bg: rgba(22, 27, 38, 0.68);
-  --table-head-bg: rgba(22, 27, 38, 0.88);
-  --table-divider: rgba(255, 255, 255, 0.06);
   --exec-ink: #F5F5F7;
   --exec-muted: #98989D;
   --exec-line: rgba(255, 255, 255, 0.09);

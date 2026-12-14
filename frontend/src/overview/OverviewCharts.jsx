@@ -15,11 +15,13 @@ import { useApi } from '../api'
 import { useAppearance } from '../AppearanceContext'
 import { fa, monthLabel, monthName, dayLabel } from '../format'
 import ShareHorizontalBarCard from '../components/ShareHorizontalBarCard'
+import { FocusLensModal, FocusLensTrigger } from '../components/CardFocusLens'
 
 const pct = (v) => (v == null ? '—' : `${new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 1 }).format(v * 100)}٪`)
 
 export function MonthlySalesChart({ rows = [] }) {
   const { isDark } = useAppearance()
+  const [lensOpen, setLensOpen] = useState(false)
   const data = rows.map((r) => {
     const gross = (r.sum_rial_vat || 0) / 1e9
     const net = (r.net_rial || 0) / 1e9
@@ -31,69 +33,85 @@ export function MonthlySalesChart({ rows = [] }) {
     }
   })
 
+  const renderChart = (heightClass) => (
+    <div className={`w-full ${heightClass} mt-4`} dir="ltr" style={{ direction: 'ltr' }}>
+      <ResponsiveContainer width="100%" height="100%">
+        <BarChart data={data} margin={{ top: 12, right: 10, left: -10, bottom: 0 }} barGap={6}>
+          <defs>
+            <linearGradient id="barNetGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#10B981" />
+              <stop offset="100%" stopColor="#059669" />
+            </linearGradient>
+            <linearGradient id="barGrossGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#22D3EE" />
+              <stop offset="100%" stopColor="#0891B2" />
+            </linearGradient>
+          </defs>
+          <CartesianGrid vertical={false} stroke={isDark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.06)'} strokeDasharray="3 3" />
+          <XAxis dataKey="year_month" reversed tickFormatter={monthName} axisLine={false} tickLine={false} tick={{ fill: isDark ? '#64748B' : '#475569', fontSize: 11, fontFamily: 'Vazirmatn' }} />
+          <YAxis orientation="right" axisLine={false} tickLine={false} tickFormatter={(v) => fa(v)} width={50} tick={{ fill: isDark ? '#64748B' : '#475569', fontSize: 11, fontFamily: 'Vazirmatn' }} />
+          <Tooltip
+            formatter={(v, n) => [`${fa(v)} میلیارد ریال`, n]}
+            labelFormatter={monthLabel}
+            cursor={{ fill: isDark ? 'rgba(255, 255, 255, 0.04)' : 'rgba(0, 0, 0, 0.03)', radius: 8 }}
+            contentStyle={{
+              backgroundColor: isDark ? 'rgba(15, 20, 18, 0.95)' : '#FFFFFF',
+              border: isDark ? '1px solid rgba(255, 255, 255, 0.1)' : '1px solid #E2E8F0',
+              borderRadius: '12px',
+              color: isDark ? '#F1F5F9' : '#0F172A',
+              fontSize: '12px',
+              direction: 'rtl',
+              fontFamily: 'Vazirmatn',
+              boxShadow: isDark ? 'none' : '0 10px 25px -5px rgba(0,0,0,0.1)',
+            }}
+          />
+          <Bar stackId="sales" dataKey="net" name="ریال خالص" fill="url(#barNetGrad)" radius={[0, 0, 2, 2]} maxBarSize={32} />
+          <Bar stackId="sales" dataKey="promo" name="پروموشن و تخفیف" fill="url(#barGrossGrad)" radius={[6, 6, 0, 0]} maxBarSize={32} />
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
+  )
+
   return (
-    <div className={`rounded-[24px] p-5 sm:p-6 flex flex-col justify-between h-full border transition-colors ${
-      isDark
-        ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] shadow-[0_8px_30px_rgba(0,0,0,0.35)] text-slate-100'
-        : 'bg-white border-slate-200/90 shadow-[0_4px_24px_rgba(15,23,42,0.05)] text-slate-900'
-    }`}>
-      <div className={`flex items-center justify-between pb-3 border-b ${isDark ? 'border-white/[0.06]' : 'border-slate-100'}`}>
-        <div>
-          <div className="flex items-center gap-2">
-            <BarChart3 size={16} className={isDark ? 'text-emerald-400' : 'text-emerald-600'} />
-            <h2 className={`text-base font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>روند فروش ماهانه</h2>
+    <>
+      <div className={`rounded-[24px] p-5 sm:p-6 flex flex-col justify-between h-full border transition-colors ${
+        isDark
+          ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] shadow-[0_8px_30px_rgba(0,0,0,0.35)] text-slate-100'
+          : 'bg-white border-slate-200/90 shadow-[0_4px_24px_rgba(15,23,42,0.05)] text-slate-900'
+      }`}>
+        <div className={`flex items-center justify-between pb-3 border-b gap-2 flex-wrap ${isDark ? 'border-white/[0.06]' : 'border-slate-100'}`}>
+          <div>
+            <div className="flex items-center gap-2">
+              <BarChart3 size={16} className={isDark ? 'text-emerald-400' : 'text-emerald-600'} />
+              <h2 className={`text-base font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>روند فروش ماهانه</h2>
+            </div>
+            <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>ریال خالص و فروش ناخالص · میلیارد ریال</p>
           </div>
-          <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>ریال خالص و فروش ناخالص · میلیارد ریال</p>
+          <div className="flex items-center gap-3 text-xs">
+            <div className="flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-[#10B981]" />
+              <span className={isDark ? 'text-slate-300' : 'text-slate-700'}>ریال خالص</span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-[#06B6D4]" />
+              <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>فروش ناخالص</span>
+            </div>
+            <FocusLensTrigger onClick={() => setLensOpen(true)} />
+          </div>
         </div>
-        <div className="flex items-center gap-4 text-xs">
-          <div className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#10B981]" />
-            <span className={isDark ? 'text-slate-300' : 'text-slate-700'}>ریال خالص</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#06B6D4]" />
-            <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>فروش ناخالص</span>
-          </div>
-        </div>
+
+        {renderChart('h-[280px]')}
       </div>
 
-      <div className="w-full h-[280px] mt-4" dir="ltr" style={{ direction: 'ltr' }}>
-        <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={data} margin={{ top: 12, right: 10, left: -10, bottom: 0 }} barGap={6}>
-            <defs>
-              <linearGradient id="barNetGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#10B981" />
-                <stop offset="100%" stopColor="#059669" />
-              </linearGradient>
-              <linearGradient id="barGrossGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#22D3EE" />
-                <stop offset="100%" stopColor="#0891B2" />
-              </linearGradient>
-            </defs>
-            <CartesianGrid vertical={false} stroke={isDark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.06)'} strokeDasharray="3 3" />
-            <XAxis dataKey="year_month" reversed tickFormatter={monthName} axisLine={false} tickLine={false} tick={{ fill: isDark ? '#64748B' : '#475569', fontSize: 11, fontFamily: 'Vazirmatn' }} />
-            <YAxis orientation="right" axisLine={false} tickLine={false} tickFormatter={(v) => fa(v)} width={50} tick={{ fill: isDark ? '#64748B' : '#475569', fontSize: 11, fontFamily: 'Vazirmatn' }} />
-            <Tooltip
-              formatter={(v, n) => [`${fa(v)} میلیارد ریال`, n]}
-              labelFormatter={monthLabel}
-              cursor={{ fill: isDark ? 'rgba(255, 255, 255, 0.04)' : 'rgba(0, 0, 0, 0.03)', radius: 8 }}
-              contentStyle={{
-                backgroundColor: isDark ? 'rgba(15, 20, 18, 0.95)' : '#FFFFFF',
-                border: isDark ? '1px solid rgba(255, 255, 255, 0.1)' : '1px solid #E2E8F0',
-                borderRadius: '12px',
-                color: isDark ? '#F1F5F9' : '#0F172A',
-                fontSize: '12px',
-                direction: 'rtl',
-                fontFamily: 'Vazirmatn',
-                boxShadow: isDark ? 'none' : '0 10px 25px -5px rgba(0,0,0,0.1)',
-              }}
-            />
-            <Bar stackId="sales" dataKey="net" name="ریال خالص" fill="url(#barNetGrad)" radius={[0, 0, 2, 2]} maxBarSize={32} />
-            <Bar stackId="sales" dataKey="promo" name="پروموشن و تخفیف" fill="url(#barGrossGrad)" radius={[6, 6, 0, 0]} maxBarSize={32} />
-          </BarChart>
-        </ResponsiveContainer>
-      </div>
-    </div>
+      <FocusLensModal
+        open={lensOpen}
+        onClose={() => setLensOpen(false)}
+        title="روند فروش ماهانه"
+        subtitle="ریال خالص و فروش ناخالص · میلیارد ریال"
+      >
+        {renderChart('h-[520px]')}
+      </FocusLensModal>
+    </>
   )
 }
 

@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { AlertTriangle, Building2, Target, TrendingDown, TrendingUp } from 'lucide-react'
+import { AlertTriangle, Building2, Pin, Target, TrendingDown, TrendingUp } from 'lucide-react'
 import { useAppearance } from '../AppearanceContext'
 import { billions1, fa, fa1, faDigits } from '../format'
+import { dispatchPinTicket } from '../components/QuickTicketModal'
 
 export default function HoldingAndAlertsSection({ branchTargets, alerts, onNavigate }) {
   const { isDark } = useAppearance()
@@ -173,12 +174,33 @@ export default function HoldingAndAlertsSection({ branchTargets, alerts, onNavig
                   )}
                 </div>
                 {b.needed_per_day_rial > 0 && (
-                  <div className={`text-xs mt-1.5 flex items-center justify-between gap-2 ${sub}`}>
+                  <div className={`text-xs mt-1.5 flex items-center justify-between gap-2 flex-wrap ${sub}`}>
                     <span className="tabular-nums">سهمیه روزانه باقیمانده: {fa(Math.round(b.needed_per_day_rial))} ریال</span>
                     {b.status === 'behind' && (
-                      <span className="inline-flex items-center gap-1 text-rose-600 dark:text-rose-400 font-bold shrink-0">
-                        <TrendingDown size={12} /> عقب از برنامه
-                      </span>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="inline-flex items-center gap-1 text-rose-600 dark:text-rose-400 font-bold">
+                          <TrendingDown size={12} /> عقب از برنامه
+                        </span>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            dispatchPinTicket({
+                              subject: `پیگیری عقب‌ماندگی تارگت شعبه ${b.label}`.slice(0, 120),
+                              body: `شعبه: ${b.label}\nتحقق فعلی: ${fa1(achExact)}٪\nهدف ماه: ${billions1(b.target_rial || 0)} میلیارد ریال\nسهمیه روزانه باقیمانده: ${fa(Math.round(b.needed_per_day_rial))} ریال`,
+                              contextLabel: 'تحقق تارگت شعب (نمای کلی)',
+                            })
+                          }}
+                          className={`sr-focus-ring inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-bold border cursor-pointer ${
+                            isDark
+                              ? 'border-white/15 bg-white/[0.06] text-slate-200 hover:bg-white/[0.12]'
+                              : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
+                          }`}
+                        >
+                          <Pin size={10} aria-hidden="true" />
+                          <span>ثبت پیگیری</span>
+                        </button>
+                      </div>
                     )}
                   </div>
                 )}

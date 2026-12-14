@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { clearOfflineSnapshots } from './lib/offlineCache'
 
 export const UNAUTHORIZED = 'sr-unauthorized'
 const DEVICE_ID_KEY = 'sr_device_id'
@@ -70,6 +71,8 @@ export async function get(path, params = {}, signal) {
   return req
 }
 
+const PRESERVE_CACHE_PREFIXES = ['/chat', '/intelligence/views']
+
 // JSON mutation (POST/PATCH/DELETE). Errors keep the backend `detail` text as the message; 401 signs the user out like get().
 export async function send(method, path, body, { tolerate409 = false } = {}) {
   const headers = { ...deviceHeaders(), ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) }
@@ -79,7 +82,10 @@ export async function send(method, path, body, { tolerate409 = false } = {}) {
     ...(body !== undefined && { body: JSON.stringify(body) }),
   })
   if (res.ok) {
-    GET_CACHE.clear()
+    const preserveCache = PRESERVE_CACHE_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`))
+    if (!preserveCache) {
+      GET_CACHE.clear()
+    }
     return res.json().catch(() => ({}))
   }
   if (tolerate409 && res.status === 409) return res
@@ -119,7 +125,10 @@ export async function login(username, password) {
   return typeof body.detail === 'string' ? body.detail : 'ورود ناموفق بود'
 }
 
-export const logout = () => fetch('/api/auth/logout', { method: 'POST' }).catch(() => {})
+export const logout = () => {
+  clearOfflineSnapshots()
+  return fetch('/api/auth/logout', { method: 'POST' }).catch(() => {})
+}
 
 /**
  * @template T
@@ -134,17 +143,22 @@ export function useApi(path, params, enabled = true) {
   useEffect(() => {
     if (!enabled || !path) return undefined
     let cancelled = false
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null
     setState((s) => ({ ...s, loading: true }))
-    get(path, params)
+    get(path, params, controller?.signal)
       .then((data) => {
         if (!cancelled) setState({ data, error: null, errorStatus: null, loading: false })
       })
       .catch((e) => {
+        if (e?.name === 'AbortError') return
         if (!cancelled) {
           setState((s) => ({ data: s.data, error: e.message, errorStatus: e.status ?? null, loading: false }))
         }
       })
-    return () => { cancelled = true }
+    return () => {
+      cancelled = true
+      controller?.abort()
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, enabled])
   return state

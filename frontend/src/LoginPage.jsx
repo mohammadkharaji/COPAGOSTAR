@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react'
-import { motion, AnimatePresence } from './lib/motionShim'
 import {
   Activity,
   AlertCircle,
@@ -95,24 +94,19 @@ function PulseWaveform() {
         d="M0,32 L44,32 L56,28 L66,35 L78,12 L90,41 L102,22 L114,32 L158,32 L170,27 L180,36 L192,8 L204,42 L216,24 L228,32 L280,32 L280,48 L0,48 Z"
         fill="url(#pulseFill)"
       />
-      <motion.path
+      <path
         d="M0,32 L44,32 L56,28 L66,35 L78,12 L90,41 L102,22 L114,32 L158,32 L170,27 L180,36 L192,8 L204,42 L216,24 L228,32 L280,32"
         fill="none"
         stroke="url(#pulseStroke)"
         strokeWidth="2.2"
         strokeLinecap="round"
         strokeLinejoin="round"
-        initial={{ pathLength: 0.2, opacity: 0.6 }}
-        animate={{ pathLength: 1, opacity: 1 }}
-        transition={{ duration: 1.8, ease: 'easeOut' }}
       />
-      <motion.circle
+      <circle
         cx="192"
         cy="8"
         r="3.5"
         fill="#F59E0B"
-        animate={{ scale: [1, 1.5, 1], opacity: [0.9, 0.35, 0.9] }}
-        transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
       />
     </svg>
   )
@@ -207,11 +201,8 @@ export default function LoginPage({ onSuccess }) {
           isDark ? 'bg-[#07090E] text-[#F1F5F9]' : 'bg-[#F4F6FA] text-[#0F172A]'
         }`}
       >
-        <motion.div
-          initial={{ opacity: 0, scale: 0.96, y: 12 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          transition={{ duration: 0.35 }}
-          className={`max-w-2xl w-full rounded-3xl overflow-hidden border shadow-2xl ${
+        <div
+          className={`sr-popover-enter max-w-2xl w-full rounded-3xl overflow-hidden border shadow-2xl ${
             isDark ? 'bg-[var(--sr-bg-surface)] border-white/10' : 'bg-white border-black/[0.06]'
           }`}
         >
@@ -232,7 +223,7 @@ export default function LoginPage({ onSuccess }) {
               بازگشت به صفحهٔ ورود
             </button>
           </div>
-        </motion.div>
+        </div>
       </div>
     )
   }
@@ -259,16 +250,12 @@ export default function LoginPage({ onSuccess }) {
       {/* ── Architectural Ambient Background ────────────────────────── */}
       <div className="fixed inset-0 pointer-events-none -z-10 overflow-hidden">
         {/* Emerald Top-Right Aurora */}
-        <motion.div
-          animate={{ scale: [1, 1.07, 1], opacity: isDark ? [0.16, 0.24, 0.16] : [0.18, 0.26, 0.18] }}
-          transition={{ duration: 10, repeat: Infinity, ease: 'easeInOut' }}
-          className="absolute -top-40 -right-32 w-[620px] h-[620px] rounded-full blur-[140px] bg-emerald-500"
+        <div
+          className={`absolute -top-40 -right-32 w-[620px] h-[620px] rounded-full blur-[140px] bg-emerald-500 ${isDark ? 'opacity-20' : 'opacity-20'}`}
         />
         {/* Warm Amber Bottom-Left Aurora */}
-        <motion.div
-          animate={{ scale: [1, 1.09, 1], opacity: isDark ? [0.11, 0.18, 0.11] : [0.14, 0.22, 0.14] }}
-          transition={{ duration: 12, repeat: Infinity, ease: 'easeInOut', delay: 1.5 }}
-          className="absolute -bottom-44 -left-32 w-[640px] h-[640px] rounded-full blur-[150px] bg-amber-500"
+        <div
+          className={`absolute -bottom-44 -left-32 w-[640px] h-[640px] rounded-full blur-[150px] bg-amber-500 ${isDark ? 'opacity-15' : 'opacity-15'}`}
         />
         {/* Subtle Architectural Grid */}
         <div
@@ -424,7 +411,7 @@ export default function LoginPage({ onSuccess }) {
                       spellCheck={false}
                       dir="ltr"
                       placeholder="username"
-                      className={`sr-login-input w-full rounded-2xl pr-11 pl-4 py-3.5 text-sm transition-colors outline-none font-medium text-left ${
+                      className={`sr-login-input w-full rounded-2xl pr-11 pl-4 py-3.5 text-sm transition-colors sr-focus-ring font-medium text-left ${
                         isDark
                           ? 'bg-white/[0.04] border border-white/[0.09] text-slate-100 placeholder:text-slate-600 focus:bg-white/[0.07] focus:border-emerald-500/70 focus:ring-4 focus:ring-emerald-500/15'
                           : 'bg-slate-50 border border-slate-200 text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/15'
@@ -484,7 +471,7 @@ export default function LoginPage({ onSuccess }) {
                       autoComplete="current-password"
                       dir="ltr"
                       placeholder="••••••••"
-                      className={`sr-login-input w-full rounded-2xl pr-11 pl-11 py-3.5 text-sm transition-colors outline-none font-medium text-left ${
+                      className={`sr-login-input w-full rounded-2xl pr-11 pl-11 py-3.5 text-sm transition-colors sr-focus-ring font-medium text-left ${
                         isDark
                           ? 'bg-white/[0.04] border border-white/[0.09] text-slate-100 placeholder:text-slate-600 focus:bg-white/[0.07] focus:border-emerald-500/70 focus:ring-4 focus:ring-emerald-500/15'
                           : 'bg-slate-50 border border-slate-200 text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/15'
@@ -535,21 +522,15 @@ export default function LoginPage({ onSuccess }) {
                 </div>
 
                 {/* Error Alert */}
-                <AnimatePresence>
-                  {error && (
-                    <motion.div
-                      initial={{ opacity: 0, y: -6, scale: 0.97 }}
-                      animate={{ opacity: 1, y: 0, scale: 1, x: [-5, 5, -3, 3, 0] }}
-                      exit={{ opacity: 0, y: -6, scale: 0.97 }}
-                      transition={{ duration: 0.3 }}
-                      className="p-3 rounded-2xl bg-rose-500/12 border border-rose-500/25 text-xs font-semibold text-rose-600 dark:text-rose-400 flex items-center gap-2.5"
-                      role="alert"
-                    >
-                      <AlertCircle size={16} className="shrink-0" />
-                      <span>{error}</span>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
+                {error && (
+                  <div
+                    className="sr-popover-enter p-3 rounded-2xl bg-rose-500/12 border border-rose-500/25 text-xs font-semibold text-rose-600 dark:text-rose-400 flex items-center gap-2.5"
+                    role="alert"
+                  >
+                    <AlertCircle size={16} className="shrink-0" />
+                    <span>{error}</span>
+                  </div>
+                )}
 
                 {/* Primary CTA */}
                 <button
@@ -661,8 +642,7 @@ export default function LoginPage({ onSuccess }) {
                       }`}
                     >
                       {selected && (
-                        <motion.div
-                          layoutId="activePillarBar"
+                        <div
                           className="absolute top-0 inset-x-0 h-[2px]"
                           style={{ backgroundColor: mod.accent }}
                         />
@@ -690,19 +670,14 @@ export default function LoginPage({ onSuccess }) {
               </div>
 
               {/* Active Module Spotlight Card */}
-              <AnimatePresence mode="wait">
-                <motion.div
-                  key={activeModule.id}
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -6 }}
-                  transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
-                  className="rounded-3xl p-5 sm:p-6 border relative overflow-hidden"
-                  style={{
-                    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-                    borderColor: activeModule.accentBorder,
-                  }}
-                >
+              <div
+                key={activeModule.id}
+                className="rounded-3xl p-5 sm:p-6 border relative overflow-hidden"
+                style={{
+                  backgroundColor: 'rgba(255, 255, 255, 0.05)',
+                  borderColor: activeModule.accentBorder,
+                }}
+              >
                   <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
                     <div className="space-y-2 flex-1">
                       <div className="flex items-center gap-2">
@@ -733,13 +708,11 @@ export default function LoginPage({ onSuccess }) {
                     {activeModule.visualBars ? (
                       <div className="sm:w-36 shrink-0 rounded-2xl bg-black/30 border border-white/10 p-3 flex items-end justify-between gap-1.5 h-24">
                         {activeModule.visualBars.map((h, i) => (
-                          <motion.div
+                          <div
                             key={i}
-                            initial={{ height: 0 }}
-                            animate={{ height: `${h}%` }}
-                            transition={{ duration: 0.45, delay: i * 0.04 }}
-                            className="flex-1 rounded-t-md"
+                            className="flex-1 rounded-t-md transition-[height] duration-300"
                             style={{
+                              height: `${h}%`,
                               backgroundColor: activeModule.accent,
                               opacity: 0.45 + i * 0.08,
                             }}
@@ -755,12 +728,9 @@ export default function LoginPage({ onSuccess }) {
                               <span className="text-slate-400">سطح وفاداری</span>
                             </div>
                             <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
-                              <motion.div
-                                initial={{ width: 0 }}
-                                animate={{ width: t.pct }}
-                                transition={{ duration: 0.5 }}
-                                className="h-full rounded-full"
-                                style={{ backgroundColor: t.color }}
+                              <div
+                                className="h-full rounded-full transition-[width] duration-300"
+                                style={{ width: t.pct, backgroundColor: t.color }}
                               />
                             </div>
                           </div>
@@ -781,8 +751,7 @@ export default function LoginPage({ onSuccess }) {
                       </span>
                     ))}
                   </div>
-                </motion.div>
-              </AnimatePresence>
+                </div>
             </div>
 
             {/* Bottom Architecture Metrics Strip */}

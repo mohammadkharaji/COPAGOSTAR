@@ -38,6 +38,55 @@ describe('Design System & Apple HIG Guardrails (DESIGN.md)', () => {
     expect(hits).toEqual([])
   })
 
+  it('has zero bare outline-none without a focus-visible ring replacement in non-test JSX/JS', () => {
+    const hits = []
+    for (const file of walkSourceFiles(SRC_ROOT)) {
+      if (extname(file) === '.css') continue
+      const lines = readFileSync(file, 'utf8').split(/\r?\n/)
+      lines.forEach((line, idx) => {
+        if (
+          line.includes('outline-none') &&
+          !line.includes('focus:ring') &&
+          !line.includes('focus-visible:ring') &&
+          !line.includes('focus-visible:outline') &&
+          !line.includes('sr-focus-ring')
+        ) {
+          hits.push(`${file}:${idx + 1}`)
+        }
+      })
+    }
+    expect(hits).toEqual([])
+  })
+
+  it('has zero tracking-(tight|wide|wider|widest) classes on Persian UI components', () => {
+    const hits = []
+    const pat = /\btracking-(?:tight|wide|wider|widest)\b/
+    for (const file of walkSourceFiles(SRC_ROOT)) {
+      if (extname(file) === '.css') continue
+      const lines = readFileSync(file, 'utf8').split(/\r?\n/)
+      lines.forEach((line, idx) => {
+        if (pat.test(line)) hits.push(`${file}:${idx + 1}`)
+      })
+    }
+    expect(hits).toEqual([])
+  })
+
+  it('has zero imports of removed dead modules (kokonut.css, motionShim, ClubPages)', () => {
+    const hits = []
+    const pat = /kokonut\.css|motionShim|ClubPages/
+    for (const file of walkSourceFiles(SRC_ROOT)) {
+      const content = readFileSync(file, 'utf8')
+      if (pat.test(content)) hits.push(file)
+    }
+    expect(hits).toEqual([])
+  })
+
+  it('styles.css does not re-declare --glass-blur or overwrite --canvas-bg from tokens.css', () => {
+    const css = readFileSync(resolve(SRC_ROOT, './styles.css'), 'utf8')
+    expect(css).not.toMatch(/--glass-blur:\s*20px/)
+    expect(css).not.toMatch(/--canvas-bg:\s*#/)
+  })
+
   it('tokens.css supports reduced transparency and increased contrast media queries', () => {
     const tokens = readFileSync(resolve(SRC_ROOT, './styles/tokens.css'), 'utf8')
     expect(tokens).toContain('prefers-reduced-transparency: reduce')

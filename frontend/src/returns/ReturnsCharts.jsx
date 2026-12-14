@@ -256,7 +256,7 @@ export function AppleDonutBreakdown({
               <span className="text-xs font-semibold text-[#86868B] dark:text-[#98989D] max-w-[100px] truncate mb-0.5">
                 {activeItem ? activeItem.name : 'مجموع برگشتی'}
               </span>
-              <span className="text-xl md:text-2xl font-black text-[#1D1D1F] dark:text-white tabular-nums tracking-tight">
+              <span className="text-xl md:text-2xl font-black text-[#1D1D1F] dark:text-white tabular-nums">
                 {billions1(activeValue)}
               </span>
               <span className="text-xs font-bold mt-0.5">

@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { motion, AnimatePresence } from './lib/motionShim'
 import { Check, Monitor, Moon, Settings, Sun } from 'lucide-react'
 import { useAppearance } from './AppearanceContext'
 
@@ -116,24 +115,18 @@ export default function AppearanceSwitcher({ compact = false }) {
     }
   }, [open])
 
-  const popoverContent = (
-    <AnimatePresence>
-      {open && (
-        <motion.div
-          ref={popoverRef}
-          dir="rtl"
-          role="menu"
-          aria-label="انتخاب پوسته و ظاهر"
-          initial={{ opacity: 0, scale: 0.96 }}
-          animate={{ opacity: 1, scale: 1 }}
-          exit={{ opacity: 0, scale: 0.96 }}
-          transition={{ duration: 0.18, ease: POPOVER_EASE }}
-          style={{
-            ...(coords || { position: 'fixed', bottom: '5rem', right: '1rem', width: '280px', zIndex: 99999 }),
-            transformOrigin,
-          }}
-          className="sr-liquid-glass-heavy rounded-2xl p-2 select-none"
-        >
+  const popoverContent = open ? (
+    <div
+      ref={popoverRef}
+      dir="rtl"
+      role="menu"
+      aria-label="انتخاب پوسته و ظاهر"
+      style={{
+        ...(coords || { position: 'fixed', bottom: '5rem', right: '1rem', width: '280px', zIndex: 99999 }),
+        transformOrigin,
+      }}
+      className="sr-liquid-glass-heavy sr-popover-enter rounded-2xl p-2 select-none"
+    >
           <div className="px-2.5 py-2 mb-1 border-b border-black/[0.06] dark:border-white/10 flex items-center justify-between">
             <span className="text-xs font-bold">ظاهر سامانه</span>
             <span className="text-xs text-[var(--sr-text-secondary)]">Liquid Glass</span>
@@ -186,10 +179,8 @@ export default function AppearanceSwitcher({ compact = false }) {
               )
             })}
           </div>
-        </motion.div>
-      )}
-    </AnimatePresence>
-  )
+        </div>
+      ) : null
 
   return (
     <div className={compact ? 'relative inline-block shrink-0' : 'relative flex shrink-0'} ref={containerRef}>

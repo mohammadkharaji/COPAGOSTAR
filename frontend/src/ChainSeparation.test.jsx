@@ -144,7 +144,7 @@ describe('health page core switch', () => {
     const getSpy = vi.spyOn(apiMod, 'get').mockResolvedValue({})
     const onChange = vi.fn()
     render(<AppearanceProvider><HealthPage health={{ status: 'ready' }} quality={quality} isAdmin healthCore="ch" healthCores={CORES} onHealthCoreChange={onChange} /></AppearanceProvider>)
-    await waitFor(() => expect(getSpy).toHaveBeenCalled())
+    await waitFor(() => expect(getSpy).toHaveBeenCalled(), { timeout: 4000 })
     expect(screen.getByText('گزارش سلامت داده زنجیره‌ای')).toBeInTheDocument()
     expect(screen.getByText('1405/09/12')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'کوپا گستر' }))

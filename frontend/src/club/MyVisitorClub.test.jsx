@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { MyVisitorClub } from '../ClubPages'
+import { MyVisitorClub } from './VisitorClubPage'
 import { AppearanceProvider } from '../AppearanceContext'
 import { useApi } from '../api'
 

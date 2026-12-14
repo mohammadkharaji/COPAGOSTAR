@@ -43,6 +43,7 @@ const LEGACY_HASH_REDIRECTS = {
   'pareto-cust': 'pareto',
   club: 'club_b2b',
   branch_brand: 'profile',
+  branch_profile: 'profile',
 }
 const PAGE_IDS = [...NAV.map(([k]) => k), 'admin', 'widget', ...WORKSPACES.map((w) => w.alias).filter(Boolean), ...Object.keys(LEGACY_HASH_REDIRECTS)]
 const CLUB_KIND = { club_b2b: 'b2b', club_visitor: 'visitor' }
@@ -157,7 +158,7 @@ class ErrorBoundary extends Component {
   }
 }
 
-export default function App({ onLogout }) {
+export default function App({ initialPrincipal = null, onLogout }) {
   const init = useMemo(initialState, [])
   const [core, setCore] = useState(init.core)
   const [route, setRoute] = useState(pageFromHash)
@@ -174,8 +175,8 @@ export default function App({ onLogout }) {
   const [syncNotice, setSyncNotice] = useState('')
   const [healthCore, setHealthCore] = useState('kg')
   // What this user may open comes from /auth/me (pages, cores, is_admin); the backend enforces the same rules.
-  const me = useApi('/auth/me', {})
-  const principal = me.data
+  const me = useApi('/auth/me', {}, !initialPrincipal)
+  const principal = initialPrincipal ?? me.data
   // `tickets` and `chat` are ordinary pages now: rbac.EXACT lists them, so /auth/me already carries them
   // for every role whose `pages` include them. No client-side exception is needed.
   const allowedPages = useMemo(() => pagesForCore(principal?.pages ?? [], core), [principal, core])
@@ -312,12 +313,15 @@ export default function App({ onLogout }) {
     return `${page}${arg ? `/${encodeURIComponent(arg)}` : ''}${qs ? `?${qs}` : ''}`
   }
   const go = (page, arg = '') => { location.hash = buildHash(page, arg) }
-  const openProfile = (by, key) => {
+  const openProfile = (by, key, office = '') => {
     if (by === 'visitor') {
       go('visitor', key)
     } else {
-      go('profile', `${by}~${key}`)
+      go('profile', office ? `${by}~${key}~${office}` : `${by}~${key}`)
     }
+  }
+  const openCustomerQuick = (c) => {
+    if (c) window.dispatchEvent(new CustomEvent('sr-quick-inspect', { detail: { customerCode: String(c) } }))
   }
   const p = useMemo(() => ({ core, ...(month ? monthRange(month) : {}), ...coreDims, v: ver }), [core, month, coreDims, ver])
   const partial = Boolean(health && health.status !== 'ready')
@@ -372,7 +376,7 @@ export default function App({ onLogout }) {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [principal, core, month, coreDims, page, arg])
-  if (me.error) return <div className="exec-alert err" role="alert" dir="rtl">دریافت اطلاعات حساب ناموفق بود.</div>
+  if (!initialPrincipal && me.error) return <div className="exec-alert err" role="alert" dir="rtl">دریافت اطلاعات حساب ناموفق بود.</div>
   if (!principal) return <div className="banner" dir="rtl">در حال بارگذاری…</div>
 
   if (page === 'widget') {
@@ -398,6 +402,8 @@ export default function App({ onLogout }) {
     ? 'پوشش، فروش خالص، تعداد کالا و مرجوعی مشتریان VIP و VIP+ به تفکیک سرپرست ترید، شعبه و گروه کالا'
     : page === 'business_managers'
     ? 'گزارش اختصاصی مدیران بیزینس · میانگین سطر فاکتور و میانگین فاکتور روزانه ویزیتور در مقایسه با کل سبد کالایی'
+    : page === 'profile'
+    ? `پروفایل جامع ۳۶۰ درجه شعب و دفاتر زیرمجموعه · دوره: ${month ? monthLabel(month) : 'همه ماه‌ها'} · مبالغ به ریال و شامل مالیات و عوارض`
     : page === 'returns'
       ? `دوره: ${month ? monthLabel(month) : 'همه ماه‌ها'} · حواله‌های پخش، مبالغ به ریال · جدا از ردیف‌های مرجوعی فروش (SR)`
       : `دوره: ${month ? monthLabel(month) : 'همه ماه‌ها'} · مبالغ به ریال و شامل مالیات و عوارض`
@@ -442,22 +448,22 @@ export default function App({ onLogout }) {
         {page === 'branch' && <BranchRegionPage p={p} openProfile={openProfile} openVisitor={(c) => go('visitor', c)} />}
         {page === 'product' && <ProductBrandPage p={p} openProfile={openProfile} />}
         {page === 'business_managers' && <BusinessManagersPage core={core} principal={principal} isAdmin={isAdmin} openVisitor={canOpen('visitor') ? (c) => go('visitor', c) : undefined} />}
-        {page === 'profile' && <ProfilePage p={p} arg={arg} openProfile={openProfile} back={() => go('profile')} openCustomer={(c) => go('customer', c)} openVisitor={(c) => go('visitor', c)} />}
-        {page === 'pareto' && <ParetoPage p={p} openCustomer={(c) => go('customer', c)} openVisitor={(c) => go('visitor', c)} openProfile={openProfile} />}
-        {page === 'visitor' && <VisitorPage p={p} code={arg} setCode={(c) => go('visitor', c)} openCustomer={(c) => go('customer', c)} openReturns={(a) => go('returns', a)} />}
-        {page === 'supervisor' && <SupervisorPage p={p} arg={arg} setArg={(c) => go('supervisor', c)} openCustomer={(c) => go('customer', c)} openReturns={(a) => go('returns', a)} />}
-        {page === 'returns' && <ReturnsPage p={p} arg={arg} setArg={(a) => go('returns', a)} openCustomer={(c) => go('customer', c)} onReason={(v) => setDim('reason', v)} />}
+        {page === 'profile' && <ProfilePage p={p} core={core} arg={arg} openProfile={openProfile} back={() => go('profile')} openCustomer={openCustomerQuick} openVisitor={canOpen('visitor') ? (c) => go('visitor', c) : undefined} openSupervisor={canOpen('supervisor') ? (name) => go('supervisor', `sales~${name}`) : undefined} openProduct={() => go('product')} />}
+        {page === 'pareto' && <ParetoPage p={p} openCustomer={openCustomerQuick} openVisitor={(c) => go('visitor', c)} openProfile={openProfile} />}
+        {page === 'visitor' && <VisitorPage p={p} code={arg} setCode={(c) => go('visitor', c)} openCustomer={openCustomerQuick} openReturns={(a) => go('returns', a)} />}
+        {page === 'supervisor' && <SupervisorPage p={p} arg={arg} setArg={(c) => go('supervisor', c)} openCustomer={openCustomerQuick} openReturns={(a) => go('returns', a)} />}
+        {page === 'returns' && <ReturnsPage p={p} arg={arg} setArg={(a) => go('returns', a)} openCustomer={openCustomerQuick} onReason={(v) => setDim('reason', v)} />}
         {page === 'quantity' && <QuantityPage p={p} />}
         {page === 'inventory' && <InventoryPage key={core} core={core} />}
         {page === 'invoice' && <InvoicePage p={p} />}
-        {page === 'inactive' && <InactiveCustomersPage p={p} openCustomer={(c) => go('customer', c)} openVisitor={(c) => go('visitor', c)} />}
-        {page === 'potential' && <PotentialCustomersPage p={p} openCustomer={(c) => go('customer', c)} openVisitor={(c) => go('visitor', c)} />}
-        {page === 'customer_status' && <CustomerStatusPage p={p} month={month} setMonth={setMonth} openCustomer={(c) => go('customer', c)} />}
-        {page === 'customer_metrics' && <CustomerMetricsPage p={p} core={core} setCore={setCore} openCustomer={(c) => go('customer', c)} />}
-        {page === 'vip_customers' && <VipCustomersPage core={core} isAdmin={isAdmin} isVipStaff={!isAdmin} openCustomer={(c) => go('customer', c)} openSupervisor={(kind, name) => go('supervisor', `${kind}~${name}`)} />}
+        {page === 'inactive' && <InactiveCustomersPage p={p} openCustomer={openCustomerQuick} openVisitor={(c) => go('visitor', c)} />}
+        {page === 'potential' && <PotentialCustomersPage p={p} openCustomer={openCustomerQuick} openVisitor={(c) => go('visitor', c)} />}
+        {page === 'customer_status' && <CustomerStatusPage p={p} month={month} setMonth={setMonth} openCustomer={openCustomerQuick} />}
+        {page === 'customer_metrics' && <CustomerMetricsPage p={p} core={core} setCore={setCore} openCustomer={openCustomerQuick} />}
+        {page === 'vip_customers' && <VipCustomersPage core={core} isAdmin={isAdmin} isVipStaff={!isAdmin} openCustomer={openCustomerQuick} openSupervisor={(kind, name) => go('supervisor', `${kind}~${name}`)} />}
         {page === 'customer' && <CustomerPage key={arg} core={core} code={arg} setCode={(c) => go('customer', c)} openReturns={(a) => go('returns', a)} />}
         {page === 'health' && <HealthPage health={health} meta={meta} quality={quality} biSync={biSync} onTriggerBiSync={startSync} isAdmin={isAdmin} healthCore={healthCore} healthCores={visibleCores} onHealthCoreChange={setHealthCore} />}
-        {page === 'tickets' && <TicketsPage isAdmin={!!me.data?.is_admin} />}
+        {page === 'tickets' && <TicketsPage isAdmin={!!principal?.is_admin} />}
         </>}
         </Suspense>
       </ErrorBoundary>

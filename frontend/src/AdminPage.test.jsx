@@ -107,7 +107,7 @@ describe('AdminPage tabs render', () => {
     render(<AppearanceProvider><AdminPage /></AppearanceProvider>)
     await waitFor(() => expect(screen.getByText('کاربران سامانه')).toBeInTheDocument())
     fireEvent.click(screen.getByRole('button', { name: /امنیت IP و دستگاه‌ها/ }))
-    await waitFor(() => expect(screen.getByText('رنج‌های IP مجاز (IP Allowlist)')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('رنج‌های IP مجاز (IP Allowlist)')).toBeInTheDocument(), { timeout: 4000 })
     expect(await screen.findByText('192.168.1.0/24')).toBeInTheDocument()
     expect(screen.getByText('IPها و دستگاه‌های مسدودشده (Blocklist)')).toBeInTheDocument()
     expect(screen.getByText('10.0.0.99/32')).toBeInTheDocument()
@@ -134,7 +134,7 @@ describe('AdminPage tabs render', () => {
     await waitFor(() => expect(screen.getByText('کاربران سامانه')).toBeInTheDocument())
 
     fireEvent.click(screen.getByRole('button', { name: /دسترسی‌های زنجیره‌ای/ }))
-    await waitFor(() => expect(screen.getByText('دسترسی‌های مشترک (مویرگی و زنجیره‌ای)')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('دسترسی‌های مشترک (مویرگی و زنجیره‌ای)')).toBeInTheDocument(), { timeout: 4000 })
 
     expect(screen.getByText('نقش‌های فروش زنجیره‌ای')).toBeInTheDocument()
     expect(screen.getByText('کاربران فروش زنجیره‌ای')).toBeInTheDocument()

@@ -22,6 +22,8 @@ import {
   Search,
   RotateCcw,
   ShieldCheck,
+  SlidersHorizontal,
+  X,
 } from 'lucide-react'
 import { useApi } from './api'
 import { useAppearance } from './AppearanceContext'
@@ -62,6 +64,16 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
   const [statusFilter, setStatusFilter] = useState(null) // null | 'ahead' | 'near' | 'behind'
   const [searchQuery, setSearchQuery] = useState('')
   const [sortBy, setSortBy] = useState({ key: null, dir: 'desc' })
+  const [simOpen, setSimOpen] = useState(false)
+
+  useEffect(() => {
+    if (!simOpen) return undefined
+    const onKey = (e) => {
+      if (e.key === 'Escape') setSimOpen(false)
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [simOpen])
 
   useEffect(() => {
     setBy(core === 'ch' ? 'commercial_group' : 'branch')
@@ -321,7 +333,7 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
                   setMonth(e.target.value)
                   setSel({})
                 }}
-                className={`rounded-xl px-3 py-1.5 text-xs font-bold outline-none border transition-colors cursor-pointer ${
+                className={`rounded-xl px-3 py-1.5 text-xs font-bold sr-focus-ring border transition-colors cursor-pointer ${
                   isDark
                     ? 'bg-emerald-500/10 border-emerald-500/40 text-emerald-300'
                     : 'bg-emerald-50 border-emerald-300 text-emerald-900'
@@ -346,7 +358,7 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
               <select
                 value={by}
                 onChange={(e) => setBy(e.target.value)}
-                className={`rounded-xl px-3 py-1.5 text-xs font-bold outline-none border transition-colors cursor-pointer ${
+                className={`rounded-xl px-3 py-1.5 text-xs font-bold sr-focus-ring border transition-colors cursor-pointer ${
                   isDark
                     ? 'bg-emerald-500/10 border-emerald-500/40 text-emerald-300'
                     : 'bg-emerald-50 border-emerald-300 text-emerald-900'
@@ -399,18 +411,30 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
             )}
           </div>
 
-          <div className="flex items-center gap-2 text-xs">
+          <div className="flex items-center gap-2 text-xs flex-wrap">
             {r.loading && (
-              <span className="flex items-center gap-1 text-emerald-400 font-medium">
+              <span className="flex items-center gap-1 text-emerald-700 dark:text-emerald-400 font-medium">
                 <Sparkles size={13} className="animate-spin" />
                 <span>در حال بروزرسانی…</span>
               </span>
             )}
             {activeMonthMeta?.loaded_at && (
-              <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>
+              <span className={isDark ? 'text-slate-400' : 'text-slate-600'}>
                 بارگذاری تارگت: {String(activeMonthMeta.loaded_at).slice(0, 10)}
               </span>
             )}
+            <button
+              type="button"
+              onClick={() => setSimOpen(true)}
+              className={`sr-pressable sr-focus-ring inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border cursor-pointer transition-colors ${
+                isDark
+                  ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/25'
+                  : 'bg-emerald-50 border-emerald-300 text-emerald-800 hover:bg-emerald-100'
+              }`}
+            >
+              <SlidersHorizontal size={13} />
+              <span>شبیه‌ساز What-If</span>
+            </button>
           </div>
         </div>
 
@@ -425,7 +449,7 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
                 key={k}
                 value={val}
                 onChange={(e) => setFilter(k, e.target.value)}
-                className={`w-full truncate rounded-xl px-2.5 py-1.5 text-xs transition-colors outline-none border cursor-pointer ${
+                className={`w-full truncate rounded-xl px-2.5 py-1.5 text-xs transition-colors sr-focus-ring border cursor-pointer ${
                   hasVal
                     ? isDark
                       ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300 font-bold'
@@ -480,7 +504,7 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
           </div>
           <div className="my-1">
             <div
-              className={`text-base sm:text-lg font-black tabular-nums font-sans tracking-tight truncate ${
+              className={`text-base sm:text-lg font-black tabular-nums font-sans truncate ${
                 isDark ? 'text-slate-100' : 'text-slate-900'
               }`}
             >
@@ -529,7 +553,7 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
           </div>
           <div className="my-1">
             <div
-              className={`text-base sm:text-lg font-black tabular-nums font-sans tracking-tight truncate ${
+              className={`text-base sm:text-lg font-black tabular-nums font-sans truncate ${
                 isDark ? 'text-slate-100' : 'text-slate-900'
               }`}
             >
@@ -582,7 +606,7 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
           </div>
           <div className="my-1">
             <div
-              className={`text-base sm:text-lg font-black tabular-nums font-sans tracking-tight ${
+              className={`text-base sm:text-lg font-black tabular-nums font-sans ${
                 isTargetAhead
                   ? isDark
                     ? 'text-emerald-400'
@@ -637,7 +661,7 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
           </div>
           <div className="my-1">
             <div
-              className={`text-base sm:text-lg font-black tabular-nums font-sans tracking-tight truncate ${
+              className={`text-base sm:text-lg font-black tabular-nums font-sans truncate ${
                 isDark ? 'text-slate-100' : 'text-slate-900'
               }`}
             >
@@ -674,7 +698,7 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
           </div>
           <div className="my-1">
             <div
-              className={`text-base sm:text-lg font-black tabular-nums font-sans tracking-tight ${
+              className={`text-base sm:text-lg font-black tabular-nums font-sans ${
                 isDark ? 'text-purple-400' : 'text-purple-700'
               }`}
             >
@@ -699,8 +723,42 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
         </div>
       </div>
 
-      {/* ── What-If Target & Promo Simulator ── */}
-      <TargetSimulatorCard summary={r.data?.summary} />
+      {/* ── What-If Target & Promo Simulator Slide-over Drawer ── */}
+      {simOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="شبیه‌ساز What-If تارگت"
+          dir="rtl"
+          onClick={() => setSimOpen(false)}
+          className="fixed inset-0 z-50 flex justify-end bg-black/45"
+        >
+          <aside
+            onClick={(e) => e.stopPropagation()}
+            className={`sr-liquid-glass-heavy sr-popover-enter w-full max-w-lg h-full border-r p-5 overflow-y-auto space-y-4 shadow-[0_24px_70px_rgba(0,0,0,0.55)] ${
+              isDark ? 'border-white/15 text-slate-100' : 'border-slate-200 text-slate-900'
+            }`}
+          >
+            <div className={`flex items-center justify-between pb-3 border-b ${isDark ? 'border-white/10' : 'border-slate-200/80'}`}>
+              <div className="flex items-center gap-2">
+                <SlidersHorizontal size={17} className="text-emerald-600 dark:text-emerald-400" />
+                <h2 className="text-sm font-black">شبیه‌ساز What-If تارگت و پروموشن</h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSimOpen(false)}
+                aria-label="بستن شبیه‌ساز"
+                className={`sr-focus-ring min-w-[38px] min-h-[38px] rounded-xl flex items-center justify-center cursor-pointer ${
+                  isDark ? 'hover:bg-white/10 text-slate-300' : 'hover:bg-slate-200/70 text-slate-700'
+                }`}
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <TargetSimulatorCard summary={r.data?.summary} />
+          </aside>
+        </div>
+      )}
 
       {/* ── 3. Middle Grid: Trajectory Chart + Status Distribution ── */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch w-full">
@@ -905,7 +963,7 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={`جستجو در ${currentByLabel}‌ها…`}
-                className="bg-transparent px-2.5 py-1.5 text-xs outline-none w-36 sm:w-48 text-right font-medium"
+                className="bg-transparent px-2.5 py-1.5 text-xs sr-focus-ring w-36 sm:w-48 text-right font-medium"
               />
             </div>
 

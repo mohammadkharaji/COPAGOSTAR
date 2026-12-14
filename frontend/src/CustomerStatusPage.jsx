@@ -261,7 +261,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
             <select
               value={selectedStatus}
               onChange={(e) => { setSelectedStatus(e.target.value); setPage(1); }}
-              className={`w-full p-2.5 rounded-xl text-xs font-semibold border outline-none cursor-pointer transition-colors ${
+              className={`w-full p-2.5 rounded-xl text-xs font-semibold border sr-focus-ring cursor-pointer transition-colors ${
                 isDark ? 'bg-[#151D19] border-white/10 text-slate-100 hover:border-emerald-500/50' : 'bg-slate-50 border-slate-200 text-slate-800'
               }`}
             >
@@ -281,7 +281,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
             <select
               value={buyingStatus}
               onChange={(e) => { setBuyingStatus(e.target.value); setPage(1); }}
-              className={`w-full p-2.5 rounded-xl text-xs font-semibold border outline-none cursor-pointer transition-colors ${
+              className={`w-full p-2.5 rounded-xl text-xs font-semibold border sr-focus-ring cursor-pointer transition-colors ${
                 isDark ? 'bg-[#151D19] border-white/10 text-slate-100 hover:border-emerald-500/50' : 'bg-slate-50 border-slate-200 text-slate-800'
               }`}
             >
@@ -302,7 +302,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
             <select
               value={selectedGrade}
               onChange={(e) => { setSelectedGrade(e.target.value); setPage(1); }}
-              className={`w-full p-2.5 rounded-xl text-xs font-semibold border outline-none cursor-pointer transition-colors ${
+              className={`w-full p-2.5 rounded-xl text-xs font-semibold border sr-focus-ring cursor-pointer transition-colors ${
                 isDark ? 'bg-[#151D19] border-white/10 text-slate-100 hover:border-emerald-500/50' : 'bg-slate-50 border-slate-200 text-slate-800'
               }`}
             >
@@ -321,7 +321,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
             <select
               value={selectedLine}
               onChange={(e) => { setSelectedLine(e.target.value); setPage(1); }}
-              className={`w-full p-2.5 rounded-xl text-xs font-semibold border outline-none cursor-pointer transition-colors ${
+              className={`w-full p-2.5 rounded-xl text-xs font-semibold border sr-focus-ring cursor-pointer transition-colors ${
                 isDark ? 'bg-[#151D19] border-white/10 text-slate-100 hover:border-emerald-500/50' : 'bg-slate-50 border-slate-200 text-slate-800'
               }`}
             >
@@ -341,7 +341,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
               placeholder="جستجوی پیشرفته بر اساس نام مشتری، کد مشتری، شماره تلفن، موبایل، مسیر یا آدرس..."
               value={searchQuery}
               onChange={(e) => { setSearchQuery(e.target.value); setPage(1); }}
-              className={`w-full pr-10 pl-4 py-3 rounded-2xl text-xs font-medium border outline-none transition-colors ${
+              className={`w-full pr-10 pl-4 py-3 rounded-2xl text-xs font-medium border sr-focus-ring transition-colors ${
                 isDark
                   ? 'bg-[#121A16] border-white/10 text-slate-100 placeholder-slate-500 focus:border-emerald-500/60'
                   : 'bg-slate-50 border-slate-200 text-slate-900 placeholder-slate-400 focus:border-emerald-600'

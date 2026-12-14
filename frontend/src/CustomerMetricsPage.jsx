@@ -38,7 +38,6 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
-import { motion } from './lib/motionShim'
 import { useApi } from './api'
 import { useAppearance } from './AppearanceContext'
 import { billions, fa, fa2, faDigits } from './format'
@@ -54,7 +53,7 @@ const METRIC_OPTIONS = [
 ]
 
 export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) {
-  const { isDark, isSolid } = useAppearance()
+  const { isDark } = useAppearance()
 
   // Local state & filters
   const [targetMonth, setTargetMonth] = useState('')
@@ -295,7 +294,7 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
                   <select
                     value={branch}
                     onChange={(e) => setBranch(e.target.value)}
-                    className={`appearance-none text-xs font-bold pr-3 pl-8 py-1.5 rounded-xl outline-none cursor-pointer border ${glassPill}`}
+                    className={`appearance-none text-xs font-bold pr-3 pl-8 py-1.5 rounded-xl sr-focus-ring cursor-pointer border ${glassPill}`}
                   >
                     <option value="">{core === 'ch' ? `همه مناطق (${fa(data.available_branches.length)} منطقه)` : `همه شعب (${data.available_branches.length} شعبه)`}</option>
                     {data.available_branches.map((b) => (
@@ -368,7 +367,7 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
         <div className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 ${core === 'ch' ? 'xl:grid-cols-4' : 'xl:grid-cols-5'} gap-4`}>
           {/* Card 0: Master Database Customers (Kopa-only) */}
           {core !== 'ch' && (
-          <motion.div  className={`rounded-2xl p-4 sm:p-5 flex flex-col justify-between transition-colors ${glassCard}`}>
+          <div  className={`rounded-2xl p-4 sm:p-5 flex flex-col justify-between transition-colors ${glassCard}`}>
             <div>
               <div className="flex items-center justify-between mb-3">
                 <span className={`text-xs font-bold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>پایگاه داده مشتریان</span>
@@ -376,7 +375,7 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
                   <Database className="w-5 h-5" />
                 </div>
               </div>
-              <div className="text-2xl sm:text-3xl font-black text-blue-400 tabular-nums tracking-tight">
+              <div className="text-2xl sm:text-3xl font-black text-blue-400 tabular-nums">
                 {fa(metrics.db_total_customers || metrics.total_customers || 0)}
               </div>
               <p className={`text-xs mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
@@ -405,10 +404,10 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
                 </span>
               </div>
             </div>
-          </motion.div>
+          </div>
           )}
           {/* Card 1: Active Customers */}
-          <motion.div  className={`rounded-2xl p-4 sm:p-5 flex flex-col justify-between transition-colors ${glassCard}`}>
+          <div  className={`rounded-2xl p-4 sm:p-5 flex flex-col justify-between transition-colors ${glassCard}`}>
             <div>
               <div className="flex items-center justify-between mb-3">
                 <span className={`text-xs font-bold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>پایگاه خریدار ماه جاری</span>
@@ -416,7 +415,7 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
                   <UserCheck className="w-5 h-5" />
                 </div>
               </div>
-              <div className="text-2xl sm:text-3xl font-black tabular-nums tracking-tight">
+              <div className="text-2xl sm:text-3xl font-black tabular-nums">
                 {fa(metrics.active_customers || 0)}
               </div>
               <p className={`text-xs mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
@@ -431,10 +430,10 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
                 {faDigits(activationPct)}٪ فعال
               </span>
             </div>
-          </motion.div>
+          </div>
 
           {/* Card 2: New Customers */}
-          <motion.div  className={`rounded-2xl p-4 sm:p-5 flex flex-col justify-between transition-colors ${glassCard}`}>
+          <div  className={`rounded-2xl p-4 sm:p-5 flex flex-col justify-between transition-colors ${glassCard}`}>
             <div>
               <div className="flex items-center justify-between mb-3">
                 <span className={`text-xs font-bold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>مشتریان جدید (جذب تازه)</span>
@@ -442,7 +441,7 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
                   <UserPlus className="w-5 h-5" />
                 </div>
               </div>
-              <div className="text-2xl sm:text-3xl font-black text-cyan-400 tabular-nums tracking-tight">
+              <div className="text-2xl sm:text-3xl font-black text-cyan-400 tabular-nums">
                 {fa(metrics.new_customers || 0)}
               </div>
               <p className={`text-xs mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
@@ -457,10 +456,10 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
                 {faDigits(newCustShare)}٪ کوهورت جدید
               </span>
             </div>
-          </motion.div>
+          </div>
 
           {/* Card 3: Returning Customers & Retention Rate */}
-          <motion.div  className={`rounded-2xl p-4 sm:p-5 flex flex-col justify-between transition-colors ${glassCard}`}>
+          <div  className={`rounded-2xl p-4 sm:p-5 flex flex-col justify-between transition-colors ${glassCard}`}>
             <div>
               <div className="flex items-center justify-between mb-3">
                 <span className={`text-xs font-bold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>مشتریان وفادار (بازگشتی)</span>
@@ -468,7 +467,7 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
                   <Repeat className="w-5 h-5" />
                 </div>
               </div>
-              <div className="text-2xl sm:text-3xl font-black text-teal-400 tabular-nums tracking-tight">
+              <div className="text-2xl sm:text-3xl font-black text-teal-400 tabular-nums">
                 {fa(metrics.returning_customers || 0)}
               </div>
               <p className={`text-xs mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
@@ -483,10 +482,10 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
                 {fa2(metrics.returning_rate || 0)}٪
               </span>
             </div>
-          </motion.div>
+          </div>
 
           {/* Card 4: Churned Customers & Churn Rate Alert */}
-          <motion.div  className={`rounded-2xl p-4 sm:p-5 flex flex-col justify-between transition-colors ${glassCard}`}>
+          <div  className={`rounded-2xl p-4 sm:p-5 flex flex-col justify-between transition-colors ${glassCard}`}>
             <div>
               <div className="flex items-center justify-between mb-3">
                 <span className={`text-xs font-bold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>مشتریان ریزش‌کرده (هشدار)</span>
@@ -494,7 +493,7 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
                   <UserMinus className="w-5 h-5" />
                 </div>
               </div>
-              <div className="text-2xl sm:text-3xl font-black text-rose-400 tabular-nums tracking-tight">
+              <div className="text-2xl sm:text-3xl font-black text-rose-400 tabular-nums">
                 {fa(metrics.churned_customers || 0)}
               </div>
               <p className={`text-xs mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
@@ -509,7 +508,7 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
                 {fa2(metrics.churn_rate || 0)}٪
               </span>
             </div>
-          </motion.div>
+          </div>
         </div>
 
         {/* Visual Cohort Retention vs Churn Funnel Ribbon */}
@@ -574,7 +573,7 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {/* Metric 1: CLV Rial */}
-          <motion.div  className={`rounded-2xl p-4 sm:p-5 flex flex-col justify-between transition-colors ${glassCard}`}>
+          <div  className={`rounded-2xl p-4 sm:p-5 flex flex-col justify-between transition-colors ${glassCard}`}>
             <div>
               <div className="flex items-center justify-between mb-3">
                 <span className={`text-xs font-bold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>ارزش ریالی مشتری (CLV ریال)</span>
@@ -582,7 +581,7 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
                   <Zap className="w-5 h-5" />
                 </div>
               </div>
-              <div className="text-2xl sm:text-3xl font-black text-amber-400 tabular-nums tracking-tight">
+              <div className="text-2xl sm:text-3xl font-black text-amber-400 tabular-nums">
                 {fa(Math.round((metrics.clv_rial || 0) / 1e6))}
                 <span className="text-xs font-bold text-slate-400 mr-1.5">م.ریال</span>
               </div>
@@ -598,10 +597,10 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
                 {billions(metrics.total_rial || 0)} میلیارد ریال
               </span>
             </div>
-          </motion.div>
+          </div>
 
           {/* Metric 2: CLV Qty */}
-          <motion.div  className={`rounded-2xl p-4 sm:p-5 flex flex-col justify-between transition-colors ${glassCard}`}>
+          <div  className={`rounded-2xl p-4 sm:p-5 flex flex-col justify-between transition-colors ${glassCard}`}>
             <div>
               <div className="flex items-center justify-between mb-3">
                 <span className={`text-xs font-bold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>حجم خرید مشتری (CLV تعدادی)</span>
@@ -609,7 +608,7 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
                   <Package className="w-5 h-5" />
                 </div>
               </div>
-              <div className="text-2xl sm:text-3xl font-black text-indigo-400 tabular-nums tracking-tight">
+              <div className="text-2xl sm:text-3xl font-black text-indigo-400 tabular-nums">
                 {fa2(metrics.clv_qty || 0)}
                 <span className="text-xs font-bold text-slate-400 mr-1.5">قلم کالا</span>
               </div>
@@ -623,10 +622,10 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
               <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>مبنای محاسبه</span>
               <span className="font-bold tabular-nums text-indigo-400">حجم کل ÷ خریداران</span>
             </div>
-          </motion.div>
+          </div>
 
           {/* Metric 3: Avg Order Size */}
-          <motion.div  className={`rounded-2xl p-4 sm:p-5 flex flex-col justify-between transition-colors ${glassCard}`}>
+          <div  className={`rounded-2xl p-4 sm:p-5 flex flex-col justify-between transition-colors ${glassCard}`}>
             <div>
               <div className="flex items-center justify-between mb-3">
                 <span className={`text-xs font-bold ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>میانگین تعداد اقلام در فاکتور</span>
@@ -634,7 +633,7 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
                   <ShoppingBag className="w-5 h-5" />
                 </div>
               </div>
-              <div className="text-2xl sm:text-3xl font-black text-purple-400 tabular-nums tracking-tight">
+              <div className="text-2xl sm:text-3xl font-black text-purple-400 tabular-nums">
                 {fa2(metrics.avg_order_size || 0)}
                 <span className="text-xs font-bold text-slate-400 mr-1.5">قلم کالا / فاکتور</span>
               </div>
@@ -648,10 +647,10 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
               <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>تعداد فاکتورها</span>
               <span className="font-bold tabular-nums text-purple-400">{fa(metrics.total_invoices || 0)} فقره</span>
             </div>
-          </motion.div>
+          </div>
 
           {/* Metric 4: Basket SKU & Category Depth */}
-          <motion.div  className={`rounded-2xl p-4 sm:p-5 flex flex-col justify-between transition-colors ${glassCard}`}>
+          <div  className={`rounded-2xl p-4 sm:p-5 flex flex-col justify-between transition-colors ${glassCard}`}>
             <div>
               <div className="flex items-center justify-between mb-3">
                 <span className={`text-xs font-bold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>عمق و تنوع سبد خرید</span>
@@ -659,7 +658,7 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
                   <Layers className="w-5 h-5" />
                 </div>
               </div>
-              <div className="text-2xl sm:text-3xl font-black text-sky-400 tabular-nums tracking-tight">
+              <div className="text-2xl sm:text-3xl font-black text-sky-400 tabular-nums">
                 {fa2(metrics.avg_sku_per_invoice || 0)}
                 <span className="text-xs font-bold text-slate-400 mr-1.5">قلم کالا</span>
               </div>
@@ -673,7 +672,7 @@ export default function CustomerMetricsPage({ p, core, setCore, openCustomer }) 
               <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>تنوع مشتری در دوره</span>
               <span className="font-bold tabular-nums text-sky-400">{fa2(metrics.avg_cat_per_customer || 0)} برند / مشتری</span>
             </div>
-          </motion.div>
+          </div>
         </div>
       </div>
 

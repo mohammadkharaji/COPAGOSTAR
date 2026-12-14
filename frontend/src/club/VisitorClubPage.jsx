@@ -1,7 +1,8 @@
-import { useState } from 'react'
-import { Award, CircleDollarSign, Users, Sparkles, Store, TrendingUp, Calendar, Crown, Medal, Layers } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Award, CircleDollarSign, Users, Sparkles, Store, TrendingUp, Calendar, Crown, Medal, Layers, WifiOff } from 'lucide-react'
 import { useApi } from '../api'
 import { useAppearance } from '../AppearanceContext'
+import { loadOfflineSnapshot, saveOfflineSnapshot, useOfflineStatus } from '../lib/offlineCache'
 import { billions1, fa, fa2, faDigits, monthLabel } from '../format'
 import { AppleCard, AppleKpiCard, Table } from '../ui'
 import ActivityRingsWidget from '../ActivityRingsWidget'
@@ -20,28 +21,40 @@ export function MyVisitorClub({ arg }) {
   const [month, setMonth] = useState(null)
   const [scorecardRetry, setScorecardRetry] = useState(0)
   const team = useApi('/club/visitor/team', { ...(planId != null ? { plan_id: planId } : {}), ...(month ? { month } : {}), retry: scorecardRetry })
-  const planTypeEarly = team.data?.plan?.plan_type
+  const isOffline = useOfflineStatus()
+  const snapKey = `visitor_team:${planId ?? 'default'}:${month ?? 'latest'}`
+  const offlineSnap = team.error && !team.data ? loadOfflineSnapshot(snapKey) : null
+  const teamData = team.data || offlineSnap?.data || null
+  const isShowingOffline = Boolean(team.error && !team.data && offlineSnap?.data)
+
+  useEffect(() => {
+    if (team.data && !team.error) {
+      saveOfflineSnapshot(snapKey, team.data)
+    }
+  }, [snapKey, team.data, team.error])
+
+  const planTypeEarly = teamData?.plan?.plan_type
   const isLadder = planTypeEarly === 'ladder'
   const target = useApi('/target', { by: 'visitor', month: '' }, !isLadder && !team.loading)
-  const sc = { data: team.data?.scorecard, loading: team.loading, error: team.error }
-  if (team.error) return <div role="alert" dir="rtl"><p>{team.error}</p><button type="button" onClick={() => setScorecardRetry((n) => n + 1)}>تلاش مجدد</button>{planId != null && <button type="button" onClick={() => { setPlanId(null); setMonth(null) }}>بازگشت به طرح پیش‌فرض</button>}</div>
+  const sc = { data: teamData?.scorecard, loading: team.loading, error: isShowingOffline ? null : team.error }
+  if (team.error && !offlineSnap?.data) return <div role="alert" dir="rtl"><p>{team.error}</p><button type="button" onClick={() => setScorecardRetry((n) => n + 1)}>تلاش مجدد</button>{planId != null && <button type="button" onClick={() => { setPlanId(null); setMonth(null) }}>بازگشت به طرح پیش‌فرض</button>}</div>
   if (team.loading) return <div className="banner" role="status" dir="rtl">در حال بارگذاری کارنامه…</div>
 
-  const { plan } = team.data || {}
+  const { plan } = teamData || {}
   // Requirement 2: Two clear sections (visitor_summary & portfolio_customers)
-  const summary = team.data?.visitor_summary || {
-    code: team.data?.code,
-    name: team.data?.code,
-    points: team.data?.points ?? 0,
-    sales_rial: team.data?.sales_rial ?? 0,
-    tier: team.data?.tier,
-    history: team.data?.history || [],
-    customers_count: team.data?.customers ?? 0,
-    breakdown: team.data?.breakdown || [],
+  const summary = teamData?.visitor_summary || {
+    code: teamData?.code,
+    name: teamData?.code,
+    points: teamData?.points ?? 0,
+    sales_rial: teamData?.sales_rial ?? 0,
+    tier: teamData?.tier,
+    history: teamData?.history || [],
+    customers_count: teamData?.customers ?? 0,
+    breakdown: teamData?.breakdown || [],
   }
-  const customers = team.data?.portfolio_customers || team.data?.team || []
-  const unboughtCustomers = team.data?.unbought_customers || []
-  const visTarget = (target.data?.rows ?? []).find((r) => r.code === team.data?.code)
+  const customers = teamData?.portfolio_customers || teamData?.team || []
+  const unboughtCustomers = teamData?.unbought_customers || []
+  const visTarget = (target.data?.rows ?? []).find((r) => r.code === teamData?.code)
 
   if (!plan) {
     return (
@@ -55,6 +68,16 @@ export function MyVisitorClub({ arg }) {
 
   return (
     <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 space-y-6" dir="rtl">
+      {(isShowingOffline || isOffline) && (
+        <div
+          role="status"
+          dir="rtl"
+          className="rounded-2xl border border-amber-500/35 bg-amber-500/10 px-4 py-2.5 text-xs font-bold text-amber-800 dark:text-amber-200 flex items-center gap-2"
+        >
+          <WifiOff className="w-4 h-4 shrink-0" aria-hidden="true" />
+          <span>حالت آفلاین — نمایش آخرین کارنامه ذخیره‌شده</span>
+        </div>
+      )}
       {/* Visitor Header — 3D Holographic Collector Card */}
       <HolographicCollectorCard
         title="Sales Power Club — کارنامه و پرتفوی فروش"

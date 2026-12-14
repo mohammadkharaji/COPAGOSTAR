@@ -11,6 +11,9 @@ import {
   Rows3,
   Sparkles,
   Tv,
+  Sliders,
+  Bookmark,
+  FileText,
 } from 'lucide-react'
 import { useAppearance } from './AppearanceContext'
 import { useApi } from './api'
@@ -19,6 +22,12 @@ import { fa, dayLabel } from './format'
 const BI_CARD_TEXT = {
   kg: { title: 'سلامت تجمیع ۳ پروسیجر BI', button: 'همگام‌سازی فوری از سرور BI' },
   ch: { title: 'سلامت تجمیع BI زنجیره‌ای', button: 'همگام‌سازی فوری از سرور BI زنجیره‌ای' },
+}
+
+const DENSITY_LABELS = {
+  airy: 'راحت',
+  standard: 'استاندارد',
+  analyst: 'تحلیل‌گر',
 }
 
 export default function DynamicIslandHeader({
@@ -36,11 +45,15 @@ export default function DynamicIslandHeader({
   boardroom = false,
   onToggleBoardroom = null,
   onOpenStory = null,
+  onOpenBoardPack = null,
+  savedViewsContent = null,
 }) {
-  const { isDark, isSolid, density, cycleDensity } = useAppearance()
+  const { isDark, density, cycleDensity } = useAppearance()
   const [expanded, setExpanded] = useState(false)
+  const [toolsOpen, setToolsOpen] = useState(false)
   const [morphing, setMorphing] = useState(false)
   const containerRef = useRef(null)
+  const toolsRef = useRef(null)
   const prevCoreRef = useRef(core)
 
   useEffect(() => {
@@ -66,12 +79,20 @@ export default function DynamicIslandHeader({
   const chainHealthy = Boolean(chainHealth) && chainAnomalies === 0
 
   useEffect(() => {
-    if (!expanded) return
+    if (!expanded && !toolsOpen) return undefined
     const onOutside = (e) => {
-      if (containerRef.current && !containerRef.current.contains(e.target)) setExpanded(false)
+      if (containerRef.current && !containerRef.current.contains(e.target)) {
+        setExpanded(false)
+        setToolsOpen(false)
+      } else if (toolsRef.current && !toolsRef.current.contains(e.target)) {
+        setToolsOpen(false)
+      }
     }
     const onEsc = (e) => {
-      if (e.key === 'Escape') setExpanded(false)
+      if (e.key === 'Escape') {
+        setExpanded(false)
+        setToolsOpen(false)
+      }
     }
     document.addEventListener('mousedown', onOutside)
     document.addEventListener('keydown', onEsc)
@@ -79,7 +100,7 @@ export default function DynamicIslandHeader({
       document.removeEventListener('mousedown', onOutside)
       document.removeEventListener('keydown', onEsc)
     }
-  }, [expanded])
+  }, [expanded, toolsOpen])
 
   const handleCoreSwitch = (e, targetCore) => {
     e.stopPropagation()
@@ -87,6 +108,7 @@ export default function DynamicIslandHeader({
   }
 
   const coreLabel = cores[core] || (core === 'kg' ? 'کوپا گستر' : 'زنجیره‌ای')
+  const hasTools = Boolean(onOpenStory || cycleDensity || onToggleBoardroom || onOpenBoardPack || savedViewsContent || canSync)
 
   return (
     <div
@@ -95,18 +117,12 @@ export default function DynamicIslandHeader({
     >
       <div
         onClick={() => !expanded && setExpanded(true)}
-        className={`pointer-events-auto relative overflow-hidden select-none transition-colors duration-200 sr-liquid-glass-heavy ${
+        className={`pointer-events-auto relative select-none transition-colors duration-200 sr-liquid-glass-heavy ${
           morphing ? 'ag-island-morph' : ''
         } ${
           expanded
-            ? 'w-full max-w-3xl rounded-3xl p-5 shadow-[0_24px_70px_rgba(0,0,0,0.45)]'
-            : 'min-h-[44px] rounded-full px-3.5 py-1.5 cursor-pointer flex items-center'
-        } ${
-          isSolid
-            ? isDark
-              ? '!bg-[var(--sr-bg-surface)] !backdrop-blur-none border border-white/[0.12] text-[#F5F5F7]'
-              : '!bg-white !backdrop-blur-none border border-slate-200 text-[#1D1D1F]'
-            : ''
+            ? 'w-full max-w-3xl rounded-3xl p-5 shadow-[0_24px_70px_rgba(0,0,0,0.45)] overflow-hidden'
+            : 'min-h-[44px] rounded-full px-3.5 py-1.5 cursor-pointer flex items-center overflow-visible'
         }`}
       >
         {running && !expanded && (
@@ -117,11 +133,13 @@ export default function DynamicIslandHeader({
             />
           </div>
         )}
+
         {!expanded ? (
           <div className="flex items-center justify-between gap-2.5 sm:gap-3 text-xs">
+            {/* 1. Core Switcher */}
             <div
               className={`flex items-center p-0.5 rounded-full border ${
-                isDark ? 'bg-white/[0.05] border-white/[0.06]' : 'bg-slate-100 border-slate-200/70'
+                isDark ? 'bg-white/[0.05] border-white/[0.08]' : 'bg-slate-100 border-slate-200/80'
               }`}
               onClick={(e) => e.stopPropagation()}
             >
@@ -133,14 +151,14 @@ export default function DynamicIslandHeader({
                       key={k}
                       type="button"
                       onClick={(e) => handleCoreSwitch(e, k)}
-                      className={`sr-pressable min-h-[34px] px-3 py-1 rounded-full text-xs font-bold cursor-pointer flex items-center ${
+                      className={`sr-pressable sr-focus-ring min-h-[34px] px-3 py-1 rounded-full text-xs font-bold cursor-pointer flex items-center ${
                         active
                           ? k === 'ch'
-                            ? 'bg-sky-600 text-white shadow-sm shadow-sky-500/30'
-                            : 'bg-emerald-700 text-white shadow-sm shadow-emerald-500/25'
+                            ? 'bg-sky-700 text-white shadow-sm shadow-sky-600/25'
+                            : 'bg-emerald-700 text-white shadow-sm shadow-emerald-600/25'
                           : isDark
-                          ? 'text-slate-400 hover:text-white'
-                          : 'text-slate-500 hover:text-slate-900'
+                          ? 'text-slate-300 hover:text-white'
+                          : 'text-slate-700 hover:text-slate-900'
                       }`}
                     >
                       {label}
@@ -148,14 +166,15 @@ export default function DynamicIslandHeader({
                   )
                 })
               ) : (
-                <span className={`px-3 py-1 font-bold text-xs ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>
+                <span className={`px-3 py-1 font-bold text-xs ${isDark ? 'text-emerald-400' : 'text-emerald-800'}`}>
                   {coreLabel}
                 </span>
               )}
             </div>
 
-            <div className={`h-3.5 w-px ${isDark ? 'bg-white/10' : 'bg-slate-200'}`} />
+            <div className={`h-3.5 w-px ${isDark ? 'bg-white/10' : 'bg-slate-300'}`} />
 
+            {/* 2. Compact Status + Expand Sentinel */}
             <div className="flex items-center gap-2">
               <span
                 className={`inline-flex rounded-full h-2 w-2 shrink-0 ${
@@ -169,120 +188,181 @@ export default function DynamicIslandHeader({
                   ? `به‌روز تا ${dayLabel(lastDataDate)}`
                   : 'پایگاه داده متصل'}
               </span>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  setToolsOpen(false)
+                  setExpanded(true)
+                }}
+                aria-label="باز کردن دیده‌بان"
+                title="جزئیات سلامت داده و همگام‌سازی"
+                className={`sr-pressable sr-focus-ring min-w-[32px] min-h-[32px] flex items-center justify-center rounded-full cursor-pointer ${
+                  isDark ? 'hover:bg-white/10 text-slate-300' : 'hover:bg-slate-200/70 text-slate-700'
+                }`}
+              >
+                <ChevronDown size={14} />
+              </button>
             </div>
 
-            <div
-              className={`hidden md:flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold border ${
-                running
-                  ? isDark
-                    ? 'bg-amber-500/10 border-amber-500/25 text-amber-300'
-                    : 'bg-amber-50 border-amber-200 text-amber-700'
-                  : isHealthy
-                  ? isDark
-                    ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-300'
-                    : 'bg-emerald-50 border-emerald-200 text-emerald-700'
-                  : isDark
-                  ? 'bg-rose-500/10 border-rose-500/25 text-rose-300'
-                  : 'bg-rose-50 border-rose-200 text-rose-700'
-              }`}
-            >
-              <CheckCircle2 size={12} className={running ? 'text-amber-500' : isHealthy ? 'text-emerald-500' : 'text-rose-500'} />
-              <span>{running ? 'در حال همگام‌سازی BI' : isHealthy ? 'داده BI متصل' : 'نیاز به بررسی BI'}</span>
-            </div>
-
-            <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
-              {onOpenStory && (
-                <button
-                  type="button"
-                  title="مرور ۶۰ ثانیه‌ای نبض امروز"
-                  aria-label="مرور ۶۰ ثانیه‌ای نبض امروز"
-                  onClick={onOpenStory}
-                  className={`sr-pressable hidden sm:inline-flex items-center gap-1 px-2.5 min-h-[32px] rounded-full text-[11px] font-bold cursor-pointer border ${
-                    isDark
-                      ? 'bg-emerald-500/15 hover:bg-emerald-500/25 border-emerald-500/30 text-emerald-300'
-                      : 'bg-emerald-50 hover:bg-emerald-100 border-emerald-200 text-emerald-800'
-                  }`}
-                >
-                  <Sparkles size={12} />
-                  <span>۶۰ث</span>
-                </button>
-              )}
-              {cycleDensity && (
-                <button
-                  type="button"
-                  title={`چگالی نمایش: ${density === 'airy' ? 'راحت' : density === 'analyst' ? 'تحلیل‌گر' : 'استاندارد'}`}
-                  aria-label="تغییر چگالی نمایش"
-                  onClick={cycleDensity}
-                  className={`sr-pressable hidden sm:inline-flex items-center justify-center min-w-[32px] min-h-[32px] rounded-full cursor-pointer border ${
-                    density === 'analyst'
-                      ? 'bg-sky-600 text-white border-sky-500'
-                      : density === 'airy'
-                      ? 'bg-violet-600 text-white border-violet-500'
-                      : isDark
-                      ? 'bg-white/[0.05] hover:bg-white/10 border-white/10 text-slate-300'
-                      : 'bg-slate-100 hover:bg-slate-200/70 border-slate-200 text-slate-600'
-                  }`}
-                >
-                  <Rows3 size={13} />
-                </button>
-              )}
-              {onToggleBoardroom && (
-                <button
-                  type="button"
-                  title="حالت ارائه هیئت‌مدیره (Alt+P)"
-                  aria-label="حالت ارائه هیئت‌مدیره"
-                  onClick={onToggleBoardroom}
-                  className={`sr-pressable hidden sm:inline-flex items-center justify-center min-w-[32px] min-h-[32px] rounded-full cursor-pointer border ${
-                    boardroom
-                      ? 'bg-emerald-600 text-white border-emerald-500'
-                      : isDark
-                      ? 'bg-white/[0.05] hover:bg-white/10 border-white/10 text-slate-300'
-                      : 'bg-slate-100 hover:bg-slate-200/70 border-slate-200 text-slate-600'
-                  }`}
-                >
-                  <Tv size={13} />
-                </button>
-              )}
+            {/* 3. Quick Command + 4. Tools Menu */}
+            <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
               {onOpenCommand && (
                 <button
                   type="button"
                   title="فرمان سریع (Ctrl+K)"
                   aria-label="فرمان سریع"
                   onClick={onOpenCommand}
-                  className={`sr-pressable hidden sm:inline-flex items-center gap-1 px-2.5 min-h-[32px] rounded-full text-[11px] font-bold cursor-pointer border ${
+                  className={`sr-pressable sr-focus-ring hidden sm:inline-flex items-center gap-1 px-2.5 min-h-[34px] rounded-full text-xs font-bold cursor-pointer border ${
                     isDark
-                      ? 'bg-white/[0.05] hover:bg-white/10 border-white/10 text-slate-300'
-                      : 'bg-slate-100 hover:bg-slate-200/70 border-slate-200 text-slate-600'
+                      ? 'bg-white/[0.06] hover:bg-white/12 border-white/12 text-slate-200'
+                      : 'bg-slate-100 hover:bg-slate-200/80 border-slate-200 text-slate-700'
                   }`}
                 >
                   <Command size={12} />
                   <span className="font-mono">K</span>
                 </button>
               )}
-              {canSync && (
-                <button
-                  type="button"
-                  title="به‌روزرسانی داده‌ها از سرور BI"
-                  aria-label="به‌روزرسانی داده‌ها از سرور BI"
-                  onClick={onRefresh}
-                  disabled={running}
-                  className={`sr-pressable min-w-[36px] min-h-[36px] flex items-center justify-center rounded-full cursor-pointer ${
-                    running ? 'cursor-wait opacity-60' : ''
-                  } ${isDark ? 'hover:bg-white/10 text-slate-400 hover:text-white' : 'hover:bg-slate-100 text-slate-500 hover:text-slate-900'}`}
-                >
-                  <RefreshCw size={14} className={running ? 'animate-spin text-amber-400' : ''} />
-                </button>
+
+              {hasTools && (
+                <div className="relative" ref={toolsRef}>
+                  <button
+                    type="button"
+                    data-header-tools-btn
+                    onClick={() => setToolsOpen((v) => !v)}
+                    aria-expanded={toolsOpen}
+                    aria-haspopup="menu"
+                    className={`sr-pressable sr-focus-ring inline-flex items-center gap-1.5 px-3 min-h-[34px] rounded-full text-xs font-bold cursor-pointer border ${
+                      toolsOpen
+                        ? 'bg-emerald-700 text-white border-emerald-700'
+                        : isDark
+                        ? 'bg-white/[0.06] hover:bg-white/12 border-white/12 text-slate-200'
+                        : 'bg-slate-100 hover:bg-slate-200/80 border-slate-200 text-slate-700'
+                    }`}
+                  >
+                    <Sliders size={12} />
+                    <span>ابزارها</span>
+                    <ChevronDown size={12} className={`transition-transform duration-150 ${toolsOpen ? 'rotate-180' : ''}`} />
+                  </button>
+
+                  {toolsOpen && (
+                    <div
+                      role="menu"
+                      aria-label="ابزارهای نمایش و همگام‌سازی"
+                      data-header-tools-menu
+                      style={{ transformOrigin: 'top left' }}
+                      className="sr-liquid-glass-heavy sr-popover-enter absolute left-0 top-full mt-2 z-50 w-72 rounded-2xl p-2 space-y-1 text-right"
+                    >
+                      {onOpenStory && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setToolsOpen(false)
+                            onOpenStory()
+                          }}
+                          className={`sr-focus-ring w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-bold cursor-pointer ${
+                            isDark ? 'hover:bg-white/10 text-slate-100' : 'hover:bg-slate-100 text-slate-800'
+                          }`}
+                        >
+                          <span className="flex items-center gap-2">
+                            <Sparkles size={14} className="text-emerald-600 dark:text-emerald-400" />
+                            <span>مرور ۶۰ ثانیه‌ای نبض امروز</span>
+                          </span>
+                        </button>
+                      )}
+
+                      {cycleDensity && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={cycleDensity}
+                          className={`sr-focus-ring w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-bold cursor-pointer ${
+                            isDark ? 'hover:bg-white/10 text-slate-100' : 'hover:bg-slate-100 text-slate-800'
+                          }`}
+                        >
+                          <span className="flex items-center gap-2">
+                            <Rows3 size={14} className="text-sky-600 dark:text-sky-400" />
+                            <span>چگالی نمایش</span>
+                          </span>
+                          <span className={`px-2 py-0.5 rounded-full text-xs ${isDark ? 'bg-white/10 text-slate-300' : 'bg-slate-200/80 text-slate-700'}`}>
+                            {DENSITY_LABELS[density] || 'استاندارد'}
+                          </span>
+                        </button>
+                      )}
+
+                      {onToggleBoardroom && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setToolsOpen(false)
+                            onToggleBoardroom()
+                          }}
+                          className={`sr-focus-ring w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-bold cursor-pointer ${
+                            isDark ? 'hover:bg-white/10 text-slate-100' : 'hover:bg-slate-100 text-slate-800'
+                          }`}
+                        >
+                          <span className="flex items-center gap-2">
+                            <Tv size={14} className="text-violet-600 dark:text-violet-400" />
+                            <span>حالت ارائه هیئت‌مدیره</span>
+                          </span>
+                          <span className="font-mono text-xs text-[var(--sr-text-secondary)]">Alt+P</span>
+                        </button>
+                      )}
+
+                      {onOpenBoardPack && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setToolsOpen(false)
+                            onOpenBoardPack()
+                          }}
+                          className={`sr-focus-ring w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-bold cursor-pointer ${
+                            isDark ? 'hover:bg-white/10 text-slate-100' : 'hover:bg-slate-100 text-slate-800'
+                          }`}
+                        >
+                          <span className="flex items-center gap-2">
+                            <FileText size={14} className="text-emerald-600 dark:text-emerald-400" />
+                            <span>گزارش رسمی هیئت‌مدیره (PDF)</span>
+                          </span>
+                        </button>
+                      )}
+
+                      {canSync && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          disabled={running}
+                          onClick={() => {
+                            setToolsOpen(false)
+                            onRefresh?.()
+                          }}
+                          className={`sr-focus-ring w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-bold cursor-pointer disabled:opacity-60 ${
+                            isDark ? 'hover:bg-white/10 text-slate-100' : 'hover:bg-slate-100 text-slate-800'
+                          }`}
+                        >
+                          <span className="flex items-center gap-2">
+                            <RefreshCw size={14} className={`text-emerald-600 dark:text-emerald-400 ${running ? 'animate-spin' : ''}`} />
+                            <span>{running ? 'در حال همگام‌سازی…' : 'همگام‌سازی فوری BI'}</span>
+                          </span>
+                        </button>
+                      )}
+
+                      {savedViewsContent && (
+                        <div className={`pt-2 mt-1 border-t ${isDark ? 'border-white/10' : 'border-slate-200/80'}`}>
+                          <div className="flex items-center gap-1.5 px-2 pb-1.5 text-xs font-bold text-[var(--sr-text-secondary)]">
+                            <Bookmark size={12} />
+                            <span>نماهای ذخیره‌شده</span>
+                          </div>
+                          <div className="px-1">{savedViewsContent}</div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
               )}
-              <button
-                type="button"
-                onClick={() => setExpanded(true)}
-                aria-label="باز کردن دیده‌بان"
-                className={`sr-pressable min-w-[36px] min-h-[36px] flex items-center justify-center rounded-full cursor-pointer ${
-                  isDark ? 'hover:bg-white/10 text-slate-400' : 'hover:bg-slate-100 text-slate-500'
-                }`}
-              >
-                <ChevronDown size={14} />
-              </button>
             </div>
           </div>
         ) : (
@@ -290,7 +370,7 @@ export default function DynamicIslandHeader({
             <div className={`flex flex-wrap items-center justify-between gap-3 border-b pb-3 ${isDark ? 'border-white/[0.08]' : 'border-slate-200/80'}`}>
               <div>
                 <div className="text-xs sm:text-sm font-black">وضعیت داده و همگام‌سازی BI</div>
-                <div className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                <div className="text-xs text-[var(--sr-text-secondary)]">
                   هسته فعال: <b className={isDark ? 'text-emerald-400' : 'text-emerald-700'}>{coreLabel}</b>
                   {lastDataDate ? ` · به‌روز تا ${dayLabel(lastDataDate)}` : ''}
                 </div>
@@ -302,8 +382,14 @@ export default function DynamicIslandHeader({
                       key={k}
                       type="button"
                       onClick={(e) => handleCoreSwitch(e, k)}
-                      className={`sr-pressable px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
-                        k === core ? 'bg-emerald-700 text-white shadow-xs' : isDark ? 'text-slate-400 hover:text-white' : 'text-slate-500 hover:text-slate-900'
+                      className={`sr-pressable sr-focus-ring px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
+                        k === core
+                          ? k === 'ch'
+                            ? 'bg-sky-700 text-white shadow-xs'
+                            : 'bg-emerald-700 text-white shadow-xs'
+                          : isDark
+                          ? 'text-slate-300 hover:text-white'
+                          : 'text-slate-700 hover:text-slate-900'
                       }`}
                     >
                       {label}
@@ -313,8 +399,8 @@ export default function DynamicIslandHeader({
                 <button
                   type="button"
                   onClick={() => setExpanded(false)}
-                  className={`sr-pressable inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold border cursor-pointer ${
-                    isDark ? 'bg-white/[0.04] border-white/[0.08] text-slate-300' : 'bg-slate-100 border-slate-200 text-slate-600'
+                  className={`sr-pressable sr-focus-ring inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold border cursor-pointer ${
+                    isDark ? 'bg-white/[0.05] border-white/[0.1] text-slate-200' : 'bg-slate-100 border-slate-200 text-slate-700'
                   }`}
                 >
                   <span>بستن</span>
@@ -326,57 +412,57 @@ export default function DynamicIslandHeader({
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               {!isChain ? (
                 <div className={`p-4 rounded-2xl border ${isDark ? 'bg-white/[0.025] border-white/[0.07]' : 'bg-slate-50/80 border-slate-200/80'}`}>
-                  <div className={`flex items-center gap-1.5 text-xs font-extrabold mb-1.5 ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>
+                  <div className={`flex items-center gap-1.5 text-xs font-extrabold mb-1.5 ${isDark ? 'text-emerald-400' : 'text-emerald-800'}`}>
                     <ShieldCheck size={14} />
                     <span>باشگاه مشتریان B2B</span>
                   </div>
-                  <div className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+                  <div className="text-xs text-[var(--sr-text-secondary)]">
                     جزئیات امتیازات و جوایز در صفحه اختصاصی باشگاه مشتریان و باشگاه ویزیتورها در دسترس است.
                   </div>
                 </div>
               ) : (
                 <div className={`p-4 rounded-2xl border ${isDark ? 'bg-white/[0.025] border-white/[0.07]' : 'bg-slate-50/80 border-slate-200/80'}`}>
-                  <div className={`flex items-center gap-1.5 text-xs font-extrabold mb-2 ${isDark ? 'text-cyan-400' : 'text-cyan-700'}`}>
+                  <div className={`flex items-center gap-1.5 text-xs font-extrabold mb-2 ${isDark ? 'text-cyan-400' : 'text-cyan-800'}`}>
                     <Activity size={14} />
                     <span>خلاصه گزارش سلامت داده زنجیره‌ای</span>
                   </div>
                   {!canSync ? (
-                    <div className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+                    <div className="text-xs text-[var(--sr-text-secondary)]">
                       {lastDataDate ? `به‌روز تا ${dayLabel(lastDataDate)}` : 'وضعیت دسترسی ویژه مدیر سامانه'}
                     </div>
                   ) : chainHealthApi.loading && !chainHealth ? (
-                    <div className="text-xs text-slate-400">در حال بررسی سلامت داده زنجیره‌ای…</div>
+                    <div className="text-xs text-[var(--sr-text-secondary)]">در حال بررسی سلامت داده زنجیره‌ای…</div>
                   ) : chainHealth ? (
                     <div className="space-y-1.5 text-xs">
                       <div className="flex justify-between">
-                        <span className={isDark ? 'text-slate-400' : 'text-slate-600'}>وضعیت کیفیت داده:</span>
-                        <b className={chainHealthy ? 'text-emerald-500' : 'text-amber-500'}>
+                        <span className="text-[var(--sr-text-secondary)]">وضعیت کیفیت داده:</span>
+                        <b className={chainHealthy ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'}>
                           {chainHealthy ? 'سالم' : `${fa(chainAnomalies)} مورد نیازمند بررسی`}
                         </b>
                       </div>
                       <div className="flex justify-between">
-                        <span className={isDark ? 'text-slate-400' : 'text-slate-600'}>رکوردها:</span>
+                        <span className="text-[var(--sr-text-secondary)]">رکوردها:</span>
                         <b className="tabular-nums">{fa(chainHealth.rows ?? 0)}</b>
                       </div>
                       <div className="flex justify-between">
-                        <span className={isDark ? 'text-slate-400' : 'text-slate-600'}>مشتریان:</span>
+                        <span className="text-[var(--sr-text-secondary)]">مشتریان:</span>
                         <b className="tabular-nums">{fa(chainHealth.customers ?? 0)}</b>
                       </div>
                     </div>
                   ) : (
-                    <div className="text-xs text-slate-400">داده‌ای برای نمایش وجود ندارد.</div>
+                    <div className="text-xs text-[var(--sr-text-secondary)]">داده‌ای برای نمایش وجود ندارد.</div>
                   )}
                 </div>
               )}
 
               <div className={`p-4 rounded-2xl border space-y-2.5 ${isDark ? 'bg-white/[0.025] border-white/[0.07]' : 'bg-slate-50/80 border-slate-200/80'}`}>
-                <div className={`flex items-center justify-between text-xs font-extrabold ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>
+                <div className={`flex items-center justify-between text-xs font-extrabold ${isDark ? 'text-emerald-400' : 'text-emerald-800'}`}>
                   <span className="flex items-center gap-1.5"><Database size={14} />{biText.title}</span>
                   <ShieldCheck size={14} />
                 </div>
                 {running && (
                   <div className="w-full h-1.5 rounded-full bg-amber-500/20 overflow-hidden">
-                    <div className="h-full bg-amber-500 rounded-full transition-[background-color,border-color,color,transform,opacity]" style={{ width: `${Math.max(syncProgress || 15, 15)}%` }} />
+                    <div className="h-full bg-amber-500 rounded-full transition-[width]" style={{ width: `${Math.max(syncProgress || 15, 15)}%` }} />
                   </div>
                 )}
                 {canSync && (
@@ -384,12 +470,12 @@ export default function DynamicIslandHeader({
                     type="button"
                     onClick={onRefresh}
                     disabled={running}
-                    className={`sr-pressable w-full py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 cursor-pointer border ${
+                    className={`sr-pressable sr-focus-ring w-full py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 cursor-pointer border ${
                       running
-                        ? 'bg-amber-500/20 text-amber-300 border-amber-500/30 cursor-wait'
+                        ? 'bg-amber-500/20 text-amber-800 dark:text-amber-300 border-amber-500/30 cursor-wait'
                         : isDark
-                        ? 'bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border-emerald-500/35'
-                        : 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-600'
+                        ? 'bg-emerald-600/25 hover:bg-emerald-600/35 text-emerald-300 border-emerald-500/35'
+                        : 'bg-emerald-700 hover:bg-emerald-800 text-white border-emerald-700'
                     }`}
                   >
                     <RefreshCw size={13} className={running ? 'animate-spin' : ''} />

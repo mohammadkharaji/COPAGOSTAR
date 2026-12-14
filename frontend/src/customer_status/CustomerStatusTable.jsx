@@ -56,7 +56,7 @@ export default function CustomerStatusTable({ isDark, list, page, setPage, handl
                 onChange={(e) => onSearchChange(e.target.value)}
                 placeholder="جستجو بر اساس نام یا کد مشتری..."
                 aria-label="جستجو بر اساس نام یا کد مشتری"
-                className={`w-full pr-9 pl-8 py-2 rounded-xl text-xs font-medium border outline-none transition-colors ${
+                className={`w-full pr-9 pl-8 py-2 rounded-xl text-xs font-medium border sr-focus-ring transition-colors ${
                   isDark
                     ? 'bg-[var(--sr-bg-canvas)] border-white/10 text-slate-100 placeholder:text-slate-500 focus:border-emerald-500/60'
                     : 'bg-slate-50 border-slate-200 text-slate-900 placeholder:text-slate-400 focus:border-emerald-600'

@@ -9,7 +9,6 @@ import {
   Tooltip,
   Legend,
 } from 'recharts'
-import { motion, AnimatePresence } from '../lib/motionShim'
 import {
   CircleDollarSign,
   TrendingUp,
@@ -216,10 +215,8 @@ export default function GrowthPage({ p, branch = '', branches = [], onBranchChan
                         }`}
                       >
                         {active && (
-                          <motion.span
-                            layoutId="growthPeriodTab"
+                          <span
                             className="absolute inset-0 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 shadow-sm"
-                            transition={{ type: 'spring', stiffness: 420, damping: 32 }}
                           />
                         )}
                         <span className="relative z-10">{item.label}</span>
@@ -236,7 +233,7 @@ export default function GrowthPage({ p, branch = '', branches = [], onBranchChan
                       aria-label="فیلتر شعبه"
                       value={branch || ''}
                       onChange={(e) => onBranchChange(e.target.value)}
-                      className={`text-xs font-semibold px-3 py-1.5 rounded-xl border outline-none cursor-pointer transition-colors ${
+                      className={`text-xs font-semibold px-3 py-1.5 rounded-xl border sr-focus-ring cursor-pointer transition-colors ${
                         branch
                           ? (isDark ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300' : 'bg-emerald-50 border-emerald-300 text-emerald-800')
                           : (isDark ? 'bg-white/[0.04] border-white/[0.08] text-slate-200' : 'bg-slate-100 border-slate-200 text-slate-700')
@@ -288,7 +285,7 @@ export default function GrowthPage({ p, branch = '', branches = [], onBranchChan
                         </span>
                       </div>
                       <div className="my-2">
-                        <div className={`text-xl sm:text-2xl font-black tabular-nums font-sans tracking-tight truncate ${
+                        <div className={`text-xl sm:text-2xl font-black tabular-nums font-sans truncate ${
                           isDark ? 'text-slate-100' : 'text-slate-900'
                         }`}>
                           {billions1(last.sales_rial)} <span className={`text-xs font-bold ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>م. ریال</span>
@@ -322,7 +319,7 @@ export default function GrowthPage({ p, branch = '', branches = [], onBranchChan
                         </span>
                       </div>
                       <div className="my-2">
-                        <div className={`text-xl sm:text-2xl font-black tabular-nums font-sans tracking-tight truncate ${
+                        <div className={`text-xl sm:text-2xl font-black tabular-nums font-sans truncate ${
                           isDark ? 'text-slate-100' : 'text-slate-900'
                         }`}>
                           {last.compare ? billions1(last.compare.sales_rial) : '—'} <span className="text-xs font-bold text-slate-400">م. ریال</span>
@@ -356,7 +353,7 @@ export default function GrowthPage({ p, branch = '', branches = [], onBranchChan
                         </span>
                       </div>
                       <div className="my-2">
-                        <div className={`text-xl sm:text-2xl font-black tabular-nums font-sans tracking-tight ${
+                        <div className={`text-xl sm:text-2xl font-black tabular-nums font-sans ${
                           (latestGrowth ?? 0) >= 0
                             ? isDark ? 'text-emerald-400' : 'text-emerald-700'
                             : isDark ? 'text-rose-400' : 'text-rose-700'
@@ -392,7 +389,7 @@ export default function GrowthPage({ p, branch = '', branches = [], onBranchChan
                         </span>
                       </div>
                       <div className="my-2">
-                        <div className={`text-xl sm:text-2xl font-black tabular-nums font-sans tracking-tight ${
+                        <div className={`text-xl sm:text-2xl font-black tabular-nums font-sans ${
                           isDark ? 'text-slate-100' : 'text-slate-900'
                         }`}>
                           {fa(last.invoice_count)} <span className="text-xs font-bold text-slate-400">فقره فاکتور</span>
@@ -422,7 +419,7 @@ export default function GrowthPage({ p, branch = '', branches = [], onBranchChan
                         </span>
                       </div>
                       <div className="my-2">
-                        <div className={`text-xl sm:text-2xl font-black tabular-nums font-sans tracking-tight ${
+                        <div className={`text-xl sm:text-2xl font-black tabular-nums font-sans ${
                           isDark ? 'text-violet-300' : 'text-violet-700'
                         }`}>
                           {fa(Math.round(last.sum_qty || 0))} <span className="text-xs font-bold text-slate-400">قلم کالا</span>

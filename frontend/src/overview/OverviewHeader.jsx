@@ -7,7 +7,6 @@ import {
   RotateCcw,
   X,
 } from 'lucide-react'
-import { motion, AnimatePresence } from '../lib/motionShim'
 import { useAppearance } from '../AppearanceContext'
 import { fa, monthLabel } from '../format'
 
@@ -133,64 +132,58 @@ export function OverviewHeader({
             <button
               type="button"
               onClick={() => setDropdownOpen((v) => !v)}
-              className={`sr-pressable h-10 inline-flex items-center gap-2 text-xs sm:text-sm font-semibold px-3.5 rounded-xl transition-colors border cursor-pointer select-none outline-none ${
+              className={`sr-pressable sr-focus-ring h-10 inline-flex items-center gap-2 text-xs sm:text-sm font-semibold px-3.5 rounded-xl transition-colors border cursor-pointer select-none ${
                 isDark
                   ? 'bg-[var(--sr-bg-surface)] hover:bg-[var(--sr-bg-surface-2)] border-[var(--sr-border-subtle)] text-slate-200'
                   : 'bg-white hover:bg-slate-50 border-slate-200/90 text-slate-800 shadow-xs'
               }`}
               aria-expanded={dropdownOpen}
             >
-              <Building size={14} className={isDark ? 'text-emerald-400' : 'text-emerald-600'} />
+              <Building size={14} className={isDark ? 'text-emerald-400' : 'text-emerald-700'} />
               <span>{branch || (core === 'ch' ? 'همه مناطق' : 'همه شعب و مناطق')}</span>
-              <ChevronDown size={14} className={`transition-transform duration-200 ${isDark ? 'text-slate-400' : 'text-slate-500'} ${dropdownOpen ? 'rotate-180' : ''}`} />
+              <ChevronDown size={14} className={`transition-transform duration-200 ${isDark ? 'text-slate-400' : 'text-slate-600'} ${dropdownOpen ? 'rotate-180' : ''}`} />
             </button>
 
-            <AnimatePresence>
-              {dropdownOpen && (
-                <motion.div
-                  initial={{ opacity: 0, y: 6, scale: 0.98 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: 4, scale: 0.98 }}
-                  transition={{ duration: 0.15 }}
-                  style={{ transformOrigin: 'top left' }}
-                  className="sr-liquid-glass-heavy absolute left-0 top-full mt-1.5 z-50 w-56 max-h-60 overflow-y-auto exec-hover-scrollbar rounded-2xl p-1.5 space-y-0.5 text-right"
+            {dropdownOpen && (
+              <div
+                style={{ transformOrigin: 'top left' }}
+                className="sr-liquid-glass-heavy sr-popover-enter absolute left-0 top-full mt-1.5 z-50 w-56 max-h-60 overflow-y-auto exec-hover-scrollbar rounded-2xl p-1.5 space-y-0.5 text-right"
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    onBranchChange?.('')
+                    setDropdownOpen(false)
+                  }}
+                  className={`sr-focus-ring w-full flex items-center justify-between px-3 py-2 text-xs rounded-xl transition-colors cursor-pointer ${
+                    !branch
+                      ? (isDark ? 'bg-emerald-500/15 text-emerald-400 font-bold' : 'bg-emerald-50 text-emerald-800 font-bold')
+                      : (isDark ? 'text-slate-300 hover:bg-white/[0.05]' : 'text-slate-700 hover:bg-slate-100')
+                  }`}
                 >
+                  <span>{core === 'ch' ? 'همه مناطق' : 'همه شعب'}</span>
+                  {!branch && <Check size={13} className={isDark ? 'text-emerald-400' : 'text-emerald-700'} />}
+                </button>
+                {branchList.map((b) => (
                   <button
+                    key={b}
                     type="button"
                     onClick={() => {
-                      onBranchChange?.('')
+                      onBranchChange?.(b)
                       setDropdownOpen(false)
                     }}
-                    className={`w-full flex items-center justify-between px-3 py-2 text-xs rounded-xl transition-colors cursor-pointer ${
-                      !branch
+                    className={`sr-focus-ring w-full flex items-center justify-between px-3 py-2 text-xs rounded-xl transition-colors cursor-pointer ${
+                      branch === b
                         ? (isDark ? 'bg-emerald-500/15 text-emerald-400 font-bold' : 'bg-emerald-50 text-emerald-800 font-bold')
                         : (isDark ? 'text-slate-300 hover:bg-white/[0.05]' : 'text-slate-700 hover:bg-slate-100')
                     }`}
                   >
-                    <span>{core === 'ch' ? 'همه مناطق' : 'همه شعب'}</span>
-                    {!branch && <Check size={13} className={isDark ? 'text-emerald-400' : 'text-emerald-700'} />}
+                    <span className="truncate">{b}</span>
+                    {branch === b && <Check size={13} className={isDark ? 'text-emerald-400' : 'text-emerald-700'} />}
                   </button>
-                  {branchList.map((b) => (
-                    <button
-                      key={b}
-                      type="button"
-                      onClick={() => {
-                        onBranchChange?.(b)
-                        setDropdownOpen(false)
-                      }}
-                      className={`w-full flex items-center justify-between px-3 py-2 text-xs rounded-xl transition-colors cursor-pointer ${
-                        branch === b
-                          ? (isDark ? 'bg-emerald-500/15 text-emerald-400 font-bold' : 'bg-emerald-50 text-emerald-800 font-bold')
-                          : (isDark ? 'text-slate-300 hover:bg-white/[0.05]' : 'text-slate-700 hover:bg-slate-100')
-                      }`}
-                    >
-                      <span className="truncate">{b}</span>
-                      {branch === b && <Check size={13} className={isDark ? 'text-emerald-400' : 'text-emerald-700'} />}
-                    </button>
-                  ))}
-                </motion.div>
-              )}
-            </AnimatePresence>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Month Selector Filter */}
@@ -199,7 +192,7 @@ export function OverviewHeader({
               <select
                 value={month || ''}
                 onChange={(e) => setMonth?.(e.target.value)}
-                className={`h-10 text-xs sm:text-sm font-semibold px-3.5 rounded-xl transition-colors cursor-pointer outline-none border ${
+                className={`sr-focus-ring h-10 text-xs sm:text-sm font-semibold px-3.5 rounded-xl transition-colors cursor-pointer border ${
                   isDark
                     ? 'bg-[var(--sr-bg-surface)] border-[var(--sr-border-subtle)] text-slate-200'
                     : 'bg-white border-slate-200/90 hover:border-emerald-500 text-slate-800 shadow-xs'
@@ -222,9 +215,9 @@ export function OverviewHeader({
             <button
               type="button"
               onClick={() => setFilterOpen((v) => !v)}
-              className={`sr-pressable h-10 inline-flex items-center gap-2 text-xs sm:text-sm font-bold px-3.5 rounded-xl transition-colors cursor-pointer select-none border outline-none ${
+              className={`sr-pressable sr-focus-ring h-10 inline-flex items-center gap-2 text-xs sm:text-sm font-bold px-3.5 rounded-xl transition-colors cursor-pointer select-none border ${
                 activeFilterCount > 0
-                  ? 'bg-emerald-600 hover:bg-emerald-500 text-white border-emerald-500'
+                  ? 'bg-emerald-700 hover:bg-emerald-800 text-white border-emerald-700'
                   : isDark
                   ? 'bg-[var(--sr-bg-surface)] hover:bg-[var(--sr-bg-surface-2)] border-[var(--sr-border-subtle)] text-slate-200'
                   : 'bg-white hover:bg-slate-50 border-slate-200/90 text-slate-800 shadow-xs'
@@ -233,11 +226,11 @@ export function OverviewHeader({
             >
               <SlidersHorizontal
                 size={14}
-                className={activeFilterCount > 0 ? 'text-slate-950' : isDark ? 'text-emerald-400' : 'text-emerald-600'}
+                className={activeFilterCount > 0 ? 'text-white' : isDark ? 'text-emerald-400' : 'text-emerald-700'}
               />
               <span>فیلتر پیشرفته</span>
               {activeFilterCount > 0 && (
-                <span className="w-5 h-5 rounded-full bg-[var(--sr-bg-canvas)] text-emerald-400 text-xs font-black flex items-center justify-center shrink-0">
+                <span className="w-5 h-5 rounded-full bg-white text-emerald-800 text-xs font-black flex items-center justify-center shrink-0">
                   {fa(activeFilterCount)}
                 </span>
               )}
@@ -245,30 +238,21 @@ export function OverviewHeader({
             </button>
 
             {/* Floating Dropdown Menu */}
-            <AnimatePresence>
-              {filterOpen && (
-                <>
-                  <motion.div
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    transition={{ duration: 0.15 }}
-                    className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 sm:hidden"
-                    onClick={() => setFilterOpen(false)}
-                    aria-hidden="true"
-                  />
+            {filterOpen && (
+              <>
+                <div
+                  className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 sm:hidden"
+                  onClick={() => setFilterOpen(false)}
+                  aria-hidden="true"
+                />
 
-                  <motion.div
-                    initial={{ opacity: 0, y: 8, scale: 0.98 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={{ opacity: 0, y: 6, scale: 0.98 }}
-                    transition={{ duration: 0.18, ease: 'easeOut' }}
-                    className={`fixed inset-x-3 top-16 bottom-auto z-50 max-h-[82vh] overflow-y-auto exec-hover-scrollbar rounded-3xl p-4 sm:p-5 backdrop-blur-2xl border text-right shadow-2xl sm:inset-x-auto sm:top-full sm:absolute sm:left-0 sm:mt-2 sm:w-[560px] md:w-[680px] sm:max-h-[85vh] ${
-                      isDark
-                        ? 'bg-[var(--sr-bg-surface)]/95 border-white/[0.1] text-slate-100 shadow-[0_20px_60px_rgba(0,0,0,0.8)]'
-                        : 'bg-white/95 border-slate-200/90 text-slate-900 shadow-[0_20px_50px_rgba(15,23,42,0.15)]'
-                    }`}
-                  >
+                <div
+                  className={`sr-popover-enter fixed inset-x-3 top-16 bottom-auto z-50 max-h-[82vh] overflow-y-auto exec-hover-scrollbar rounded-3xl p-4 sm:p-5 backdrop-blur-2xl border text-right shadow-2xl sm:inset-x-auto sm:top-full sm:absolute sm:left-0 sm:mt-2 sm:w-[560px] md:w-[680px] sm:max-h-[85vh] ${
+                    isDark
+                      ? 'bg-[var(--sr-bg-surface)]/95 border-white/[0.1] text-slate-100 shadow-[0_20px_60px_rgba(0,0,0,0.8)]'
+                      : 'bg-white/95 border-slate-200/90 text-slate-900 shadow-[0_20px_50px_rgba(15,23,42,0.15)]'
+                  }`}
+                >
                     <div className={`flex items-center justify-between pb-3.5 mb-4 border-b ${
                       isDark ? 'border-white/[0.08]' : 'border-slate-100'
                     }`}>
@@ -340,7 +324,7 @@ export function OverviewHeader({
                               <select
                                 value={value}
                                 onChange={(e) => onFilterChange?.(key, e.target.value)}
-                                className={`w-full text-xs font-semibold px-2.5 py-2 rounded-xl transition-colors cursor-pointer outline-none appearance-none border ${
+                                className={`sr-focus-ring w-full text-xs font-semibold px-2.5 py-2 rounded-xl transition-colors cursor-pointer appearance-none border ${
                                   hasValue
                                     ? (isDark
                                         ? 'bg-emerald-500/10 border-emerald-500/40 text-emerald-300 font-bold'
@@ -398,16 +382,15 @@ export function OverviewHeader({
                       <button
                         type="button"
                         onClick={() => setFilterOpen(false)}
-                        className="flex items-center gap-1.5 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-extrabold text-xs px-4 py-2 rounded-xl transition-colors shadow-sm active:scale-95 cursor-pointer"
+                        className="sr-focus-ring flex items-center gap-1.5 bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-xs px-4 py-2 rounded-xl transition-colors shadow-sm active:scale-95 cursor-pointer"
                       >
                         <Check size={14} />
                         <span>مشاهده نتایج</span>
                       </button>
                     </div>
-                  </motion.div>
+                  </div>
                 </>
               )}
-            </AnimatePresence>
           </div>
 
           {hasAnyFilter && onReset && (

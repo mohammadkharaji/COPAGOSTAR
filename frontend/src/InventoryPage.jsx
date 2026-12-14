@@ -163,7 +163,7 @@ export default function InventoryPage({ core = 'kg' }) {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="جستجوی کد کالا، نام کالا یا برند…"
-            className="w-full bg-black/30 border border-white/10 rounded-xl pr-9 pl-3 py-1.5 text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-violet-400/50"
+            className="w-full bg-black/30 border border-white/10 rounded-xl pr-9 pl-3 py-1.5 text-xs text-white placeholder:text-zinc-500 sr-focus-ring focus:border-violet-400/50"
           />
         </div>
 

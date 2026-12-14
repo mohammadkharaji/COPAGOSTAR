@@ -70,7 +70,7 @@ export function TicketsPage({ isAdmin }) {
                 minLength={3}
                 maxLength={120}
                 required
-                className={`w-full border rounded-xl px-4 py-3 text-sm focus:outline-none transition-colors ${
+                className={`w-full border rounded-xl px-4 py-3 text-sm sr-focus-ring transition-colors ${
                   isDark
                     ? 'bg-black/30 border-emerald-500/20 text-slate-100 placeholder-slate-500 focus:border-emerald-500/50'
                     : 'bg-slate-50 border-slate-200 text-slate-800 placeholder-slate-400 focus:border-emerald-600'
@@ -86,7 +86,7 @@ export function TicketsPage({ isAdmin }) {
                 maxLength={4000}
                 rows={4}
                 required
-                className={`w-full border rounded-xl p-4 text-sm focus:outline-none transition-colors resize-y ${
+                className={`w-full border rounded-xl p-4 text-sm sr-focus-ring transition-colors resize-y ${
                   isDark
                     ? 'bg-black/30 border-emerald-500/20 text-slate-100 placeholder-slate-500 focus:border-emerald-500/50'
                     : 'bg-slate-50 border-slate-200 text-slate-800 placeholder-slate-400 focus:border-emerald-600'
@@ -241,7 +241,7 @@ export function TicketsPage({ isAdmin }) {
                     maxLength={4000}
                     rows={3}
                     required
-                    className={`w-full border rounded-xl p-4 text-sm focus:outline-none transition-colors resize-y ${
+                    className={`w-full border rounded-xl p-4 text-sm sr-focus-ring transition-colors resize-y ${
                       isDark
                         ? 'bg-black/30 border-emerald-500/20 text-slate-100 placeholder-slate-500 focus:border-emerald-500/50'
                         : 'bg-slate-50 border-slate-200 text-slate-800 placeholder-slate-400 focus:border-emerald-600'

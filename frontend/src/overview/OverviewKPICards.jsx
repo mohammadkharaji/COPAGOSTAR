@@ -1,6 +1,5 @@
 import { useMemo } from 'react'
 import { Calendar, Boxes } from 'lucide-react'
-import { motion } from '../lib/motionShim'
 import { useAppearance } from '../AppearanceContext'
 import { fa, fa2, billions1, monthLabel } from '../format'
 import { SpatialTiltCard } from '../components/AntigravityPrimitives'
@@ -64,11 +63,9 @@ export function CalendarStatusBar({ cal }) {
 
         <div className="flex items-center gap-2 min-w-[120px]">
           <div className={`flex-1 h-2 rounded-full overflow-hidden ${isDark ? 'bg-white/[0.06]' : 'bg-slate-200/80'}`}>
-            <motion.div
-              className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400 shadow-[0_0_8px_#10B981]"
-              initial={{ width: 0 }}
-              animate={{ width: `${share * 100}%` }}
-              transition={{ duration: 0.9, ease: 'easeOut' }}
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400 shadow-[0_0_8px_#10B981] transition-[width] duration-700 ease-[var(--ease-out)]"
+              style={{ width: `${share * 100}%` }}
             />
           </div>
           <span className={`text-xs font-bold tabular-nums font-sans ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>{pct(share)}</span>
@@ -276,11 +273,7 @@ export function KpiCard({ m, idx = 0 }) {
   const Tag = isClickable ? 'button' : 'div'
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35, delay: idx * 0.02 }}
-      whileHover={{ y: -3 }}
+    <div
       style={{ '--ag-i': idx }}
       className="h-full ag-stagger-item"
     >
@@ -308,7 +301,7 @@ export function KpiCard({ m, idx = 0 }) {
         </div>
 
         <div className="my-1 min-w-0">
-          <div className={`text-lg sm:text-xl xl:text-2xl font-black tracking-tight tabular-nums font-sans break-words ${
+          <div className={`text-lg sm:text-xl xl:text-2xl font-black tabular-nums font-sans break-words ${
             isDark ? 'text-slate-100' : 'text-slate-900'
           }`}>
             {m.value}
@@ -323,7 +316,7 @@ export function KpiCard({ m, idx = 0 }) {
           </span>
         </div>
       </Tag>
-    </motion.div>
+    </div>
   )
 }
 

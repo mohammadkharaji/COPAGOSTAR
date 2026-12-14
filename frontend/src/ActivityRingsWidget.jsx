@@ -1,6 +1,5 @@
 import { useMemo } from 'react'
-import { motion } from './lib/motionShim'
-import { Award, ChevronLeft, Sparkles, Target, TrendingUp, Users } from 'lucide-react'
+import { Award, Sparkles, Target, TrendingUp, Users } from 'lucide-react'
 import { useAppearance } from './AppearanceContext'
 import { fa, faDigits } from './format'
 
@@ -14,7 +13,7 @@ export default function ActivityRingsWidget({
   strokeWidth = 14,
   gap = 4,
 }) {
-  const { isDark, isSolid } = useAppearance()
+  const { isDark } = useAppearance()
 
   // Build the 3 concentric rings based on the module
   const rings = useMemo(() => {
@@ -144,9 +143,7 @@ export default function ActivityRingsWidget({
       className={`rounded-3xl p-5 sm:p-6 transition-colors select-none ${
         isDark
           ? 'bg-[#1C1C1E]/80 border border-white/10 text-[#F5F5F7] shadow-[0_8px_30px_rgba(0,0,0,0.4)]'
-          : isSolid
-          ? 'bg-white border border-slate-200 text-[#1D1D1F] shadow-sm'
-          : 'bg-white/80 border border-slate-200/80 text-[#1D1D1F] shadow-[0_8px_30px_rgba(15,23,42,0.06)]'
+          : 'bg-white border border-slate-200/80 text-[#1D1D1F] shadow-[0_8px_30px_rgba(15,23,42,0.06)]'
       }`}
       dir="rtl"
     >
@@ -235,8 +232,6 @@ export default function ActivityRingsWidget({
                 className={`p-3 rounded-2xl transition-colors ${
                   isDark
                     ? 'bg-white/5 border border-white/5'
-                    : isSolid
-                    ? 'bg-slate-50 border border-slate-100'
                     : 'bg-black/[0.02] border border-black/[0.04]'
                 }`}
               >
@@ -260,12 +255,9 @@ export default function ActivityRingsWidget({
 
                 {/* Progress bar line */}
                 <div className="h-2 w-full bg-black/5 dark:bg-white/10 rounded-full overflow-hidden">
-                  <motion.div
-                    initial={{ width: 0 }}
-                    animate={{ width: `${Math.min(ring.percentage, 100)}%` }}
-                    transition={{ duration: 1, ease: 'easeOut' }}
-                    className="h-full rounded-full"
-                    style={{ backgroundColor: ring.color }}
+                  <div
+                    className="h-full rounded-full transition-[width] duration-700 ease-[var(--ease-out)]"
+                    style={{ width: `${Math.min(ring.percentage, 100)}%`, backgroundColor: ring.color }}
                   />
                 </div>
 

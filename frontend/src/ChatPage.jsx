@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowUp, BarChart3, Database, Download, Eraser, Loader2, Mic, MicOff, Sparkles, TriangleAlert } from 'lucide-react'
-import { motion } from './lib/motionShim'
 import { get, postJson } from './api'
 import { useAppearance } from './AppearanceContext'
 import { fa } from './format'
@@ -60,10 +59,7 @@ function Bubble({ role, text }) {
   const series = !isUser ? parseNumericSeries(text) : []
   const maxVal = series.length ? Math.max(...series.map((s) => s.value), 1) : 1
   return (
-    <motion.li
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.2 }}
+    <li
       className={`ag-stagger-item flex items-start gap-3 w-full ${isUser ? 'justify-start flex-row-reverse' : 'justify-start'}`}
     >
       {!isUser && (
@@ -118,12 +114,12 @@ function Bubble({ role, text }) {
           </div>
         )}
       </div>
-    </motion.li>
+    </li>
   )
 }
 
 export default function ChatPage() {
-  const { isDark, isSolid } = useAppearance()
+  const { isDark } = useAppearance()
   const [messages, setMessages] = useState([])
   const [question, setQuestion] = useState('')
   const [models, setModels] = useState(DEFAULT_MODELS)
@@ -225,12 +221,10 @@ export default function ChatPage() {
 
   return (
     <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6">
-      <div className={`apple-card relative overflow-hidden border rounded-2xl sm:rounded-3xl p-4 sm:p-6 max-w-4xl mx-auto flex flex-col h-[calc(100vh-200px)] min-h-[580px] transition-colors ${
+      <div className={`apple-card relative overflow-hidden border rounded-2xl sm:rounded-3xl p-4 sm:p-6 max-w-5xl mx-auto flex flex-col h-[calc(100dvh-120px)] lg:h-[calc(100dvh-105px)] min-h-[520px] transition-colors ${
         isDark
           ? 'bg-[var(--sr-bg-surface)] border-emerald-500/20 text-[#F5F5F7] shadow-[0_8px_30px_rgba(0,0,0,0.5)]'
-          : isSolid
-          ? 'bg-white border-slate-200 text-[#1D1D1F] shadow-xs'
-          : 'bg-white/85 border-black/[0.04] text-[#1D1D1F] shadow-[0_8px_30px_rgb(0,0,0,0.04)]'
+          : 'bg-white border-black/[0.04] text-[#1D1D1F] shadow-[0_8px_30px_rgb(0,0,0,0.04)]'
       }`}>
         <div aria-hidden="true" className="ag-chat-aura" data-busy={busy ? 'true' : 'false'} />
         {/* Apple Header */}
@@ -383,7 +377,7 @@ export default function ChatPage() {
               maxLength={2000}
               disabled={busy}
               aria-label="سؤال شما"
-              className={`w-full bg-transparent border-none text-sm px-3 py-1.5 focus:outline-none resize-none ${
+              className={`w-full bg-transparent border-none text-sm px-3 py-1.5 sr-focus-ring resize-none ${
                 isDark ? 'text-[#F5F5F7] placeholder-slate-500' : 'text-[#1D1D1F] placeholder-[#86868B]'
               }`}
             />

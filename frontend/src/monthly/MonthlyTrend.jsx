@@ -15,7 +15,6 @@ import {
   Cell,
 } from 'recharts'
 import ShareHorizontalBarCard from '../components/ShareHorizontalBarCard'
-import { motion, AnimatePresence } from '../lib/motionShim'
 import {
   CircleDollarSign,
   Calendar,
@@ -219,10 +218,8 @@ function MonthlyShareDonut({ p, defaultBy = 'month' }) {
                 }`}
               >
                 {active && (
-                  <motion.span
-                    layoutId={`monthlyPieFilter-${defaultBy}`}
+                  <span
                     className="absolute inset-0 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 shadow-sm"
-                    transition={{ type: 'spring', stiffness: 400, damping: 32 }}
                   />
                 )}
                 <span className="relative z-10">{label}</span>
@@ -397,7 +394,7 @@ export default function MonthlyTrendPage({ p, branch = '', branches = [], onBran
                 </span>
               </div>
               <div className="my-2">
-                <div className={`text-xl sm:text-2xl font-black tabular-nums font-sans tracking-tight truncate ${
+                <div className={`text-xl sm:text-2xl font-black tabular-nums font-sans truncate ${
                   isDark ? 'text-slate-100' : 'text-slate-900'
                 }`}>
                   {billions1(totalGross)} <span className={`text-xs font-bold ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>م. ریال</span>
@@ -429,7 +426,7 @@ export default function MonthlyTrendPage({ p, branch = '', branches = [], onBran
                 </span>
               </div>
               <div className="my-2">
-                <div className={`text-xl sm:text-2xl font-black tabular-nums font-sans tracking-tight truncate ${
+                <div className={`text-xl sm:text-2xl font-black tabular-nums font-sans truncate ${
                   isDark ? 'text-slate-100' : 'text-slate-900'
                 }`}>
                   {billions1(totalNet)} <span className={`text-xs font-bold ${isDark ? 'text-teal-400' : 'text-teal-700'}`}>م. ریال</span>
@@ -459,7 +456,7 @@ export default function MonthlyTrendPage({ p, branch = '', branches = [], onBran
                 </span>
               </div>
               <div className="my-2">
-                <div className={`text-xl sm:text-2xl font-black tabular-nums font-sans tracking-tight truncate ${
+                <div className={`text-xl sm:text-2xl font-black tabular-nums font-sans truncate ${
                   isDark ? 'text-slate-100' : 'text-slate-900'
                 }`}>
                   {billions1(avgMonthlySales)} <span className={`text-xs font-bold ${isDark ? 'text-cyan-400' : 'text-cyan-700'}`}>م. ریال</span>
@@ -541,7 +538,7 @@ export default function MonthlyTrendPage({ p, branch = '', branches = [], onBran
                       aria-label="فیلتر شعبه"
                       value={branch || ''}
                       onChange={(e) => onBranchChange(e.target.value)}
-                      className={`text-xs font-semibold px-3 py-1.5 rounded-xl border outline-none cursor-pointer transition-colors ${
+                      className={`text-xs font-semibold px-3 py-1.5 rounded-xl border sr-focus-ring cursor-pointer transition-colors ${
                         branch
                           ? (isDark ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300' : 'bg-emerald-50 border-emerald-300 text-emerald-800')
                           : (isDark ? 'bg-white/[0.04] border-white/[0.08] text-slate-200' : 'bg-slate-100 border-slate-200 text-slate-700')

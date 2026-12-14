@@ -14,6 +14,7 @@ import {
 import { get, postJson, send, useApi } from '../api'
 import { useAppearance } from '../AppearanceContext'
 import { billions1, fa, fa1 } from '../format'
+import { dispatchPinTicket } from './QuickTicketModal'
 
 /* ==========================================================================
    1. Live Anomaly Radar Strip (SalesOverview)
@@ -48,31 +49,55 @@ export function AnomalyRadarStrip({ core = 'kg', onNavigate }) {
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
         {items.slice(0, 6).map((a) => (
-          <button
+          <div
             key={a.id}
-            type="button"
-            onClick={() => onNavigate?.(a.target_page || 'branch')}
-            className={`text-right rounded-xl border p-3 cursor-pointer transition-colors flex items-start gap-2.5 ${
+            className={`rounded-xl border p-3 transition-colors flex flex-col justify-between gap-2 ${
               a.severity === 'high'
                 ? isDark
-                  ? 'bg-rose-500/[0.08] hover:bg-rose-500/[0.14] border-rose-500/30 text-rose-100'
-                  : 'bg-rose-50 hover:bg-rose-100/80 border-rose-200 text-rose-950'
+                  ? 'bg-rose-500/[0.08] border-rose-500/30 text-rose-100'
+                  : 'bg-rose-50 border-rose-200 text-rose-950'
                 : isDark
-                ? 'bg-amber-500/[0.07] hover:bg-amber-500/[0.13] border-amber-500/25 text-amber-100'
-                : 'bg-amber-50 hover:bg-amber-100/80 border-amber-200 text-amber-950'
+                ? 'bg-amber-500/[0.07] border-amber-500/25 text-amber-100'
+                : 'bg-amber-50 border-amber-200 text-amber-950'
             }`}
           >
-            <AlertOctagon
-              size={15}
-              className={`shrink-0 mt-0.5 ${a.severity === 'high' ? 'text-rose-400' : 'text-amber-400'}`}
-            />
-            <div className="min-w-0 flex-1">
-              <div className="text-xs font-bold leading-relaxed">{a.title}</div>
-              <div className="text-[11px] opacity-75 mt-1 tabular-nums">
-                شعبه: {a.branch} · کلیک برای بررسی ←
+            <button
+              type="button"
+              onClick={() => onNavigate?.(a.target_page || 'branch')}
+              className="sr-focus-ring text-right cursor-pointer flex items-start gap-2.5 w-full rounded-lg"
+            >
+              <AlertOctagon
+                size={15}
+                className={`shrink-0 mt-0.5 ${a.severity === 'high' ? 'text-rose-400' : 'text-amber-400'}`}
+              />
+              <div className="min-w-0 flex-1">
+                <div className="text-xs font-bold leading-relaxed">{a.title}</div>
+                <div className="text-[11px] opacity-80 mt-1 tabular-nums">
+                  شعبه: {a.branch} · کلیک برای بررسی ←
+                </div>
               </div>
+            </button>
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  dispatchPinTicket({
+                    subject: `پیگیری ناهنجاری: ${a.title}`.slice(0, 120),
+                    body: `شعبه: ${a.branch}\nشدت: ${a.severity === 'high' ? 'بالا' : 'متوسط'}\nتوضیح: ${a.title}`,
+                    contextLabel: `رادار ناهنجاری (${core})`,
+                  })
+                }}
+                className={`sr-focus-ring inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold border cursor-pointer ${
+                  isDark
+                    ? 'border-white/15 bg-white/[0.07] hover:bg-white/[0.14] text-slate-100'
+                    : 'border-slate-300 bg-white/90 hover:bg-white text-slate-800'
+                }`}
+              >
+                <span>ثبت پیگیری</span>
+              </button>
             </div>
-          </button>
+          </div>
         ))}
       </div>
     </section>

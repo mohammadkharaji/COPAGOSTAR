@@ -1,5 +1,4 @@
 import { Suspense, useState } from 'react'
-import { motion } from './lib/motionShim'
 import {
   Activity,
   AlertTriangle,
@@ -477,10 +476,7 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
 
       {/* Live BI Sync Pipeline Status & Actions */}
       {showSection('bi') && (
-        <motion.div
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
+        <div
           className="sr-surface-card relative overflow-hidden rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4"
         >
           <div className="flex items-start sm:items-center gap-3.5 w-full md:w-auto">
@@ -561,7 +557,7 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
               </div>
             )}
           </div>
-        </motion.div>
+        </div>
       )}
 
       {/* Historical reconciliation, not a verification of the current database. */}
@@ -679,7 +675,7 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
                           slot.kind === 'targets' ? setTargetMonth(e.target.value) : setChainTargetMonth(e.target.value)
                         }
                         disabled={disabled}
-                        className={`mt-2 w-full text-[11px] font-semibold px-2 py-1.5 rounded-xl border outline-none ${
+                        className={`mt-2 w-full text-[11px] font-semibold px-2 py-1.5 rounded-xl border sr-focus-ring ${
                           isDark
                             ? 'bg-[var(--sr-bg-canvas)] border-white/[0.1] text-slate-200'
                             : 'bg-white border-slate-200 text-slate-800'
