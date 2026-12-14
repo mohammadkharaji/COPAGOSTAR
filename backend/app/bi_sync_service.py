@@ -24,7 +24,7 @@ import duckdb
 import pyarrow as pa
 from sqlalchemy import create_engine, text
 
-from . import config, db, ingest
+from . import config, db, ingest, inventory_sync
 from .jalali import gregorian_to_jalali
 from .schema import NUMERIC, TEXT, PRODUCT_DIMS
 
@@ -551,6 +551,7 @@ def execute_bi_sync(months: Optional[List[str]] = None, only: Optional[str] = No
         returns_vat_total = 0.0
         max_date = ""
         max_date_by_core: Dict[str, str] = {}
+        inventory_rows_by_core: Dict[str, int] = {}
         total_extracted_rows = 0
 
         for core_name, core_key, engine, core_sources in cores:
@@ -695,6 +696,14 @@ def execute_bi_sync(months: Optional[List[str]] = None, only: Optional[str] = No
                             staging_duck_con.unregister("raw_step_arrow")
 
                 cursor.close()
+                try:
+                    inv_cnt = inventory_sync.extract_inventory_from_bi(
+                        bi_conn, staging_duck_con, core_name, core_key, started_at
+                    )
+                    inventory_rows_by_core[core_key] = inv_cnt
+                    logger.info("Staged %s inventory rows for core=%s", inv_cnt, core_key)
+                except Exception as inv_err:
+                    logger.warning("Inventory extraction skipped for core=%s: %s", core_key, inv_err)
 
         if total_extracted_rows == 0:
             raise ValueError(f"No rows were returned from BI SQL Server for months: {months}")
@@ -797,6 +806,9 @@ def execute_bi_sync(months: Optional[List[str]] = None, only: Optional[str] = No
         staging_duck_con.execute(
             "INSERT INTO fact_sales SELECT * FROM fact_sales_staging "
             "ORDER BY core, year_month, branch, visitor_code, customer_code, jdate_key;"
+        )
+        inventory_sync.commit_staged_inventory(
+            staging_duck_con, inventory_rows_by_core.keys(), started_at
         )
         staging_duck_con.execute("COMMIT;")
 

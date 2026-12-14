@@ -12,6 +12,7 @@ const InvoicePage = lazy(() => import('./InvoicePage').then((m) => ({ default: m
 const MonthlyTrendPage = lazy(() => import('./monthly/MonthlyTrend'))
 const PotentialCustomersPage = lazy(() => import('./InactiveCustomersPage').then((m) => ({ default: m.PotentialCustomersPage })))
 const QuantityPage = lazy(() => import('./pages').then((m) => ({ default: m.QuantityPage })))
+const InventoryPage = lazy(() => import('./InventoryPage'))
 const TicketsPage = lazy(() => import('./TicketsPage').then((m) => ({ default: m.TicketsPage })))
 const ParetoPage = lazy(() => import('./ParetoPage').then((m) => ({ default: m.ParetoPage })))
 const ProductBrandPage = lazy(() => import('./ProductBrandPage'))
@@ -400,7 +401,7 @@ export default function App({ onLogout }) {
     <ExecShell
       page={page} arg={arg} onNavigate={go} core={core} cores={visibleCores} setCore={setCore} title={title} subtitle={subtitle}
       month={month} setMonth={setMonth} filters={options.data ?? {}} dims={coreDims} onFilterChange={setDim}
-      onReset={() => { setMonth(''); setDims({}) }} showFilters={reports && !['health', 'customer', 'target', 'chat', 'knowledge_base', 'club_b2b', 'club_visitor', 'customer_metrics', 'vip_customers', 'business_managers'].includes(page)} hideMonth={['inactive', 'potential', 'customer_metrics', 'vip_customers', 'business_managers', 'chat', 'knowledge_base', 'club_b2b', 'club_visitor', 'target'].includes(page)}
+      onReset={() => { setMonth(''); setDims({}) }} showFilters={reports && !['health', 'customer', 'target', 'chat', 'knowledge_base', 'club_b2b', 'club_visitor', 'customer_metrics', 'vip_customers', 'business_managers', 'inventory'].includes(page)} hideMonth={['inactive', 'potential', 'customer_metrics', 'vip_customers', 'business_managers', 'inventory', 'chat', 'knowledge_base', 'club_b2b', 'club_visitor', 'target'].includes(page)}
       error={error} partial={partial} lastDataDate={lastDataDate} syncState={syncState} syncNotice={syncNotice} syncMessage={biData?.message} syncProgress={biData?.progress} onDismissNotice={() => setSyncNotice('')} onRefresh={startSync} onLogout={onLogout} user={principal.user}
       allowedPages={allowedPages} isAdmin={isAdmin} scopeMode={principal?.scope_mode || 'all'} canSync={isAdmin}
     >
@@ -442,6 +443,7 @@ export default function App({ onLogout }) {
         {page === 'supervisor' && <SupervisorPage p={p} arg={arg} setArg={(c) => go('supervisor', c)} openCustomer={(c) => go('customer', c)} openReturns={(a) => go('returns', a)} />}
         {page === 'returns' && <ReturnsPage p={p} arg={arg} setArg={(a) => go('returns', a)} openCustomer={(c) => go('customer', c)} onReason={(v) => setDim('reason', v)} />}
         {page === 'quantity' && <QuantityPage p={p} />}
+        {page === 'inventory' && <InventoryPage key={core} core={core} />}
         {page === 'invoice' && <InvoicePage p={p} />}
         {page === 'inactive' && <InactiveCustomersPage p={p} openCustomer={(c) => go('customer', c)} openVisitor={(c) => go('visitor', c)} />}
         {page === 'potential' && <PotentialCustomersPage p={p} openCustomer={(c) => go('customer', c)} openVisitor={(c) => go('visitor', c)} />}

@@ -64,6 +64,7 @@ export const NAV = [
   ['branch', 'شعب و مناطق', MapPin], ['product', 'کالا و برند', ShoppingBag], ['business_managers', 'گزارش مدیران بیزینس', Briefcase], ['profile', 'تحلیل شعبه و برند', Building2],
   ['pareto', 'تحلیل پارتو', TrendingUp], ['customer_status', 'وضعیت مشتریان دیتابیس', UserCheck], ['customer_metrics', 'آنالیز شاخصهای خرید مشتریان', Users], ['vip_customers', 'مشتریان VIP', Crown], ['inactive', 'مشتریان غیرفعال', UserX], ['potential', 'مشتریان بالقوه', UserPlus], ['returns', 'برگشتی حواله', Undo2],
   ['quantity', 'تحلیل تعداد کالا', PackageSearch],
+  ['inventory', 'موجودی انبارها', PackageSearch],
   ['invoice', 'تحلیل فاکتور', FileText], ['customer', 'پروفایل مشتری', UserRound], ['visitor', 'پروفایل ویزیتور', UserCheck],
   ['supervisor', 'پروفایل سرپرست', UserCheck],
   ['health', 'سلامت داده', HeartPulse], ['tickets', 'تیکت‌ها', MessageSquare], ['chat', 'دستیار هوشمند', Sparkles], ['knowledge_base', 'پایگاه دانش', BookOpen],
@@ -75,7 +76,7 @@ export const WORKSPACES = [
   { id: 'sales_ws', alias: 'sales', label: 'تحلیل فروش و روندها', tabs: ['trend', 'monthly', 'growth', 'invoice'] },
   { id: 'target_ws', label: 'بودجه و تارگت', tabs: ['target'] },
   { id: 'org_ws', alias: 'organization', label: 'شعب، مناطق و کادر فروش', tabs: ['branch', 'supervisor', 'visitor', 'profile'] },
-  { id: 'products_ws', alias: 'products', label: 'کالا، برند و حجم', tabs: ['product', 'business_managers', 'quantity', 'pareto'] },
+  { id: 'products_ws', alias: 'products', label: 'کالا، برند و حجم', tabs: ['product', 'business_managers', 'quantity', 'inventory', 'pareto'] },
   { id: 'customers_ws', alias: 'customers', label: 'مرکز مشتریان و رشد', tabs: ['customer_status', 'customer_metrics', 'inactive', 'potential', 'vip_customers', 'customer'] },
   { id: 'returns_ws', label: 'عملیات توزیع و مرجوعی', tabs: ['returns'] },
   { id: 'clubs_ws', alias: 'clubs', label: 'باشگاه مشتریان و فروش', tabs: ['club_b2b', 'club_visitor'] },
@@ -159,6 +160,7 @@ export const MODULAR_PILLARS = [
           { id: 'pareto', label: 'تحلیل پارتو', icon: TrendingUp },
           { id: 'returns', label: 'برگشتی حواله', icon: Undo2 },
           { id: 'quantity', label: 'تحلیل تعداد کالا', icon: PackageSearch },
+          { id: 'inventory', label: 'موجودی انبارها', icon: PackageSearch },
         ],
       },
       {
@@ -294,7 +296,7 @@ export function ExecShell({
   // Accordion state for the 3 independent subgroups under 'sales'
   const [openSubgroups, setOpenSubgroups] = useState(() => ({
     sales_perf: !page || ['overview', 'trend', 'monthly', 'growth', 'target'].includes(page),
-    branches_products: ['branch', 'product', 'profile', 'pareto', 'returns', 'quantity'].includes(page),
+    branches_products: ['branch', 'product', 'profile', 'pareto', 'returns', 'quantity', 'inventory'].includes(page),
     customers_invoices: ['customer_status', 'customer_metrics', 'vip_customers', 'inactive', 'potential', 'invoice', 'customer', 'visitor', 'supervisor'].includes(page),
   }))
 
@@ -305,7 +307,7 @@ export function ExecShell({
     if (['overview', 'trend', 'monthly', 'growth', 'target'].includes(page) || !page) {
       setOpenPillars((s) => ({ ...s, sales: true }))
       setOpenSubgroups((s) => ({ ...s, sales_perf: true }))
-    } else if (['branch', 'product', 'profile', 'pareto', 'returns', 'quantity'].includes(page)) {
+    } else if (['branch', 'product', 'profile', 'pareto', 'returns', 'quantity', 'inventory'].includes(page)) {
       setOpenPillars((s) => ({ ...s, sales: true }))
       setOpenSubgroups((s) => ({ ...s, branches_products: true }))
     } else if (['customer_status', 'customer_metrics', 'vip_customers', 'inactive', 'potential', 'invoice', 'customer', 'visitor', 'supervisor'].includes(page)) {

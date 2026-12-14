@@ -31,6 +31,7 @@ export const PERMISSION_GROUPS = [
       { id: 'pareto', label: 'تحلیل پارتو' },
       { id: 'returns', label: 'برگشتی حواله' },
       { id: 'quantity', label: 'تحلیل تعداد کالا' },
+      { id: 'inventory', label: 'موجودی انبارها' },
     ],
   },
   {

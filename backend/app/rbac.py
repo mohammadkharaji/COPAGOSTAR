@@ -44,7 +44,7 @@ except ImportError:
 DB_AND_OS_ERRORS: tuple[type[BaseException], ...] = (*DB_ERRORS, OSError)
 
 PAGES = ("overview", "trend", "monthly", "growth", "target", "branch", "product", "business_managers", "profile", "pareto", "invoice",
-         "customer", "visitor", "supervisor", "returns", "inactive", "health", "quantity", "potential", "customer_status", "customer_metrics", "vip_customers", "club_b2b", "club_visitor",
+         "customer", "visitor", "supervisor", "returns", "inactive", "health", "quantity", "inventory", "potential", "customer_status", "customer_metrics", "vip_customers", "club_b2b", "club_visitor",
          "tickets", "chat", "knowledge_base")
 USERNAME_RE = re.compile(r"^[A-Za-z0-9_.@-]{3,64}$")
 MIN_PASSWORD = 8
@@ -471,6 +471,18 @@ def _migrate(con: sqlite3.Connection) -> None:
                         (json.dumps(["kg"]), now_v4, rid),
                     )
             con.execute("INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (4, ?)", (now_v4,))
+        if not con.execute("SELECT 1 FROM schema_migrations WHERE version=5").fetchone():
+            now_v5 = now_iso()
+            for rid, rname, p_json in con.execute("SELECT id, name, pages FROM roles").fetchall():
+                p_list = json.loads(p_json or "[]")
+                if any(pg in p_list for pg in ("overview", "product", "target", "branch")) and "inventory" not in p_list:
+                    if rname not in ("CustomerClub", "Sales Power Club", "VIP"):
+                        p_list.append("inventory")
+                        con.execute(
+                            "UPDATE roles SET pages=?, updated_at=? WHERE id=?",
+                            (json.dumps(p_list), now_v5, rid),
+                        )
+            con.execute("INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (5, ?)", (now_v5,))
     except Exception:
         # a silent failure here leaves roles without new pages or skips scope backfill,
         # and ensure_store still marks the store ready — surface it, never swallow
@@ -982,6 +994,7 @@ EXACT = {
 }
 PREFIX = (("/api/visitor", ("visitor",)), ("/api/supervisor/vip", ("vip_customers",)), ("/api/supervisor", ("supervisor",)), ("/api/customer", ("customer",)), ("/api/profile", ("profile",)),
           ("/api/business-managers", ("business_managers",)),
+          ("/api/inventory", ("inventory",)),
           ("/api/returns", ("returns",)), ("/api/target", ("target",)), ("/api/inactive-customers", ("inactive",)),
           ("/api/potential-customers", ("potential",)), ("/api/customer_status", ("customer_status", "overview")),
           ("/api/analytics/customer-metrics", ("customer_metrics", "overview")),
