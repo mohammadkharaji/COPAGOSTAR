@@ -1,0 +1,510 @@
+"""Phase 3 Predictive Intelligence & Executive Digest APIs.
+
+Provides:
+- GET  /api/intelligence/anomalies  — Live branch sales drop & return-rate spike detector
+- GET  /api/intelligence/churn-nbo  — Customer churn cycle risk + Next-Best-Order peer SKU recommendations
+- GET  /api/admin/digest/config     — Scheduled executive email digest settings
+- PUT  /api/admin/digest/config     — Update scheduled executive email digest settings
+- POST /api/admin/digest/send-now   — Build live DuckDB executive digest & deliver via configured SMTP/EWS
+"""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from email.message import EmailMessage
+from pathlib import Path
+from typing import Any
+import json
+
+from fastapi import APIRouter, Body, Query, Request
+
+from . import login_alerts, rbac
+from .config import DATA_DIR, DEFAULT_CORE
+from .jalali import jalali_to_gregorian
+from .query_helpers import SALES_ONLY, _core, api_con as _con
+
+router = APIRouter()
+
+
+def _jdate_ord(jk: int | None) -> int | None:
+    if not jk:
+        return None
+    try:
+        v = int(jk)
+        y, m, d = v // 10000, (v // 100) % 100, v % 100
+        if y < 1300 or m < 1 or m > 12 or d < 1 or d > 31:
+            return None
+        return jalali_to_gregorian(y, m, d).toordinal()
+    except Exception:
+        return None
+
+
+def _table_exists(con, name: str) -> bool:
+    return bool(
+        con.execute(
+            "SELECT COUNT(*) FROM information_schema.tables WHERE table_name = ?",
+            [name],
+        ).fetchone()[0]
+    )
+
+
+def _digest_config_path() -> Path:
+    return Path(DATA_DIR) / "digest_config.json"
+
+
+def _default_digest_config() -> dict[str, Any]:
+    return {
+        "enabled": False,
+        "frequency": "daily",
+        "schedule_hour": 8,
+        "core": DEFAULT_CORE,
+        "recipients": [],
+        "last_sent_at": None,
+        "last_status": "never",
+        "last_error": "",
+    }
+
+
+def load_digest_config() -> dict[str, Any]:
+    path = _digest_config_path()
+    base = _default_digest_config()
+    if not path.exists():
+        return base
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(raw, dict):
+            base.update(raw)
+    except Exception:
+        pass
+    return base
+
+
+def save_digest_config(cfg: dict[str, Any]) -> dict[str, Any]:
+    path = _digest_config_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(cfg, ensure_ascii=False, indent=2), encoding="utf-8")
+    return cfg
+
+
+def compute_anomalies(con, core_name: str, scope_where: str = "", scope_args: list[Any] | None = None) -> list[dict[str, Any]]:
+    """Detect branch daily sales drops (>25%) and return-rate spikes (>1.8x baseline)."""
+    if not _table_exists(con, "fact_sales"):
+        return []
+
+    args = [core_name, *(scope_args or [])]
+    extra = f" AND {scope_where}" if scope_where else ""
+    anomalies: list[dict[str, Any]] = []
+
+    # 1. Branch daily sales drop vs 14-day average
+    rows = con.execute(
+        f"""
+        WITH daily AS (
+            SELECT
+                branch,
+                CAST(jdate_key AS BIGINT) AS jk,
+                SUM(CASE WHEN {SALES_ONLY} THEN COALESCE(rial_vat, 0) ELSE 0 END) AS sales_rial
+            FROM fact_sales
+            WHERE core = ? AND branch IS NOT NULL AND branch <> '' {extra}
+            GROUP BY branch, jk
+            HAVING sales_rial > 0
+        ),
+        ranked AS (
+            SELECT
+                branch,
+                jk,
+                sales_rial,
+                ROW_NUMBER() OVER (PARTITION BY branch ORDER BY jk DESC) AS rn
+            FROM daily
+        ),
+        agg AS (
+            SELECT
+                branch,
+                MAX(CASE WHEN rn = 1 THEN jk END) AS latest_jk,
+                MAX(CASE WHEN rn = 1 THEN sales_rial END) AS latest_rial,
+                AVG(CASE WHEN rn BETWEEN 2 AND 15 THEN sales_rial END) AS avg14_rial,
+                COUNT(CASE WHEN rn BETWEEN 2 AND 15 THEN 1 END) AS hist_days
+            FROM ranked
+            GROUP BY branch
+        )
+        SELECT branch, latest_jk, latest_rial, avg14_rial, hist_days
+        FROM agg
+        WHERE hist_days >= 4 AND avg14_rial > 0 AND latest_rial < avg14_rial * 0.75
+        ORDER BY (latest_rial / avg14_rial) ASC
+        LIMIT 8
+        """,
+        args,
+    ).fetchall()
+
+    for branch, latest_jk, latest_rial, avg14_rial, _hist in rows:
+        drop_pct = round((1.0 - (float(latest_rial) / float(avg14_rial))) * 100.0, 1)
+        anomalies.append(
+            {
+                "id": f"sales_drop:{branch}:{latest_jk}",
+                "kind": "sales_drop",
+                "severity": "high" if drop_pct >= 40.0 else "medium",
+                "branch": branch,
+                "date_key": str(latest_jk),
+                "metric_pct": drop_pct,
+                "latest_rial": round(float(latest_rial), 0),
+                "baseline_rial": round(float(avg14_rial), 0),
+                "title": f"افت فروش روزانه شعبه {branch} ({drop_pct}٪ پایین‌تر از میانگین ۱۴ روز)",
+                "target_page": "branch",
+            }
+        )
+
+    # 2. Branch return-rate spike (recent 7 days vs overall baseline)
+    ret_rows = con.execute(
+        f"""
+        WITH per_day AS (
+            SELECT
+                branch,
+                CAST(jdate_key AS BIGINT) AS jk,
+                SUM(CASE WHEN {SALES_ONLY} THEN COALESCE(rial_vat, 0) ELSE 0 END) AS gross_rial,
+                SUM(CASE WHEN COALESCE(is_return, FALSE) THEN ABS(COALESCE(rial_vat, 0)) ELSE 0 END) AS ret_rial
+            FROM fact_sales
+            WHERE core = ? AND branch IS NOT NULL AND branch <> '' {extra}
+            GROUP BY branch, jk
+        ),
+        ranked AS (
+            SELECT *, ROW_NUMBER() OVER (PARTITION BY branch ORDER BY jk DESC) AS rn
+            FROM per_day
+        ),
+        agg AS (
+            SELECT
+                branch,
+                SUM(CASE WHEN rn <= 7 THEN gross_rial ELSE 0 END) AS g7,
+                SUM(CASE WHEN rn <= 7 THEN ret_rial ELSE 0 END) AS r7,
+                SUM(gross_rial) AS g_all,
+                SUM(ret_rial) AS r_all
+            FROM ranked
+            GROUP BY branch
+        )
+        SELECT branch, r7 / NULLIF(g7, 0) AS rate7, r_all / NULLIF(g_all, 0) AS rate_all, r7
+        FROM agg
+        WHERE g7 > 0 AND g_all > 0
+          AND (r7 / NULLIF(g7, 0)) > 0.025
+          AND (r7 / NULLIF(g7, 0)) > COALESCE(r_all / NULLIF(g_all, 0), 0) * 1.6
+        ORDER BY rate7 DESC
+        LIMIT 5
+        """,
+        args,
+    ).fetchall()
+
+    for branch, rate7, rate_all, r7 in ret_rows:
+        pct7 = round(float(rate7 or 0) * 100.0, 1)
+        pct_base = round(float(rate_all or 0) * 100.0, 1)
+        anomalies.append(
+            {
+                "id": f"return_spike:{branch}",
+                "kind": "return_spike",
+                "severity": "high" if pct7 >= 8.0 else "medium",
+                "branch": branch,
+                "metric_pct": pct7,
+                "baseline_pct": pct_base,
+                "latest_rial": round(float(r7 or 0), 0),
+                "title": f"جهش نرخ مرجوعی در {branch} ({pct7}٪ در ۷ روز اخیر مقابل میانگین {pct_base}٪)",
+                "target_page": "returns",
+            }
+        )
+
+    anomalies.sort(key=lambda x: (0 if x["severity"] == "high" else 1, -x.get("metric_pct", 0)))
+    return anomalies
+
+
+@router.get("/api/intelligence/anomalies")
+def get_anomalies(
+    request: Request,
+    core: str = Query(DEFAULT_CORE),
+):
+    core_name = _core(core, request)
+    scope_where, scope_args = rbac.scope_sql(request)
+    con = _con()
+    try:
+        items = compute_anomalies(con, core_name, scope_where, scope_args)
+    finally:
+        con.close()
+    return {
+        "core": core_name,
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "count": len(items),
+        "anomalies": items,
+    }
+
+
+@router.get("/api/intelligence/churn-nbo")
+def get_churn_and_nbo(
+    request: Request,
+    core: str = Query(DEFAULT_CORE),
+    customer_code: str | None = Query(None),
+    limit: int = Query(20, ge=1, le=100),
+):
+    """Compute customer inter-purchase churn risk and Next-Best-Order peer SKU suggestions."""
+    core_name = _core(core, request)
+    scope_where, scope_args = rbac.scope_sql(request)
+    extra = f" AND {scope_where}" if scope_where else ""
+
+    con = _con()
+    try:
+        if not _table_exists(con, "fact_sales"):
+            return {"core": core_name, "customer": None, "at_risk": [], "recommendations": []}
+
+        max_jk_row = con.execute(
+            "SELECT MAX(CAST(jdate_key AS BIGINT)) FROM fact_sales WHERE core = ?",
+            [core_name],
+        ).fetchone()
+        max_jk = max_jk_row[0] if max_jk_row else None
+        max_ord = _jdate_ord(max_jk) or 0
+
+        if customer_code:
+            code = customer_code.strip()
+            c_rows = con.execute(
+                f"""
+                SELECT
+                    MIN(CAST(jdate_key AS BIGINT)) AS first_jk,
+                    MAX(CAST(jdate_key AS BIGINT)) AS last_jk,
+                    COUNT(DISTINCT CAST(jdate_key AS BIGINT)) AS order_days,
+                    SUM(CASE WHEN {SALES_ONLY} THEN COALESCE(rial_vat, 0) ELSE 0 END) AS total_rial,
+                    ANY_VALUE(branch) AS branch
+                FROM fact_sales
+                WHERE core = ? AND customer_code = ? {extra}
+                """,
+                [core_name, code, *scope_args],
+            ).fetchone()
+
+            if not c_rows or not c_rows[2]:
+                return {"core": core_name, "customer": None, "recommendations": [], "at_risk": []}
+
+            first_jk, last_jk, order_days, total_rial, branch = c_rows
+            first_ord = _jdate_ord(first_jk) or max_ord
+            last_ord = _jdate_ord(last_jk) or max_ord
+            days_since = max(0, max_ord - last_ord)
+            span = max(1, last_ord - first_ord)
+            avg_cycle = round(span / max(1, int(order_days) - 1), 1) if int(order_days) > 1 else 21.0
+            ratio = round(days_since / max(7.0, avg_cycle), 2)
+            risk = "high" if ratio >= 1.8 else ("medium" if ratio >= 1.25 else "low")
+
+            # Next-Best-Order: Top 3 peer products in same branch not bought by this customer
+            nbo_rows = con.execute(
+                f"""
+                WITH bought AS (
+                    SELECT DISTINCT product_code
+                    FROM fact_sales
+                    WHERE core = ? AND customer_code = ? AND product_code IS NOT NULL
+                )
+                SELECT
+                    f.product_code,
+                    ANY_VALUE(COALESCE(f.product_name, f.product_code)) AS product_name,
+                    ANY_VALUE(COALESCE(f.brand, '')) AS brand,
+                    COUNT(DISTINCT f.customer_code) AS peer_buyers,
+                    SUM(CASE WHEN {SALES_ONLY} THEN COALESCE(f.rial_vat, 0) ELSE 0 END) AS peer_rial
+                FROM fact_sales f
+                WHERE f.core = ? AND f.branch = ? AND f.product_code IS NOT NULL
+                  AND f.product_code NOT IN (SELECT product_code FROM bought)
+                GROUP BY f.product_code
+                ORDER BY peer_buyers DESC, peer_rial DESC
+                LIMIT 3
+                """,
+                [core_name, code, core_name, branch],
+            ).fetchall()
+
+            recs = [
+                {
+                    "product_code": r[0],
+                    "product_name": r[1],
+                    "brand": r[2],
+                    "peer_buyers": int(r[3] or 0),
+                    "peer_rial": round(float(r[4] or 0), 0),
+                }
+                for r in nbo_rows
+            ]
+
+            return {
+                "core": core_name,
+                "customer": {
+                    "customer_code": code,
+                    "branch": branch,
+                    "order_days": int(order_days),
+                    "total_rial": round(float(total_rial or 0), 0),
+                    "last_order_date": str(last_jk),
+                    "days_since_last": days_since,
+                    "avg_cycle_days": avg_cycle,
+                    "overdue_ratio": ratio,
+                    "churn_risk": risk,
+                },
+                "recommendations": recs,
+                "at_risk": [],
+            }
+
+        # Top at-risk customers across allowed scope
+        rows = con.execute(
+            f"""
+            SELECT
+                customer_code,
+                ANY_VALUE(COALESCE(customer_name, customer_code)) AS customer_name,
+                ANY_VALUE(branch) AS branch,
+                MIN(CAST(jdate_key AS BIGINT)) AS first_jk,
+                MAX(CAST(jdate_key AS BIGINT)) AS last_jk,
+                COUNT(DISTINCT CAST(jdate_key AS BIGINT)) AS order_days,
+                SUM(CASE WHEN {SALES_ONLY} THEN COALESCE(rial_vat, 0) ELSE 0 END) AS total_rial
+            FROM fact_sales
+            WHERE core = ? AND customer_code IS NOT NULL AND customer_code <> '' {extra}
+            GROUP BY customer_code
+            HAVING order_days >= 2 AND total_rial > 0
+            ORDER BY total_rial DESC
+            LIMIT 400
+            """,
+            [core_name, *scope_args],
+        ).fetchall()
+
+        at_risk = []
+        for code, name, branch, first_jk, last_jk, order_days, total_rial in rows:
+            first_ord = _jdate_ord(first_jk) or max_ord
+            last_ord = _jdate_ord(last_jk) or max_ord
+            days_since = max(0, max_ord - last_ord)
+            span = max(1, last_ord - first_ord)
+            avg_cycle = round(span / max(1, int(order_days) - 1), 1)
+            if days_since >= max(14, avg_cycle * 1.45):
+                ratio = round(days_since / max(7.0, avg_cycle), 2)
+                at_risk.append(
+                    {
+                        "customer_code": code,
+                        "customer_name": name,
+                        "branch": branch,
+                        "order_days": int(order_days),
+                        "total_rial": round(float(total_rial or 0), 0),
+                        "last_order_date": str(last_jk),
+                        "days_since_last": days_since,
+                        "avg_cycle_days": avg_cycle,
+                        "overdue_ratio": ratio,
+                        "churn_risk": "high" if ratio >= 1.8 else "medium",
+                    }
+                )
+        at_risk.sort(key=lambda x: (-x["total_rial"], -x["overdue_ratio"]))
+        return {
+            "core": core_name,
+            "customer": None,
+            "recommendations": [],
+            "at_risk": at_risk[:limit],
+        }
+    finally:
+        con.close()
+
+
+@router.get("/api/admin/digest/config")
+def get_digest_config():
+    return load_digest_config()
+
+
+@router.put("/api/admin/digest/config")
+def update_digest_config(payload: dict[str, Any] = Body(...)):
+    cfg = load_digest_config()
+    if "enabled" in payload:
+        cfg["enabled"] = bool(payload["enabled"])
+    if "frequency" in payload and payload["frequency"] in ("daily", "weekly"):
+        cfg["frequency"] = payload["frequency"]
+    if "schedule_hour" in payload:
+        try:
+            cfg["schedule_hour"] = max(0, min(23, int(payload["schedule_hour"])))
+        except (TypeError, ValueError):
+            pass
+    if "core" in payload and payload["core"] in ("kg", "ch"):
+        cfg["core"] = payload["core"]
+    if "recipients" in payload:
+        raw_rec = payload["recipients"]
+        if isinstance(raw_rec, str):
+            raw_rec = [x.strip() for x in raw_rec.replace(";", ",").split(",") if x.strip()]
+        if isinstance(raw_rec, list):
+            cfg["recipients"] = [str(x).strip() for x in raw_rec if "@" in str(x)][:20]
+    return save_digest_config(cfg)
+
+
+@router.post("/api/admin/digest/send-now")
+def send_digest_now(payload: dict[str, Any] | None = Body(default=None)):
+    cfg = load_digest_config()
+    core_name = (payload or {}).get("core") or cfg.get("core") or DEFAULT_CORE
+    recipients = (payload or {}).get("recipients") or cfg.get("recipients") or []
+    if isinstance(recipients, str):
+        recipients = [x.strip() for x in recipients.replace(";", ",").split(",") if "@" in x]
+
+    con = _con()
+    try:
+        summary = {"gross_rial": 0.0, "customers": 0, "top_branches": [], "anomalies": []}
+        if _table_exists(con, "fact_sales"):
+            row = con.execute(
+                f"""
+                SELECT
+                    SUM(CASE WHEN {SALES_ONLY} THEN COALESCE(rial_vat, 0) ELSE 0 END),
+                    COUNT(DISTINCT customer_code)
+                FROM fact_sales
+                WHERE core = ?
+                """,
+                [core_name],
+            ).fetchone()
+            summary["gross_rial"] = round(float(row[0] or 0), 0)
+            summary["customers"] = int(row[1] or 0)
+            top = con.execute(
+                f"""
+                SELECT branch, SUM(CASE WHEN {SALES_ONLY} THEN COALESCE(rial_vat, 0) ELSE 0 END) AS s
+                FROM fact_sales
+                WHERE core = ? AND branch IS NOT NULL AND branch <> ''
+                GROUP BY branch
+                ORDER BY s DESC
+                LIMIT 3
+                """,
+                [core_name],
+            ).fetchall()
+            summary["top_branches"] = [{"branch": b, "rial": round(float(v or 0), 0)} for b, v in top]
+            summary["anomalies"] = compute_anomalies(con, core_name)[:4]
+    finally:
+        con.close()
+
+    subject = f"خلاصه مدیریتی نبض فروش کوپا گستر ({'زنجیره‌ای' if core_name == 'ch' else 'مویرگی'})"
+    branches_html = "".join(
+        f"<li><b>{b['branch']}</b>: {b['rial']:,.0f} ریال</li>" for b in summary["top_branches"]
+    )
+    anomalies_html = "".join(
+        f"<li>{a['title']}</li>" for a in summary["anomalies"]
+    ) or "<li>ناهنجاری بحرانی گزارش نشده است.</li>"
+
+    html_body = (
+        f"<div dir='rtl' style='font-family:Tahoma,Arial,sans-serif;line-height:1.8'>"
+        f"<h2>{subject}</h2>"
+        f"<p><b>فروش ناخالص کل:</b> {summary['gross_rial']:,.0f} ریال | "
+        f"<b>مشتریان فعال:</b> {summary['customers']:,}</p>"
+        f"<h3>۳ شعبه برتر</h3><ul>{branches_html}</ul>"
+        f"<h3>هشدارهای رادار ناهنجاری</h3><ul>{anomalies_html}</ul>"
+        f"<p style='color:#666;font-size:12px'>ارسال خودکار از سامانه نبض فروش — copadash.amadehlaziz.com</p>"
+        f"</div>"
+    )
+
+    delivery = {"sent": False, "detail": "گیرنده‌ای ثبت نشده است (فقط پیش‌نمایش ساخته شد)."}
+    if recipients:
+        mail_cfg = login_alerts._effective_config()
+        try:
+            transport = mail_cfg.get("transport", "smtp")
+            if transport == "exchange_ews":
+                login_alerts._deliver_exchange_ews(mail_cfg, recipients, subject, html_body)
+            else:
+                msg = EmailMessage()
+                msg["Subject"] = subject
+                msg["From"] = mail_cfg.get("smtp_from") or mail_cfg.get("smtp_user") or "noreply@amadehlaziz.com"
+                msg["To"] = ", ".join(recipients)
+                msg.set_content(f"{subject}\nفروش ناخالص: {summary['gross_rial']:,.0f} ریال")
+                msg.add_alternative(html_body, subtype="html")
+                login_alerts._deliver_smtp(mail_cfg, recipients, msg)
+            delivery = {"sent": True, "detail": f"با موفقیت به {len(recipients)} گیرنده ارسال شد."}
+            cfg["last_status"] = "ok"
+            cfg["last_error"] = ""
+        except Exception as exc:
+            delivery = {"sent": False, "detail": f"خطا در ارسال ایمیل: {exc}"}
+            cfg["last_status"] = "error"
+            cfg["last_error"] = str(exc)
+        cfg["last_sent_at"] = datetime.now(timezone.utc).isoformat()
+        save_digest_config(cfg)
+
+    return {
+        "ok": True,
+        "core": core_name,
+        "summary": summary,
+        "delivery": delivery,
+        "preview_html": html_body,
+    }

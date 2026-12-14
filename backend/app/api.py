@@ -961,6 +961,8 @@ from . import api_analytics as _api_analytics  # noqa: E402
 app.include_router(_api_analytics.router)
 from . import inventory as _inventory  # noqa: E402
 app.include_router(_inventory.router)
+from . import intelligence as _intelligence  # noqa: E402
+app.include_router(_intelligence.router)
 app.include_router(_analytics_alerts.router)
 breakdown = _api_analytics.breakdown
 branch_offices = _api_analytics.branch_offices

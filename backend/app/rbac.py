@@ -1014,6 +1014,7 @@ EXACT = {
 PREFIX = (("/api/visitor", ("visitor",)), ("/api/supervisor/vip", ("vip_customers",)), ("/api/supervisor", ("supervisor",)), ("/api/customer", ("customer",)), ("/api/profile", ("profile",)),
           ("/api/business-managers", ("business_managers",)),
           ("/api/inventory", ("inventory",)),
+          ("/api/intelligence", ("overview", "customer", "inactive", "visitor")),
           ("/api/returns", ("returns",)), ("/api/target", ("target",)), ("/api/inactive-customers", ("inactive",)),
           ("/api/potential-customers", ("potential",)), ("/api/customer_status", ("customer_status", "overview")),
           ("/api/analytics/customer-metrics", ("customer_metrics", "overview")),
