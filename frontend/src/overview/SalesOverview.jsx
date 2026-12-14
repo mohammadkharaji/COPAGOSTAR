@@ -63,6 +63,8 @@ import {
 } from './OverviewKPICards'
 import { MonthlySalesChart, SalesShareCard, MonthCompareCard, DailyTrendCard } from './OverviewCharts'
 import HoldingAndAlertsSection from './HoldingAndAlertsSection'
+import { DailyBriefingCard, ExecutiveSnapshotButton } from '../components/Phase2SpatialBI'
+import { AnomalyRadarStrip } from '../components/Phase3Intelligence'
 
 const pct = (v) => (v == null ? '—' : `${new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 1 }).format(v * 100)}٪`)
 
@@ -555,9 +557,37 @@ export default function SalesOverview({
         filters={filters}
         onFilterChange={onFilterChange}
         onReset={onReset}
-        extraActions={layoutActions}
+        extraActions={
+          <div className="flex items-center gap-2 flex-wrap">
+            <ExecutiveSnapshotButton
+              title="نمای کلی فروش"
+              subtitle={contextualSubtitle}
+              metrics={[
+                { label: 'فروش ناخالص', value: o?.sum_rial_vat != null ? `${billions1(o.sum_rial_vat)} م.ر` : '—' },
+                { label: 'فروش خالص', value: o?.net_rial != null ? `${billions1(o.net_rial)} م.ر` : '—' },
+                { label: 'تحقق تارگت', value: targetAchieved != null ? pct(targetAchieved) : '—' },
+                { label: 'مشتری فعال', value: o?.customers != null ? fa(o.customers) : '—' },
+              ]}
+            />
+            {layoutActions}
+          </div>
+        }
         core={p?.core}
       />
+
+      {/* Executive Daily Briefing Strip */}
+      <div className="mb-4">
+        <DailyBriefingCard
+          overview={o}
+          pace={pace.data}
+          target={target.data}
+          returnsTotal={retTotal}
+          onNavigate={onNavigate}
+        />
+      </div>
+
+      {/* Live Anomaly Radar */}
+      <AnomalyRadarStrip core={p?.core || 'kg'} onNavigate={onNavigate} />
 
       {/* 5-Second Executive Pulse Strip (4 core decision metrics) */}
       {(() => {

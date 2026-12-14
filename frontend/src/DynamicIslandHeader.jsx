@@ -8,6 +8,7 @@ import {
   X,
   Activity,
   Command,
+  Tv,
 } from 'lucide-react'
 import { useAppearance } from './AppearanceContext'
 import { useApi } from './api'
@@ -30,6 +31,8 @@ export default function DynamicIslandHeader({
   canSync = false,
   rightSlot = null,
   onOpenCommand = null,
+  boardroom = false,
+  onToggleBoardroom = null,
 }) {
   const { isDark, isSolid } = useAppearance()
   const [expanded, setExpanded] = useState(false)
@@ -185,6 +188,23 @@ export default function DynamicIslandHeader({
             </div>
 
             <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+              {onToggleBoardroom && (
+                <button
+                  type="button"
+                  title="حالت ارائه هیئت‌مدیره (Alt+P)"
+                  aria-label="حالت ارائه هیئت‌مدیره"
+                  onClick={onToggleBoardroom}
+                  className={`sr-pressable hidden sm:inline-flex items-center justify-center min-w-[32px] min-h-[32px] rounded-full cursor-pointer border ${
+                    boardroom
+                      ? 'bg-emerald-600 text-white border-emerald-500'
+                      : isDark
+                      ? 'bg-white/[0.05] hover:bg-white/10 border-white/10 text-slate-300'
+                      : 'bg-slate-100 hover:bg-slate-200/70 border-slate-200 text-slate-600'
+                  }`}
+                >
+                  <Tv size={13} />
+                </button>
+              )}
               {onOpenCommand && (
                 <button
                   type="button"

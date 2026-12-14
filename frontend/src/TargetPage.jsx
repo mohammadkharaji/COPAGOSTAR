@@ -43,6 +43,7 @@ import {
   optLabel,
   optValue,
 } from './target/targetPrimitives'
+import { TargetSimulatorCard } from './components/Phase2SpatialBI'
 
 export default function TargetPage({ core, selectedMonth, onMonthChange, selectedFilters, onFiltersChange }) {
   const { isDark } = useAppearance()
@@ -697,6 +698,9 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
           </div>
         </div>
       </div>
+
+      {/* ── What-If Target & Promo Simulator ── */}
+      <TargetSimulatorCard summary={r.data?.summary} />
 
       {/* ── 3. Middle Grid: Trajectory Chart + Status Distribution ── */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch w-full">

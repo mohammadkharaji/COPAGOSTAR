@@ -3,6 +3,7 @@ import { Bell, Mail, Save, Send, ShieldAlert } from 'lucide-react'
 import { send, useApi } from '../api'
 import { useAppearance } from '../AppearanceContext'
 import { AppleCard } from '../ui'
+import { DigestSchedulerCard } from '../components/Phase3Intelligence'
 import { Msg, useAction, when } from './AdminActivityTabs'
 
 const BROWSER_NOTIF_KEY = 'sr_admin_browser_notif'
@@ -162,6 +163,7 @@ export default function LoginAlertsTab() {
   const lastStatus = d?.last_email_status
 
   return (
+    <>
     <AppleCard
       title="تنظیمات اعلان‌های ورود و ارسال ایمیل"
       subtitle="مدیریت زنگوله و اعلان لحظه‌ای داشبورد، اعلان مرورگر، قوانین تشخیص ورود حساس و تنظیمات سرور SMTP"
@@ -471,5 +473,9 @@ export default function LoginAlertsTab() {
         </div>
       </form>
     </AppleCard>
+    <div className="mt-5">
+      <DigestSchedulerCard />
+    </div>
+    </>
   )
 }

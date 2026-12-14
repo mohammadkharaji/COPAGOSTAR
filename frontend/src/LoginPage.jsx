@@ -22,6 +22,7 @@ import { login } from './api'
 import { useAppearance } from './AppearanceContext'
 import AppearanceSwitcher from './AppearanceSwitcher'
 import ipRestrictedImg from './assets/ip-restricted.jpg'
+import { CoreHorizonGlow, SpatialTiltCard } from './components/AntigravityPrimitives'
 
 const REMEMBER_USER_KEY = 'sr_remembered_username'
 
@@ -354,11 +355,11 @@ export default function LoginPage({ onSuccess }) {
       </header>
 
       {/* ── Main Asymmetric Executive Vault ─────────────────────────── */}
+      <CoreHorizonGlow core="kg" />
       <main className="w-full max-w-6xl mx-auto my-auto py-5 sm:py-7 z-10 flex items-center justify-center">
-        <motion.div
-          initial={{ opacity: 0, y: 18, scale: 0.985 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+        <SpatialTiltCard
+          glare="emerald"
+          maxTilt={1.8}
           className="sr-surface-card w-full relative grid grid-cols-1 lg:grid-cols-12 rounded-[28px] sm:rounded-[36px] overflow-hidden transition-colors duration-200"
         >
           {/* Top Emerald-Gold Hairline Glow */}
@@ -791,7 +792,7 @@ export default function LoginPage({ onSuccess }) {
               </div>
             </div>
           </div>
-        </motion.div>
+        </SpatialTiltCard>
       </main>
 
       {/* ── Footer Copyright ────────────────────────────────────────── */}

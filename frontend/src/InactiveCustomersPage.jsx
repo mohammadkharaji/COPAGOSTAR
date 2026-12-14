@@ -4,6 +4,7 @@ import { useApi } from './api'
 import { useAppearance } from './AppearanceContext'
 import { fa } from './format'
 import { AppleCard, AppleKpiCard, pct, rial, Status, Table } from './ui'
+import { ChurnAndNboCard } from './components/Phase3Intelligence'
 
 const faDate = (k) => (/^\d{8}$/.test(String(k)) ? `${String(k).slice(0, 4)}/${String(k).slice(4, 6)}/${String(k).slice(6)}` : k)
 
@@ -32,6 +33,7 @@ export function PotentialCustomersPage({ p, openCustomer, openVisitor }) {
   const r = useApi('/potential-customers', { ...query, days, limit: 500, v: p.v })
   return (
     <div className="w-full max-w-[1600px] mx-auto space-y-5">
+      <ChurnAndNboCard core={p?.core || 'kg'} onOpenCustomer={openCustomer} />
       {/* Dark Emerald Floating Filter Bar */}
       <div className={`rounded-2xl border p-3 sm:p-4 flex items-center justify-between gap-4 flex-wrap ${
         isDark
@@ -154,6 +156,7 @@ export function InactiveCustomersPage({ p, openCustomer, openVisitor }) {
 
   return (
     <div className="w-full max-w-[1600px] mx-auto space-y-5">
+      <ChurnAndNboCard core={p?.core || 'kg'} onOpenCustomer={openCustomer} />
       {/* Dark Emerald Floating Filter Bar */}
       <div className={`rounded-2xl border p-3 sm:p-4 flex items-center justify-between gap-4 flex-wrap ${
         isDark

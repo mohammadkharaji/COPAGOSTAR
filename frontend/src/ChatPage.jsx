@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowUp, Database, Eraser, Loader2, Sparkles, TriangleAlert } from 'lucide-react'
+import { ArrowUp, BarChart3, Database, Download, Eraser, Loader2, Mic, MicOff, Sparkles, TriangleAlert } from 'lucide-react'
 import { motion } from './lib/motionShim'
 import { get, postJson } from './api'
 import { useAppearance } from './AppearanceContext'
+import { fa } from './format'
 
 // Starter questions: short on purpose, so they read as suggestions rather than documentation.
 const SAMPLES = [
@@ -16,9 +17,48 @@ const DEFAULT_MODELS = [
   { id: 'claude-haiku-5-5', label: 'Haiku 5.5' },
 ]
 
+function parseNumericSeries(text) {
+  if (!text || typeof text !== 'string') return []
+  const faToEn = (s) => s.replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/[,٬\s]/g, '')
+  const rows = []
+  for (const rawLine of text.split('\n')) {
+    const line = rawLine.trim()
+    if (!line || line.startsWith('|---') || line.startsWith('| ---')) continue
+    if (line.startsWith('|') && line.endsWith('|')) {
+      const cells = line.split('|').map((c) => c.trim()).filter(Boolean)
+      if (cells.length >= 2) {
+        const num = Number(faToEn(cells[1]).replace(/[^\d.-]/g, ''))
+        if (Number.isFinite(num) && num > 0 && cells[0].length < 40) {
+          rows.push({ label: cells[0], value: num })
+        }
+      }
+    } else {
+      const m = line.match(/^[-*•\d.)\s]*([^:：]{2,34})[:：]\s*([۰-۹\d,٬.]+)/)
+      if (m) {
+        const num = Number(faToEn(m[2]))
+        if (Number.isFinite(num) && num > 0) rows.push({ label: m[1].trim(), value: num })
+      }
+    }
+  }
+  return rows.length >= 2 ? rows.slice(0, 8) : []
+}
+
+function downloadSeriesCsv(series) {
+  const csv = '\uFEFF' + ['عنوان,مقدار', ...series.map((r) => `"${r.label.replace(/"/g, '""')}",${r.value}`)].join('\n')
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `ai-analysis-${Date.now()}.csv`
+  a.click()
+  URL.revokeObjectURL(url)
+}
+
 function Bubble({ role, text }) {
   const { isDark } = useAppearance()
   const isUser = role === 'user'
+  const series = !isUser ? parseNumericSeries(text) : []
+  const maxVal = series.length ? Math.max(...series.map((s) => s.value), 1) : 1
   return (
     <motion.li
       initial={{ opacity: 0, y: 8 }}
@@ -32,7 +72,7 @@ function Bubble({ role, text }) {
         </span>
       )}
       <div
-        className={`px-4 py-3 rounded-2xl text-sm leading-relaxed max-w-[80%] text-right ${
+        className={`px-4 py-3 rounded-2xl text-sm leading-relaxed max-w-[85%] text-right ${
           isUser
             ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white rounded-br-sm shadow-sm shadow-emerald-500/20'
             : isDark
@@ -41,6 +81,42 @@ function Bubble({ role, text }) {
         }`}
       >
         <p className="whitespace-pre-wrap">{text}</p>
+        {series.length >= 2 && (
+          <div className={`mt-3 pt-3 border-t space-y-2 ${isDark ? 'border-white/10' : 'border-slate-200'}`}>
+            <div className="flex items-center justify-between gap-2 text-xs font-bold">
+              <span className="inline-flex items-center gap-1 text-emerald-400">
+                <BarChart3 size={13} />
+                نمودار خودکار پاسخ
+              </span>
+              <button
+                type="button"
+                onClick={() => downloadSeriesCsv(series)}
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] border cursor-pointer ${
+                  isDark ? 'bg-white/5 border-white/10 text-slate-200 hover:bg-white/10' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
+                }`}
+              >
+                <Download size={11} />
+                خروجی CSV
+              </button>
+            </div>
+            <div className="space-y-1.5">
+              {series.map((row) => (
+                <div key={row.label} className="space-y-0.5 text-xs">
+                  <div className="flex justify-between gap-2">
+                    <span className="truncate font-semibold">{row.label}</span>
+                    <span className="tabular-nums font-bold text-emerald-400">{fa(Math.round(row.value))}</span>
+                  </div>
+                  <div className={`h-1.5 rounded-full overflow-hidden ${isDark ? 'bg-white/10' : 'bg-slate-200'}`}>
+                    <div
+                      className="h-full rounded-full bg-gradient-to-l from-emerald-400 to-teal-500"
+                      style={{ width: `${Math.max(6, (row.value / maxVal) * 100)}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </motion.li>
   )
@@ -53,9 +129,40 @@ export default function ChatPage() {
   const [models, setModels] = useState(DEFAULT_MODELS)
   const [model, setModel] = useState(DEFAULT_MODELS[0].id)
   const [busy, setBusy] = useState(false)
+  const [listening, setListening] = useState(false)
   const [error, setError] = useState('')
   const scroller = useRef(null)
   const input = useRef(null)
+  const recognitionRef = useRef(null)
+
+  const SpeechRecognitionApi =
+    typeof window !== 'undefined' ? window.SpeechRecognition || window.webkitSpeechRecognition : null
+
+  const toggleVoice = () => {
+    if (!SpeechRecognitionApi) return
+    if (listening) {
+      recognitionRef.current?.stop()
+      setListening(false)
+      return
+    }
+    try {
+      const rec = new SpeechRecognitionApi()
+      rec.lang = 'fa-IR'
+      rec.interimResults = false
+      rec.maxAlternatives = 1
+      rec.onresult = (ev) => {
+        const transcript = ev.results?.[0]?.[0]?.transcript || ''
+        if (transcript) setQuestion((prev) => (prev ? `${prev} ${transcript}` : transcript))
+      }
+      rec.onend = () => setListening(false)
+      rec.onerror = () => setListening(false)
+      recognitionRef.current = rec
+      setListening(true)
+      rec.start()
+    } catch {
+      setListening(false)
+    }
+  }
 
   useEffect(() => {
     let cancelled = false
@@ -280,6 +387,23 @@ export default function ChatPage() {
                 isDark ? 'text-[#F5F5F7] placeholder-slate-500' : 'text-[#1D1D1F] placeholder-[#86868B]'
               }`}
             />
+            {SpeechRecognitionApi && (
+              <button
+                type="button"
+                onClick={toggleVoice}
+                aria-label={listening ? 'توقف ضبط صوت' : 'ورودی صوتی فارسی'}
+                title={listening ? 'در حال گوش دادن…' : 'ورودی صوتی فارسی'}
+                className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 cursor-pointer transition-colors ${
+                  listening
+                    ? 'bg-rose-500 text-white ag-sync-pulse'
+                    : isDark
+                    ? 'bg-white/[0.06] hover:bg-white/10 text-slate-300'
+                    : 'bg-slate-200/80 hover:bg-slate-300/70 text-slate-700'
+                }`}
+              >
+                {listening ? <MicOff size={16} /> : <Mic size={16} />}
+              </button>
+            )}
             <button
               type="submit"
               disabled={busy || !question.trim()}

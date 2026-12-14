@@ -57,6 +57,8 @@ import AppearanceSwitcher from './AppearanceSwitcher'
 import DynamicIslandHeader from './DynamicIslandHeader'
 import AdminLoginAlerts from './admin/AdminLoginAlerts'
 import { CoreHorizonGlow, SpatialCommandPalette } from './components/AntigravityPrimitives'
+import { BOARDROOM_PAGES, BoardroomBar } from './components/Phase1Spatial'
+import { SavedViewsBar } from './components/Phase3Intelligence'
 
 const SalesOverview = lazy(() => import('./overview/SalesOverview'))
 
@@ -93,6 +95,8 @@ export function ExecShell({
   const { mode, isDark, isSolid, isLight } = useAppearance()
   const [pwOpen, setPwOpen] = useState(false)
   const [commandOpen, setCommandOpen] = useState(false)
+  const [boardroom, setBoardroom] = useState(false)
+  const [boardroomCycle, setBoardroomCycle] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
   const [advanced, setAdvanced] = useState(false)
@@ -105,11 +109,26 @@ export function ExecShell({
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         setCommandOpen((prev) => !prev)
+      } else if (e.altKey && e.key.toLowerCase() === 'p') {
+        e.preventDefault()
+        setBoardroom((prev) => !prev)
       }
     }
     document.addEventListener('keydown', onGlobalKey)
     return () => document.removeEventListener('keydown', onGlobalKey)
   }, [])
+
+  useEffect(() => {
+    if (!boardroom || !boardroomCycle) return
+    const allowedBoardroom = BOARDROOM_PAGES.filter((p) => isAdmin || !allowedPages || allowedPages.includes(p.id))
+    if (allowedBoardroom.length < 2) return
+    const timer = setInterval(() => {
+      const idx = allowedBoardroom.findIndex((p) => p.id === page)
+      const next = allowedBoardroom[(idx + 1) % allowedBoardroom.length]
+      onNavigate?.(next.id)
+    }, 30000)
+    return () => clearInterval(timer)
+  }, [boardroom, boardroomCycle, page, allowedPages, isAdmin, onNavigate])
 
   const commandNavItems = useMemo(() => {
     const base = NAV.map(([id, label, icon]) => ({ id, label, icon })).filter(
@@ -488,6 +507,7 @@ export function ExecShell({
       </header>
 
       {/* ── 2. Modular 3-Pillar Floating Sidebar (Desktop RTL: lg:my-3 lg:me-3 lg:rounded-3xl) ── */}
+      {!boardroom && (
       <div
         data-sidebar-placeholder
         className={`hidden lg:block shrink-0 transition-[width] duration-300 ease-[var(--ease-out)] ${
@@ -933,6 +953,7 @@ export function ExecShell({
         </div>
       </aside>
     </div>
+      )}
 
       <main className="exec-main relative min-w-0 flex-1 overflow-x-hidden transition-colors duration-300">
         <CoreHorizonGlow core={core} />
@@ -950,6 +971,8 @@ export function ExecShell({
           allowedPages={allowedPages}
           page={page}
           onOpenCommand={() => setCommandOpen(true)}
+          boardroom={boardroom}
+          onToggleBoardroom={() => setBoardroom((prev) => !prev)}
           rightSlot={isAdmin ? <AdminLoginAlerts currentUser={user} onNavigate={onNavigate} isAdmin={isAdmin} /> : null}
         />
 
@@ -983,6 +1006,22 @@ export function ExecShell({
             <span><Sparkles size={16} />{syncNotice}</span>
             <button type="button" onClick={onDismissNotice} aria-label="بستن"><X size={16} /></button>
           </div>
+        )}
+
+        {/* Personal Saved Views & Watchlist Bar */}
+        {!boardroom && (
+          <SavedViewsBar
+            username={user?.username || 'user'}
+            core={core}
+            page={page}
+            month={month}
+            dims={dims}
+            onApplyView={(v) => {
+              if (v.page && v.page !== page) onNavigate?.(v.page)
+              if (v.month !== undefined) setMonth?.(v.month)
+              Object.entries(v.dims || {}).forEach(([k, val]) => onFilterChange?.(k, val))
+            }}
+          />
         )}
 
         {/* Workspace Sub-Tab Bar: lets users switch related reports in 1 click without cluttering the sidebar */}
@@ -1383,6 +1422,16 @@ export function ExecShell({
         core={core}
         cores={cores}
         onSwitchCore={page === 'admin' ? undefined : setCore}
+      />
+      <BoardroomBar
+        active={boardroom}
+        autoCycle={boardroomCycle}
+        onToggleCycle={() => setBoardroomCycle((v) => !v)}
+        onExit={() => { setBoardroom(false); setBoardroomCycle(false) }}
+        currentPage={page}
+        onSelectPage={onNavigate}
+        allowedPages={allowedPages}
+        isAdmin={isAdmin}
       />
     </div>
   )

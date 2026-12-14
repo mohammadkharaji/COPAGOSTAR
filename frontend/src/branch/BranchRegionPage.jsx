@@ -35,6 +35,7 @@ import { useApi } from '../api'
 import { useAppearance } from '../AppearanceContext'
 import { Status, pct, rial } from '../ui'
 import { fa, billions1 } from '../format'
+import { BranchDuelModal, IranSpatialMap } from '../components/Phase2SpatialBI'
 
 const cleanDistrictLabel = (label) => (typeof label === 'string' ? label.replace(/\s*[-_]\s*[\d۰-۹]+$/, '').trim() : label)
 
@@ -248,6 +249,7 @@ export default function BranchRegionPage({ p, openProfile, openVisitor }) {
   const [childBy, setChildBy] = useState(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [metricView, setMetricView] = useState('gross') // 'gross' | 'net' | 'customers'
+  const [duelOpen, setDuelOpen] = useState(false)
 
   const children = sel ? DRILL_CHILDREN[selSupervisor ? 'supervisor' : sel.by] : null
   const activeChild = sel ? (children && children.includes(childBy) ? childBy : children?.[0] || 'visitor') : null
@@ -361,6 +363,18 @@ export default function BranchRegionPage({ p, openProfile, openVisitor }) {
           />
         </div>
       </div>
+
+      {/* Spatial Iran Distribution Hub Map & Head-to-Head Duel */}
+      {!sel && (by === 'branch' || by === 'region') && (r.data?.rows?.length ?? 0) > 0 && (
+        <>
+          <IranSpatialMap
+            rows={r.data.rows}
+            onSelectBranch={(name) => handleItemNavigation(name)}
+            onOpenDuel={() => setDuelOpen(true)}
+          />
+          <BranchDuelModal open={duelOpen} onClose={() => setDuelOpen(false)} rows={r.data.rows} />
+        </>
+      )}
 
       {/* Branch Target & Pace Comparison (BI-03) */}
       {by === 'branch' && (!sel || sel.by === 'branch') && branchTargets.length > 0 && (

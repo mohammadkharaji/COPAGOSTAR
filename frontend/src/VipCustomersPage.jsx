@@ -21,6 +21,7 @@ import {
 import { useAppearance } from './AppearanceContext'
 import { UNAUTHORIZED, useApi } from './api'
 import { billions1, fa, fa1, monthLabel } from './format'
+import { VipObsidianSpotlight } from './components/Phase1Spatial'
 
 function formatJDate(d) {
   if (!d) return '—'
@@ -376,6 +377,14 @@ export default function VipCustomersPage({ core = 'kg', isAdmin = false, isVipSt
           </button>
         </div>
       </div>
+
+      {/* ── Obsidian & Gold VIP Spotlight + At-Risk Ribbon ── */}
+      <VipObsidianSpotlight
+        customers={custData?.rows ?? []}
+        kpis={{ ...k, inactive_vips: k.non_buying_vips }}
+        onOpenCustomer={openCustomer}
+        onFilterInactive={() => { setTab('customers'); setBuyingStatus('non_buying'); setPage(0) }}
+      />
 
       {/* ── 6-Column KPI Bento Strip ── */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">

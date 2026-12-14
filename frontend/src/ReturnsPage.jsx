@@ -30,6 +30,7 @@ import { useAppearance } from './AppearanceContext'
 import { fa, monthName, monthLabel, billions1 } from './format'
 import { AppleCard, Table, pct, rial } from './ui'
 import ReturnsTable from './returns/ReturnsTable'
+import { ReturnsGravityRadar } from './components/Phase1Spatial'
 
 /* برگشتی حواله پخش: داده از فایل حواله می‌آید و با ردیف‌های مرجوعی داخل فروش (SR) جمع نمی‌شود. */
 
@@ -390,7 +391,10 @@ export function ReturnsPage({ p, arg, setArg, openCustomer, onReason }) {
         return (
           <>
             {ignored.length > 0 && <Note>فیلتر {ignored.join('، ')} روی حواله پخش قابل اعمال نیست و نادیده گرفته شد.</Note>}
-            
+
+            {/* Returns Gravity Radar & Top 3 Leakage Hotspots */}
+            <ReturnsGravityRadar summary={s} onSelectReason={setReason} />
+
             {/* 3. Main Dimensional Analysis Section */}
             <AppleCard
               title={

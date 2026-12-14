@@ -6,6 +6,7 @@ import { useAppearance } from './AppearanceContext'
 import { fa, monthName } from './format'
 import { AppleCard, AppleKpiCard, ChartTip, pct, rial, Status } from './ui'
 import { ReturnsProfileCard, returnsArg } from './ReturnsPage'
+import { ChurnAndNboCard } from './components/Phase3Intelligence'
 
 const billions = (v) => v / 1e9
 
@@ -85,6 +86,8 @@ export function CustomerPage({ core, code, setCode, openReturns }) {
           </div>
         )}
       </form>
+
+      {code && <ChurnAndNboCard core={core || 'kg'} customerCode={code} />}
 
       {!code && (
         <AppleCard>

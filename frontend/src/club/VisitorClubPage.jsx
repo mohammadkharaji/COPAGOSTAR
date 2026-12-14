@@ -10,6 +10,7 @@ import LadderLeaderboard from './LadderLeaderboard'
 import EgmClubPanel from './EgmClubPanel'
 import { PointsChart, Progress, TierBadge } from './clubShared'
 import { HolographicCollectorCard } from '../components/AntigravityPrimitives'
+import { ExecutiveSnapshotButton } from '../components/Phase2SpatialBI'
 
 export function MyVisitorClub({ arg }) {
   const { isDark } = useAppearance()
@@ -60,7 +61,21 @@ export function MyVisitorClub({ arg }) {
         code={summary.code}
         rank={sc.data?.rank_national ?? null}
         points={isLadder && sc.data?.month_provisional && !(summary.points > 0) && sc.data?.month_score != null ? Math.round(sc.data.month_score * 10) / 10 : summary.points}
-        extraRight={summary.tier ? <TierBadge tier={summary.tier} /> : null}
+        extraRight={
+          <div className="flex items-center gap-2">
+            {summary.tier && <TierBadge tier={summary.tier} />}
+            <ExecutiveSnapshotButton
+              title="کارنامه باشگاه فروش"
+              subtitle={summary.name ? `${summary.name} (${summary.code})` : `کد ویزیتور: ${summary.code}`}
+              metrics={[
+                { label: 'امتیاز کل', value: fa(summary.points ?? 0) },
+                { label: 'رتبه کشوری', value: sc.data?.rank_national != null ? faDigits(sc.data.rank_national) : '—' },
+                { label: 'فروش دوره', value: `${billions1(sc.data?.sales_rial ?? summary.sales_rial ?? 0)} م.ر` },
+                { label: 'مشتری فعال', value: fa(sc.data?.customers_count ?? summary.customers_count ?? 0) },
+              ]}
+            />
+          </div>
+        }
         badgeText="پرتفوی رسمی فروش"
       />
 

@@ -72,7 +72,7 @@ export function ParetoPage({ p, openCustomer, openVisitor, openProfile }) {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2.5 flex-wrap">
           <span className={`text-xs font-bold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>آستانه پارتو:</span>
           <div className={`flex items-center gap-1 p-1 rounded-xl ${isDark ? 'bg-black/30' : 'bg-slate-100'}`}>
             {['0.5', '0.7', '0.8', '0.9'].map((v) => (
@@ -90,6 +90,19 @@ export function ParetoPage({ p, openCustomer, openVisitor, openProfile }) {
               </button>
             ))}
           </div>
+          <label className="inline-flex items-center gap-2 text-xs font-bold">
+            <input
+              type="range"
+              aria-label="اسلایدر آستانه پارتو"
+              min="50"
+              max="95"
+              step="5"
+              value={Math.round(Number(th) * 100)}
+              onChange={(e) => setTh(String(Number(e.target.value) / 100))}
+              className="w-24 accent-emerald-500 cursor-pointer"
+            />
+            <span className="tabular-nums text-emerald-400 min-w-[34px]">{pct(Number(th), 0)}</span>
+          </label>
         </div>
       </div>
 

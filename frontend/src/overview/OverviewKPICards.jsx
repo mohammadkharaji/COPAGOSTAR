@@ -4,6 +4,7 @@ import { motion } from '../lib/motionShim'
 import { useAppearance } from '../AppearanceContext'
 import { fa, fa2, billions1, monthLabel } from '../format'
 import { SpatialTiltCard } from '../components/AntigravityPrimitives'
+import { AnimatedNumber } from '../components/Phase1Spatial'
 
 const pct = (v) => (v == null ? '—' : `${new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 1 }).format(v * 100)}٪`)
 
@@ -136,7 +137,7 @@ export function HeroSalesCard({ rows = [], period, o, growth, growthLabel }) {
             isDark ? 'text-slate-100' : 'text-slate-900'
           }`}
         >
-          {o?.sum_rial_vat != null ? fa(o.sum_rial_vat) : '—'} <span className={`text-xs sm:text-base font-bold mr-1 sm:mr-2 ${
+          <AnimatedNumber value={o?.sum_rial_vat} /> <span className={`text-xs sm:text-base font-bold mr-1 sm:mr-2 ${
             isDark ? 'text-emerald-400' : 'text-emerald-600'
           }`}>ریال</span>
         </div>
@@ -420,7 +421,7 @@ export function CartonHeroCard({ rows = [], period, o, growth, growthLabel }) {
             isDark ? 'text-slate-100' : 'text-slate-900'
           }`}
         >
-          {netCartons != null ? fa(Math.round(netCartons)) : '—'} <span className={`text-xs sm:text-base font-bold mr-1 sm:mr-2 ${
+          <AnimatedNumber value={netCartons} /> <span className={`text-xs sm:text-base font-bold mr-1 sm:mr-2 ${
             isDark ? 'text-violet-400' : 'text-violet-600'
           }`}>قلم کالا</span>
         </div>
