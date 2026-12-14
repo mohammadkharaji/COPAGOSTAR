@@ -179,7 +179,19 @@ export function HeroSalesCard({ rows = [], period, o, growth, growthLabel }) {
   )
 }
 
-export function ForecastCard({ pace }) {
+function EomForecastCard({
+  pace,
+  tone = 'emerald',
+  emptyText,
+  renderTitle,
+  projectedLabel,
+  getProjectedValue,
+  projectedUnit,
+  actualLabel,
+  getActualValue,
+  actualUnit,
+  getFooterText,
+}) {
   const { isDark } = useAppearance()
   const d = pace.data?.available ? pace.data : null
 
@@ -188,21 +200,26 @@ export function ForecastCard({ pace }) {
       <div className={`lg:col-span-4 h-full flex flex-col items-center justify-center rounded-[24px] sm:rounded-[28px] p-6 min-h-[280px] border ${
         isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-400' : 'bg-white border-slate-200/90 text-slate-500'
       }`}>
-        <p className="text-sm">{pace.loading ? 'در حال بارگذاری…' : 'داده‌ای برای برآورد وجود ندارد.'}</p>
+        <p className="text-sm">{pace.loading ? 'در حال بارگذاری…' : emptyText}</p>
       </div>
     )
   }
 
   const done = d.remaining_working_days === 0
-  const projected = done ? d.net_rial : d.projected_net_rial
+  const projectedText = getProjectedValue(d, done)
+  const actualText = getActualValue(d)
   const daysPassed = d.elapsed_working_days || 0
   const totalDays = d.working_days || 1
   const daysRatio = Math.min(Math.max(daysPassed / totalDays, 0), 1)
+  const valueToneClass =
+    tone === 'violet'
+      ? (isDark ? 'text-violet-400' : 'text-violet-700')
+      : (isDark ? 'text-emerald-400' : 'text-emerald-700')
 
   return (
     <div className="sr-surface-card lg:col-span-4 h-full flex flex-col justify-between rounded-[24px] sm:rounded-[28px] p-6 sm:p-7 min-h-[280px] transition-colors">
       <div>
-        <h2 className="text-base font-bold text-[var(--sr-text-primary)]">پیش‌بینی پایان {monthLabel(d.year_month)}</h2>
+        <h2 className="text-base font-bold text-[var(--sr-text-primary)]">{renderTitle(d)}</h2>
       </div>
 
       <div className="flex items-center gap-4 sm:gap-5 my-4">
@@ -210,27 +227,25 @@ export function ForecastCard({ pace }) {
           ratio={daysRatio}
           label={`${fa(daysPassed)} از ${fa(totalDays)}`}
           sublabel="روز کاری"
-          tone="emerald"
+          tone={tone}
         />
 
         <div className="space-y-1.5 flex-1 min-w-0">
-          <p className="text-xs font-medium text-[var(--sr-text-secondary)]">ریال خالص برآوردی پایان ماه</p>
+          <p className="text-xs font-medium text-[var(--sr-text-secondary)]">{projectedLabel}</p>
           <div className="flex flex-wrap items-baseline gap-1.5 mt-0.5">
-            <span className={`sr-num-inline text-base sm:text-lg font-extrabold ${
-              isDark ? 'text-emerald-400' : 'text-emerald-700'
-            }`}>
-              {projected != null ? billions1(projected) : '—'}
+            <span className={`sr-num-inline text-base sm:text-lg font-extrabold ${valueToneClass}`}>
+              {projectedText}
             </span>
             <span className="text-xs font-semibold text-[var(--sr-text-secondary)]">
-              میلیارد ریال
+              {projectedUnit}
             </span>
           </div>
 
           <div className="pt-2.5 mt-2.5 space-y-1.5 border-t border-[var(--sr-border-subtle)] text-xs">
             <div className="flex justify-between items-center gap-2">
-              <span className="text-[var(--sr-text-secondary)]">ناخالص واقعی:</span>
+              <span className="text-[var(--sr-text-secondary)]">{actualLabel}</span>
               <span className="tabular-nums font-bold whitespace-nowrap text-xs text-[var(--sr-text-primary)]">
-                {billions1(d.sum_rial_vat)} <span className="text-xs font-normal text-[var(--sr-text-secondary)]">م.ر</span>
+                {actualText} <span className="text-xs font-normal text-[var(--sr-text-secondary)]">{actualUnit}</span>
               </span>
             </div>
             <div className="flex justify-between items-center gap-2">
@@ -242,9 +257,30 @@ export function ForecastCard({ pace }) {
       </div>
 
       <p className={`text-xs leading-relaxed ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
-        {d.method}. این عدد پیش‌بینی است، نه فروش ثبت‌شده.
+        {getFooterText(d)}
       </p>
     </div>
+  )
+}
+
+export function ForecastCard({ pace }) {
+  return (
+    <EomForecastCard
+      pace={pace}
+      tone="emerald"
+      emptyText="داده‌ای برای برآورد وجود ندارد."
+      renderTitle={(d) => `پیش‌بینی پایان ${monthLabel(d.year_month)}`}
+      projectedLabel="ریال خالص برآوردی پایان ماه"
+      getProjectedValue={(d, done) => {
+        const projected = done ? d.net_rial : d.projected_net_rial
+        return projected != null ? billions1(projected) : '—'
+      }}
+      projectedUnit="میلیارد ریال"
+      actualLabel="ناخالص واقعی:"
+      getActualValue={(d) => billions1(d.sum_rial_vat)}
+      actualUnit="م.ر"
+      getFooterText={(d) => `${d.method}. این عدد پیش‌بینی است، نه فروش ثبت‌شده.`}
+    />
   )
 }
 
@@ -443,96 +479,24 @@ export function CartonHeroCard({ rows = [], period, o, growth, growthLabel }) {
 }
 
 export function CartonForecastCard({ pace }) {
-  const { isDark } = useAppearance()
-  const d = pace.data?.available ? pace.data : null
-
-  if (!d) {
-    return (
-      <div className={`lg:col-span-4 h-full flex flex-col items-center justify-center rounded-[24px] sm:rounded-[28px] p-6 min-h-[260px] border ${
-        isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-400' : 'bg-white border-slate-200/90 text-slate-500'
-      }`}>
-        <p className="text-sm">{pace.loading ? 'در حال بارگذاری…' : 'داده‌ای برای برآورد تعدادی وجود ندارد.'}</p>
-      </div>
-    )
-  }
-
-  const done = d.remaining_working_days === 0
-  const actualCartons = d.sum_qty_net ?? d.sum_qty ?? 0
-  const projected = done ? actualCartons : (d.projected_sum_qty_net ?? d.projected_sum_qty)
-  const daysPassed = d.elapsed_working_days || 0
-  const totalDays = d.working_days || 1
-  const daysRatio = Math.min(Math.max(daysPassed / totalDays, 0), 1)
-  const dailyRate = daysPassed > 0 ? actualCartons / daysPassed : null
-
   return (
-    <div className={`lg:col-span-4 h-full flex flex-col justify-between rounded-[24px] sm:rounded-[28px] p-5 sm:p-6 min-h-[260px] transition-colors border ${
-      isDark
-        ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] shadow-[0_8px_32px_rgba(0,0,0,0.4)] text-slate-100'
-        : 'bg-white border-slate-200/90 shadow-[0_4px_24px_rgba(15,23,42,0.05)] text-slate-900'
-    }`}>
-      <div>
-        <h2 className={`text-base font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>پیش‌بینی تعدادی پایان {monthLabel(d.year_month)}</h2>
-      </div>
-
-      <div className="flex items-center gap-4 sm:gap-5 my-4">
-        <div className="relative w-24 h-24 sm:w-28 sm:h-28 shrink-0 flex items-center justify-center">
-          <svg className="w-full h-full -rotate-90" viewBox="0 0 100 100">
-            <circle cx="50" cy="50" r="40" stroke={isDark ? '#1E293B' : '#E2E8F0'} strokeWidth="10" fill="none" />
-            <circle
-              cx="50"
-              cy="50"
-              r="40"
-              stroke="#8B5CF6"
-              strokeWidth="10"
-              strokeLinecap="round"
-              fill="none"
-              strokeDasharray="251.2"
-              strokeDashoffset={251.2 * (1 - daysRatio)}
-              style={{ transition: 'stroke-dashoffset 0.6s ease' }}
-            />
-          </svg>
-          <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-            <span className={`text-xs sm:text-sm font-extrabold tabular-nums font-sans ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
-              {fa(daysPassed)} از {fa(totalDays)}
-            </span>
-            <span className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>روز کاری</span>
-          </div>
-        </div>
-
-        <div className="space-y-1.5 flex-1 min-w-0">
-          <p className={`text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>قلم کالا خالص برآوردی پایان ماه</p>
-          <div className="flex items-baseline gap-1.5 mt-0.5">
-            <span className={`text-base sm:text-lg xl:text-xl font-extrabold tabular-nums whitespace-nowrap font-sans ${
-              isDark ? 'text-violet-400' : 'text-violet-700'
-            }`}>
-              {projected != null ? fa(Math.round(projected)) : '—'}
-            </span>
-            <span className={`text-xs sm:text-xs font-semibold whitespace-nowrap ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-              قلم کالا
-            </span>
-          </div>
-
-          <div className={`pt-2 mt-2 space-y-1.5 border-t text-xs ${isDark ? 'border-white/[0.08]' : 'border-slate-100'}`}>
-            <div className="flex justify-between items-center">
-              <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>قلم کالا خالص واقعی:</span>
-              <span className={`tabular-nums font-bold whitespace-nowrap text-xs sm:text-sm font-sans ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
-                {fa(Math.round(actualCartons))} <span className="text-xs font-normal text-slate-400">قلم کالا</span>
-              </span>
-            </div>
-            <div className="flex justify-between items-center">
-              <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>نرخ روزانه:</span>
-              <strong className={`tabular-nums whitespace-nowrap font-sans ${isDark ? 'text-violet-400' : 'text-violet-700 font-bold'}`}>
-                {dailyRate != null ? `${fa(Math.round(dailyRate))} قلم کالا` : '—'}
-              </strong>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <p className={`text-xs leading-relaxed ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-        بر مبنای میانگین قلم کالای خالص هر روز کاری تا آخرین روز دارای داده.
-      </p>
-    </div>
+    <EomForecastCard
+      pace={pace}
+      tone="violet"
+      emptyText="داده‌ای برای برآورد تعدادی وجود ندارد."
+      renderTitle={(d) => `پیش‌بینی تعدادی پایان ${monthLabel(d.year_month)}`}
+      projectedLabel="قلم کالا خالص برآوردی پایان ماه"
+      getProjectedValue={(d, done) => {
+        const actualCartons = d.sum_qty_net ?? d.sum_qty ?? 0
+        const projected = done ? actualCartons : (d.projected_sum_qty_net ?? d.projected_sum_qty)
+        return projected != null ? fa(Math.round(projected)) : '—'
+      }}
+      projectedUnit="قلم کالا"
+      actualLabel="قلم کالا خالص واقعی:"
+      getActualValue={(d) => fa(Math.round(d.sum_qty_net ?? d.sum_qty ?? 0))}
+      actualUnit="قلم کالا"
+      getFooterText={() => 'میانگین قلم کالای خالص هر روز کاری تا آخرین روز دارای داده، ضرب در کل روزهای کاری ماه. این عدد پیش‌بینی است، نه فروش ثبت‌شده.'}
+    />
   )
 }
 

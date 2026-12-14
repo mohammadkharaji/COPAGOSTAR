@@ -3,7 +3,7 @@ import { resolve } from 'node:path'
 import { render, screen } from '@testing-library/react'
 import '@testing-library/jest-dom/vitest'
 import { AppearanceProvider } from './AppearanceContext'
-import { HeroSalesCard, CartonHeroCard } from './overview/OverviewKPICards'
+import { HeroSalesCard, CartonHeroCard, ForecastCard, CartonForecastCard } from './overview/OverviewKPICards'
 
 describe('Phase 1 Frontend Critical Fixes', () => {
   it('VipCustomersPage uses /api/vip/template rather than admin-only /api/admin/vip/template', () => {
@@ -29,5 +29,39 @@ describe('Phase 1 Frontend Critical Fixes', () => {
     expect(container.querySelector('#cartonSparklineGrad')).toBeNull()
     expect(screen.getByText(/فروش ناخالص · کل دوره/)).toBeInTheDocument()
     expect(screen.getByText(/فروش خالص \(پس از کسر پروموشن\)/)).toBeInTheDocument()
+  })
+
+  it('CartonForecastCard matches ForecastCard structure using LiquidEomGauge and remaining working days', () => {
+    const pace = {
+      loading: false,
+      data: {
+        available: true,
+        year_month: '140509',
+        working_days: 26,
+        elapsed_working_days: 19,
+        remaining_working_days: 7,
+        sum_rial_vat: 2275800000000,
+        net_rial: 1925400000000,
+        projected_net_rial: 2634700000000,
+        sum_qty: 2450000,
+        sum_qty_net: 2376639,
+        projected_sum_qty_net: 3252243,
+        method: 'میانگین فروش هر روز کاری تا آخرین روز دارای داده، ضرب در کل روزهای کاری ماه (به همراه پیش‌بینی وزن‌دار ۳ ماه اخیر)',
+      },
+    }
+    const { container } = render(
+      <AppearanceProvider>
+        <ForecastCard pace={pace} />
+        <CartonForecastCard pace={pace} />
+      </AppearanceProvider>,
+    )
+    expect(container.querySelectorAll('.ag-liquid-wave')).toHaveLength(2)
+    expect(container.querySelectorAll('.sr-surface-card')).toHaveLength(2)
+    expect(screen.getByText('پیش‌بینی تعدادی پایان آذر ۱۴۰۵')).toBeInTheDocument()
+    expect(screen.getByText('قلم کالا خالص برآوردی پایان ماه')).toBeInTheDocument()
+    expect(screen.getByText('قلم کالا خالص واقعی:')).toBeInTheDocument()
+    expect(screen.getAllByText('روز باقی‌مانده:')).toHaveLength(2)
+    expect(screen.getAllByText('۷ روز')).toHaveLength(2)
+    expect(screen.getAllByText(/این عدد پیش‌بینی است، نه فروش ثبت‌شده\./)).toHaveLength(2)
   })
 })
