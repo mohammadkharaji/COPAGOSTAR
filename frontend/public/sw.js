@@ -1,7 +1,6 @@
-const CACHE_NAME = 'sr-pulse-v3'
+const CACHE_NAME = 'sr-pulse-v4'
+const OFFLINE_SHELL = ['/', '/index.html']
 const STATIC_ASSETS = [
-  '/',
-  '/index.html',
   '/manifest.webmanifest',
   '/logo.jpg',
   '/widget-template.json'
@@ -11,7 +10,7 @@ self.addEventListener('install', (event) => {
   // One missing asset must not fail the whole install and leave the app uninstallable.
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then((cache) => Promise.allSettled(STATIC_ASSETS.map((asset) => cache.add(asset))))
+      .then((cache) => Promise.allSettled([...OFFLINE_SHELL, ...STATIC_ASSETS].map((asset) => cache.add(asset))))
       .then(() => self.skipWaiting())
   )
 })
@@ -45,18 +44,19 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.endsWith('.apk')) return
 
   // Network-first shell avoids pinning HTML to obsolete hashed JS after deployment.
-  if (request.mode === 'navigate') {
+  if (request.mode === 'navigate' || url.pathname === '/' || url.pathname === '/index.html') {
     event.respondWith(fetch(request).catch(() => caches.match('/index.html')))
     return
   }
 
-  // Only public static assets may enter this cache. Never cache authenticated responses.
+  // Only public static assets may enter this cache. Never cache authenticated or HTML fallback responses.
   if (!STATIC_ASSETS.includes(url.pathname) && !url.pathname.startsWith('/assets/')) return
   // Static assets: cache-first with network fallback and background revalidation
   event.respondWith(
     caches.match(request).then((cached) => {
       const fetchPromise = fetch(request).then((networkResponse) => {
-        if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
+        const ct = networkResponse?.headers?.get('content-type') || ''
+        if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic' && !ct.includes('text/html')) {
           const clone = networkResponse.clone()
           caches.open(CACHE_NAME).then((cache) => cache.put(request, clone))
         }

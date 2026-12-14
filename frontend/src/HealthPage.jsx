@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react'
+import { Suspense, useState } from 'react'
 import { motion } from './lib/motionShim'
 import {
   Activity,
@@ -27,7 +27,8 @@ import { useAppearance } from './AppearanceContext'
 import { get, postJson, uploadFile } from './api'
 import { billions1, fa } from './format'
 import { AppleKpiCard, rial } from './ui'
-const AgentHealthSection = lazy(() => import('./AgentHealthSection').then((m) => ({ default: m.AgentHealthSection })))
+import { lazyWithRetry } from './lib/lazyWithRetry'
+const AgentHealthSection = lazyWithRetry(() => import('./AgentHealthSection').then((m) => ({ default: m.AgentHealthSection })))
 import { ChainHealthSection, HealthCoreSwitch } from './ChainHealthSection'
 
 function HealthCard({ title, subtitle, badge, accent = 'emerald', children, className = '' }) {

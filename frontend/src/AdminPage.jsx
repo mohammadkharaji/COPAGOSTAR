@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
+import { Suspense, useEffect, useMemo, useState } from 'react'
 import {
   Activity,
   Bell,
@@ -15,9 +15,10 @@ import { useAppearance } from './AppearanceContext'
 import { fa } from './format'
 import { AppleCard } from './ui'
 import { AuditTab, Msg, OnlineTab, WidgetTokensTab, useAction } from './admin/AdminActivityTabs'
-const ChainAccessTab = lazy(() => import('./admin/ChainAccessTab'))
-const LoginAlertsTab = lazy(() => import('./admin/LoginAlertsTab'))
-const NetworkSecurityTab = lazy(() => import('./admin/NetworkSecurityTab'))
+import { lazyWithRetry } from './lib/lazyWithRetry'
+const ChainAccessTab = lazyWithRetry(() => import('./admin/ChainAccessTab'))
+const LoginAlertsTab = lazyWithRetry(() => import('./admin/LoginAlertsTab'))
+const NetworkSecurityTab = lazyWithRetry(() => import('./admin/NetworkSecurityTab'))
 const adminTabFallback = <div className="banner" dir="rtl" role="status">در حال بارگذاری…</div>
 import {
   Checks,

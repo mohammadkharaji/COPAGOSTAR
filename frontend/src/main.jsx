@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import React, { Suspense, useCallback, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@fontsource/vazirmatn/arabic-400.css'
 import '@fontsource/vazirmatn/arabic-500.css'
@@ -17,9 +17,17 @@ import './kokonut.css'
 import { MotionConfig } from './lib/motionShim'
 import { AppearanceProvider } from './AppearanceContext'
 import { UNAUTHORIZED, logout } from './api'
+import { lazyWithRetry, reloadOnStaleChunk } from './lib/lazyWithRetry'
 
-const App = lazy(() => import('./App.jsx'))
-const LoginPage = lazy(() => import('./LoginPage.jsx'))
+if (typeof window !== 'undefined') {
+  window.addEventListener('vite:preloadError', (event) => {
+    event.preventDefault()
+    reloadOnStaleChunk()
+  })
+}
+
+const App = lazyWithRetry(() => import('./App.jsx'))
+const LoginPage = lazyWithRetry(() => import('./LoginPage.jsx'))
 
 const bootFallback = (
   <div className="min-h-screen flex items-center justify-center bg-[var(--sr-bg-canvas)] text-[var(--sr-text-secondary)] text-xs" dir="rtl" role="status">

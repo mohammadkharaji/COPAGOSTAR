@@ -1,38 +1,39 @@
-import { Component, lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { Component, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { get, post, postJson, useApi } from './api'
 import { monthLabel, monthRange } from './format'
 import ExecutiveDashboard, { ExecShell, NAV, WORKSPACES } from './ExecutiveDashboard'
-const BranchRegionPage = lazy(() => import('./branch/BranchRegionPage'))
-const CustomerPage = lazy(() => import('./CustomerPage').then((m) => ({ default: m.CustomerPage })))
-const CustomerStatusPage = lazy(() => import('./CustomerStatusPage'))
-const GrowthPage = lazy(() => import('./growth/GrowthAnalysis'))
-const HealthPage = lazy(() => import('./HealthPage').then((m) => ({ default: m.HealthPage })))
-const InactiveCustomersPage = lazy(() => import('./InactiveCustomersPage').then((m) => ({ default: m.InactiveCustomersPage })))
-const InvoicePage = lazy(() => import('./InvoicePage').then((m) => ({ default: m.InvoicePage })))
-const MonthlyTrendPage = lazy(() => import('./monthly/MonthlyTrend'))
-const PotentialCustomersPage = lazy(() => import('./InactiveCustomersPage').then((m) => ({ default: m.PotentialCustomersPage })))
-const QuantityPage = lazy(() => import('./pages').then((m) => ({ default: m.QuantityPage })))
-const InventoryPage = lazy(() => import('./InventoryPage'))
-const TicketsPage = lazy(() => import('./TicketsPage').then((m) => ({ default: m.TicketsPage })))
-const ParetoPage = lazy(() => import('./ParetoPage').then((m) => ({ default: m.ParetoPage })))
-const ProductBrandPage = lazy(() => import('./ProductBrandPage'))
-const BusinessManagersPage = lazy(() => import('./BusinessManagersPage'))
-const ProfilePage = lazy(() => import('./ProfilePage').then((m) => ({ default: m.ProfilePage })))
-const ReturnsPage = lazy(() => import('./ReturnsPage').then((m) => ({ default: m.ReturnsPage })))
-const TrendPage = lazy(() => import('./trend/DailyTrend'))
-const VisitorPage = lazy(() => import('./VisitorPage').then((m) => ({ default: m.VisitorPage })))
-const SupervisorPage = lazy(() => import('./SupervisorPage').then((m) => ({ default: m.SupervisorPage })))
+import { clearChunkReloadGuard, isChunkLoadError, lazyWithRetry, reloadOnStaleChunk } from './lib/lazyWithRetry'
+const BranchRegionPage = lazyWithRetry(() => import('./branch/BranchRegionPage'))
+const CustomerPage = lazyWithRetry(() => import('./CustomerPage').then((m) => ({ default: m.CustomerPage })))
+const CustomerStatusPage = lazyWithRetry(() => import('./CustomerStatusPage'))
+const GrowthPage = lazyWithRetry(() => import('./growth/GrowthAnalysis'))
+const HealthPage = lazyWithRetry(() => import('./HealthPage').then((m) => ({ default: m.HealthPage })))
+const InactiveCustomersPage = lazyWithRetry(() => import('./InactiveCustomersPage').then((m) => ({ default: m.InactiveCustomersPage })))
+const InvoicePage = lazyWithRetry(() => import('./InvoicePage').then((m) => ({ default: m.InvoicePage })))
+const MonthlyTrendPage = lazyWithRetry(() => import('./monthly/MonthlyTrend'))
+const PotentialCustomersPage = lazyWithRetry(() => import('./InactiveCustomersPage').then((m) => ({ default: m.PotentialCustomersPage })))
+const QuantityPage = lazyWithRetry(() => import('./pages').then((m) => ({ default: m.QuantityPage })))
+const InventoryPage = lazyWithRetry(() => import('./InventoryPage'))
+const TicketsPage = lazyWithRetry(() => import('./TicketsPage').then((m) => ({ default: m.TicketsPage })))
+const ParetoPage = lazyWithRetry(() => import('./ParetoPage').then((m) => ({ default: m.ParetoPage })))
+const ProductBrandPage = lazyWithRetry(() => import('./ProductBrandPage'))
+const BusinessManagersPage = lazyWithRetry(() => import('./BusinessManagersPage'))
+const ProfilePage = lazyWithRetry(() => import('./ProfilePage').then((m) => ({ default: m.ProfilePage })))
+const ReturnsPage = lazyWithRetry(() => import('./ReturnsPage').then((m) => ({ default: m.ReturnsPage })))
+const TrendPage = lazyWithRetry(() => import('./trend/DailyTrend'))
+const VisitorPage = lazyWithRetry(() => import('./VisitorPage').then((m) => ({ default: m.VisitorPage })))
+const SupervisorPage = lazyWithRetry(() => import('./SupervisorPage').then((m) => ({ default: m.SupervisorPage })))
 
-const TargetPage = lazy(() => import('./TargetPage'))
-const CustomerMetricsPage = lazy(() => import('./CustomerMetricsPage'))
-const VipCustomersPage = lazy(() => import('./VipCustomersPage'))
-const AdminPage = lazy(() => import('./AdminPage'))
-const ChatPage = lazy(() => import('./ChatPage'))
-const KnowledgeBasePage = lazy(() => import('./KnowledgeBasePage'))
-const MobileWidgetView = lazy(() => import('./MobileWidgetView'))
-const ClubPage = lazy(() => import('./club/ClubAdminPage').then((m) => ({ default: m.ClubPage })))
-const MyClub = lazy(() => import('./club/B2BClubPage').then((m) => ({ default: m.MyClub })))
-const MyVisitorClub = lazy(() => import('./club/VisitorClubPage').then((m) => ({ default: m.MyVisitorClub })))
+const TargetPage = lazyWithRetry(() => import('./TargetPage'))
+const CustomerMetricsPage = lazyWithRetry(() => import('./CustomerMetricsPage'))
+const VipCustomersPage = lazyWithRetry(() => import('./VipCustomersPage'))
+const AdminPage = lazyWithRetry(() => import('./AdminPage'))
+const ChatPage = lazyWithRetry(() => import('./ChatPage'))
+const KnowledgeBasePage = lazyWithRetry(() => import('./KnowledgeBasePage'))
+const MobileWidgetView = lazyWithRetry(() => import('./MobileWidgetView'))
+const ClubPage = lazyWithRetry(() => import('./club/ClubAdminPage').then((m) => ({ default: m.ClubPage })))
+const MyClub = lazyWithRetry(() => import('./club/B2BClubPage').then((m) => ({ default: m.MyClub })))
+const MyVisitorClub = lazyWithRetry(() => import('./club/VisitorClubPage').then((m) => ({ default: m.MyVisitorClub })))
 const pageLoading = <div className="banner" dir="rtl" role="status">در حال بارگذاری صفحه…</div>
 
 const CORES = { kg: 'کوپا گستر', ch: 'زنجیره‌ای' }
@@ -102,6 +103,9 @@ class ErrorBoundary extends Component {
   }
   componentDidCatch(error, errorInfo) {
     console.error('ErrorBoundary caught an error:', error, errorInfo)
+    if (isChunkLoadError(error)) {
+      reloadOnStaleChunk()
+    }
   }
   render() {
     if (this.state.hasError) {
@@ -126,6 +130,7 @@ class ErrorBoundary extends Component {
               <button
                 type="button"
                 onClick={() => {
+                  clearChunkReloadGuard()
                   this.setState({ hasError: false, error: null })
                   window.location.reload()
                 }}

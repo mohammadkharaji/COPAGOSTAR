@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
+import { Suspense, useEffect, useMemo, useState } from 'react'
 import {
   Activity,
   ArrowDownLeft,
@@ -60,7 +60,9 @@ import { CoreHorizonGlow, SpatialCommandPalette } from './components/Antigravity
 import { BOARDROOM_PAGES, BoardroomBar } from './components/Phase1Spatial'
 import { SavedViewsBar } from './components/Phase3Intelligence'
 
-const SalesOverview = lazy(() => import('./overview/SalesOverview'))
+import { lazyWithRetry } from './lib/lazyWithRetry'
+
+const SalesOverview = lazyWithRetry(() => import('./overview/SalesOverview'))
 
 import {
   NAV,
