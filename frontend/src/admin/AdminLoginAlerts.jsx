@@ -27,12 +27,14 @@ const REASON_LABELS = {
   new_ip: 'IP جدید',
   login_blocked: 'ورود مسدودشده',
   login_locked: 'قفل‌شدن حساب',
+  passkey_otp_request: 'درخواست OTP اضطراری',
 }
 
 const ACTION_LABELS = {
   login: 'ورود کاربر',
   'login.blocked': 'تلاش ورود مسدودشده',
   'login.locked': 'قفل حساب (تلاش ناموفق)',
+  'passkey.otp.request': 'درخواست OTP / تأیید اضطراری',
 }
 
 const SEV_STYLE = {
@@ -436,6 +438,17 @@ export default function AdminLoginAlerts({ currentUser = '', onNavigate, isAdmin
                             ))}
                           </div>
                         )}
+                        {ev.action === 'passkey.otp.request' && (
+                          <div className="mt-2">
+                            <button
+                              type="button"
+                              onClick={() => goAdminTab('passkey_otp')}
+                              className="sr-focus-ring px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-600 hover:bg-amber-500 text-white transition-colors cursor-pointer"
+                            >
+                              بررسی و صدور OTP / تأیید ورود
+                            </button>
+                          </div>
+                        )}
                       </div>
                     )
                   })
@@ -536,11 +549,15 @@ export default function AdminLoginAlerts({ currentUser = '', onNavigate, isAdmin
                     type="button"
                     onClick={() => {
                       dismissToast(ev.id)
-                      goAdminTab('online')
+                      goAdminTab(ev.action === 'passkey.otp.request' ? 'passkey_otp' : 'online')
                     }}
-                    className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-700 hover:bg-emerald-800 text-white cursor-pointer transition-colors"
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold text-white cursor-pointer transition-colors ${
+                      ev.action === 'passkey.otp.request'
+                        ? 'bg-amber-600 hover:bg-amber-500'
+                        : 'bg-emerald-700 hover:bg-emerald-800'
+                    }`}
                   >
-                    مشاهده نشست‌ها
+                    {ev.action === 'passkey.otp.request' ? 'بررسی درخواست OTP' : 'مشاهده نشست‌ها'}
                   </button>
                 </div>
               </div>

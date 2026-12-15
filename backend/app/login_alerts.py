@@ -27,7 +27,7 @@ CONFIG_FILE: Path | None = None
 STATE_FILE: Path | None = None
 
 PRIVILEGED_ROLES = frozenset({"مدیرعامل", "معاونت فروش", "مدیر سامانه"})
-ALERT_ACTIONS = ("login", "login.blocked", "login.locked")
+ALERT_ACTIONS = ("login", "login.blocked", "login.locked", "passkey.otp.request")
 
 _EMAIL_RE = re.compile(r"^[^@\s\r\n]+@[^@\s\r\n]+\.[^@\s\r\n]+$")
 _VALID_MODES = frozenset({"all", "sensitive"})
@@ -40,12 +40,14 @@ REASON_LABELS: dict[str, str] = {
     "new_ip": "IP جدید",
     "login_blocked": "ورود مسدودشده",
     "login_locked": "قفل‌شدن پس از تلاش ناموفق",
+    "passkey_otp_request": "درخواست اضطراری OTP / تأیید ورود",
 }
 
 ACTION_LABELS: dict[str, str] = {
     "login": "ورود موفق",
     "login.blocked": "ورود مسدودشده",
     "login.locked": "قفل حساب (تلاش ناموفق)",
+    "passkey.otp.request": "درخواست ورود اضطراری (OTP)",
 }
 
 SEVERITY_LABELS: dict[str, str] = {
@@ -360,6 +362,8 @@ def classify_event(
     elif action == "login.locked":
         if c.get("notify_on_failed_lockout", True):
             reasons.append("login_locked")
+    elif action == "passkey.otp.request":
+        reasons.append("passkey_otp_request")
     elif action == "login":
         if (is_admin or role_name in PRIVILEGED_ROLES or actor == "admin") and c.get("notify_on_admin_login", True):
             reasons.append("admin_login")
@@ -368,7 +372,7 @@ def classify_event(
         if is_new_ip and c.get("notify_on_new_ip", True):
             reasons.append("new_ip")
 
-    if "login_blocked" in reasons or "login_locked" in reasons:
+    if "login_blocked" in reasons or "login_locked" in reasons or "passkey_otp_request" in reasons:
         severity = "high"
     elif "admin_login" in reasons and ("new_device" in reasons or "new_ip" in reasons):
         severity = "high"
@@ -702,11 +706,18 @@ def list_login_alerts(since_id: int = 0, limit: int = 30) -> dict[str, Any]:
                 det = {}
 
             action = str(r["action"] or "")
-            default_sev = "high" if action in ("login.blocked", "login.locked") else "info"
+            default_sev = "high" if action in ("login.blocked", "login.locked", "passkey.otp.request") else "info"
             severity = str(det.get("severity") or default_sev)
             reasons = det.get("reasons")
             if not isinstance(reasons, list):
-                reasons = ["login_blocked"] if action == "login.blocked" else (["login_locked"] if action == "login.locked" else [])
+                if action == "login.blocked":
+                    reasons = ["login_blocked"]
+                elif action == "login.locked":
+                    reasons = ["login_locked"]
+                elif action == "passkey.otp.request":
+                    reasons = ["passkey_otp_request"]
+                else:
+                    reasons = []
 
             events.append({
                 "id": rid,

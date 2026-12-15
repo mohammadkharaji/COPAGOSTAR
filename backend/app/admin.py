@@ -29,6 +29,7 @@ class RoleBody(BaseModel):
     cores: list[str] = Field(default_factory=list, max_length=16)
     scope_mode: str = Field("all", max_length=20)
     is_admin: bool = False
+    passkey_policy: Literal["off", "optional", "required"] | None = None
 
 
 class RolePatch(BaseModel):
@@ -38,6 +39,7 @@ class RolePatch(BaseModel):
     cores: list[str] | None = Field(None, max_length=16)
     scope_mode: str | None = Field(None, max_length=20)
     is_admin: bool | None = None
+    passkey_policy: Literal["off", "optional", "required"] | None = None
 
 
 class UserBody(BaseModel):
@@ -88,11 +90,13 @@ def _clean(values: list[str], allowed: tuple | None, what: str) -> list[str]:
     return out
 
 
-def _role_fields(pages, cores, scope_mode, is_admin, name: str = "") -> dict:
+def _role_fields(pages, cores, scope_mode, is_admin, name: str = "", passkey_policy: str = "off") -> dict:
     if scope_mode not in rbac.SCOPE_MODES:
         raise HTTPException(400, "حوزهٔ دسترسی نامعتبر است")
+    if passkey_policy not in rbac.PASSKEY_POLICIES:
+        raise HTTPException(400, "سیاست ورود با چهره نامعتبر است")
     out = {"pages": _clean(pages, rbac.PAGES, "صفحه"), "cores": _clean(cores, tuple(CORES), "هسته"),
-           "scope_mode": scope_mode, "is_admin": bool(is_admin)}
+           "scope_mode": scope_mode, "is_admin": bool(is_admin), "passkey_policy": passkey_policy}
     if out["is_admin"]:
         out["pages"] = list(rbac.PAGES)
         out["cores"] = list(CORES)
@@ -272,20 +276,28 @@ def _unique(fn):
 def _user_dict(row: sqlite3.Row) -> dict:
     is_admin = bool(row["role_is_admin"])
     role_cores = list(CORES) if is_admin else json.loads(row["role_cores"])
+    keys = row.keys()
     return {"id": row["id"], "username": row["username"], "display_name": row["display_name"], "role_id": row["role_id"],
             "role": row["role_name"], "is_admin": is_admin, "cores": role_cores, "is_active": bool(row["is_active"]),
             "scope_mode": row["role_scope_mode"], "branches": json.loads(row["branches"]),
             "supervisors": json.loads(row["supervisors"]),
-            "offices": json.loads(row["offices"]) if "offices" in row.keys() else [],
-            "trade_supervisors": json.loads(row["trade_supervisors"]) if "trade_supervisors" in row.keys() else [],
-            "business_managers": json.loads(row["business_managers"]) if "business_managers" in row.keys() else [],
-            "ip_exempt": bool(row["ip_exempt"]) if "ip_exempt" in row.keys() else False,
+            "offices": json.loads(row["offices"]) if "offices" in keys else [],
+            "trade_supervisors": json.loads(row["trade_supervisors"]) if "trade_supervisors" in keys else [],
+            "business_managers": json.loads(row["business_managers"]) if "business_managers" in keys else [],
+            "ip_exempt": bool(row["ip_exempt"]) if "ip_exempt" in keys else False,
+            "passkey_policy": row["role_passkey_policy"] if "role_passkey_policy" in keys and row["role_passkey_policy"] else "off",
+            "passkey_count": int(row["passkey_count"] or 0) if "passkey_count" in keys else 0,
+            "passkey_bypass_until": row["passkey_bypass_until"] if "passkey_bypass_until" in keys else None,
             "created_at": row["created_at"], "updated_at": row["updated_at"], "last_login_at": row["last_login_at"]}
 
 
 _USER_SQL = """SELECT u.*, r.name AS role_name, r.is_admin AS role_is_admin, r.scope_mode AS role_scope_mode,
-                      r.cores AS role_cores FROM users u
-               JOIN roles r ON r.id = u.role_id"""
+                      r.cores AS role_cores, r.passkey_policy AS role_passkey_policy,
+                      COALESCE(pk.cnt, 0) AS passkey_count
+               FROM users u
+               JOIN roles r ON r.id = u.role_id
+               LEFT JOIN (SELECT user_id, COUNT(*) AS cnt FROM user_passkeys GROUP BY user_id) pk
+                 ON pk.user_id = u.id"""
 
 
 def _get_user(con, user_id: int) -> sqlite3.Row:
@@ -346,16 +358,17 @@ def create_role(body: RoleBody, request: Request):
     name = body.name.strip()
     if len(name) < 2:
         raise HTTPException(400, "نام نقش کوتاه است")
-    fields = _role_fields(body.pages, body.cores, body.scope_mode, body.is_admin, name=name)
+    effective_policy = body.passkey_policy if body.passkey_policy is not None else ("optional" if body.is_admin else "off")
+    fields = _role_fields(body.pages, body.cores, body.scope_mode, body.is_admin, name=name, passkey_policy=effective_policy)
     now = rbac.now_iso()
 
     def write():
         with _Tx() as con:
             cur = con.execute(
-                "INSERT INTO roles(name, description, pages, cores, scope_mode, is_admin, created_at, updated_at) "
-                "VALUES (?,?,?,?,?,?,?,?)",
+                "INSERT INTO roles(name, description, pages, cores, scope_mode, is_admin, passkey_policy, created_at, updated_at) "
+                "VALUES (?,?,?,?,?,?,?,?,?)",
                 (name, body.description.strip(), json.dumps(fields["pages"]), json.dumps(fields["cores"]),
-                 fields["scope_mode"], int(fields["is_admin"]), now, now))
+                 fields["scope_mode"], int(fields["is_admin"]), fields["passkey_policy"], now, now))
             rbac.audit_row(con, _actor(), "role.create", "role", name, {"role_id": cur.lastrowid, **fields}, _ip(request))
             return rbac.role_dict(_get_role(con, cur.lastrowid))
     return _unique(write)
@@ -371,15 +384,15 @@ def update_role(role_id: int, body: RolePatch, request: Request):
             if len(name) < 2:
                 raise HTTPException(400, "نام نقش کوتاه است")
             merged = {k: (getattr(body, k) if getattr(body, k) is not None else cur[k])
-                      for k in ("pages", "cores", "scope_mode", "is_admin")}
+                      for k in ("pages", "cores", "scope_mode", "is_admin", "passkey_policy")}
             fields = _role_fields(**merged, name=name)
             if fields["scope_mode"] != cur["scope_mode"]:
                 held = con.execute("SELECT COUNT(*) FROM users WHERE role_id=?", (role_id,)).fetchone()[0]
                 if held:
                     raise HTTPException(409, f"حوزهٔ دسترسی نقشی که به {held} کاربر داده شده تغییر نمی‌کند؛ نقش تازه بسازید")
-            con.execute("UPDATE roles SET name=?, description=?, pages=?, cores=?, scope_mode=?, is_admin=?, updated_at=? "
+            con.execute("UPDATE roles SET name=?, description=?, pages=?, cores=?, scope_mode=?, is_admin=?, passkey_policy=?, updated_at=? "
                         "WHERE id=?", (name, desc, json.dumps(fields["pages"]), json.dumps(fields["cores"]),
-                                       fields["scope_mode"], int(fields["is_admin"]), rbac.now_iso(), role_id))
+                                       fields["scope_mode"], int(fields["is_admin"]), fields["passkey_policy"], rbac.now_iso(), role_id))
             changed = {k: v for k, v in {"name": name, "description": desc, **fields}.items() if cur[k] != v}
             rbac.audit_row(con, _actor(), "role.update", "role", name, {"role_id": role_id, "changed": changed}, _ip(request))
             return rbac.role_dict(_get_role(con, role_id))
@@ -424,9 +437,25 @@ def create_default_roles(request: Request, core: Literal["kg", "ch"] | None = Qu
         for name, desc, pages, mode, role_cores in defs:
             if con.execute("SELECT 1 FROM roles WHERE name=?", (name,)).fetchone():
                 continue
-            con.execute("INSERT INTO roles(name, description, pages, cores, scope_mode, is_admin, created_at, updated_at) "
-                        "VALUES (?,?,?,?,?,0,?,?)", (name, desc, json.dumps(pages), json.dumps(role_cores), mode, now, now))
+            pol = "optional" if rbac.is_manager_supervisor_role(name) else "off"
+            con.execute("INSERT INTO roles(name, description, pages, cores, scope_mode, is_admin, passkey_policy, created_at, updated_at) "
+                        "VALUES (?,?,?,?,?,0,?,?,?)", (name, desc, json.dumps(pages), json.dumps(role_cores), mode, pol, now, now))
             created.append(name)
+        if core != "ch" and not con.execute("SELECT 1 FROM roles WHERE LOWER(name)=LOWER(?)", ("ادمین 2",)).fetchone():
+            con.execute(
+                "INSERT INTO roles(name, description, pages, cores, scope_mode, is_admin, passkey_policy, created_at, updated_at) "
+                "VALUES (?,?,?,?,?,1,'optional',?,?)",
+                (
+                    "ادمین 2",
+                    "مدیر سامانه با دسترسی کامل و پشتیبانی ورود با چهره (Passkey)",
+                    json.dumps(list(rbac.PAGES)),
+                    json.dumps(list(CORES)),
+                    "all",
+                    now,
+                    now,
+                ),
+            )
+            created.append("ادمین 2")
         if created:
             rbac.audit_row(con, _actor(), "role.defaults", "role", core or "defaults", {"created": created}, _ip(request))
     return {"created": created}
@@ -561,6 +590,9 @@ def delete_user(user_id: int, request: Request):
         widget_tokens._migrate(con)
         con.execute("DELETE FROM sessions WHERE username=?", (cur["username"],))
         con.execute("DELETE FROM widget_tokens WHERE username=?", (cur["username"],))
+        con.execute("DELETE FROM user_passkeys WHERE user_id=?", (user_id,))
+        con.execute("DELETE FROM passkey_enroll_tokens WHERE user_id=?", (user_id,))
+        con.execute("DELETE FROM passkey_otp_requests WHERE user_id=?", (user_id,))
         con.execute("DELETE FROM users WHERE id=?", (user_id,))
         rbac.audit_row(con, _actor(), "user.delete", "user", cur["username"], {"user_id": user_id}, _ip(request))
     return {"ok": True}

@@ -52,12 +52,25 @@ SCOPE_MODES = ("all", "branch", "office", "supervisor")
 SHARED_CORE_ROLES = frozenset({"مدیرعامل", "مدیر عامل", "معاونت فروش", "مدیر بیزینس"})
 KG_ONLY_PAGES = frozenset({"club_b2b", "club_visitor", "visitor", "vip_customers", "potential"})
 CHAIN_SCOPE_MODES = ("all", "branch", "supervisor")
+PASSKEY_POLICIES = ("off", "optional", "required")
+MANAGER_SUPERVISOR_ROLES = frozenset({
+    "مدیرعامل", "مدیر عامل", "معاونت فروش", "مدیر ناحیه", "مدیر شعبه", "سرپرست شعبه",
+    "مدیر VIP", "سرپرست VIP", "مدیر بیزینس",
+    "مدیر برنامه‌ریزی کوپا", "مدیر برنامه‌ریزی زنجیره‌ای",
+    "مدیر فروش زنجیره‌ای", "مدیر واحد زنجیره‌ای", "سرپرست زنجیره‌ای",
+})
 
 
 def is_shared_role_name(name: str) -> bool:
     """Return True when `name` is one of the roles allowed to span both kg and ch cores."""
     normalized = " ".join((name or "").strip().split())
     return normalized in SHARED_CORE_ROLES
+
+
+def is_manager_supervisor_role(name: str) -> bool:
+    """Return True when `name` is a manager or supervisor role eligible for default 'optional' passkey policy."""
+    normalized = " ".join((name or "").strip().split())
+    return normalized in MANAGER_SUPERVISOR_ROLES
 
 # roles.branches is the legacy role-level branch list: kept only so old files migrate, never read for access any more.
 SCHEMA = """
@@ -70,6 +83,7 @@ CREATE TABLE IF NOT EXISTS roles(
     branches TEXT NOT NULL DEFAULT '[]',
     is_admin INTEGER NOT NULL DEFAULT 0,
     scope_mode TEXT NOT NULL DEFAULT 'all',
+    passkey_policy TEXT NOT NULL DEFAULT 'off',
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS users(
@@ -85,6 +99,7 @@ CREATE TABLE IF NOT EXISTS users(
     trade_supervisors TEXT NOT NULL DEFAULT '[]',
     business_managers TEXT NOT NULL DEFAULT '[]',
     ip_exempt INTEGER NOT NULL DEFAULT 0,
+    passkey_bypass_until TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
     last_login_at TEXT);
@@ -171,6 +186,46 @@ CREATE TABLE IF NOT EXISTS user_tour_progress(
     completed_at TEXT,
     updated_at TEXT NOT NULL,
     PRIMARY KEY (username, tour_id));
+CREATE TABLE IF NOT EXISTS user_passkeys(
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    credential_id TEXT NOT NULL UNIQUE,
+    public_key TEXT NOT NULL,
+    sign_count INTEGER NOT NULL DEFAULT 0,
+    transports_json TEXT NOT NULL DEFAULT '[]',
+    label TEXT NOT NULL DEFAULT '',
+    aaguid TEXT NOT NULL DEFAULT '',
+    backed_up INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    last_used_at TEXT);
+CREATE INDEX IF NOT EXISTS user_passkeys_user ON user_passkeys(user_id);
+CREATE TABLE IF NOT EXISTS passkey_enroll_tokens(
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    token_hash TEXT NOT NULL UNIQUE,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_by TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    used_at TEXT,
+    created_at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS passkey_enroll_user ON passkey_enroll_tokens(user_id);
+CREATE TABLE IF NOT EXISTS passkey_otp_requests(
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    username TEXT NOT NULL,
+    reason TEXT NOT NULL DEFAULT '',
+    ip TEXT NOT NULL DEFAULT '',
+    device TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'pending',
+    request_token_hash TEXT NOT NULL UNIQUE,
+    otp_hash TEXT,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    approved_by TEXT,
+    created_at TEXT NOT NULL,
+    approved_at TEXT,
+    expires_at TEXT NOT NULL,
+    used_at TEXT);
+CREATE INDEX IF NOT EXISTS passkey_otp_user ON passkey_otp_requests(user_id);
+CREATE INDEX IF NOT EXISTS passkey_otp_status ON passkey_otp_requests(status, expires_at);
 """
 
 write_lock = threading.RLock()   # reentrant lock for SQLite check-then-write operations
@@ -201,6 +256,7 @@ _PG_POOL_LOCK = threading.Lock()
 _SERIAL_TABLES = frozenset({
     "roles", "users", "audit_log", "allowed_ip_ranges", "blocked_entries",
     "tickets", "ticket_messages", "kb_articles",
+    "user_passkeys", "passkey_enroll_tokens", "passkey_otp_requests",
 })
 
 
@@ -375,6 +431,10 @@ def _migrate(con: sqlite3.Connection) -> None:
             con.execute(f"ALTER TABLE users ADD COLUMN {col} TEXT NOT NULL DEFAULT '[]'")
     if "ip_exempt" not in _columns(con, "users"):
         con.execute("ALTER TABLE users ADD COLUMN ip_exempt INTEGER NOT NULL DEFAULT 0")
+    if "passkey_policy" not in _columns(con, "roles"):
+        con.execute("ALTER TABLE roles ADD COLUMN passkey_policy TEXT NOT NULL DEFAULT 'off'")
+    if "passkey_bypass_until" not in _columns(con, "users"):
+        con.execute("ALTER TABLE users ADD COLUMN passkey_bypass_until TEXT")
     for col in ("device_id", "mac", "domain"):
         if _columns(con, "sessions") and col not in _columns(con, "sessions"):
             con.execute(f"ALTER TABLE sessions ADD COLUMN {col} TEXT NOT NULL DEFAULT ''")
@@ -511,6 +571,42 @@ def _migrate(con: sqlite3.Connection) -> None:
                     ),
                 )
             con.execute("INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (6, ?)", (now_v6,))
+        if not con.execute("SELECT 1 FROM schema_migrations WHERE version=7").fetchone():
+            now_v7 = now_iso()
+            for rid, rname, is_admin, cur_pol in con.execute("SELECT id, name, is_admin, passkey_policy FROM roles").fetchall():
+                if (bool(is_admin) or is_manager_supervisor_role(rname)) and (cur_pol or "off") == "off":
+                    con.execute(
+                        "UPDATE roles SET passkey_policy='optional', updated_at=? WHERE id=?",
+                        (now_v7, rid),
+                    )
+            con.execute("INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (7, ?)", (now_v7,))
+        if not con.execute("SELECT 1 FROM schema_migrations WHERE version=8").fetchone():
+            now_v8 = now_iso()
+            for rid, is_admin, cur_pol in con.execute("SELECT id, is_admin, passkey_policy FROM roles").fetchall():
+                if bool(is_admin) and (cur_pol or "off") == "off":
+                    con.execute(
+                        "UPDATE roles SET passkey_policy='optional', updated_at=? WHERE id=?",
+                        (now_v8, rid),
+                    )
+            con.execute("INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (8, ?)", (now_v8,))
+        if not con.execute("SELECT 1 FROM schema_migrations WHERE version=9").fetchone():
+            now_v9 = now_iso()
+            has_roles = bool(con.execute("SELECT 1 FROM roles LIMIT 1").fetchone())
+            if has_roles and not con.execute("SELECT 1 FROM roles WHERE LOWER(name)=LOWER(?)", ("ادمین 2",)).fetchone():
+                con.execute(
+                    "INSERT INTO roles(name, description, pages, cores, scope_mode, is_admin, passkey_policy, created_at, updated_at) "
+                    "VALUES (?,?,?,?,?,1,'optional',?,?)",
+                    (
+                        "ادمین 2",
+                        "مدیر سامانه با دسترسی کامل و پشتیبانی ورود با چهره (Passkey)",
+                        json.dumps(list(PAGES)),
+                        json.dumps(list(CORES)),
+                        "all",
+                        now_v9,
+                        now_v9,
+                    ),
+                )
+            con.execute("INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (9, ?)", (now_v9,))
     except Exception:
         # a silent failure here leaves roles without new pages or skips scope backfill,
         # and ensure_store still marks the store ready — surface it, never swallow
@@ -623,8 +719,10 @@ def role_dict(row: sqlite3.Row) -> dict:
     # Pages retired from PAGES can still sit in old rows. Drop them here so the
     # editor never sends them back and a save is not rejected as "صفحه ناشناخته"; access already ignores them.
     stored_pages = [p for p in json.loads(row["pages"]) if p in PAGES]
+    policy = row["passkey_policy"] if "passkey_policy" in row.keys() and row["passkey_policy"] else "off"
     return {"id": row["id"], "name": row["name"], "description": row["description"], "pages": stored_pages,
             "cores": json.loads(row["cores"]), "scope_mode": row["scope_mode"], "is_admin": bool(row["is_admin"]),
+            "passkey_policy": policy,
             "created_at": row["created_at"], "updated_at": row["updated_at"]}
 
 
@@ -647,6 +745,9 @@ class Principal:
     display_name: str = ""
     token_version: int | None = None      # None for the environment superadmin
     ip_exempt: bool = False
+    passkey_policy: str = "off"
+    passkey_count: int = 0
+    passkey_bypass_active: bool = False
 
     def me(self) -> dict:
         return {"user": self.user, "display_name": self.display_name, "role": self.role, "is_admin": self.is_admin,
@@ -654,6 +755,8 @@ class Principal:
                 "scope_mode": self.scope_mode, "branches": list(self.branches), "supervisors": list(self.supervisors),
                 "offices": list(self.offices), "trade_supervisors": list(self.trade_supervisors),
                 "business_managers": list(self.business_managers),
+                "passkey_policy": self.passkey_policy, "passkey_count": self.passkey_count,
+                "passkey_bypass_active": self.passkey_bypass_active,
                 "all_branches": self.scope_mode == "all"}
 
 
@@ -661,7 +764,7 @@ def superadmin() -> Principal:
     return Principal(auth.username(), "superadmin", True, PAGES, tuple(CORES), "all", superadmin=True, ip_exempt=True)
 
 
-def _principal(user: sqlite3.Row, role: sqlite3.Row) -> Principal:
+def _principal(user: sqlite3.Row, role: sqlite3.Row, passkey_count: int = 0) -> Principal:
     r = role_dict(role)
     if r["is_admin"]:
         pages, cores, mode = PAGES, tuple(CORES), "all"
@@ -669,17 +772,30 @@ def _principal(user: sqlite3.Row, role: sqlite3.Row) -> Principal:
         pages = tuple(p for p in PAGES if p in r["pages"] and p not in ADMIN_ONLY_PAGES)
         cores = tuple(c for c in CORES if c in r["cores"])
         mode = r["scope_mode"]
+    bypass_until = (user["passkey_bypass_until"] or "").strip() if "passkey_bypass_until" in user.keys() else ""
+    bypass_active = bool(bypass_until and bypass_until > now_iso())
     return Principal(user["username"], r["name"], r["is_admin"], pages, cores, mode,
                      tuple(json.loads(user["branches"])), tuple(json.loads(user["supervisors"])),
                      display_name=user["display_name"], token_version=user["token_version"],
                      offices=tuple(json.loads(user["offices"])) if "offices" in user.keys() else (),
                      trade_supervisors=tuple(json.loads(user["trade_supervisors"])) if "trade_supervisors" in user.keys() else (),
                      business_managers=tuple(json.loads(user["business_managers"])) if "business_managers" in user.keys() else (),
-                     ip_exempt=bool(user["ip_exempt"]) if "ip_exempt" in user.keys() else False)
+                     ip_exempt=bool(user["ip_exempt"]) if "ip_exempt" in user.keys() else False,
+                     passkey_policy=r.get("passkey_policy", "off"),
+                     passkey_count=passkey_count,
+                     passkey_bypass_active=bypass_active)
 
 
 def _is_env_user(name: str) -> bool:
     return hmac.compare_digest(name.encode(), auth.username().encode())
+
+
+def _passkey_count_for_user(con, user_id: int) -> int:
+    try:
+        row = con.execute("SELECT COUNT(*) FROM user_passkeys WHERE user_id=?", (user_id,)).fetchone()
+        return int(row[0] or 0) if row else 0
+    except DB_ERRORS:
+        return 0
 
 
 def _load(username: str) -> tuple[sqlite3.Row, sqlite3.Row] | None:
@@ -695,6 +811,22 @@ def _load(username: str) -> tuple[sqlite3.Row, sqlite3.Row] | None:
     return (user, role) if user and role else None
 
 
+def _load_with_pk_count(username: str) -> tuple[sqlite3.Row, sqlite3.Row, int] | None:
+    try:
+        con = connect()
+        if con is None:
+            return None
+        with closing(con):
+            user = con.execute("SELECT * FROM users WHERE username=?", (username,)).fetchone()
+            role = user and con.execute("SELECT * FROM roles WHERE id=?", (user["role_id"],)).fetchone()
+            if not (user and role):
+                return None
+            pk_count = _passkey_count_for_user(con, user["id"])
+            return (user, role, pk_count)
+    except DB_ERRORS:
+        return None
+
+
 _dummy_hash: str | None = None
 
 
@@ -704,13 +836,13 @@ def authenticate(username: str, password: str) -> Principal | None:
     global _dummy_hash
     if _is_env_user(username):
         return superadmin() if auth.check_login(username, password) else None
-    found = _load(username)
+    found = _load_with_pk_count(username)
     if _dummy_hash is None:
         _dummy_hash = auth.hash_password("dummy")
     password_ok = auth.verify_password(password, found[0]["password_hash"] if found else _dummy_hash)
     if not (auth.configured() and found and password_ok and found[0]["is_active"]):
         return None
-    principal = _principal(*found)
+    principal = _principal(found[0], found[1], found[2])
     try:
         with write_lock, closing(connect(create=True)) as con:
             con.execute("UPDATE users SET last_login_at=? WHERE id=?", (now_iso(), found[0]["id"]))
@@ -904,10 +1036,10 @@ def principal_for(user: str, version: int | None) -> Principal | None:
     """Resolve a name and token version to the user as they are now, with no session row (widget credentials)."""
     if _is_env_user(user):
         return superadmin() if version is None else None
-    found = _load(user)
+    found = _load_with_pk_count(user)
     if not found or version is None or not found[0]["is_active"] or found[0]["token_version"] != version:
         return None
-    return _principal(*found)
+    return _principal(found[0], found[1], found[2])
 
 
 # ---------- the current request's scope ----------
@@ -1005,7 +1137,10 @@ def core_clause(col: str = "core") -> tuple[str, list]:
 # sales numbers in them is still limited to the user's cores and branches.
 SHELL = {"/api/auth/me", "/api/auth/logout", "/api/admin/me/password", "/api/health", "/api/meta",
          "/api/calendar", "/api/sync-status", "/api/filters", "/api/bi-sync/status", "/api/mobile/widget-pulse",
-         "/api/mobile/widget-token", "/api/tour/state", "/api/tour/reset"}
+         "/api/mobile/widget-token", "/api/tour/state", "/api/tour/reset",
+         "/api/auth/passkey/enroll-token", "/api/profile/passkeys",
+         "/api/profile/passkeys/register/options", "/api/profile/passkeys/register/verify"}
+SHELL_PREFIXES = ("/api/profile/passkeys/",)
 # Pages only an admin role may hold. `health` reads /api/data-health, which exposes data-quality and row counts across
 # the whole dataset; it is not a per-core report, so it cannot be narrowed by scope and is admin-only instead.
 ADMIN_ONLY_PAGES = frozenset({"health"})
@@ -1037,7 +1172,7 @@ PREFIX = (("/api/visitor", ("visitor",)), ("/api/supervisor/vip", ("vip_customer
 
 def access_for(method: str, path: str) -> tuple[str, tuple[str, ...]]:
     """('shell' | 'admin' | 'pages', pages). Anything not listed is admin-only (fail closed)."""
-    if path in SHELL:
+    if path in SHELL or any(path.startswith(p) for p in SHELL_PREFIXES):
         return "shell", ()
     if path == "/api/admin" or path.startswith("/api/admin/") or (path == "/api/sync" and method != "GET"):
         return "admin", ()
@@ -1078,6 +1213,7 @@ def migrate_sqlite_to_pg(sqlite_path: Path | None = None, dsn: str | None = None
         "allowed_ip_ranges", "blocked_entries", "tickets", "ticket_messages",
         "login_failures", "schema_migrations", "kb_articles",
         "user_tour_progress", "widget_tokens", "widget_token_block",
+        "user_passkeys", "passkey_enroll_tokens", "passkey_otp_requests",
     )
     try:
         pg_con.execute("TRUNCATE TABLE " + ", ".join(tables) + " RESTART IDENTITY CASCADE")

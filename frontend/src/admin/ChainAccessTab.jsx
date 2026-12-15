@@ -6,6 +6,12 @@ import { fa } from '../format'
 import { AppleCard } from '../ui'
 import { Msg, useAction } from './AdminActivityTabs'
 import {
+  PASSKEY_POLICY_LABELS,
+  PasskeyPolicyBadge,
+  UserPasskeyModal,
+  isBypassActive,
+} from './AdminPasskeyTools'
+import {
   CHAIN_SCOPE_HINT,
   CHAIN_SCOPE_LABEL,
   PAGE_LABEL,
@@ -22,6 +28,7 @@ const NEW_CHAIN_ROLE = {
   description: '',
   pages: [],
   scope_mode: 'all',
+  passkey_policy: 'off',
   user_count: 0,
   original_mode: 'all',
 }
@@ -47,6 +54,7 @@ export default function ChainAccessTab({ options, roles, ver, bump }) {
 
   const [roleForm, setRoleForm] = useState(null)
   const [userForm, setUserForm] = useState(null)
+  const [passkeyUser, setPasskeyUser] = useState(null)
   const [q, setQ] = useState('')
 
   const chainRoles = useMemo(() => roles.filter(isChainOnlyRole), [roles])
@@ -82,6 +90,7 @@ export default function ChainAccessTab({ options, roles, ver, bump }) {
             description: r.description ?? '',
             pages: r.pages ?? [],
             scope_mode: chainScopeModes.includes(r.scope_mode) ? r.scope_mode : 'all',
+            passkey_policy: r.passkey_policy || 'off',
             user_count: r.user_count ?? 0,
             original_mode: r.scope_mode,
           }
@@ -98,6 +107,7 @@ export default function ChainAccessTab({ options, roles, ver, bump }) {
       pages: f.pages,
       cores: ['ch'],
       is_admin: false,
+      passkey_policy: f.passkey_policy || 'off',
     }
     if (f.id == null || f.scope_mode !== f.original_mode) body.scope_mode = f.scope_mode
     const ok = await roleAct.run(
@@ -292,7 +302,7 @@ export default function ChainAccessTab({ options, roles, ver, bump }) {
               </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <div>
                 <label className={`block text-xs font-medium mb-1 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>نام نقش زنجیره‌ای</label>
                 <input
@@ -330,6 +340,22 @@ export default function ChainAccessTab({ options, roles, ver, bump }) {
                   {chainScopeModes.map((m) => (
                     <option key={m} value={m}>
                       {CHAIN_SCOPE_LABEL[m] ?? m}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className={`block text-xs font-medium mb-1 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>سیاست ورود با چهره (Passkey)</label>
+                <select
+                  value={roleForm.passkey_policy || 'off'}
+                  onChange={(e) => setRole({ passkey_policy: e.target.value })}
+                  className={`w-full border rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/25 ${
+                    isDark ? 'bg-[var(--sr-bg-surface)] border-white/10 text-slate-100' : 'bg-white border-black/[0.08] text-[#1D1D1F]'
+                  }`}
+                >
+                  {Object.entries(PASSKEY_POLICY_LABELS).map(([k, label]) => (
+                    <option key={k} value={k}>
+                      {label}
                     </option>
                   ))}
                 </select>
@@ -381,7 +407,10 @@ export default function ChainAccessTab({ options, roles, ver, bump }) {
                 {chainRoles.map((r) => (
                   <tr key={r.id} className={`border-b transition-colors ${isDark ? 'border-white/[0.04] hover:bg-white/[0.03]' : 'border-black/[0.03] hover:bg-black/[0.015]'}`}>
                     <td className="py-3 px-3">
-                      <span className={`font-semibold ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`}>{r.name}</span>
+                      <div className="flex items-center flex-wrap gap-2">
+                        <span className={`font-semibold ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`}>{r.name}</span>
+                        <PasskeyPolicyBadge policy={r.passkey_policy} isDark={isDark} />
+                      </div>
                       {r.description && <small className={`block text-xs mt-1 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>{r.description}</small>}
                     </td>
                     <td
@@ -631,6 +660,16 @@ export default function ChainAccessTab({ options, roles, ver, bump }) {
                               هر IP
                             </span>
                           )}
+                          {(u.passkey_count ?? 0) > 0 && (
+                            <span className={`inline-flex items-center whitespace-nowrap px-2 py-0.5 rounded-full text-[11px] font-medium leading-5 ${isDark ? 'bg-sky-500/20 text-sky-300' : 'bg-sky-50 text-sky-700'}`}>
+                              {fa(u.passkey_count)} کلید عبور
+                            </span>
+                          )}
+                          {isBypassActive(u.passkey_bypass_until) && (
+                            <span className={`inline-flex items-center whitespace-nowrap px-2 py-0.5 rounded-full text-[11px] font-medium leading-5 ${isDark ? 'bg-amber-500/20 text-amber-300' : 'bg-amber-50 text-amber-800'}`}>
+                              معافیت رمز
+                            </span>
+                          )}
                         </div>
                       </td>
                       <td className="py-3 px-3">
@@ -660,6 +699,13 @@ export default function ChainAccessTab({ options, roles, ver, bump }) {
                             onClick={() => openUser(u)}
                           >
                             ویرایش
+                          </button>
+                          <button
+                            type="button"
+                            className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${isDark ? 'bg-sky-500/15 hover:bg-sky-500/25 text-sky-300' : 'bg-sky-50 hover:bg-sky-100 text-sky-800'}`}
+                            onClick={() => setPasskeyUser(u)}
+                          >
+                            کلید عبور
                           </button>
                           {u.is_active ? (
                             <button
@@ -700,6 +746,13 @@ export default function ChainAccessTab({ options, roles, ver, bump }) {
               {chainUsers.length ? 'کاربری با این جستجو پیدا نشد.' : 'هنوز کاربری برای فروش زنجیره‌ای ساخته نشده است.'}
             </div>
           )
+        )}
+        {passkeyUser && (
+          <UserPasskeyModal
+            user={passkeyUser}
+            onClose={() => setPasskeyUser(null)}
+            onChanged={bump}
+          />
         )}
       </AppleCard>
     </div>

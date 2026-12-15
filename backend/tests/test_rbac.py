@@ -244,8 +244,11 @@ def test_default_roles_are_created_once(client):
     r = client.post("/api/admin/roles/defaults")
     assert r.status_code == 200
     created = set(r.json()["created"])
-    assert created == {"مدیرعامل", "معاونت فروش", "مدیر ناحیه", "مدیر شعبه", "سرپرست شعبه", "CustomerClub", "Sales Power Club", "مدیر VIP", "دستیار VIP", "سرپرست VIP", "مدیر بیزینس", "مدیر برنامه‌ریزی کوپا"}
+    assert created == {"مدیرعامل", "معاونت فروش", "مدیر ناحیه", "مدیر شعبه", "سرپرست شعبه", "CustomerClub", "Sales Power Club", "مدیر VIP", "دستیار VIP", "سرپرست VIP", "مدیر بیزینس", "مدیر برنامه‌ریزی کوپا", "ادمین 2"}
     roles = {r["name"]: r for r in client.get("/api/admin/roles").json()}
+    assert roles["ادمین 2"]["is_admin"] is True
+    assert roles["ادمین 2"]["scope_mode"] == "all"
+    assert roles["ادمین 2"]["passkey_policy"] == "optional"
     assert roles["مدیر VIP"]["pages"] == ["vip_customers"]
     assert roles["دستیار VIP"]["pages"] == ["vip_customers"]
     assert roles["سرپرست VIP"]["pages"] == ["vip_customers"]

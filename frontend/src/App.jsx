@@ -34,6 +34,7 @@ const MobileWidgetView = lazyWithRetry(() => import('./MobileWidgetView'))
 const ClubPage = lazyWithRetry(() => import('./club/ClubAdminPage').then((m) => ({ default: m.ClubPage })))
 const MyClub = lazyWithRetry(() => import('./club/B2BClubPage').then((m) => ({ default: m.MyClub })))
 const MyVisitorClub = lazyWithRetry(() => import('./club/VisitorClubPage').then((m) => ({ default: m.MyVisitorClub })))
+const PasskeyOnboardingModal = lazyWithRetry(() => import('./passkey/PasskeyOnboardingModal'))
 const pageLoading = <div className="banner" dir="rtl" role="status">در حال بارگذاری صفحه…</div>
 
 const CORES = { kg: 'کوپا گستر', ch: 'زنجیره‌ای' }
@@ -176,7 +177,23 @@ export default function App({ initialPrincipal = null, onLogout }) {
   const [healthCore, setHealthCore] = useState('kg')
   // What this user may open comes from /auth/me (pages, cores, is_admin); the backend enforces the same rules.
   const me = useApi('/auth/me', {}, !initialPrincipal)
-  const principal = initialPrincipal ?? me.data
+  const rawPrincipal = initialPrincipal ?? me.data
+  const [passkeyCountOverride, setPasskeyCountOverride] = useState(null)
+  useEffect(() => {
+    setPasskeyCountOverride(null)
+  }, [rawPrincipal?.user])
+  const principal = useMemo(() => {
+    if (!rawPrincipal) return null
+    if (passkeyCountOverride === null) return rawPrincipal
+    return { ...rawPrincipal, passkey_count: passkeyCountOverride }
+  }, [rawPrincipal, passkeyCountOverride])
+  const shouldShowPasskeyOnboarding = Boolean(
+    principal &&
+      !principal.superadmin &&
+      principal.passkey_policy &&
+      principal.passkey_policy !== 'off' &&
+      Number(principal.passkey_count || 0) === 0,
+  )
   // `tickets` and `chat` are ordinary pages now: rbac.EXACT lists them, so /auth/me already carries them
   // for every role whose `pages` include them. No client-side exception is needed.
   const allowedPages = useMemo(() => pagesForCore(principal?.pages ?? [], core), [principal, core])
@@ -409,6 +426,7 @@ export default function App({ initialPrincipal = null, onLogout }) {
       : `دوره: ${month ? monthLabel(month) : 'همه ماه‌ها'} · مبالغ به ریال و شامل مالیات و عوارض`
 
   return (
+    <>
     <ExecShell
       page={page} arg={arg} onNavigate={go} core={core} cores={visibleCores} setCore={setCore} title={title} subtitle={subtitle}
       month={month} setMonth={setMonth} filters={options.data ?? {}} dims={coreDims} onFilterChange={setDim}
@@ -468,5 +486,15 @@ export default function App({ initialPrincipal = null, onLogout }) {
         </Suspense>
       </ErrorBoundary>
     </ExecShell>
+    {shouldShowPasskeyOnboarding && (
+      <Suspense fallback={null}>
+        <PasskeyOnboardingModal
+          me={principal}
+          onEnrolled={(count) => setPasskeyCountOverride(Math.max(1, Number(count || 1)))}
+          onLogout={onLogout}
+        />
+      </Suspense>
+    )}
+    </>
   )
 }

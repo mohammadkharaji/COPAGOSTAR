@@ -49,7 +49,17 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="SR Sales Dashboard API", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
 
-PUBLIC_API = {"/api/auth/login"}
+PUBLIC_API = {
+    "/api/auth/login",
+    "/api/auth/passkey/login/options",
+    "/api/auth/passkey/login/verify",
+    "/api/auth/passkey/enroll/status",
+    "/api/auth/passkey/enroll/options",
+    "/api/auth/passkey/enroll/verify",
+    "/api/auth/passkey/otp/request",
+    "/api/auth/passkey/otp/verify",
+    "/api/auth/passkey/otp/poll",
+}
 limiter = auth.LoginLimiter(store=rbac)
 
 
@@ -139,6 +149,149 @@ def _audit_name(raw: str) -> str:
     return "".join(c if c.isprintable() else f"\\x{ord(c):02x}" for c in raw)[:64]
 
 
+def _user_passkey_bypass_until(username: str) -> str | None:
+    try:
+        con = rbac.connect()
+        if con is None:
+            return None
+        from contextlib import closing
+        with closing(con):
+            row = con.execute("SELECT passkey_bypass_until FROM users WHERE username=?", (username,)).fetchone()
+            return row["passkey_bypass_until"] if row and "passkey_bypass_until" in row.keys() else None
+    except rbac.DB_ERRORS:
+        return None
+
+
+def complete_login(
+    principal: rbac.Principal,
+    request: Request,
+    response: Response,
+    background_tasks: BackgroundTasks,
+    *,
+    domain: str = "",
+    auth_method: str = "password",
+    extra_detail: dict | None = None,
+    limiter_pair: str | None = None,
+    extra_response: dict | None = None,
+) -> dict:
+    """Shared post-authentication session issuance, network check, audit_log, and login_alerts."""
+    key = _client_key(request)
+    device = auth.device_of(
+        request.headers.get("user-agent"),
+        ch_platform=request.headers.get("sec-ch-ua-platform"),
+        ch_mobile=request.headers.get("sec-ch-ua-mobile"),
+    )
+    dev_id = network_security.device_id_from_request(request) or network_security.new_device_id()
+    mac, resolved_domain = network_security.resolve_device_metadata(request, key, explicit_domain=domain)
+    cfg = login_alerts.get_config()
+
+    net_ok, net_reason = rbac.check_network_access(
+        key, dev_id, mac, bypass_allowlist=(principal.is_admin or principal.ip_exempt)
+    )
+    if not net_ok:
+        sev, reasons = login_alerts.classify_event(
+            "login.blocked", principal.user, is_admin=principal.is_admin, role_name=principal.role, cfg=cfg
+        )
+        rbac.audit(
+            principal.user,
+            "login.blocked",
+            ip=key,
+            detail={
+                "reason": net_reason,
+                "device": device,
+                "device_id": dev_id,
+                "mac": mac,
+                "domain": resolved_domain,
+                "role": principal.role,
+                "auth_method": auth_method,
+                "severity": sev,
+                "reasons": reasons,
+            },
+        )
+        background_tasks.add_task(
+            login_alerts.maybe_send_email_alert,
+            {
+                "actor": principal.user,
+                "role": principal.role,
+                "action": "login.blocked",
+                "severity": sev,
+                "reasons": reasons,
+                "ip": key,
+                "device": device,
+                "device_id": dev_id,
+                "ts": rbac.now_iso(),
+            },
+        )
+        raise HTTPException(403, net_reason)
+
+    if limiter_pair:
+        limiter.ok(limiter_pair)   # per-address counter is never cleared by a success
+
+    if not rbac._is_env_user(principal.user):
+        try:
+            from contextlib import closing
+            with rbac.write_lock, closing(rbac.connect(create=True)) as con:
+                con.execute("UPDATE users SET last_login_at=? WHERE username=?", (rbac.now_iso(), principal.user))
+        except rbac.DB_AND_OS_ERRORS:
+            pass
+
+    is_new_device, is_new_ip = login_alerts.check_login_novelty(principal.user, key, dev_id)
+    sev, reasons = login_alerts.classify_event(
+        "login",
+        principal.user,
+        is_admin=principal.is_admin,
+        role_name=principal.role,
+        is_new_device=is_new_device,
+        is_new_ip=is_new_ip,
+        cfg=cfg,
+    )
+    # One device per user: start_session ends the user's other sessions, so the previous device gets 401 on its next call.
+    sid = rbac.start_session(principal.user, device, key, device_id=dev_id, mac=mac, domain=resolved_domain)
+    audit_detail = {
+        "device": device,
+        "role": principal.role,
+        "auth_method": auth_method,
+        "severity": sev,
+        "reasons": reasons,
+    }
+    if dev_id:
+        audit_detail["device_id"] = dev_id
+    if mac:
+        audit_detail["mac"] = mac
+    if resolved_domain:
+        audit_detail["domain"] = resolved_domain
+    if extra_detail:
+        audit_detail.update(extra_detail)
+    rbac.audit(principal.user, "login", ip=key, detail=audit_detail)
+    background_tasks.add_task(
+        login_alerts.maybe_send_email_alert,
+        {
+            "actor": principal.user,
+            "role": principal.role,
+            "action": "login",
+            "severity": sev,
+            "reasons": reasons,
+            "ip": key,
+            "device": device,
+            "device_id": dev_id,
+            "ts": rbac.now_iso(),
+        },
+    )
+    secure_cookie = os.environ.get("SR_COOKIE_SECURE", "1") != "0"
+    response.set_cookie(
+        auth.COOKIE, auth.make_token(principal.user, version=principal.token_version, sid=sid),
+        max_age=auth.SESSION_SECONDS, httponly=True, samesite="strict",
+        secure=secure_cookie, path="/")
+    response.set_cookie(
+        network_security.DEVICE_COOKIE, dev_id,
+        max_age=network_security.DEVICE_COOKIE_SECONDS, httponly=True, samesite="strict",
+        secure=secure_cookie, path="/")
+    payload = {"ok": True, **principal.me()}
+    if extra_response:
+        payload.update(extra_response)
+    return payload
+
+
 @app.post("/api/auth/login")
 def login(body: LoginBody, request: Request, response: Response, background_tasks: BackgroundTasks):
     if not auth.configured():
@@ -219,88 +372,36 @@ def login(body: LoginBody, request: Request, response: Response, background_task
             )
         time.sleep(0.4)
         raise HTTPException(401, "نام کاربری یا رمز عبور درست نیست")
-    net_ok, net_reason = rbac.check_network_access(
-        key, dev_id, mac, bypass_allowlist=(principal.is_admin or principal.ip_exempt)
+    extra_resp: dict | None = None
+    if not rbac._is_env_user(principal.user) and principal.passkey_policy == "required":
+        bypass_until = _user_passkey_bypass_until(principal.user)
+        bypass_active = bool(bypass_until and bypass_until > rbac.now_iso())
+        if principal.passkey_count >= 1 and not bypass_active:
+            rbac.audit(
+                principal.user,
+                "login.passkey_required",
+                ip=key,
+                detail={"device": device, "role": principal.role},
+            )
+            return JSONResponse(
+                {
+                    "detail": "ورود برای این نقش فقط با تشخیص چهره / کلید عبور (Passkey) مجاز است. لطفاً از دکمهٔ «ورود با چهره» استفاده کنید.",
+                    "code": "PASSKEY_REQUIRED",
+                },
+                status_code=403,
+            )
+        if principal.passkey_count == 0:
+            extra_resp = {"passkey_enrollment_recommended": True}
+    return complete_login(
+        principal,
+        request,
+        response,
+        background_tasks,
+        domain=body.domain,
+        auth_method="password",
+        limiter_pair=pair,
+        extra_response=extra_resp,
     )
-    if not net_ok:
-        sev, reasons = login_alerts.classify_event(
-            "login.blocked", principal.user, is_admin=principal.is_admin, role_name=principal.role, cfg=cfg
-        )
-        rbac.audit(
-            principal.user,
-            "login.blocked",
-            ip=key,
-            detail={
-                "reason": net_reason,
-                "device": device,
-                "device_id": dev_id,
-                "mac": mac,
-                "domain": domain,
-                "role": principal.role,
-                "severity": sev,
-                "reasons": reasons,
-            },
-        )
-        background_tasks.add_task(
-            login_alerts.maybe_send_email_alert,
-            {
-                "actor": principal.user,
-                "role": principal.role,
-                "action": "login.blocked",
-                "severity": sev,
-                "reasons": reasons,
-                "ip": key,
-                "device": device,
-                "device_id": dev_id,
-                "ts": rbac.now_iso(),
-            },
-        )
-        raise HTTPException(403, net_reason)
-    limiter.ok(pair)   # the per-address counter is never cleared by a success, so alternating with a valid login cannot reset it
-    is_new_device, is_new_ip = login_alerts.check_login_novelty(principal.user, key, dev_id)
-    sev, reasons = login_alerts.classify_event(
-        "login",
-        principal.user,
-        is_admin=principal.is_admin,
-        role_name=principal.role,
-        is_new_device=is_new_device,
-        is_new_ip=is_new_ip,
-        cfg=cfg,
-    )
-    # One device per user: start_session ends the user's other sessions, so the previous device gets 401 on its next call.
-    sid = rbac.start_session(principal.user, device, key, device_id=dev_id, mac=mac, domain=domain)
-    audit_detail = {"device": device, "role": principal.role, "severity": sev, "reasons": reasons}
-    if dev_id:
-        audit_detail["device_id"] = dev_id
-    if mac:
-        audit_detail["mac"] = mac
-    if domain:
-        audit_detail["domain"] = domain
-    rbac.audit(principal.user, "login", ip=key, detail=audit_detail)
-    background_tasks.add_task(
-        login_alerts.maybe_send_email_alert,
-        {
-            "actor": principal.user,
-            "role": principal.role,
-            "action": "login",
-            "severity": sev,
-            "reasons": reasons,
-            "ip": key,
-            "device": device,
-            "device_id": dev_id,
-            "ts": rbac.now_iso(),
-        },
-    )
-    secure_cookie = os.environ.get("SR_COOKIE_SECURE", "1") != "0"
-    response.set_cookie(
-        auth.COOKIE, auth.make_token(principal.user, version=principal.token_version, sid=sid),
-        max_age=auth.SESSION_SECONDS, httponly=True, samesite="strict",
-        secure=secure_cookie, path="/")
-    response.set_cookie(
-        network_security.DEVICE_COOKIE, dev_id,
-        max_age=network_security.DEVICE_COOKIE_SECONDS, httponly=True, samesite="strict",
-        secure=secure_cookie, path="/")
-    return {"ok": True, **principal.me()}
 
 
 @app.get("/api/auth/me")
@@ -967,6 +1068,8 @@ from . import notifications as _notifications  # noqa: E402
 app.include_router(_notifications.router)
 from . import tour as _tour  # noqa: E402  (user onboarding tour progress & admin stats)
 app.include_router(_tour.router)
+from . import api_passkey as _api_passkey  # noqa: E402
+app.include_router(_api_passkey.router)
 app.include_router(_analytics_alerts.router)
 breakdown = _api_analytics.breakdown
 branch_offices = _api_analytics.branch_offices

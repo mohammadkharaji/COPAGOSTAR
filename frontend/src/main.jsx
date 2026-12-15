@@ -27,6 +27,7 @@ if (typeof window !== 'undefined') {
 
 const App = lazyWithRetry(() => import('./App.jsx'))
 const LoginPage = lazyWithRetry(() => import('./LoginPage.jsx'))
+const PasskeyEnrollPage = lazyWithRetry(() => import('./PasskeyEnrollPage.jsx'))
 
 const bootFallback = (
   <div className="min-h-screen flex items-center justify-center bg-[var(--sr-bg-canvas)] text-[var(--sr-text-secondary)] text-xs" dir="rtl" role="status">
@@ -38,11 +39,20 @@ const bootFallback = (
 )
 
 function Gate() {
+  const [enrollToken, setEnrollToken] = useState(() => {
+    if (typeof window === 'undefined') return ''
+    try {
+      return new URLSearchParams(window.location.search).get('passkey_enroll') || ''
+    } catch {
+      return ''
+    }
+  })
   const [state, setState] = useState('checking')
   const [principal, setPrincipal] = useState(null)
   const [session, setSession] = useState(0)
 
   useEffect(() => {
+    if (enrollToken) return undefined
     fetch('/api/auth/me')
       .then(async (r) => {
         if (!r.ok) {
@@ -65,7 +75,7 @@ function Gate() {
     }
     window.addEventListener(UNAUTHORIZED, out)
     return () => window.removeEventListener(UNAUTHORIZED, out)
-  }, [])
+  }, [enrollToken])
 
   const signOut = useCallback(async () => {
     await logout()
@@ -73,6 +83,21 @@ function Gate() {
     setPrincipal(null)
     setState('out')
   }, [])
+
+  if (enrollToken) {
+    return (
+      <Suspense fallback={bootFallback}>
+        <PasskeyEnrollPage
+          token={enrollToken}
+          onDone={() => {
+            history.replaceState(null, '', '/')
+            setEnrollToken('')
+            setState('out')
+          }}
+        />
+      </Suspense>
+    )
+  }
 
   if (state === 'checking') return bootFallback
   if (state === 'out') {

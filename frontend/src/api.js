@@ -27,7 +27,10 @@ const detailOf = (d) => (typeof d === 'string' ? d : Array.isArray(d) ? d.map((x
 const reject = async (res) => {
   if (res.status === 401) window.dispatchEvent(new Event(UNAUTHORIZED))
   const data = await res.json().catch(() => ({}))
-  throw Object.assign(new Error(detailOf(data.detail) || `${res.status}`), { status: res.status })
+  throw Object.assign(new Error(detailOf(data.detail) || `${res.status}`), {
+    status: res.status,
+    ...(data.code ? { code: data.code } : {}),
+  })
 }
 
 const GET_CACHE = new Map()
@@ -46,11 +49,19 @@ const buildUrl = (path, params = {}) => {
  * @param {Record<string, string | number | boolean | Array<string | number> | null | undefined>} [params]
  * @returns {Promise<T>}
  */
-const NO_CACHE_PATHS = new Set(['/bi-sync/status', '/sync-status', '/admin/login-alerts', '/admin/login-alerts/config'])
+const NO_CACHE_PATHS = new Set([
+  '/bi-sync/status',
+  '/sync-status',
+  '/admin/login-alerts',
+  '/admin/login-alerts/config',
+  '/profile/passkeys',
+  '/admin/passkeys',
+  '/admin/passkeys/otp-requests',
+])
 
 export async function get(path, params = {}, signal) {
   const url = buildUrl(path, params)
-  const noCache = NO_CACHE_PATHS.has(path)
+  const noCache = NO_CACHE_PATHS.has(path) || path.startsWith('/admin/passkeys/users/')
   const hit = GET_CACHE.get(url)
   if (hit && Date.now() - hit.ts < GET_TTL_MS && !noCache) {
     return hit.data
@@ -122,13 +133,110 @@ export async function login(username, password) {
   })
   if (res.ok) return null
   const body = await res.json().catch(() => ({}))
-  return typeof body.detail === 'string' ? body.detail : 'ورود ناموفق بود'
+  const message = typeof body.detail === 'string' ? body.detail : 'ورود ناموفق بود'
+  if (body.code) {
+    return { message, detail: message, code: body.code }
+  }
+  return message
 }
 
 export const logout = () => {
   clearOfflineSnapshots()
   return fetch('/api/auth/logout', { method: 'POST' }).catch(() => {})
 }
+
+// ---------- Passkey / WebAuthn & Emergency Admin OTP API ----------
+
+async function passkeyPublicPost(path, body, { withDevice = false } = {}) {
+  const res = await fetch(`/api${path}`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(withDevice ? deviceHeaders() : {}),
+    },
+    body: JSON.stringify(body),
+  })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) {
+    throw Object.assign(new Error(detailOf(data.detail) || 'خطا در ارتباط با سرور'), {
+      status: res.status,
+      ...(data.code ? { code: data.code } : {}),
+    })
+  }
+  return data
+}
+
+export const passkeyLoginOptions = (username) =>
+  passkeyPublicPost('/auth/passkey/login/options', { username })
+
+export const passkeyLoginVerify = (challengeIdOrPayload, credential, domain = '') => {
+  const payload =
+    challengeIdOrPayload && typeof challengeIdOrPayload === 'object'
+      ? challengeIdOrPayload
+      : { challenge_id: challengeIdOrPayload, credential, domain }
+  return passkeyPublicPost('/auth/passkey/login/verify', payload, { withDevice: true })
+}
+
+export const passkeyEnrollStatus = (token) =>
+  passkeyPublicPost('/auth/passkey/enroll/status', { token })
+
+export const passkeyEnrollOptions = (token) =>
+  passkeyPublicPost('/auth/passkey/enroll/options', { token })
+
+export const passkeyEnrollVerify = (tokenOrPayload, challengeId, credential, label = '') => {
+  const payload =
+    tokenOrPayload && typeof tokenOrPayload === 'object'
+      ? tokenOrPayload
+      : { token: tokenOrPayload, challenge_id: challengeId, credential, label }
+  return passkeyPublicPost('/auth/passkey/enroll/verify', payload)
+}
+
+export const requestPasskeyOtp = (username, reason = '') =>
+  passkeyPublicPost('/auth/passkey/otp/request', { username, reason }, { withDevice: true })
+
+export const pollPasskeyOtp = (requestToken, domain = '') =>
+  passkeyPublicPost('/auth/passkey/otp/poll', { request_token: requestToken, domain }, { withDevice: true })
+
+export const verifyPasskeyOtp = (requestToken, otp, domain = '') =>
+  passkeyPublicPost('/auth/passkey/otp/verify', { request_token: requestToken, otp, domain }, { withDevice: true })
+
+export const passkeyOtpRequest = requestPasskeyOtp
+export const passkeyOtpPoll = pollPasskeyOtp
+export const passkeyOtpVerify = verifyPasskeyOtp
+
+export const passkeyEnrollToken = (userId = null, ttlSeconds = 300) =>
+  send(
+    'POST',
+    '/auth/passkey/enroll-token',
+    userId != null ? { user_id: userId, ttl_seconds: ttlSeconds } : { ttl_seconds: ttlSeconds },
+  )
+
+export const listMyPasskeys = () => get('/profile/passkeys')
+export const getMyPasskeys = listMyPasskeys
+export const createMyEnrollToken = (ttlSeconds = 300) => passkeyEnrollToken(null, ttlSeconds)
+export const beginMyPasskeyRegistration = () => send('POST', '/profile/passkeys/register/options')
+export const registerMyPasskeyOptions = beginMyPasskeyRegistration
+export const finishMyPasskeyRegistration = (challengeIdOrPayload, credential, label = '') => {
+  const payload =
+    challengeIdOrPayload && typeof challengeIdOrPayload === 'object'
+      ? challengeIdOrPayload
+      : { challenge_id: challengeIdOrPayload, credential, label }
+  return send('POST', '/profile/passkeys/register/verify', payload)
+}
+export const registerMyPasskeyVerify = finishMyPasskeyRegistration
+export const deleteMyPasskey = (id) => send('DELETE', `/profile/passkeys/${id}`)
+
+export const adminListPasskeys = () => get('/admin/passkeys')
+export const adminListUserPasskeys = (userId) => get(`/admin/passkeys/users/${userId}`)
+export const adminDeleteUserPasskey = (id) => send('DELETE', `/admin/passkeys/${id}`)
+export const adminCreateEnrollToken = (userId, ttlSeconds = 300) =>
+  send('POST', `/admin/passkeys/users/${userId}/enroll-token`, { ttl_seconds: ttlSeconds })
+export const adminSetPasskeyBypass = (userId, hours) =>
+  send('POST', `/admin/passkeys/users/${userId}/bypass`, { hours })
+export const adminListOtpRequests = (limit = 50) => get('/admin/passkeys/otp-requests', { limit })
+export const adminApproveOtp = (id) => send('POST', `/admin/passkeys/otp-requests/${id}/approve-otp`)
+export const adminApproveDirect = (id) => send('POST', `/admin/passkeys/otp-requests/${id}/approve-direct`)
+export const adminRejectOtp = (id) => send('POST', `/admin/passkeys/otp-requests/${id}/reject`)
 
 /**
  * @template T

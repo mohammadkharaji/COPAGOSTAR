@@ -12,9 +12,11 @@
   },
   "dependencies": {
     "@fontsource/vazirmatn": "^5.2.8",
+    "@simplewebauthn/browser": "^14.2.0",
     "@tailwindcss/vite": "^4.3.3",
     "clsx": "^2.1.1",
     "lucide-react": "^1.55.0",
+    "qrcode": "^1.5.4",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "recharts": "^3.10.1",

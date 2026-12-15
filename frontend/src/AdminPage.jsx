@@ -5,6 +5,7 @@ import {
   Compass,
   History,
   KeyRound,
+  ScanFace,
   Shield,
   Smartphone,
   Store,
@@ -16,6 +17,13 @@ import { useAppearance } from './AppearanceContext'
 import { fa } from './format'
 import { AppleCard } from './ui'
 import { AuditTab, Msg, OnlineTab, TourStatsTab, WidgetTokensTab, useAction } from './admin/AdminActivityTabs'
+import {
+  EmergencyOtpRequestsTab,
+  PASSKEY_POLICY_LABELS,
+  PasskeyPolicyBadge,
+  UserPasskeyModal,
+  isBypassActive,
+} from './admin/AdminPasskeyTools'
 import { lazyWithRetry } from './lib/lazyWithRetry'
 const ChainAccessTab = lazyWithRetry(() => import('./admin/ChainAccessTab'))
 const LoginAlertsTab = lazyWithRetry(() => import('./admin/LoginAlertsTab'))
@@ -41,6 +49,7 @@ function UsersTab({ options, roles, ver, bump }) {
   const users = useApi('/admin/users', { v: ver })
   const tokenList = useApi('/admin/widget-tokens', { v: ver })
   const [form, setForm] = useState(null)
+  const [passkeyUser, setPasskeyUser] = useState(null)
   const [q, setQ] = useState('')
   const act = useAction()
   const [isMobileView, setIsMobileView] = useState(() => (
@@ -366,6 +375,16 @@ function UsersTab({ options, roles, ver, bump }) {
                       {fa(t.length)} دستگاه ویجت
                     </span>
                   )}
+                  {(u.passkey_count ?? 0) > 0 && (
+                    <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${isDark ? 'bg-sky-500/20 text-sky-300' : 'bg-sky-50 text-sky-700'}`}>
+                      {fa(u.passkey_count)} کلید عبور
+                    </span>
+                  )}
+                  {isBypassActive(u.passkey_bypass_until) && (
+                    <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${isDark ? 'bg-amber-500/20 text-amber-300' : 'bg-amber-50 text-amber-800'}`}>
+                      معافیت رمز فعال
+                    </span>
+                  )}
                 </div>
                 <div className={`flex items-center flex-wrap gap-1.5 pt-2 border-t ${isDark ? 'border-white/[0.06]' : 'border-slate-200/80'}`}>
                   <button
@@ -374,6 +393,13 @@ function UsersTab({ options, roles, ver, bump }) {
                     onClick={() => open(u)}
                   >
                     ویرایش
+                  </button>
+                  <button
+                    type="button"
+                    className={`px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer ${isDark ? 'bg-sky-500/15 hover:bg-sky-500/25 text-sky-300' : 'bg-sky-50 hover:bg-sky-100 text-sky-800'}`}
+                    onClick={() => setPasskeyUser(u)}
+                  >
+                    کلید عبور
                   </button>
                   {u.is_active ? (
                     <button
@@ -448,6 +474,16 @@ function UsersTab({ options, roles, ver, bump }) {
                           هر IP
                         </span>
                       )}
+                      {(u.passkey_count ?? 0) > 0 && (
+                        <span className={`inline-flex items-center whitespace-nowrap px-2 py-0.5 rounded-full text-[11px] font-medium leading-5 ${isDark ? 'bg-sky-500/20 text-sky-300' : 'bg-sky-50 text-sky-700'}`}>
+                          {fa(u.passkey_count)} کلید عبور
+                        </span>
+                      )}
+                      {isBypassActive(u.passkey_bypass_until) && (
+                        <span className={`inline-flex items-center whitespace-nowrap px-2 py-0.5 rounded-full text-[11px] font-medium leading-5 ${isDark ? 'bg-amber-500/20 text-amber-300' : 'bg-amber-50 text-amber-800'}`}>
+                          معافیت رمز
+                        </span>
+                      )}
                     </div>
                   </td>
                   <td className="py-3 px-3">
@@ -505,6 +541,13 @@ function UsersTab({ options, roles, ver, bump }) {
                       >
                         ویرایش
                       </button>
+                      <button
+                        type="button"
+                        className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${isDark ? 'bg-sky-500/15 hover:bg-sky-500/25 text-sky-300' : 'bg-sky-50 hover:bg-sky-100 text-sky-800'}`}
+                        onClick={() => setPasskeyUser(u)}
+                      >
+                        کلید عبور
+                      </button>
                       {u.is_active ? (
                         <button
                           type="button"
@@ -542,12 +585,19 @@ function UsersTab({ options, roles, ver, bump }) {
         </div>
         )
       ) : <div className="text-center py-10 text-xs text-[#86868B]">{kgUsers.length ? 'کاربری با این جستجو پیدا نشد.' : 'هنوز کاربری ساخته نشده است.'}</div>)}
+      {passkeyUser && (
+        <UserPasskeyModal
+          user={passkeyUser}
+          onClose={() => setPasskeyUser(null)}
+          onChanged={bump}
+        />
+      )}
     </AppleCard>
   )
 }
 
 /* ---------- نقش‌ها (مویرگی و مشترک) ---------- */
-const NEW_ROLE = { id: null, name: '', description: '', pages: [], cores: ['kg'], scope_mode: 'all', is_admin: false, user_count: 0, original_mode: 'all' }
+const NEW_ROLE = { id: null, name: '', description: '', pages: [], cores: ['kg'], scope_mode: 'all', is_admin: false, passkey_policy: 'off', user_count: 0, original_mode: 'all' }
 
 function RolesTab({ options, roles, bump }) {
   const { isDark } = useAppearance()
@@ -592,7 +642,7 @@ function RolesTab({ options, roles, bump }) {
   }
   const open = (r) => {
     act.setMsg(null)
-    setForm(r ? { ...r, description: r.description ?? '', original_mode: r.scope_mode } : { ...NEW_ROLE })
+    setForm(r ? { ...r, description: r.description ?? '', passkey_policy: r.passkey_policy || 'off', original_mode: r.scope_mode } : { ...NEW_ROLE })
   }
   const submit = async (e) => {
     e.preventDefault()
@@ -603,7 +653,7 @@ function RolesTab({ options, roles, bump }) {
       : isSharedRoleName(name)
       ? (f.cores.length ? f.cores : ['kg', 'ch'])
       : ['kg']
-    const body = { name, description: f.description.trim(), pages: f.pages, cores: coresToSave, is_admin: f.is_admin }
+    const body = { name, description: f.description.trim(), pages: f.pages, cores: coresToSave, is_admin: f.is_admin, passkey_policy: f.passkey_policy || 'off' }
     if (f.id == null || f.scope_mode !== f.original_mode) body.scope_mode = f.scope_mode
     const ok = await act.run(
       () => (f.id == null ? send('POST', '/admin/roles', body) : send('PATCH', `/admin/roles/${f.id}`, body)),
@@ -656,7 +706,7 @@ function RolesTab({ options, roles, bump }) {
           isDark ? 'bg-[var(--sr-bg-surface)] border-emerald-500/15' : 'bg-[#F5F5F7] border-black/[0.05]'
         }`} onSubmit={submit}>
           <h3 className={`text-sm font-bold ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`}>{form.id == null ? 'نقش جدید' : `ویرایش «${form.name}»`}</h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div>
               <label className={`block text-xs font-medium mb-1 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>نام نقش</label>
               <input
@@ -703,6 +753,20 @@ function RolesTab({ options, roles, bump }) {
                 }`}
               >
                 {(options.scope_modes ?? ['all', 'branch', 'supervisor']).map((m) => <option key={m} value={m}>{SCOPE_LABEL[m] ?? m}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className={`block text-xs font-medium mb-1 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>سیاست ورود با چهره (Passkey)</label>
+              <select
+                value={form.passkey_policy || 'off'}
+                onChange={(e) => set({ passkey_policy: e.target.value })}
+                className={`w-full border rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/25 ${
+                  isDark ? 'bg-[var(--sr-bg-surface)] border-white/10 text-slate-100' : 'bg-white border-black/[0.08] text-[#1D1D1F]'
+                }`}
+              >
+                {Object.entries(PASSKEY_POLICY_LABELS).map(([k, label]) => (
+                  <option key={k} value={k}>{label}</option>
+                ))}
               </select>
             </div>
           </div>
@@ -806,6 +870,7 @@ function RolesTab({ options, roles, bump }) {
                           مشترک (مویرگی + زنجیره‌ای)
                         </span>
                       )}
+                      <PasskeyPolicyBadge policy={r.passkey_policy} isDark={isDark} />
                     </div>
                     {r.description && <small className={`block text-xs mt-1 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>{r.description}</small>}
                   </td>
@@ -846,7 +911,7 @@ function RolesTab({ options, roles, bump }) {
   )
 }
 
-const VALID_ADMIN_TABS = new Set(['users', 'online', 'security', 'widgets', 'roles', 'chain', 'audit', 'alerts', 'tour'])
+const VALID_ADMIN_TABS = new Set(['users', 'online', 'security', 'passkey_otp', 'widgets', 'roles', 'chain', 'audit', 'alerts', 'tour'])
 
 export default function AdminPage({ initialTab = '' }) {
   const { isDark } = useAppearance()
@@ -875,6 +940,7 @@ export default function AdminPage({ initialTab = '' }) {
             ['users', 'کاربران', Users],
             ['online', 'کاربران آنلاین', Activity],
             ['security', 'امنیت IP و دستگاه‌ها', Shield],
+            ['passkey_otp', 'درخواست‌های OTP اضطراری', ScanFace],
             ['alerts', 'اعلان‌های ورود', Bell],
             ['widgets', 'توکن‌های ویجت', Smartphone],
             ['roles', 'نقش‌ها و دسترسی‌ها', KeyRound],
@@ -911,11 +977,12 @@ export default function AdminPage({ initialTab = '' }) {
         <Suspense fallback={adminTabFallback}>
         {tab === 'online' && <OnlineTab />}
         {tab === 'security' && <NetworkSecurityTab />}
+        {tab === 'passkey_otp' && <EmergencyOtpRequestsTab />}
         {tab === 'alerts' && <LoginAlertsTab />}
         {tab === 'widgets' && <WidgetTokensTab />}
         {tab === 'audit' && <AuditTab />}
         {tab === 'tour' && <TourStatsTab />}
-        {tab !== 'audit' && tab !== 'online' && tab !== 'security' && tab !== 'alerts' && tab !== 'widgets' && tab !== 'tour' && !failed && (!options.data || !roles.data) && <div className="banner">در حال بارگذاری…</div>}
+        {tab !== 'audit' && tab !== 'online' && tab !== 'security' && tab !== 'passkey_otp' && tab !== 'alerts' && tab !== 'widgets' && tab !== 'tour' && !failed && (!options.data || !roles.data) && <div className="banner">در حال بارگذاری…</div>}
         {tab === 'users' && options.data && roles.data && <UsersTab options={options.data} roles={roles.data} ver={ver} bump={bump} />}
         {tab === 'roles' && options.data && roles.data && <RolesTab options={options.data} roles={roles.data} bump={bump} />}
         {tab === 'chain' && options.data && roles.data && <ChainAccessTab options={options.data} roles={roles.data} ver={ver} bump={bump} />}

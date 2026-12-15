@@ -22,3 +22,9 @@
 - **Requirements:** `FE-02`, `FE-06`, follow-on maintainability & visual polish
 - **Goal:** Decompose remaining >1,000-line pages (`ExecutiveDashboard`, `HealthPage`, `TargetPage`, `ReturnsPage`), lazy-load `AgentHealthSection`, silence `SalesOverviewLayout.test.jsx` SVG warnings, and confirm clean production deploy via `scripts/deploy.ps1`.
 - **Plan:** [.planning/phases/03-heavy-page-decomposition-qa/03-PLAN.md](file:///D:/SR/.planning/phases/03-heavy-page-decomposition-qa/03-PLAN.md) · **Summary:** [03-SUMMARY.md](file:///D:/SR/.planning/phases/03-heavy-page-decomposition-qa/03-SUMMARY.md)
+
+### Phase 4: احراز هویت بدون رمز مبتنی بر چهره (Passkey / WebAuthn) برای مدیران و سرپرستان با پشتیبانی QR کد موبایل
+- **Status:** Completed (2026-12-15)
+- **Requirements:** `AUTH-01`, `AUTH-02`, `AUTH-03`, `AUTH-04`
+- **Goal:** Implement passwordless WebAuthn / Passkey authentication (native Face ID / biometric via Cross-Device Hybrid QR code on PC without webcam, plus direct mobile/platform biometric login) scoped to manager & supervisor roles, backed by Redis multi-worker challenge storage, PostgreSQL/SQLite credential storage, QR-based phone enrollment, controlled admin recovery fallback (including Emergency Admin OTP & Direct-Approval), and `audit_log` / `login_alerts` integration.
+- **Context:** [.planning/phases/04-passkey-face-auth/04-CONTEXT.md](file:///D:/SR/.planning/phases/04-passkey-face-auth/04-CONTEXT.md) · **Research:** [04-RESEARCH.md](file:///D:/SR/.planning/phases/04-passkey-face-auth/04-RESEARCH.md) · **Plan:** [04-PLAN.md](file:///D:/SR/.planning/phases/04-passkey-face-auth/04-PLAN.md) · **Summary:** [04-SUMMARY.md](file:///D:/SR/.planning/phases/04-passkey-face-auth/04-SUMMARY.md)
