@@ -1,36 +1,49 @@
-# Codebase Architecture Map — SR (نبض فروش | کوپا گستر)
+---
+last_mapped_commit: 8f0af3a65d715c63b022e6eeade74bf31c318b23
+last_mapped_at: 2026-12-15
+---
+# Architecture
 
-> **Mapped:** 2026-12-14
+**Analysis Date:** 2026-12-15
 
-## High-Level Topology
+## Pattern Overview
 
-```
-[Nginx + SSL + Rate Limit]
-   ├── /assets/*, /index.html  ──► React 19 SPA (frontend/dist, RTL Persian, Vazirmatn)
-   └── /api/*, /health/*       ──► FastAPI (4 Uvicorn workers, backend/app/api.py + modular api_*.py)
-                                      ├── DuckDB (data/sr.duckdb, read_only=True + data/archive/*.parquet)
-                                      ├── PostgreSQL 16 (sr_auth RBAC/sessions/audit + sr_club B2B/Visitor)
-                                      └── Redis (L2 report cache scoped by scope_signature)
-```
+**Overall:** Hybrid OLAP/OLTP modular monolith with a React SPA frontend served alongside a multi-worker FastAPI backend.
 
-## Frontend Architecture (`frontend/src/`)
+**Key Characteristics:**
+- **Dual-Core Domain Isolation (`kg` vs `ch`):** Every analytical query, cache key, RBAC role, target table, and inventory warehouse is scoped by `core` (`kg` = Koopa Gostar capillary sales, `ch` = Chain stores).
+- **Read-Only Analytical Engine:** API workers open `sr.duckdb` with `read_only=True` (`backend/app/db.py`), while background sync and uploads use `sync_file_lock` + staged writes to prevent lock contention.
+- **Fail-Closed RBAC & Scope ContextVar:** Authentication and RBAC run in `require_login` HTTP middleware (`backend/app/api.py`), injecting a `Principal` into `rbac.CURRENT` (`ContextVar`) so query helpers automatically enforce branch/supervisor/business-manager row scopes.
+- **Single-Leader Background Scheduler:** `bi_scheduler.py` acquires a file lock (`data/scheduler.lock`) so only one of the 4 `uvicorn` workers runs scheduled BI syncs.
 
-- **Entry & Auth Gate:** `main.jsx` wraps `<Gate />` in `MotionConfig` (`./lib/motionShim`) and `AppearanceProvider`, switching between `LoginPage.jsx` and `App.jsx`.
-- **Shell & Routing:** `App.jsx` manages hash-based routing (`#<page>?<dims>`), core switching (`kg` vs `ch`), shared cascading filter state (`SHARED_KEYS`), and lazy page imports. `ExecutiveDashboard.jsx` (`1,501` lines) currently holds both the executive shell (`ExecShell`, `NAV`, `WORKSPACES`, `SIDEBAR_WORKSPACES`, mobile drawer/dock, workspace sub-tab bar) and dashboard helpers.
-- **Design System:**
-  - `DESIGN.md` defines Apple HIG + Liquid Glass (floating chrome only) + Fluid Physical Motion + Persian typography rules.
-  - `styles/tokens.css` defines semantic CSS variables (`--sr-*`) for light/dark themes, reduced-transparency, and increased-contrast.
-  - `styles.css` (`1,678` lines) + `kokonut.css` carry legacy and utility styles with `286` `!important` overrides.
-- **Domain Modules:**
-  - `overview/` (`SalesOverview.jsx`, `OverviewHeader.jsx`, `OverviewKPICards.jsx`, `OverviewCharts.jsx`, `HoldingAndAlertsSection.jsx`)
-  - `monthly/`, `trend/`, `growth/`, `branch/`
-  - `club/` + `ClubPages.jsx` (B2B Club, Visitor Club Ladder, Admin Club)
-  - `admin/` + `AdminPage.jsx` (`ChainAccessTab`, `AdminLoginAlerts`, `LoginAlertsTab`, `AdminActivityTabs`, `rbacUi`)
-  - Standalone analytical pages: `TargetPage`, `ReturnsPage`, `InventoryPage`, `CustomerMetricsPage`, `CustomerStatusPage`, `ProductBrandPage`, `VisitorPage`, `SupervisorPage`, `VipCustomersPage`, `BusinessManagersPage`, `HealthPage`, `KnowledgeBasePage`, `TicketsPage`, `ChatPage`.
+## Layers
 
-## Non-Negotiable Invariants
+**1. Edge & Middleware (`backend/app/api.py`, `deploy/nginx/`):**
+- Nginx terminates TLS (`https://copadash.amadehlaziz.com/`) and applies rate limits (`sr_login`, `sr_analytics`, `sr_club`).
+- FastAPI `require_login` middleware checks IP/device blocklists (`network_security.py`), resolves cookie or widget bearer tokens (`auth.py`, `widget_tokens.py`), verifies IP allowlists, enforces `rbac.allowed(principal, method, path)`, and sets `X-Request-ID` + structured JSON logging.
 
-1. **RBAC 3-Point Sync:** New pages must be registered in `backend/app/rbac.py` (`PAGES` + `PREFIX`/`EXACT`), `roles.pages` migration, and frontend `NAV`/`WORKSPACES`.
-2. **Core Isolation (`kg` vs `ch`):** Chain (`ch`) excludes `club_b2b`, `club_visitor`, `visitor`, `vip_customers`, `potential`, personnel hierarchy filters, and Kopa `dim_customer` stats.
-3. **Direct-on-`main` Workflow:** No feature branches or worktrees; explicit per-file `git add`; `graphify update .`, `CLAUDE.md`, and `GEMINI.md` updated after every task.
-4. **RTL & Numeric Precision:** `lang="fa" dir="rtl"`, chart containers `dir="ltr"`, numbers via `.sr-num-display`/`.sr-num-inline` (`tabular-nums`), zero negative `letter-spacing` on Persian text.
+**2. Modular API Routers (`backend/app/`):**
+- `api.py` — Core auth, overview, breakdown, filters, health, admin, and static SPA serving
+- Domain routers: `api_analytics.py`, `api_quantity.py`, `api_visitors.py`, `api_profile.py`, `api_customer_status.py`, `api_inactive.py`, `api_invoice.py`
+- Specialized subsystems: `target.py`, `target_chain.py`, `returns.py`, `inventory.py`, `business_managers.py`, `supervisor.py`, `vip.py`, `club.py`, `club_egm.py`, `club_ladder.py`, `tickets.py`, `notifications.py`, `login_alerts.py`, `knowledge_base.py`, `tour.py`
+
+**3. Analytical & Query Layer (`backend/app/queries.py`, `query_helpers.py`, `analytics_metrics.py`, `target_sales.py`):**
+- Shared DuckDB SQL builders using `query_helpers.py` (`_dims`, `_where`, `CHAIN_REGIONS`)
+- `fact_sales.qty` is pre-converted to cartons via `unit_multiplier` at ingest/sync time (`ingest.py`, `bi_sync_service.py`)
+- Jalali calendar arithmetic handled in `backend/app/jalali.py`
+
+**4. Data Ingestion & Sync (`backend/app/bi_sync_service.py`, `ingest.py`, `excel_uploads.py`, `inventory_sync.py`):**
+- Pulls incremental/monthly data from SQL Server (`sql_source.py`) or `.xlsx`/`.tsv` uploads into staging, validates totals, and atomically swaps/updates DuckDB tables.
+- Supports `python -m app.ingest archive-year <YYYY>` to offload closed fiscal years to compressed Parquet (`ZSTD`) in `data/archive/`.
+
+**5. Frontend SPA (`frontend/src/`):**
+- `main.jsx` — Lazy-loads `App.jsx` and `LoginPage.jsx` with `AppearanceProvider` and stale-chunk reload recovery (`vite:preloadError`).
+- `ExecutiveDashboard.jsx` — Two-level navigation shell (`SIDEBAR_WORKSPACES` + `data-workspace-tabs`), pinning, quick search across 29 pages, and `DynamicIslandHeader.jsx`.
+- Domain views lazy-loaded via `lazyWithRetry.js` (`frontend/src/lib/`), with offline snapshot caching (`offlineCache.js`).
+
+## Entry Points
+
+- **Backend API:** `backend/app/main.py` -> exports `app` from `backend/app/api.py`
+- **Background TSV Watcher:** `scripts/sync.py` (run by `deploy/sr-sync.service`)
+- **CLI Ingestion / Archival:** `backend/app/ingest.py` (`python -m app.ingest ...`)
+- **Frontend SPA:** `frontend/index.html` -> `frontend/src/main.jsx` -> `frontend/src/App.jsx`

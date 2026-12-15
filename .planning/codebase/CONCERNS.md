@@ -1,28 +1,30 @@
-# Codebase Concerns & Measured Technical Debt — SR
+---
+last_mapped_commit: 8f0af3a65d715c63b022e6eeade74bf31c318b23
+last_mapped_at: 2026-12-15
+---
+# Codebase Concerns & Technical Debt
 
-> **Mapped:** 2026-12-14 (verified via live `vite build`, `vitest run`, and static code audit)
+**Analysis Date:** 2026-12-15
 
-## 1. Active Regression (Blocking)
+## Performance & Query Sensitivity
 
-- **Failing Vitest Suite (`1 failed / 93 total`):** `src/ChainSeparation.test.jsx:125` (`still shows the club tab and the visitor tab for kg`) fails against the uncommitted 2-level sidebar refactor in `ExecutiveDashboard.jsx`, where `'پروفایل ویزیتور'` moved from top-level sidebar into a workspace sub-tab.
-- **React `act(...)` warnings** persist in `ChainSeparation.test.jsx` (`AgentHealthSection`) and `AdminPage.test.jsx` (`AdminPage`).
+- **DuckDB Join Plans:** `LEFT JOIN` clauses on `dim_product` or large fact tables degrade severely (~36s vs ~150ms) if non-equality predicates (`IS NOT NULL` or cross-table `OR`) are placed in `ON` instead of `COALESCE` in `SELECT`. Any new analytical query in `queries.py`, `target_sales.py`, `target_chain.py`, or `returns.py` must be checked for Hash Join compatibility.
+- **N+1 Query Risk:** Endpoints aggregating across slices (e.g., `returns.py`, `club_ladder_data.py`) must use grouped CTEs rather than per-entity loops.
+- **Large Monolithic Modules:** `backend/app/api.py` (1,081 lines) and `backend/app/rbac.py` (1,112 lines) still concentrate middleware, core routes, and schema/migration logic, though domain routers (`api_quantity.py`, `api_visitors.py`, `api_profile.py`) have begun splitting them up.
 
-## 2. Frontend Bundle & Loading Performance
+## Concurrency & Multi-Worker Fragility
 
-- **Oversized CSS (`320.47 kB` raw / `46.19 kB` gzip):** `styles.css` (`1,678` lines, `108.9 KB`) contains `286` `!important` declarations and legacy rules duplicating Tailwind v4 & `tokens.css`.
-- **Heavy Entry Chunk (`186.66 kB` raw / `49.79 kB` gzip):** `main.jsx` eagerly imports both `LoginPage.jsx` (`771` lines) and `App.jsx`, while `App.jsx:4` eagerly imports the `1,501`-line `ExecutiveDashboard.jsx` instead of extracting a lightweight `AppShell` + `navConfig`.
-- **Monolithic Role/Tab Chunks:**
-  - `ClubPages-*.js` (`118.38 kB` raw / `27.31 kB` gzip) bundles admin, B2B, and visitor clubs together.
-  - `AdminPage-*.js` (`103.30 kB` raw / `20.02 kB` gzip) bundles all admin tabs eagerly.
-- **Dead / Unneeded Assets:**
-  - `motion` (`^14.13.0`) in `frontend/package.json` & `vite.config.js` has **0 imports** across `frontend/src/`.
-  - `MobileWidgetView.jsx` (`862` lines, `39.33 kB` chunk) is built despite `WIDGET_ENABLED = False`.
-  - 30 Vazirmatn font files (`woff` + `woff2`, including unused `latin-ext` and legacy `.woff`).
+- **DuckDB Single-Writer Constraint:** In production (`deploy/sr-api.service`), 4 `uvicorn` workers open `sr.duckdb` in `read_only=True` mode while `sync.py` / `bi_sync_service.py` / `excel_uploads.py` write via `db.sync_file_lock`. Any code path opening `sr.duckdb` writable without `sync_file_lock` or inside an API request handler will cause file-lock contention or corruption.
+- **Concurrent Multi-Agent Deployments:** Because `frontend/dist/` is a single compiled bundle and `api.py`/`rbac.py` are shared, deploying without checking `ls -lt /opt/sr/backend/app/` and rebasing `origin/main` risks overwriting another agent's live changes.
+- **Stale Chunk Reloads:** Frontend deployments invalidate hashed Vite chunks; `lazyWithRetry.js` and `vite:preloadError` in `main.jsx` mitigate this, but cached HTML or service workers can still trigger transient chunk load errors.
 
-## 3. UI/UX & Design System Drift (`DESIGN.md` & Apple HIG)
+## Security & Access Control
 
-- **`transition-all` violations (`217` occurrences):** Violates `DESIGN.md` motion rules (animates layout/paint properties instead of GPU-composited `transform`/`opacity`).
-- **Negative `letter-spacing` / `tracking-tight` (`80` occurrences):** Risk of breaking Persian (`Vazirmatn`) ligatures whenever applied to Persian headings/labels instead of numeric/Latin spans.
-- **`backdrop-blur` in JSX (`56` occurrences):** Needs audit to ensure blur/Liquid Glass is strictly restricted to floating chrome (headers, sidebars, drawers, popovers, sheets) and removed from content cards/tables.
-- **Hardcoded dark hex (`#0F1412` / `#090C0B` — `27` occurrences):** Bypasses `tokens.css` semantic variables (`--sr-bg-canvas`, `--sr-bg-surface`), creating light/dark drift and contrast inconsistencies.
-- **Oversized Page Components:** 9 files exceed 900 lines (`styles.css` 1,678; `ExecutiveDashboard.jsx` 1,501; `TargetPage.jsx` 1,431; `HealthPage.jsx` 1,196; `ClubPages.jsx` 1,170; `BranchRegionPage.jsx` 1,123; `ReturnsPage.jsx` 993; `CustomerMetricsPage.jsx` 956; `CustomerStatusPage.jsx` 944).
+- **Three-Point RBAC Drift:** Adding a page in `frontend/src/` without updating `rbac.PAGES`, `rbac.PREFIX`/`EXACT`, and `roles.pages` in `accounts.sqlite`/`sr_auth` silently hides the page or triggers `403` errors.
+- **Core Separation (`kg` vs `ch`):** Chain (`ch`) queries must never join `dim_personnel`, expose `dim_customer` database metrics (`customer_status`, `customer_metrics`), or include `branch = 'داخلی'` rows. Regression coverage relies on `test_chain_rbac.py`, `test_chain_separation.py`, and `ChainSeparation.test.jsx`.
+- **Credential & Data Hygiene:** Root directory (`D:/SR/`) contains numerous `.xlsx` reference/data files (`SR-1405.xlsx`, `Product.xlsx`, `اطلاعات کامل مشتریان.xlsx`, etc.) and `.env` files; strict `.gitignore` discipline and explicit `git add <file>` are required to prevent accidental commits.
+
+## Experimental / Optional Subsystems
+
+- **AI Chat Agent (`backend/app/agent/`):** Gated by `ENABLE_EXPERIMENTAL_AGENT` (disabled by default in production) and relies on external OpenAI-compatible LLM endpoints configured in `data/agent_config.json`.
+- **Workspace Clutter:** Root directory contains legacy backup folders (`backup-local-*`, `backup-shadcn-pre`, `backup-sync-*`) and `.bat` scripts alongside active `scripts/*.ps1` tooling.
