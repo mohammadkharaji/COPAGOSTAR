@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { browserSupportsWebAuthn, startAuthentication } from '@simplewebauthn/browser'
+import QRCode from 'qrcode'
 import {
   Activity,
   AlertCircle,
   ArrowRight,
   Award,
+  Camera,
   Check,
   CheckCircle2,
   Eye,
@@ -26,6 +28,9 @@ import {
   Users,
 } from 'lucide-react'
 import {
+  faceLoginDirect,
+  faceLoginPoll,
+  faceLoginStart,
   login,
   passkeyLoginOptions,
   passkeyLoginVerify,
@@ -38,6 +43,7 @@ import { useAppearance } from './AppearanceContext'
 import AppearanceSwitcher from './AppearanceSwitcher'
 import ipRestrictedImg from './assets/ip-restricted.jpg'
 import { CoreHorizonGlow, SpatialTiltCard } from './components/AntigravityPrimitives'
+import FaceCameraCapture from './face/FaceCameraCapture'
 
 const REMEMBER_USER_KEY = 'sr_remembered_username'
 
@@ -154,8 +160,12 @@ export default function LoginPage({ onSuccess }) {
   const [activeModuleIndex, setActiveModuleIndex] = useState(0)
   const [autoCyclePaused, setAutoCyclePaused] = useState(false)
 
-  // 2FA Step-2 state (mfa_token & request_token stay in memory ONLY — never persisted)
-  const [mfaState, setMfaState] = useState(null) // { mfa_token, username, display_name, has_passkey, has_email, masked_email, passkey_policy }
+  // 2FA Step-2 state (mfa_token, poll_token & request_token stay in memory ONLY — never persisted)
+  const [mfaState, setMfaState] = useState(null) // { mfa_token, username, display_name, has_face, has_passkey, has_email, masked_email, passkey_policy }
+  const [faceMode, setFaceMode] = useState('idle') // 'idle' | 'qr' | 'direct'
+  const [faceBusy, setFaceBusy] = useState(false)
+  const [faceQr, setFaceQr] = useState(null) // { dataUrl, qrUrl, pollToken, secondsLeft }
+  const facePollRef = useRef(null)
   const [passkeyBusy, setPasskeyBusy] = useState(false)
   const [emailOtpBusy, setEmailOtpBusy] = useState(false)
   const [emailOtpToken, setEmailOtpToken] = useState('')
@@ -190,6 +200,20 @@ export default function LoginPage({ onSuccess }) {
     }
   }
 
+  const stopFacePolling = () => {
+    if (facePollRef.current) {
+      clearInterval(facePollRef.current)
+      facePollRef.current = null
+    }
+  }
+
+  const resetFaceFlow = () => {
+    stopFacePolling()
+    setFaceMode('idle')
+    setFaceQr(null)
+    setFaceBusy(false)
+  }
+
   const resetOtpFlow = () => {
     stopOtpPolling()
     setOtpRequestToken('')
@@ -200,6 +224,7 @@ export default function LoginPage({ onSuccess }) {
   }
 
   const resetMfaStep = () => {
+    resetFaceFlow()
     resetOtpFlow()
     setMfaState(null)
     setPasskeyBusy(false)
@@ -213,7 +238,61 @@ export default function LoginPage({ onSuccess }) {
     setPassword('')
   }
 
-  useEffect(() => () => stopOtpPolling(), [])
+  useEffect(() => () => {
+    stopOtpPolling()
+    stopFacePolling()
+  }, [])
+
+  // Countdown for Face Login QR
+  useEffect(() => {
+    if (faceMode !== 'qr' || !faceQr || faceQr.secondsLeft <= 0) return undefined
+    const timer = setInterval(() => {
+      setFaceQr((prev) => {
+        if (!prev) return null
+        const next = prev.secondsLeft - 1
+        return next <= 0 ? { ...prev, secondsLeft: 0 } : { ...prev, secondsLeft: next }
+      })
+    }, 1000)
+    return () => clearInterval(timer)
+  }, [faceMode, faceQr?.pollToken])
+
+  // Poll faceLoginPoll every 2s while QR is active
+  useEffect(() => {
+    if (faceMode !== 'qr' || !faceQr?.pollToken || faceQr.secondsLeft <= 0) {
+      stopFacePolling()
+      return undefined
+    }
+    let cancelled = false
+    const domain = typeof window !== 'undefined' ? window.location.host : ''
+    const pollToken = faceQr.pollToken
+    const check = async () => {
+      try {
+        const res = await faceLoginPoll(pollToken, domain)
+        if (cancelled || !res) return
+        if (res.status === 'approved') {
+          stopFacePolling()
+          persistRememberedUser((mfaState?.username || username).trim())
+          onSuccess()
+          return
+        }
+        if (res.status === 'expired' || res.status === 'used') {
+          stopFacePolling()
+          setFaceQr((prev) => (prev ? { ...prev, secondsLeft: 0 } : null))
+          if (res.status === 'expired') {
+            setError('مهلت کد QR به پایان رسید. دوباره روی دکمهٔ تأیید چهره بزنید.')
+          }
+        }
+      } catch {
+        // transient network hiccup — keep polling until cancelled/expired
+      }
+    }
+    facePollRef.current = setInterval(check, 2000)
+    return () => {
+      cancelled = true
+      stopFacePolling()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [faceMode, faceQr?.pollToken, faceQr?.secondsLeft])
 
   useEffect(() => {
     if (otpStatus !== 'pending' || !otpRequestToken) {
@@ -301,10 +380,12 @@ export default function LoginPage({ onSuccess }) {
     setBusy(false)
     if (result && typeof result === 'object' && result.mfaRequired) {
       setPassword('')
+      resetFaceFlow()
       setMfaState({
         mfa_token: result.mfa_token,
         username: result.username || cleanUser,
         display_name: result.display_name || '',
+        has_face: Boolean(result.has_face),
         has_passkey: Boolean(result.has_passkey),
         has_email: Boolean(result.has_email),
         masked_email: result.masked_email || '',
@@ -319,6 +400,44 @@ export default function LoginPage({ onSuccess }) {
     }
     persistRememberedUser(cleanUser)
     onSuccess()
+  }
+
+  const handleStartFaceQr = async () => {
+    if (faceBusy || !mfaState?.mfa_token) return
+    stopFacePolling()
+    setFaceBusy(true)
+    setError('')
+    try {
+      const res = await faceLoginStart(mfaState.mfa_token)
+      const dataUrl = await QRCode.toDataURL(res.qr_url, { width: 220, margin: 2 })
+      setFaceQr({
+        dataUrl,
+        qrUrl: res.qr_url,
+        pollToken: res.poll_token,
+        secondsLeft: res.expires_in || 300,
+      })
+      setFaceMode('qr')
+    } catch (err) {
+      setError(err?.message || 'ایجاد کد QR احراز هویت چهره ناموفق بود.')
+    } finally {
+      setFaceBusy(false)
+    }
+  }
+
+  const handleFaceDirectCapture = async ({ frame1_b64, frame2_b64 }) => {
+    if (!mfaState?.mfa_token || faceBusy) return
+    setFaceBusy(true)
+    setError('')
+    try {
+      const domain = typeof window !== 'undefined' ? window.location.host : ''
+      await faceLoginDirect(mfaState.mfa_token, frame1_b64, frame2_b64, 'turn_right', domain)
+      persistRememberedUser((mfaState.username || username).trim())
+      onSuccess()
+    } catch (err) {
+      setError(err?.message || 'تأیید چهره با دوربین ناموفق بود. لطفاً دوباره تلاش کنید.')
+    } finally {
+      setFaceBusy(false)
+    }
   }
 
   const submitPasskey = async (e) => {
@@ -841,15 +960,158 @@ export default function LoginPage({ onSuccess }) {
                   </div>
                 )}
 
+                {/* Option 0 (PRIMARY): Camera Face Recognition (QR Phone / Direct Webcam) */}
+                {mfaState.has_face && (
+                  <div className="space-y-3">
+                    <button
+                      type="button"
+                      onClick={handleStartFaceQr}
+                      disabled={faceBusy || passkeyBusy || emailOtpBusy || otpBusy}
+                      style={{ color: '#FFFFFF' }}
+                      className="sr-focus-ring sr-pressable w-full min-h-[48px] py-3.5 px-5 rounded-2xl bg-emerald-700 hover:bg-emerald-600 !text-white text-sm font-bold flex items-center justify-center gap-2 shadow-md shadow-emerald-950/25 transition-colors disabled:opacity-75 cursor-pointer"
+                    >
+                      {faceBusy && faceMode !== 'direct' ? (
+                        <>
+                          <Loader2 size={18} className="animate-spin" />
+                          <span>در حال ساخت کد QR چهره…</span>
+                        </>
+                      ) : (
+                        <>
+                          <ScanFace size={18} />
+                          <span>تأیید چهره با دوربین (اندروید / آیفون / وب‌کم)</span>
+                        </>
+                      )}
+                    </button>
+
+                    {faceMode === 'qr' && faceQr && (
+                      <div
+                        className={`p-4 rounded-2xl border space-y-3 text-center ${
+                          isDark
+                            ? 'bg-emerald-500/[0.06] border-emerald-500/25'
+                            : 'bg-emerald-50/60 border-emerald-200'
+                        }`}
+                      >
+                        <div className="text-xs font-bold leading-relaxed">
+                          کد QR را با دوربین گوشی اندروید یا آیفون اسکن کنید — نیازی به بلوتوث نیست!
+                        </div>
+                        <div className="inline-block p-2.5 rounded-2xl bg-white shadow-sm">
+                          <img
+                            src={faceQr.dataUrl}
+                            alt="کد QR تأیید چهره با گوشی"
+                            className="w-[200px] h-[200px] block"
+                          />
+                        </div>
+                        <div className="flex items-center justify-center gap-2 text-xs">
+                          <span className="font-mono font-bold text-emerald-700 dark:text-emerald-300" dir="ltr">
+                            {faceQr.secondsLeft > 0
+                              ? `${String(Math.floor(faceQr.secondsLeft / 60)).padStart(2, '0')}:${String(faceQr.secondsLeft % 60).padStart(2, '0')}`
+                              : 'منقضی شد'}
+                          </span>
+                          {faceQr.secondsLeft > 0 && (
+                            <span className="text-[11px] text-[var(--sr-text-secondary)]">
+                              در انتظار تأیید چهره روی گوشی…
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex items-center justify-center gap-2 flex-wrap pt-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              stopFacePolling()
+                              setFaceQr(null)
+                              setError('')
+                              setFaceMode('direct')
+                            }}
+                            className={`sr-focus-ring inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                              isDark
+                                ? 'bg-white/[0.06] hover:bg-white/10 border-white/15 text-slate-100'
+                                : 'bg-white hover:bg-slate-50 border-slate-300 text-slate-800'
+                            }`}
+                          >
+                            <Camera size={14} />
+                            <span>استفاده از دوربین همین دستگاه</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={resetFaceFlow}
+                            className="sr-focus-ring px-3 py-1.5 rounded-xl text-xs font-semibold text-[var(--sr-text-secondary)] hover:underline cursor-pointer"
+                          >
+                            بستن
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {faceMode === 'direct' && (
+                      <div
+                        className={`p-4 rounded-2xl border space-y-3 ${
+                          isDark
+                            ? 'bg-emerald-500/[0.05] border-emerald-500/25'
+                            : 'bg-emerald-50/50 border-emerald-200'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-bold flex items-center gap-1.5">
+                            <Camera size={14} className="text-emerald-600 dark:text-emerald-400" />
+                            <span>تأیید چهره با دوربین همین دستگاه</span>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={handleStartFaceQr}
+                            disabled={faceBusy}
+                            className="sr-focus-ring text-[11px] font-bold text-emerald-700 dark:text-emerald-300 hover:underline cursor-pointer"
+                          >
+                            نمایش کد QR گوشی
+                          </button>
+                        </div>
+                        <FaceCameraCapture
+                          onCapture={handleFaceDirectCapture}
+                          busy={faceBusy}
+                          submitLabel="ثبت تصویر دوم و تأیید چهره"
+                        />
+                      </div>
+                    )}
+
+                    {faceMode === 'idle' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          stopFacePolling()
+                          setFaceQr(null)
+                          setError('')
+                          setFaceMode('direct')
+                        }}
+                        disabled={faceBusy || passkeyBusy || emailOtpBusy || otpBusy}
+                        className={`sr-focus-ring sr-pressable w-full min-h-[42px] py-2 px-4 rounded-xl border text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60 ${
+                          isDark
+                            ? 'bg-white/[0.04] hover:bg-white/[0.08] border-white/15 text-slate-200'
+                            : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-800'
+                        }`}
+                      >
+                        <Camera size={15} />
+                        <span>استفاده از دوربین همین دستگاه</span>
+                      </button>
+                    )}
+                  </div>
+                )}
+
                 {/* Option 1: Passkey / Mobile QR */}
                 {mfaState.has_passkey && (
                   <div className="space-y-2">
                     <button
                       type="button"
                       onClick={submitPasskey}
-                      disabled={passkeyBusy || emailOtpBusy || otpBusy}
-                      style={{ color: '#FFFFFF' }}
-                      className="sr-focus-ring sr-pressable w-full min-h-[48px] py-3.5 px-5 rounded-2xl bg-emerald-700 hover:bg-emerald-600 !text-white text-sm font-bold flex items-center justify-center gap-2 shadow-md shadow-emerald-950/25 transition-colors disabled:opacity-75 cursor-pointer"
+                      disabled={faceBusy || passkeyBusy || emailOtpBusy || otpBusy}
+                      style={mfaState.has_face ? undefined : { color: '#FFFFFF' }}
+                      className={
+                        mfaState.has_face
+                          ? `sr-focus-ring sr-pressable w-full min-h-[44px] py-2.5 px-4 rounded-xl border text-xs font-bold flex items-center justify-center gap-2 transition-colors disabled:opacity-75 cursor-pointer ${
+                              isDark
+                                ? 'bg-white/[0.05] hover:bg-white/10 border-white/15 text-slate-100'
+                                : 'bg-white hover:bg-slate-50 border-slate-300 text-slate-800'
+                            }`
+                          : 'sr-focus-ring sr-pressable w-full min-h-[48px] py-3.5 px-5 rounded-2xl bg-emerald-700 hover:bg-emerald-600 !text-white text-sm font-bold flex items-center justify-center gap-2 shadow-md shadow-emerald-950/25 transition-colors disabled:opacity-75 cursor-pointer'
+                      }
                     >
                       {passkeyBusy ? (
                         <>

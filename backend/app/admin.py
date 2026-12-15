@@ -302,17 +302,21 @@ def _user_dict(row: sqlite3.Row) -> dict:
             "ip_exempt": bool(row["ip_exempt"]) if "ip_exempt" in keys else False,
             "passkey_policy": row["role_passkey_policy"] if "role_passkey_policy" in keys and row["role_passkey_policy"] else "off",
             "passkey_count": int(row["passkey_count"] or 0) if "passkey_count" in keys else 0,
+            "face_count": int(row["face_count"] or 0) if "face_count" in keys else 0,
             "passkey_bypass_until": row["passkey_bypass_until"] if "passkey_bypass_until" in keys else None,
             "created_at": row["created_at"], "updated_at": row["updated_at"], "last_login_at": row["last_login_at"]}
 
 
 _USER_SQL = """SELECT u.*, r.name AS role_name, r.is_admin AS role_is_admin, r.scope_mode AS role_scope_mode,
                       r.cores AS role_cores, r.passkey_policy AS role_passkey_policy,
-                      COALESCE(pk.cnt, 0) AS passkey_count
+                      COALESCE(pk.cnt, 0) AS passkey_count,
+                      COALESCE(fc.cnt, 0) AS face_count
                FROM users u
                JOIN roles r ON r.id = u.role_id
                LEFT JOIN (SELECT user_id, COUNT(*) AS cnt FROM user_passkeys GROUP BY user_id) pk
-                 ON pk.user_id = u.id"""
+                 ON pk.user_id = u.id
+               LEFT JOIN (SELECT user_id, COUNT(*) AS cnt FROM user_faces GROUP BY user_id) fc
+                 ON fc.user_id = u.id"""
 
 
 def _get_user(con, user_id: int) -> sqlite3.Row:
@@ -611,6 +615,8 @@ def delete_user(user_id: int, request: Request):
         con.execute("DELETE FROM user_passkeys WHERE user_id=?", (user_id,))
         con.execute("DELETE FROM passkey_enroll_tokens WHERE user_id=?", (user_id,))
         con.execute("DELETE FROM passkey_otp_requests WHERE user_id=?", (user_id,))
+        con.execute("DELETE FROM user_faces WHERE user_id=?", (user_id,))
+        con.execute("DELETE FROM face_sessions WHERE user_id=?", (user_id,))
         con.execute("DELETE FROM users WHERE id=?", (user_id,))
         rbac.audit_row(con, _actor(), "user.delete", "user", cur["username"], {"user_id": user_id}, _ip(request))
     return {"ok": True}

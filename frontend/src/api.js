@@ -55,6 +55,7 @@ const NO_CACHE_PATHS = new Set([
   '/admin/login-alerts',
   '/admin/login-alerts/config',
   '/profile/passkeys',
+  '/profile/face',
   '/admin/passkeys',
   '/admin/passkeys/otp-requests',
 ])
@@ -258,6 +259,72 @@ export const adminListOtpRequests = (limit = 50) => get('/admin/passkeys/otp-req
 export const adminApproveOtp = (id) => send('POST', `/admin/passkeys/otp-requests/${id}/approve-otp`)
 export const adminApproveDirect = (id) => send('POST', `/admin/passkeys/otp-requests/${id}/approve-direct`)
 export const adminRejectOtp = (id) => send('POST', `/admin/passkeys/otp-requests/${id}/reject`)
+
+// ---------- Camera Face Recognition, Liveness & PC-to-Phone QR Auth API ----------
+
+export const listMyFaces = () => get('/profile/face')
+
+export const enrollFaceDirect = (frame1_b64, frame2_b64, label = '', action = 'turn_right') =>
+  send('POST', '/profile/face/enroll/direct', {
+    frame1: frame1_b64,
+    frame2: frame2_b64,
+    label,
+    action,
+  })
+
+export const createFaceEnrollQr = (ttlSeconds = 300) =>
+  send('POST', '/profile/face/enroll/qr', { ttl_seconds: ttlSeconds })
+
+export const pollFaceEnroll = (pollToken) =>
+  send('POST', '/profile/face/enroll/poll', { poll_token: pollToken })
+
+export const deleteMyFace = (faceId) => send('DELETE', `/profile/face/${faceId}`)
+
+export const faceSessionStatus = (token) =>
+  passkeyPublicPost('/auth/face/session/status', { qr_token: token })
+
+export const faceSessionSubmit = (token, frame1_b64, frame2_b64, label = '') =>
+  passkeyPublicPost('/auth/face/session/submit', {
+    qr_token: token,
+    frame1: frame1_b64,
+    frame2: frame2_b64,
+    label,
+  })
+
+export const faceLoginStart = (mfaToken, ttlSeconds = 300) =>
+  passkeyPublicPost(
+    '/auth/face/login/start',
+    { mfa_token: mfaToken, ttl_seconds: ttlSeconds },
+    { withDevice: true },
+  )
+
+export const faceLoginDirect = (mfaToken, frame1_b64, frame2_b64, action = 'turn_right', domain = '') =>
+  passkeyPublicPost(
+    '/auth/face/login/direct',
+    {
+      mfa_token: mfaToken,
+      frame1: frame1_b64,
+      frame2: frame2_b64,
+      action,
+      domain: domain || (typeof window !== 'undefined' ? window.location.host : ''),
+    },
+    { withDevice: true },
+  )
+
+export const faceLoginPoll = (pollToken, domain = '') =>
+  passkeyPublicPost(
+    '/auth/face/login/poll',
+    {
+      poll_token: pollToken,
+      domain: domain || (typeof window !== 'undefined' ? window.location.host : ''),
+    },
+    { withDevice: true },
+  )
+
+export const adminCreateFaceEnrollQr = (userId, ttlSeconds = 300) =>
+  send('POST', `/admin/face/enroll-qr/${userId}`, { ttl_seconds: ttlSeconds })
+
+export const adminDeleteAllUserFaces = (userId) => send('DELETE', `/admin/face/user/${userId}`)
 
 /**
  * @template T

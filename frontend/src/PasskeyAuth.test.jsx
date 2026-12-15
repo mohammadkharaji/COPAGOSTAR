@@ -18,6 +18,7 @@ import {
   startRegistration,
 } from '@simplewebauthn/browser'
 import { AppearanceProvider } from './AppearanceContext'
+import FaceAuthPage from './FaceAuthPage'
 import LoginPage from './LoginPage'
 import PasskeyEnrollPage from './PasskeyEnrollPage'
 import PasskeyOnboardingModal from './passkey/PasskeyOnboardingModal'
@@ -417,7 +418,7 @@ describe('PasskeyOnboardingModal', () => {
     )
 
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: /اسکن QR با گوشی/ }))
+      fireEvent.click(screen.getByRole('button', { name: /ثبت Passkey با QR گوشی/ }))
     })
     expect(tokenSpy).toHaveBeenCalledWith(null, 300)
     expect(screen.getByAltText(/کد QR ثبت کلید عبور/)).toBeInTheDocument()
@@ -436,5 +437,152 @@ describe('PasskeyOnboardingModal', () => {
     expect(listSpy).toHaveBeenCalledTimes(2)
     expect(onEnrolled).toHaveBeenCalledWith(1)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('does NOT render when face_count > 0', () => {
+    render(
+      <PasskeyOnboardingModal
+        me={{ user: 'u3', superadmin: false, passkey_policy: 'required', passkey_count: 0, face_count: 1, passkey_bypass_active: false }}
+        onEnrolled={vi.fn()}
+        onLogout={vi.fn()}
+      />,
+    )
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+})
+
+describe('FaceAuthPage & LoginPage 2FA Face QR flows', () => {
+  it('FaceAuthPage strips ?face_auth= URL, loads status, captures 2 frames, and submits', async () => {
+    window.history.pushState(null, '', '/?face_auth=face-tok-abc')
+    const replaceSpy = vi.spyOn(window.history, 'replaceState')
+
+    const stopTrack = vi.fn()
+    const fakeStream = { getTracks: () => [{ stop: stopTrack }] }
+    const origMediaDevices = navigator.mediaDevices
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getUserMedia: vi.fn(async () => fakeStream) },
+    })
+    const origGetContext = HTMLCanvasElement.prototype.getContext
+    const origToDataURL = HTMLCanvasElement.prototype.toDataURL
+    HTMLCanvasElement.prototype.getContext = vi.fn(() => ({ drawImage: vi.fn() }))
+    HTMLCanvasElement.prototype.toDataURL = vi.fn(() => 'data:image/jpeg;base64,RkFLRV9KUEVHX0ZST01fQ0FN')
+    const origPlay = HTMLMediaElement.prototype.play
+    HTMLMediaElement.prototype.play = vi.fn(async () => {})
+
+    try {
+      const statusSpy = vi.spyOn(apiMod, 'faceSessionStatus').mockResolvedValue({
+        kind: 'login',
+        display_name: 'مدیر چهره',
+        username: 'mgr.camera',
+        liveness_action: 'turn_right',
+        liveness_prompt_fa: 'سر خود را کمی به سمت راست بچرخانید',
+        status: 'pending',
+        expires_in: 300,
+        models_ready: true,
+      })
+      const submitSpy = vi.spyOn(apiMod, 'faceSessionSubmit').mockResolvedValue({
+        ok: true,
+        kind: 'login',
+        status: 'verified',
+      })
+
+      render(<FaceAuthPage token="face-tok-abc" onDone={vi.fn()} />)
+
+      expect(replaceSpy).toHaveBeenCalledWith(null, '', '/')
+      expect(window.location.search).toBe('')
+
+      await waitFor(() => expect(screen.getByText('مدیر چهره')).toBeInTheDocument())
+      expect(statusSpy).toHaveBeenCalledWith('face-tok-abc')
+
+      const step1Btn = await screen.findByRole('button', { name: /ثبت تصویر اول \(روبه‌رو\)/ })
+      fireEvent.click(step1Btn)
+
+      expect(screen.getByText(/سر خود را کمی به سمت راست بچرخانید/)).toBeInTheDocument()
+      const step2Btn = screen.getByRole('button', { name: /ثبت تصویر دوم و تأیید چهره/ })
+      await act(async () => {
+        fireEvent.click(step2Btn)
+      })
+
+      expect(submitSpy).toHaveBeenCalledWith(
+        'face-tok-abc',
+        'data:image/jpeg;base64,RkFLRV9KUEVHX0ZST01fQ0FN',
+        'data:image/jpeg;base64,RkFLRV9KUEVHX0ZST01fQ0FN',
+        '',
+      )
+      await waitFor(() => {
+        expect(screen.getByText('چهره شما با موفقیت تأیید شد')).toBeInTheDocument()
+      })
+      expect(stopTrack).toHaveBeenCalled()
+    } finally {
+      Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: origMediaDevices })
+      HTMLCanvasElement.prototype.getContext = origGetContext
+      HTMLCanvasElement.prototype.toDataURL = origToDataURL
+      HTMLMediaElement.prototype.play = origPlay
+    }
+  })
+
+  it('LoginPage Step 2 renders primary Face QR button and auto-logs in on 2s faceLoginPoll approval', async () => {
+    vi.useFakeTimers()
+    const pollToken = 'face-poll-secret-token-999'
+    vi.spyOn(apiMod, 'login').mockResolvedValue({
+      mfaRequired: true,
+      mfa_required: true,
+      mfa_token: 'mfa-face-tok-123456',
+      username: 'mgr.faceqr',
+      display_name: 'مدیر دوربین',
+      has_face: true,
+      has_passkey: true,
+      has_email: true,
+      masked_email: 'mg***r@amadehlaziz.com',
+      passkey_policy: 'optional',
+    })
+    const startSpy = vi.spyOn(apiMod, 'faceLoginStart').mockResolvedValue({
+      session_id: 1,
+      kind: 'login',
+      qr_token: 'qr-tok-face-1',
+      qr_url: 'https://copadash.amadehlaziz.com/?face_auth=qr-tok-face-1',
+      poll_token: pollToken,
+      liveness_action: 'turn_right',
+      liveness_prompt_fa: 'سر خود را کمی به سمت راست بچرخانید',
+      expires_in: 300,
+    })
+    const pollSpy = vi
+      .spyOn(apiMod, 'faceLoginPoll')
+      .mockResolvedValueOnce({ status: 'pending' })
+      .mockResolvedValueOnce({ status: 'approved', ok: true })
+
+    const { onSuccess } = renderLogin()
+    fireEvent.change(screen.getByLabelText('نام کاربری'), { target: { value: 'mgr.faceqr' } })
+    fireEvent.change(screen.getByLabelText('رمز عبور'), { target: { value: 'Secret1234' } })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /ورود به داشبورد مدیریتی/ }))
+    })
+
+    const faceBtn = screen.getByRole('button', { name: /تأیید چهره با دوربین \(اندروید \/ آیفون \/ وب‌کم\)/ })
+    await act(async () => {
+      fireEvent.click(faceBtn)
+    })
+
+    expect(startSpy).toHaveBeenCalledWith('mfa-face-tok-123456')
+    expect(screen.getByAltText(/کد QR تأیید چهره با گوشی/)).toBeInTheDocument()
+    expect(JSON.stringify(localStorage)).not.toContain(pollToken)
+    expect(JSON.stringify(sessionStorage)).not.toContain(pollToken)
+
+    // First 2s poll -> pending
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2100)
+    })
+    expect(pollSpy).toHaveBeenCalledTimes(1)
+    expect(onSuccess).not.toHaveBeenCalled()
+
+    // Second 2s poll -> approved -> onSuccess()
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2100)
+    })
+    expect(pollSpy).toHaveBeenCalledTimes(2)
+    expect(pollSpy).toHaveBeenCalledWith(pollToken, expect.any(String))
+    expect(onSuccess).toHaveBeenCalledTimes(1)
+    expect(JSON.stringify(localStorage)).not.toContain(pollToken)
   })
 })

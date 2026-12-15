@@ -179,19 +179,26 @@ export default function App({ initialPrincipal = null, onLogout }) {
   const me = useApi('/auth/me', {}, !initialPrincipal)
   const rawPrincipal = initialPrincipal ?? me.data
   const [passkeyCountOverride, setPasskeyCountOverride] = useState(null)
+  const [faceCountOverride, setFaceCountOverride] = useState(null)
   useEffect(() => {
     setPasskeyCountOverride(null)
+    setFaceCountOverride(null)
   }, [rawPrincipal?.user])
   const principal = useMemo(() => {
     if (!rawPrincipal) return null
-    if (passkeyCountOverride === null) return rawPrincipal
-    return { ...rawPrincipal, passkey_count: passkeyCountOverride }
-  }, [rawPrincipal, passkeyCountOverride])
+    if (passkeyCountOverride === null && faceCountOverride === null) return rawPrincipal
+    return {
+      ...rawPrincipal,
+      ...(passkeyCountOverride !== null ? { passkey_count: passkeyCountOverride } : {}),
+      ...(faceCountOverride !== null ? { face_count: faceCountOverride } : {}),
+    }
+  }, [rawPrincipal, passkeyCountOverride, faceCountOverride])
   const shouldShowPasskeyOnboarding = Boolean(
     principal &&
       !principal.superadmin &&
       principal.passkey_policy &&
       principal.passkey_policy !== 'off' &&
+      Number(principal.face_count || 0) === 0 &&
       Number(principal.passkey_count || 0) === 0,
   )
   // `tickets` and `chat` are ordinary pages now: rbac.EXACT lists them, so /auth/me already carries them
@@ -490,7 +497,14 @@ export default function App({ initialPrincipal = null, onLogout }) {
       <Suspense fallback={null}>
         <PasskeyOnboardingModal
           me={principal}
-          onEnrolled={(count) => setPasskeyCountOverride(Math.max(1, Number(count || 1)))}
+          onEnrolled={(count, kind) => {
+            const val = Math.max(1, Number(count || 1))
+            if (kind === 'face') {
+              setFaceCountOverride(val)
+            } else {
+              setPasskeyCountOverride(val)
+            }
+          }}
           onLogout={onLogout}
         />
       </Suspense>

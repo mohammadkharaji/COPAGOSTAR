@@ -227,6 +227,32 @@ CREATE TABLE IF NOT EXISTS passkey_otp_requests(
     used_at TEXT);
 CREATE INDEX IF NOT EXISTS passkey_otp_user ON passkey_otp_requests(user_id);
 CREATE INDEX IF NOT EXISTS passkey_otp_status ON passkey_otp_requests(status, expires_at);
+CREATE TABLE IF NOT EXISTS user_faces(
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    embedding_b64 TEXT NOT NULL,
+    label TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    last_used_at TEXT);
+CREATE INDEX IF NOT EXISTS user_faces_user ON user_faces(user_id);
+CREATE TABLE IF NOT EXISTS face_sessions(
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    token_hash TEXT NOT NULL UNIQUE,
+    poll_token_hash TEXT NOT NULL UNIQUE,
+    liveness_action TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    mfa_token TEXT NOT NULL DEFAULT '',
+    attempts INTEGER NOT NULL DEFAULT 0,
+    ip TEXT NOT NULL DEFAULT '',
+    device TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    verified_at TEXT,
+    used_at TEXT);
+CREATE INDEX IF NOT EXISTS face_sessions_user ON face_sessions(user_id);
+CREATE INDEX IF NOT EXISTS face_sessions_status ON face_sessions(status, expires_at);
 """
 
 write_lock = threading.RLock()   # reentrant lock for SQLite check-then-write operations
@@ -258,6 +284,7 @@ _SERIAL_TABLES = frozenset({
     "roles", "users", "audit_log", "allowed_ip_ranges", "blocked_entries",
     "tickets", "ticket_messages", "kb_articles",
     "user_passkeys", "passkey_enroll_tokens", "passkey_otp_requests",
+    "user_faces", "face_sessions",
 })
 
 
@@ -615,6 +642,9 @@ def _migrate(con: sqlite3.Connection) -> None:
             if "email" not in _columns(con, "users"):
                 con.execute("ALTER TABLE users ADD COLUMN email TEXT NOT NULL DEFAULT ''")
             con.execute("INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (10, ?)", (now_v10,))
+        if not con.execute("SELECT 1 FROM schema_migrations WHERE version=11").fetchone():
+            now_v11 = now_iso()
+            con.execute("INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (11, ?)", (now_v11,))
     except Exception:
         # a silent failure here leaves roles without new pages or skips scope backfill,
         # and ensure_store still marks the store ready — surface it, never swallow
@@ -756,6 +786,7 @@ class Principal:
     ip_exempt: bool = False
     passkey_policy: str = "off"
     passkey_count: int = 0
+    face_count: int = 0
     passkey_bypass_active: bool = False
 
     def me(self) -> dict:
@@ -765,6 +796,7 @@ class Principal:
                 "offices": list(self.offices), "trade_supervisors": list(self.trade_supervisors),
                 "business_managers": list(self.business_managers),
                 "passkey_policy": self.passkey_policy, "passkey_count": self.passkey_count,
+                "face_count": self.face_count,
                 "passkey_bypass_active": self.passkey_bypass_active,
                 "all_branches": self.scope_mode == "all"}
 
@@ -773,7 +805,7 @@ def superadmin() -> Principal:
     return Principal(auth.username(), "superadmin", True, PAGES, tuple(CORES), "all", superadmin=True, ip_exempt=True)
 
 
-def _principal(user: sqlite3.Row, role: sqlite3.Row, passkey_count: int = 0) -> Principal:
+def _principal(user: sqlite3.Row, role: sqlite3.Row, passkey_count: int = 0, face_count: int = 0) -> Principal:
     r = role_dict(role)
     if r["is_admin"]:
         pages, cores, mode = PAGES, tuple(CORES), "all"
@@ -794,6 +826,7 @@ def _principal(user: sqlite3.Row, role: sqlite3.Row, passkey_count: int = 0) -> 
                      ip_exempt=bool(user["ip_exempt"]) if "ip_exempt" in user.keys() else False,
                      passkey_policy=r.get("passkey_policy", "off"),
                      passkey_count=passkey_count,
+                     face_count=face_count,
                      passkey_bypass_active=bypass_active)
 
 
@@ -804,6 +837,14 @@ def _is_env_user(name: str) -> bool:
 def _passkey_count_for_user(con, user_id: int) -> int:
     try:
         row = con.execute("SELECT COUNT(*) FROM user_passkeys WHERE user_id=?", (user_id,)).fetchone()
+        return int(row[0] or 0) if row else 0
+    except DB_ERRORS:
+        return 0
+
+
+def _face_count_for_user(con, user_id: int) -> int:
+    try:
+        row = con.execute("SELECT COUNT(*) FROM user_faces WHERE user_id=?", (user_id,)).fetchone()
         return int(row[0] or 0) if row else 0
     except DB_ERRORS:
         return 0
@@ -822,7 +863,7 @@ def _load(username: str) -> tuple[sqlite3.Row, sqlite3.Row] | None:
     return (user, role) if user and role else None
 
 
-def _load_with_pk_count(username: str) -> tuple[sqlite3.Row, sqlite3.Row, int] | None:
+def _load_with_pk_count(username: str) -> tuple[sqlite3.Row, sqlite3.Row, int, int] | None:
     try:
         con = connect()
         if con is None:
@@ -833,7 +874,8 @@ def _load_with_pk_count(username: str) -> tuple[sqlite3.Row, sqlite3.Row, int] |
             if not (user and role):
                 return None
             pk_count = _passkey_count_for_user(con, user["id"])
-            return (user, role, pk_count)
+            fc_count = _face_count_for_user(con, user["id"])
+            return (user, role, pk_count, fc_count)
     except DB_ERRORS:
         return None
 
@@ -853,7 +895,7 @@ def authenticate(username: str, password: str) -> Principal | None:
     password_ok = auth.verify_password(password, found[0]["password_hash"] if found else _dummy_hash)
     if not (auth.configured() and found and password_ok and found[0]["is_active"]):
         return None
-    principal = _principal(found[0], found[1], found[2])
+    principal = _principal(found[0], found[1], found[2], found[3])
     try:
         with write_lock, closing(connect(create=True)) as con:
             con.execute("UPDATE users SET last_login_at=? WHERE id=?", (now_iso(), found[0]["id"]))
@@ -1050,7 +1092,7 @@ def principal_for(user: str, version: int | None) -> Principal | None:
     found = _load_with_pk_count(user)
     if not found or version is None or not found[0]["is_active"] or found[0]["token_version"] != version:
         return None
-    return _principal(found[0], found[1], found[2])
+    return _principal(found[0], found[1], found[2], found[3])
 
 
 # ---------- the current request's scope ----------
@@ -1151,7 +1193,7 @@ SHELL = {"/api/auth/me", "/api/auth/logout", "/api/admin/me/password", "/api/hea
          "/api/mobile/widget-token", "/api/tour/state", "/api/tour/reset",
          "/api/auth/passkey/enroll-token", "/api/profile/passkeys",
          "/api/profile/passkeys/register/options", "/api/profile/passkeys/register/verify"}
-SHELL_PREFIXES = ("/api/profile/passkeys/",)
+SHELL_PREFIXES = ("/api/profile/passkeys/", "/api/profile/face")
 # Pages only an admin role may hold. `health` reads /api/data-health, which exposes data-quality and row counts across
 # the whole dataset; it is not a per-core report, so it cannot be narrowed by scope and is admin-only instead.
 ADMIN_ONLY_PAGES = frozenset({"health"})
@@ -1225,6 +1267,7 @@ def migrate_sqlite_to_pg(sqlite_path: Path | None = None, dsn: str | None = None
         "login_failures", "schema_migrations", "kb_articles",
         "user_tour_progress", "widget_tokens", "widget_token_block",
         "user_passkeys", "passkey_enroll_tokens", "passkey_otp_requests",
+        "user_faces", "face_sessions",
     )
     try:
         pg_con.execute("TRUNCATE TABLE " + ", ".join(tables) + " RESTART IDENTITY CASCADE")

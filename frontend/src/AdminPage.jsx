@@ -12,7 +12,7 @@ import {
   UserPlus,
   Users,
 } from 'lucide-react'
-import { adminDeleteAllUserPasskeys, send, useApi } from './api'
+import { adminDeleteAllUserFaces, adminDeleteAllUserPasskeys, send, useApi } from './api'
 import { useAppearance } from './AppearanceContext'
 import { fa } from './format'
 import { AppleCard } from './ui'
@@ -124,6 +124,11 @@ function UsersTab({ options, roles, ver, bump }) {
   const revokeAllPasskeys = async (u) => {
     if (!window.confirm(`همهٔ ${fa(u.passkey_count)} کلید عبور (Passkey) کاربر «${u.username}» حذف شود؟`)) return
     await act.run(() => adminDeleteAllUserPasskeys(u.id), `همهٔ کلیدهای عبور «${u.username}» حذف شد.`)
+    bump()
+  }
+  const revokeAllFaces = async (u) => {
+    if (!window.confirm(`همهٔ ${fa(u.face_count)} چهره ثبت‌شده کاربر «${u.username}» حذف شود؟`)) return
+    await act.run(() => adminDeleteAllUserFaces(u.id), `همهٔ چهره‌های ثبت‌شده «${u.username}» حذف شد.`)
     bump()
   }
   const deactivate = async (u) => {
@@ -397,6 +402,11 @@ function UsersTab({ options, roles, ver, bump }) {
                       {fa(t.length)} دستگاه ویجت
                     </span>
                   )}
+                  {(u.face_count ?? 0) > 0 && (
+                    <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${isDark ? 'bg-emerald-500/20 text-emerald-300' : 'bg-emerald-50 text-emerald-700'}`}>
+                      چهره: {fa(u.face_count)}
+                    </span>
+                  )}
                   {(u.passkey_count ?? 0) > 0 && (
                     <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${isDark ? 'bg-sky-500/20 text-sky-300' : 'bg-sky-50 text-sky-700'}`}>
                       {fa(u.passkey_count)} کلید عبور
@@ -423,6 +433,16 @@ function UsersTab({ options, roles, ver, bump }) {
                   >
                     کلید عبور
                   </button>
+                  {(u.face_count ?? 0) > 0 && (
+                    <button
+                      type="button"
+                      className="px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer bg-rose-600 hover:bg-rose-500 text-white transition-colors disabled:opacity-50"
+                      onClick={() => revokeAllFaces(u)}
+                      disabled={act.busy}
+                    >
+                      حذف چهره
+                    </button>
+                  )}
                   {(u.passkey_count ?? 0) > 0 && (
                     <button
                       type="button"
@@ -511,6 +531,11 @@ function UsersTab({ options, roles, ver, bump }) {
                           هر IP
                         </span>
                       )}
+                      {(u.face_count ?? 0) > 0 && (
+                        <span className={`inline-flex items-center whitespace-nowrap px-2 py-0.5 rounded-full text-[11px] font-medium leading-5 ${isDark ? 'bg-emerald-500/20 text-emerald-300' : 'bg-emerald-50 text-emerald-700'}`}>
+                          چهره: {fa(u.face_count)}
+                        </span>
+                      )}
                       {(u.passkey_count ?? 0) > 0 && (
                         <span className={`inline-flex items-center whitespace-nowrap px-2 py-0.5 rounded-full text-[11px] font-medium leading-5 ${isDark ? 'bg-sky-500/20 text-sky-300' : 'bg-sky-50 text-sky-700'}`}>
                           {fa(u.passkey_count)} کلید عبور
@@ -585,6 +610,16 @@ function UsersTab({ options, roles, ver, bump }) {
                       >
                         کلید عبور
                       </button>
+                      {(u.face_count ?? 0) > 0 && (
+                        <button
+                          type="button"
+                          className="px-3 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer bg-rose-600 hover:bg-rose-500 text-white disabled:opacity-50"
+                          onClick={() => revokeAllFaces(u)}
+                          disabled={act.busy}
+                        >
+                          حذف چهره
+                        </button>
+                      )}
                       {(u.passkey_count ?? 0) > 0 && (
                         <button
                           type="button"

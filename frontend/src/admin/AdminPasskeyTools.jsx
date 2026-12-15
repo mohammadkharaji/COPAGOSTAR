@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import QRCode from 'qrcode'
 import {
   AlertCircle,
+  Camera,
   Check,
   CheckCircle2,
   Clock,
@@ -21,6 +22,7 @@ import {
   adminApproveDirect,
   adminApproveOtp,
   adminCreateEnrollToken,
+  adminCreateFaceEnrollQr,
   adminDeleteUserPasskey,
   adminListOtpRequests,
   adminListUserPasskeys,
@@ -114,10 +116,27 @@ export function UserPasskeyModal({ user, onClose, onChanged }) {
     try {
       const res = await adminCreateEnrollToken(user.id, 300)
       const dataUrl = await QRCode.toDataURL(res.enroll_url, { width: 220, margin: 2 })
-      setQr({ dataUrl, enrollUrl: res.enroll_url, expiresAt: res.expires_at })
-      setMsg('لینک و کد QR یک‌بارمصرف ۵ دقیقه‌ای ایجاد شد.')
+      setQr({ dataUrl, enrollUrl: res.enroll_url, expiresAt: res.expires_at, kind: 'passkey' })
+      setMsg('لینک و کد QR یک‌بارمصرف ۵ دقیقه‌ای کلید عبور (Passkey) ایجاد شد.')
     } catch (ex) {
       setErr(ex?.message || 'ساخت لینک ثبت ناموفق بود.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const generateFaceQr = async () => {
+    if (busy) return
+    setBusy(true)
+    setErr('')
+    setMsg('')
+    try {
+      const res = await adminCreateFaceEnrollQr(user.id, 300)
+      const dataUrl = await QRCode.toDataURL(res.qr_url, { width: 220, margin: 2 })
+      setQr({ dataUrl, enrollUrl: res.qr_url, expiresAt: res.expires_at, kind: 'face' })
+      setMsg('لینک و کد QR یک‌بارمصرف ۵ دقیقه‌ای ثبت چهره با دوربین ایجاد شد.')
+    } catch (ex) {
+      setErr(ex?.message || 'ساخت کد QR ثبت چهره ناموفق بود.')
     } finally {
       setBusy(false)
     }
@@ -234,29 +253,47 @@ export function UserPasskeyModal({ user, onClose, onChanged }) {
           </div>
         ) : (
           <>
-            {/* 1. Generate Enrollment QR */}
+            {/* 1. Generate Enrollment QR (Face Camera + Passkey) */}
             <div className="p-4 rounded-2xl border border-[var(--sr-border-subtle)] bg-[var(--sr-bg-surface-2)] space-y-3">
               <div className="flex items-center justify-between gap-2 flex-wrap">
-                <div className="text-xs font-bold">ثبت گوشی جدید با کد QR (۵ دقیقه‌ای)</div>
-                <button
-                  type="button"
-                  disabled={busy || data?.policy === 'off'}
-                  onClick={generateQr}
-                  className="sr-focus-ring inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-700 hover:bg-emerald-600 text-white transition-colors disabled:opacity-50 cursor-pointer"
-                >
-                  <QrCode size={14} />
-                  <span>تولید کد QR ثبت</span>
-                </button>
+                <div className="text-xs font-bold">ثبت چهره / گوشی جدید با کد QR (۵ دقیقه‌ای)</div>
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <button
+                    type="button"
+                    disabled={busy || data?.policy === 'off'}
+                    onClick={generateFaceQr}
+                    className="sr-focus-ring inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-700 hover:bg-emerald-600 text-white transition-colors disabled:opacity-50 cursor-pointer"
+                  >
+                    <Camera size={14} />
+                    <span>تولید QR ثبت چهره با دوربین</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy || data?.policy === 'off'}
+                    onClick={generateQr}
+                    className="sr-focus-ring inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-sky-600 hover:bg-sky-500 text-white transition-colors disabled:opacity-50 cursor-pointer"
+                  >
+                    <QrCode size={14} />
+                    <span>تولید کد QR ثبت</span>
+                  </button>
+                </div>
               </div>
               {data?.policy === 'off' && (
                 <p className="text-xs text-amber-700 dark:text-amber-300">
-                  سیاست نقش این کاربر «غیرفعال» است. برای ثبت کلید عبور، ابتدا در بخش نقش‌ها سیاست را روی «اختیاری» یا «الزامی» بگذارید.
+                  سیاست نقش این کاربر «غیرفعال» است. برای ثبت چهره یا کلید عبور، ابتدا در بخش نقش‌ها سیاست را روی «اختیاری» یا «الزامی» بگذارید.
                 </p>
               )}
               {qr && (
                 <div className="pt-2 flex flex-col items-center gap-2.5 text-center">
+                  <div className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+                    {qr.kind === 'face' ? 'کد QR ثبت چهره با دوربین گوشی' : 'کد QR ثبت کلید عبور (Passkey)'}
+                  </div>
                   <div className="p-2.5 rounded-2xl bg-white shadow-sm">
-                    <img src={qr.dataUrl} alt="کد QR ثبت کلید عبور" className="w-[190px] h-[190px] block" />
+                    <img
+                      src={qr.dataUrl}
+                      alt={qr.kind === 'face' ? 'کد QR ثبت چهره با دوربین' : 'کد QR ثبت کلید عبور'}
+                      className="w-[190px] h-[190px] block"
+                    />
                   </div>
                   <div className="flex items-center gap-2 flex-wrap justify-center">
                     <button

@@ -60,6 +60,11 @@ PUBLIC_API = {
     "/api/auth/passkey/otp/send-email",
     "/api/auth/passkey/otp/verify",
     "/api/auth/passkey/otp/poll",
+    "/api/auth/face/session/status",
+    "/api/auth/face/session/submit",
+    "/api/auth/face/login/start",
+    "/api/auth/face/login/direct",
+    "/api/auth/face/login/poll",
 }
 limiter = auth.LoginLimiter(store=rbac)
 
@@ -377,7 +382,7 @@ def login(body: LoginBody, request: Request, response: Response, background_task
         not principal.superadmin
         and principal.passkey_policy != "off"
         and not principal.passkey_bypass_active
-        and (principal.passkey_count > 0 or principal.passkey_policy == "required")
+        and (principal.face_count > 0 or principal.passkey_count > 0 or principal.passkey_policy == "required")
     ):
         limiter.ok(pair)
         mfa_token = passkey.create_mfa_challenge(principal)
@@ -386,6 +391,7 @@ def login(body: LoginBody, request: Request, response: Response, background_task
             "mfa_token": mfa_token,
             "username": principal.user,
             "display_name": principal.display_name,
+            "has_face": principal.face_count > 0,
             "has_passkey": principal.passkey_count > 0,
             "has_email": bool(principal.email),
             "masked_email": passkey.mask_email(principal.email),
@@ -1068,6 +1074,8 @@ from . import tour as _tour  # noqa: E402  (user onboarding tour progress & admi
 app.include_router(_tour.router)
 from . import api_passkey as _api_passkey  # noqa: E402
 app.include_router(_api_passkey.router)
+from . import api_face as _api_face  # noqa: E402
+app.include_router(_api_face.router)
 app.include_router(_analytics_alerts.router)
 breakdown = _api_analytics.breakdown
 branch_offices = _api_analytics.branch_offices
