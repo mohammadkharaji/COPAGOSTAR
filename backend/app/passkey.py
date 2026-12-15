@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import html
 import json
 import os
 import secrets
@@ -28,6 +29,7 @@ from webauthn.helpers.structs import (
 from . import login_alerts, query_helpers, rbac
 
 CHALLENGE_TTL_SECONDS = 120
+MFA_CHALLENGE_TTL_SECONDS = 300
 ENROLL_TOKEN_DEFAULT_TTL = 300
 ENROLL_TOKEN_MAX_TTL = 900
 OTP_REQUEST_TTL_SECONDS = 900
@@ -104,21 +106,85 @@ def clear_memory_challenges() -> None:
         _MEM_CHALLENGES.clear()
 
 
-def _save_challenge(payload: dict[str, Any]) -> str:
+def _save_challenge(payload: dict[str, Any], ttl_seconds: int = CHALLENGE_TTL_SECONDS) -> str:
     challenge_id = secrets.token_urlsafe(24)
     encoded = json.dumps(payload, ensure_ascii=False).encode("utf-8")
     r = query_helpers._redis_client()
     if r is not None:
         try:
-            r.set(f"{_CHALLENGE_PREFIX}{challenge_id}", encoded, ex=CHALLENGE_TTL_SECONDS)
+            r.set(f"{_CHALLENGE_PREFIX}{challenge_id}", encoded, ex=ttl_seconds)
             return challenge_id
         except Exception:
             pass
     now_mono = time.monotonic()
     with _MEM_LOCK:
         _prune_mem_locked(now_mono)
-        _MEM_CHALLENGES[challenge_id] = (now_mono + CHALLENGE_TTL_SECONDS, payload)
+        _MEM_CHALLENGES[challenge_id] = (now_mono + ttl_seconds, payload)
     return challenge_id
+
+
+def _peek_challenge(challenge_id: str) -> dict[str, Any] | None:
+    cid = (challenge_id or "").strip()
+    if not cid:
+        return None
+    r = query_helpers._redis_client()
+    if r is not None:
+        key = f"{_CHALLENGE_PREFIX}{cid}"
+        try:
+            raw = r.get(key)
+            if raw is None:
+                return None
+            return json.loads(raw.decode("utf-8") if isinstance(raw, (bytes, bytearray)) else raw)
+        except Exception:
+            pass
+    now_mono = time.monotonic()
+    with _MEM_LOCK:
+        _prune_mem_locked(now_mono)
+        item = _MEM_CHALLENGES.get(cid)
+    if item is None:
+        return None
+    exp, payload = item
+    return payload if exp > now_mono else None
+
+
+def mask_email(email: str) -> str:
+    clean = (email or "").strip()
+    if not clean or "@" not in clean:
+        return ""
+    local, domain = clean.split("@", 1)
+    if len(local) <= 2:
+        masked_local = local[0] + "***"
+    else:
+        masked_local = local[:2] + "***" + local[-1]
+    return f"{masked_local}@{domain}"
+
+
+def create_mfa_challenge(principal: rbac.Principal) -> str:
+    con = rbac.connect()
+    if con is None:
+        raise HTTPException(401, "کاربر یافت نشد")
+    with closing(con):
+        row = con.execute("SELECT id, username FROM users WHERE username=?", (principal.user,)).fetchone()
+    if row is None:
+        raise HTTPException(401, "کاربر یافت نشد")
+    return _save_challenge(
+        {"kind": "mfa", "user_id": int(row["id"]), "username": row["username"]},
+        ttl_seconds=MFA_CHALLENGE_TTL_SECONDS,
+    )
+
+
+def peek_mfa_challenge(mfa_token: str) -> dict[str, Any]:
+    chal = _peek_challenge(mfa_token)
+    if chal is None or chal.get("kind") != "mfa":
+        raise HTTPException(401, "نشست تأیید دومرحله‌ای منقضی یا نامعتبر است؛ لطفاً دوباره وارد شوید")
+    return chal
+
+
+def consume_mfa_challenge(mfa_token: str) -> dict[str, Any]:
+    chal = _consume_challenge(mfa_token)
+    if chal is None or chal.get("kind") != "mfa":
+        raise HTTPException(401, "نشست تأیید دومرحله‌ای منقضی یا نامعتبر است؛ لطفاً دوباره وارد شوید")
+    return chal
 
 
 def _consume_challenge(challenge_id: str) -> dict[str, Any] | None:
@@ -530,11 +596,23 @@ def begin_authentication(username: str, *, is_mobile: bool = False) -> dict[str,
         if is_mobile:
             allow_credentials.append(PublicKeyCredentialDescriptor(id=raw_id))
         else:
-            # Desktop PC without webcam: allow hybrid QR (plus internal if available) so Chrome/Edge/Safari offer QR
+            try:
+                stored_transports = json.loads(r["transports_json"] or "[]")
+                if not isinstance(stored_transports, list):
+                    stored_transports = []
+            except (TypeError, ValueError):
+                stored_transports = []
+            stored_lower = {str(t).strip().lower() for t in stored_transports if isinstance(t, str)}
+            if "hybrid" in stored_lower:
+                # Enrolled on a phone: send ONLY hybrid so Windows Hello does NOT try local auth and crash
+                transports = [AuthenticatorTransport.HYBRID]
+            else:
+                # Enrolled on desktop (e.g. Windows Hello): allow internal authenticator
+                transports = [AuthenticatorTransport.INTERNAL]
             allow_credentials.append(
                 PublicKeyCredentialDescriptor(
                     id=raw_id,
-                    transports=[AuthenticatorTransport.HYBRID, AuthenticatorTransport.INTERNAL],
+                    transports=transports,
                 )
             )
 
@@ -737,6 +815,25 @@ def admin_revoke_passkey(passkey_id: int, actor: str, *, ip: str = "") -> dict[s
     return {"ok": True}
 
 
+def admin_revoke_all_user_passkeys(user_id: int, actor: str, *, ip: str = "") -> dict[str, Any]:
+    with _Tx() as con:
+        user, _ = _load_user_role_by_id(con, user_id)
+        if user is None:
+            raise HTTPException(404, "کاربر یافت نشد")
+        cur = con.execute("DELETE FROM user_passkeys WHERE user_id=?", (user_id,))
+        deleted = int(cur.rowcount or 0)
+        rbac.audit_row(
+            con,
+            actor,
+            "passkey.admin_revoke_all",
+            "user",
+            user["username"],
+            {"user_id": int(user_id), "username": user["username"], "deleted": deleted},
+            ip,
+        )
+    return {"deleted": deleted}
+
+
 def set_passkey_bypass(user_id: int, hours: int, actor: str, *, ip: str = "") -> dict[str, Any]:
     h = int(hours)
     if h < 0 or h > 168:
@@ -766,7 +863,99 @@ def set_passkey_bypass(user_id: int, hours: int, actor: str, *, ip: str = "") ->
     return {"ok": True, "user_id": user_id, "passkey_bypass_until": bypass_until}
 
 
-# ---------- Emergency Admin OTP & Direct-Approval ----------
+# ---------- Emergency Admin OTP, Email OTP & Direct-Approval ----------
+
+def _build_otp_email(display_name: str, username: str, otp: str, minutes: int = 10) -> tuple[str, str, str]:
+    who = display_name or username
+    subject = f"[نبض فروش کوپا گستر] کد تأیید ورود: {otp}"
+    plain_text = (
+        f"سلام {who} عزیز،\n\n"
+        f"کد یک‌بارمصرف تأیید ورود دو مرحله‌ای شما به سامانه نبض فروش کوپا گستر:\n\n"
+        f"    {otp}\n\n"
+        f"اعتبار این کد {minutes} دقیقه است و فقط یک بار قابل استفاده می‌باشد.\n"
+        f"اگر این درخواست توسط شما ثبت نشده است، لطفاً فوراً به مدیر سامانه اطلاع دهید."
+    )
+    html_body = f"""<!doctype html>
+<html lang="fa" dir="rtl">
+<body style="margin:0;padding:24px;background:#090C0B;font-family:Tahoma,Arial,sans-serif;color:#e2e8f0;direction:rtl;">
+  <div style="max-width:520px;margin:0 auto;background:#0F1412;border:1px solid rgba(255,255,255,0.1);border-radius:16px;overflow:hidden;">
+    <div style="height:4px;background:#10B981;"></div>
+    <div style="padding:24px;">
+      <div style="font-size:12px;color:#94a3b8;margin-bottom:6px;">سامانه نبض فروش کوپا گستر</div>
+      <h2 style="margin:0 0 12px 0;font-size:17px;color:#ffffff;">کد تأیید ورود دو مرحله‌ای (OTP)</h2>
+      <p style="margin:0 0 16px 0;font-size:13px;color:#cbd5e1;line-height:1.8;">
+        سلام <strong>{html.escape(who)}</strong>،<br/>
+        برای تکمیل ورود به حساب <span dir="ltr" style="font-family:monospace;">@{html.escape(username)}</span>، کد ۶ رقمی زیر را وارد کنید:
+      </p>
+      <div style="margin:20px 0;padding:16px;border-radius:12px;background:#064e3b;border:1px solid #10b981;text-align:center;">
+        <span dir="ltr" style="font-family:monospace;font-size:28px;font-weight:bold;letter-spacing:6px;color:#ffffff;">{html.escape(otp)}</span>
+      </div>
+      <p style="margin:0;font-size:12px;color:#94a3b8;line-height:1.7;">
+        اعتبار این کد <strong>{minutes} دقیقه</strong> است و حداکثر ۵ بار امکان آزمون دارد.<br/>
+        در صورت عدم درخواست از سوی شما، این ایمیل را نادیده گرفته و رمز عبور خود را تغییر دهید.
+      </p>
+    </div>
+  </div>
+</body>
+</html>"""
+    return subject, plain_text, html_body
+
+
+def send_email_otp(mfa_token: str, *, ip: str = "", device: str = "") -> dict[str, Any]:
+    mfa = peek_mfa_challenge(mfa_token)
+    user_id = int(mfa["user_id"])
+
+    con_chk = rbac.connect()
+    if con_chk is None:
+        raise HTTPException(403, "حساب کاربری یافت نشد")
+    with closing(con_chk):
+        user, role = _load_user_role_by_id(con_chk, user_id)
+        if user is None or role is None or not user["is_active"]:
+            raise HTTPException(403, "حساب کاربری غیرفعال است")
+        email = (user["email"] or "").strip() if "email" in user.keys() else ""
+        username = user["username"]
+        display_name = user["display_name"] or ""
+    if not email:
+        raise HTTPException(400, "ایمیل برای حساب شما ثبت نشده است؛ از گزینه درخواست تأیید ادمین استفاده کنید")
+
+    otp = f"{secrets.randbelow(1_000_000):06d}"
+    otp_hash = _sha256_hex(otp)
+    raw_token = secrets.token_urlsafe(32)
+    tok_hash = _sha256_hex(raw_token)
+    now = rbac.now_iso()
+    expires_at = (datetime.now() + timedelta(seconds=OTP_CODE_TTL_SECONDS)).isoformat(timespec="seconds")
+
+    with _Tx() as con:
+        cur = con.execute(
+            "INSERT INTO passkey_otp_requests(user_id, username, reason, ip, device, status, "
+            "request_token_hash, otp_hash, attempts, approved_by, created_at, approved_at, expires_at) "
+            "VALUES (?,?,?,?,?,'otp_issued',?,?,0,'system:email',?,?,?)",
+            (user_id, username, "ارسال خودکار OTP به ایمیل", ip, device, tok_hash, otp_hash, now, now, expires_at),
+        )
+        req_id = cur.lastrowid
+
+    subject, plain_text, html_body = _build_otp_email(display_name, username, otp)
+    try:
+        login_alerts.send_custom_email([email], subject, plain_text, html_body)
+    except Exception as exc:
+        with _Tx() as con:
+            con.execute("UPDATE passkey_otp_requests SET status='expired' WHERE id=?", (req_id,))
+        raise HTTPException(502, f"خطا در ارسال ایمیل کد تأیید: {exc}") from exc
+
+    rbac.audit(
+        username,
+        "passkey.otp.email_sent",
+        "otp_request",
+        str(req_id),
+        {"otp_request_id": req_id, "user_id": user_id, "masked_email": mask_email(email)},
+        ip=ip,
+    )
+    return {
+        "request_token": raw_token,
+        "masked_email": mask_email(email),
+        "expires_in": OTP_CODE_TTL_SECONDS,
+    }
+
 
 def request_otp(
     username: str,
@@ -1007,10 +1196,22 @@ def approve_otp(request_id: int, actor: str, *, ip: str = "") -> dict[str, Any]:
     now = rbac.now_iso()
     expires_at = (datetime.now() + timedelta(seconds=OTP_CODE_TTL_SECONDS)).isoformat(timespec="seconds")
 
+    target_email = ""
+    target_username = ""
+    target_display_name = ""
     with _Tx() as con:
-        row = con.execute("SELECT id, user_id, username FROM passkey_otp_requests WHERE id=?", (request_id,)).fetchone()
+        row = con.execute(
+            """SELECT q.id, q.user_id, q.username, u.email, u.display_name
+               FROM passkey_otp_requests q
+               JOIN users u ON u.id = q.user_id
+               WHERE q.id=?""",
+            (request_id,),
+        ).fetchone()
         if row is None:
             raise HTTPException(404, "درخواست یافت نشد")
+        target_username = row["username"]
+        target_display_name = (row["display_name"] or "") if "display_name" in row.keys() else ""
+        target_email = (row["email"] or "").strip() if "email" in row.keys() else ""
         cur = con.execute(
             "UPDATE passkey_otp_requests SET otp_hash=?, status='otp_issued', approved_by=?, approved_at=?, expires_at=? "
             "WHERE id=? AND status='pending' AND expires_at > ?",
@@ -1024,14 +1225,30 @@ def approve_otp(request_id: int, actor: str, *, ip: str = "") -> dict[str, Any]:
             "passkey.otp.approve_otp",
             "otp_request",
             str(request_id),
-            {"otp_request_id": request_id, "user_id": int(row["user_id"]), "username": row["username"]},
+            {"otp_request_id": request_id, "user_id": int(row["user_id"]), "username": target_username},
             ip,
         )
+
+    email_sent = False
+    email_to = ""
+    email_error: str | None = None
+    if target_email:
+        email_to = target_email
+        subject, plain_text, html_body = _build_otp_email(target_display_name, target_username, otp)
+        try:
+            login_alerts.send_custom_email([target_email], subject, plain_text, html_body)
+            email_sent = True
+        except Exception as exc:
+            email_error = str(exc)[:300]
+
     return {
         "ok": True,
         "otp": otp,
         "expires_at": expires_at,
         "expires_in_seconds": OTP_CODE_TTL_SECONDS,
+        "email_sent": email_sent,
+        "email_to": email_to,
+        "email_error": email_error,
     }
 
 

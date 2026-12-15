@@ -131,8 +131,13 @@ export async function login(username, password) {
     headers: { 'Content-Type': 'application/json', ...deviceHeaders() },
     body: JSON.stringify({ username, password, device_id }),
   })
-  if (res.ok) return null
   const body = await res.json().catch(() => ({}))
+  if (res.ok) {
+    if (body && body.mfa_required === true) {
+      return { mfaRequired: true, ...body }
+    }
+    return null
+  }
   const message = typeof body.detail === 'string' ? body.detail : 'ورود ناموفق بود'
   if (body.code) {
     return { message, detail: message, code: body.code }
@@ -166,14 +171,22 @@ async function passkeyPublicPost(path, body, { withDevice = false } = {}) {
   return data
 }
 
-export const passkeyLoginOptions = (username) =>
-  passkeyPublicPost('/auth/passkey/login/options', { username })
+export const passkeyLoginOptions = (username, mfaToken = null) =>
+  passkeyPublicPost('/auth/passkey/login/options', {
+    username,
+    ...(mfaToken ? { mfa_token: mfaToken } : {}),
+  })
 
-export const passkeyLoginVerify = (challengeIdOrPayload, credential, domain = '') => {
+export const passkeyLoginVerify = (challengeIdOrPayload, credential, domain = '', mfaToken = null) => {
   const payload =
     challengeIdOrPayload && typeof challengeIdOrPayload === 'object'
       ? challengeIdOrPayload
-      : { challenge_id: challengeIdOrPayload, credential, domain }
+      : {
+          challenge_id: challengeIdOrPayload,
+          credential,
+          domain,
+          ...(mfaToken ? { mfa_token: mfaToken } : {}),
+        }
   return passkeyPublicPost('/auth/passkey/login/verify', payload, { withDevice: true })
 }
 
@@ -191,14 +204,21 @@ export const passkeyEnrollVerify = (tokenOrPayload, challengeId, credential, lab
   return passkeyPublicPost('/auth/passkey/enroll/verify', payload)
 }
 
+export const passkeySendEmailOtp = (mfaToken) =>
+  passkeyPublicPost('/auth/passkey/otp/send-email', { mfa_token: mfaToken }, { withDevice: true })
+
 export const requestPasskeyOtp = (username, reason = '') =>
   passkeyPublicPost('/auth/passkey/otp/request', { username, reason }, { withDevice: true })
 
 export const pollPasskeyOtp = (requestToken, domain = '') =>
   passkeyPublicPost('/auth/passkey/otp/poll', { request_token: requestToken, domain }, { withDevice: true })
 
-export const verifyPasskeyOtp = (requestToken, otp, domain = '') =>
-  passkeyPublicPost('/auth/passkey/otp/verify', { request_token: requestToken, otp, domain }, { withDevice: true })
+export const verifyPasskeyOtp = (requestToken, otp, domain = '', mfaToken = null) =>
+  passkeyPublicPost(
+    '/auth/passkey/otp/verify',
+    { request_token: requestToken, otp, domain, ...(mfaToken ? { mfa_token: mfaToken } : {}) },
+    { withDevice: true },
+  )
 
 export const passkeyOtpRequest = requestPasskeyOtp
 export const passkeyOtpPoll = pollPasskeyOtp
@@ -229,6 +249,7 @@ export const deleteMyPasskey = (id) => send('DELETE', `/profile/passkeys/${id}`)
 export const adminListPasskeys = () => get('/admin/passkeys')
 export const adminListUserPasskeys = (userId) => get(`/admin/passkeys/users/${userId}`)
 export const adminDeleteUserPasskey = (id) => send('DELETE', `/admin/passkeys/${id}`)
+export const adminDeleteAllUserPasskeys = (userId) => send('DELETE', `/admin/passkeys/user/${userId}`)
 export const adminCreateEnrollToken = (userId, ttlSeconds = 300) =>
   send('POST', `/admin/passkeys/users/${userId}/enroll-token`, { ttl_seconds: ttlSeconds })
 export const adminSetPasskeyBypass = (userId, hours) =>

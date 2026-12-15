@@ -45,8 +45,32 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe('LoginPage Passkey & Emergency Admin OTP flows', () => {
-  it('completes passwordless Passkey login flow and invokes onSuccess', async () => {
+describe('LoginPage 2FA (Passkey, Email OTP & Emergency Admin OTP) flows', () => {
+  const mfaPayload = {
+    mfaRequired: true,
+    mfa_required: true,
+    mfa_token: 'mfa-secret-tok-123456',
+    username: 'mgr.face',
+    display_name: 'مدیر تست',
+    has_passkey: true,
+    has_email: true,
+    masked_email: 'mg***e@amadehlaziz.com',
+    passkey_policy: 'optional',
+  }
+
+  async function goToStep2(username = 'mgr.face', override = {}) {
+    vi.spyOn(apiMod, 'login').mockResolvedValue({ ...mfaPayload, username, ...override })
+    const { onSuccess } = renderLogin()
+    fireEvent.change(screen.getByLabelText('نام کاربری'), { target: { value: username } })
+    fireEvent.change(screen.getByLabelText('رمز عبور'), { target: { value: 'Secret1234' } })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /ورود به داشبورد مدیریتی/ }))
+    })
+    expect(screen.getByText(/مرحله ۲: تأیید هویت دو مرحله‌ای/)).toBeInTheDocument()
+    return { onSuccess }
+  }
+
+  it('transitions Step 1 -> Step 2 and completes Passkey 2FA verification', async () => {
     const optSpy = vi.spyOn(apiMod, 'passkeyLoginOptions').mockResolvedValue({
       challenge_id: 'chal-123',
       options: { challenge: 'abc', rpId: 'copadash.amadehlaziz.com', userVerification: 'required' },
@@ -55,13 +79,12 @@ describe('LoginPage Passkey & Emergency Admin OTP flows', () => {
     startAuthentication.mockResolvedValue(fakeCred)
     const verSpy = vi.spyOn(apiMod, 'passkeyLoginVerify').mockResolvedValue({ ok: true })
 
-    const { onSuccess } = renderLogin()
+    const { onSuccess } = await goToStep2('mgr.face')
 
-    fireEvent.change(screen.getByLabelText('نام کاربری'), { target: { value: 'mgr.face' } })
-    fireEvent.click(screen.getByRole('button', { name: /ورود با چهره \/ کلید عبور/ }))
+    fireEvent.click(screen.getByRole('button', { name: /تأیید با کلید عبور \(Passkey \/ QR موبایل\)/ }))
 
     await waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(1))
-    expect(optSpy).toHaveBeenCalledWith('mgr.face')
+    expect(optSpy).toHaveBeenCalledWith('mgr.face', 'mfa-secret-tok-123456')
     expect(startAuthentication).toHaveBeenCalledWith({
       optionsJSON: { challenge: 'abc', rpId: 'copadash.amadehlaziz.com', userVerification: 'required' },
     })
@@ -69,30 +92,40 @@ describe('LoginPage Passkey & Emergency Admin OTP flows', () => {
       expect.objectContaining({
         challenge_id: 'chal-123',
         credential: fakeCred,
+        mfa_token: 'mfa-secret-tok-123456',
       }),
     )
+    expect(JSON.stringify(localStorage)).not.toContain('mfa-secret-tok-123456')
+    expect(JSON.stringify(sessionStorage)).not.toContain('mfa-secret-tok-123456')
   })
 
-  it('switches automatically to Passkey mode when password login returns PASSKEY_REQUIRED', async () => {
-    vi.spyOn(apiMod, 'login').mockResolvedValue({
-      code: 'PASSKEY_REQUIRED',
-      message: 'ورود برای این نقش فقط با تشخیص چهره / کلید عبور (Passkey) مجاز است.',
+  it('supports Step 2 Email OTP send and 6-digit verification', async () => {
+    const emailReqToken = 'email-otp-req-token-999'
+    const sendSpy = vi.spyOn(apiMod, 'passkeySendEmailOtp').mockResolvedValue({
+      request_token: emailReqToken,
+      masked_email: 'mg***e@amadehlaziz.com',
+      expires_in: 600,
     })
-    const { onSuccess } = renderLogin()
+    const verifySpy = vi.spyOn(apiMod, 'verifyPasskeyOtp').mockResolvedValue({ ok: true })
 
-    fireEvent.change(screen.getByLabelText('نام کاربری'), { target: { value: 'mgr.req' } })
-    fireEvent.change(screen.getByLabelText('رمز عبور'), { target: { value: 'Secret1234' } })
-    fireEvent.click(screen.getByRole('button', { name: /ورود به داشبورد مدیریتی/ }))
+    const { onSuccess } = await goToStep2('mgr.face')
 
-    await waitFor(() => {
-      expect(screen.getByRole('alert')).toHaveTextContent('ورود برای این نقش فقط با تشخیص چهره')
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /ارسال کد یک‌بارمصرف \(OTP\) به ایمیل/ }))
     })
-    const passkeyTab = screen.getByRole('tab', { name: /چهره \/ کلید عبور/ })
-    expect(passkeyTab).toHaveAttribute('aria-selected', 'true')
-    expect(onSuccess).not.toHaveBeenCalled()
+    expect(sendSpy).toHaveBeenCalledWith('mfa-secret-tok-123456')
+
+    const otpInput = screen.getByLabelText('کد تأیید ۶ رقمی ایمیل')
+    fireEvent.change(otpInput, { target: { value: '654321' } })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /تأیید کد ایمیل و ورود/ }))
+    })
+
+    expect(verifySpy).toHaveBeenCalledWith(emailReqToken, '654321', expect.any(String), 'mfa-secret-tok-123456')
+    expect(onSuccess).toHaveBeenCalledTimes(1)
   })
 
-  it('maps WebAuthn NotAllowedError to a clear Persian cancellation message', async () => {
+  it('maps WebAuthn NotAllowedError to a clear Persian cancellation message and allows going back', async () => {
     vi.spyOn(apiMod, 'passkeyLoginOptions').mockResolvedValue({
       challenge_id: 'chal-cancel',
       options: { challenge: 'xyz' },
@@ -101,14 +134,17 @@ describe('LoginPage Passkey & Emergency Admin OTP flows', () => {
     err.name = 'NotAllowedError'
     startAuthentication.mockRejectedValue(err)
 
-    const { onSuccess } = renderLogin()
-    fireEvent.change(screen.getByLabelText('نام کاربری'), { target: { value: 'mgr.face' } })
-    fireEvent.click(screen.getByRole('button', { name: /ورود با چهره \/ کلید عبور/ }))
+    const { onSuccess } = await goToStep2('mgr.face')
+    fireEvent.click(screen.getByRole('button', { name: /تأیید با کلید عبور \(Passkey \/ QR موبایل\)/ }))
 
     await waitFor(() => {
       expect(screen.getByRole('alert')).toHaveTextContent('لغو شد یا زمان آن به پایان رسید')
     })
     expect(onSuccess).not.toHaveBeenCalled()
+
+    // Back button resets Step 2 to Step 1
+    fireEvent.click(screen.getByRole('button', { name: /بازگشت به ورود/ }))
+    expect(screen.getByLabelText('رمز عبور')).toBeInTheDocument()
   })
 
   it('handles Emergency Admin OTP request, 6-digit OTP verification, and never persists request_token in storage', async () => {
@@ -123,12 +159,9 @@ describe('LoginPage Passkey & Emergency Admin OTP flows', () => {
     const pollSpy = vi.spyOn(apiMod, 'pollPasskeyOtp').mockResolvedValue({ status: 'otp_issued' })
     const verifySpy = vi.spyOn(apiMod, 'verifyPasskeyOtp').mockResolvedValue({ ok: true })
 
-    const { onSuccess } = renderLogin()
+    const { onSuccess } = await goToStep2('mgr.otp')
 
-    fireEvent.change(screen.getByLabelText('نام کاربری'), { target: { value: 'mgr.otp' } })
-    fireEvent.click(screen.getByRole('tab', { name: /چهره \/ کلید عبور/ }))
-    fireEvent.click(screen.getByRole('button', { name: /اسکن وصل نشد/ }))
-
+    fireEvent.click(screen.getByRole('button', { name: /درخواست OTP \/ تأیید از ادمین/ }))
     fireEvent.change(screen.getByPlaceholderText(/علت/), { target: { value: 'بلوتوث قطع است' } })
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /ارسال درخواست به مدیر سامانه/ }))
@@ -151,7 +184,7 @@ describe('LoginPage Passkey & Emergency Admin OTP flows', () => {
       fireEvent.click(screen.getByRole('button', { name: /تأیید کد و ورود/ }))
     })
 
-    expect(verifySpy).toHaveBeenCalledWith(secretReqToken, '482910', expect.any(String))
+    expect(verifySpy).toHaveBeenCalledWith(secretReqToken, '482910', expect.any(String), 'mfa-secret-tok-123456')
     expect(onSuccess).toHaveBeenCalledTimes(1)
     expect(JSON.stringify(localStorage)).not.toContain(secretReqToken)
   })
@@ -166,10 +199,8 @@ describe('LoginPage Passkey & Emergency Admin OTP flows', () => {
     })
     const pollSpy = vi.spyOn(apiMod, 'pollPasskeyOtp').mockResolvedValue({ status: 'approved', ok: true })
 
-    const { onSuccess } = renderLogin()
-    fireEvent.change(screen.getByLabelText('نام کاربری'), { target: { value: 'mgr.direct' } })
-    fireEvent.click(screen.getByRole('tab', { name: /چهره \/ کلید عبور/ }))
-    fireEvent.click(screen.getByRole('button', { name: /اسکن وصل نشد/ }))
+    const { onSuccess } = await goToStep2('mgr.direct')
+    fireEvent.click(screen.getByRole('button', { name: /درخواست OTP \/ تأیید از ادمین/ }))
 
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /ارسال درخواست به مدیر سامانه/ }))

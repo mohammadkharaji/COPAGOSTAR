@@ -13,13 +13,15 @@ router = APIRouter()
 
 
 class PasskeyLoginOptionsBody(BaseModel):
-    username: str = Field(max_length=100)
+    username: str = Field("", max_length=100)
+    mfa_token: str | None = Field(None, max_length=128)
 
 
 class PasskeyLoginVerifyBody(BaseModel):
     challenge_id: str = Field(max_length=128)
     credential: dict[str, Any] | str
     domain: str = Field("", max_length=120)
+    mfa_token: str | None = Field(None, max_length=128)
 
 
 class EnrollTokenBody(BaseModel):
@@ -61,6 +63,11 @@ class OtpVerifyBody(BaseModel):
     request_token: str = Field(max_length=256)
     otp: str = Field(max_length=16)
     domain: str = Field("", max_length=120)
+    mfa_token: str | None = Field(None, max_length=128)
+
+
+class EmailOtpSendBody(BaseModel):
+    mfa_token: str = Field(max_length=128)
 
 
 class OtpPollBody(BaseModel):
@@ -116,10 +123,16 @@ def passkey_login_options(body: PasskeyLoginOptionsBody, request: Request):
     from . import api as _api
 
     ip = _ip(request)
-    pair = f"{ip}|pk:{_api._audit_name(body.username.strip().casefold())}"
+    target_username = body.username.strip()
+    if body.mfa_token:
+        mfa = passkey.peek_mfa_challenge(body.mfa_token)
+        if target_username and target_username.lower() != str(mfa["username"]).lower():
+            raise HTTPException(400, "عدم تطابق نام کاربری با نشست تأیید دومرحله‌ای")
+        target_username = str(mfa["username"])
+    pair = f"{ip}|pk:{_api._audit_name(target_username.casefold())}"
     _check_rate_limit(ip, pair)
     try:
-        return passkey.begin_authentication(body.username, is_mobile=_is_mobile_request(request))
+        return passkey.begin_authentication(target_username, is_mobile=_is_mobile_request(request))
     except HTTPException:
         _api.limiter.fail(ip)
         _api.limiter.fail(pair)
@@ -139,11 +152,16 @@ def passkey_login_verify(
         raise HTTPException(503, "ورود پیکربندی نشده است")
     ip = _ip(request)
     _check_rate_limit(ip)
+    mfa_info = passkey.peek_mfa_challenge(body.mfa_token) if body.mfa_token else None
     try:
         principal, pk_row = passkey.finish_authentication(body.challenge_id, body.credential, ip=ip)
     except HTTPException:
         _api.limiter.fail(ip)
         raise
+    if mfa_info is not None:
+        if str(mfa_info["username"]).lower() != principal.user.lower():
+            raise HTTPException(403, "عدم تطابق کاربر با نشست تأیید دومرحله‌ای")
+        passkey.consume_mfa_challenge(body.mfa_token)
     pair = f"{ip}|pk:{_api._audit_name(principal.user.strip().casefold())}"
     return _api.complete_login(
         principal,
@@ -151,7 +169,7 @@ def passkey_login_verify(
         response,
         background_tasks,
         domain=body.domain,
-        auth_method="passkey",
+        auth_method="passkey_2fa" if body.mfa_token else "passkey",
         extra_detail={"passkey_id": pk_row["id"], "passkey_label": pk_row["label"]},
         limiter_pair=pair,
     )
@@ -257,6 +275,20 @@ def passkey_otp_request(
     return res["response"]
 
 
+@router.post("/api/auth/passkey/otp/send-email")
+def passkey_otp_send_email(body: EmailOtpSendBody, request: Request):
+    from . import api as _api
+
+    ip = _ip(request)
+    _check_rate_limit(ip)
+    try:
+        return passkey.send_email_otp(body.mfa_token, ip=ip, device=_device(request))
+    except HTTPException as exc:
+        if exc.status_code in (400, 401, 403):
+            _api.limiter.fail(ip)
+        raise
+
+
 @router.post("/api/auth/passkey/otp/verify")
 def passkey_otp_verify(
     body: OtpVerifyBody,
@@ -275,13 +307,19 @@ def passkey_otp_verify(
     except HTTPException:
         _api.limiter.fail(ip)
         raise
+    if body.mfa_token:
+        try:
+            passkey.consume_mfa_challenge(body.mfa_token)
+        except HTTPException:
+            pass
+    auth_method = "email_otp" if extra.get("approved_by") == "system:email" else "admin_otp"
     return _api.complete_login(
         principal,
         request,
         response,
         background_tasks,
         domain=body.domain,
-        auth_method="admin_otp",
+        auth_method=auth_method,
         extra_detail=extra,
     )
 
@@ -394,6 +432,12 @@ def admin_create_enroll_token(
     actor = rbac.require()
     ttl = body.ttl_seconds if body is not None else 300
     return passkey.create_enroll_token(user_id, actor.user, ttl_seconds=ttl, ip=_ip(request))
+
+
+@router.delete("/api/admin/passkeys/user/{user_id}")
+def admin_delete_all_user_passkeys(user_id: int, request: Request):
+    actor = rbac.require()
+    return passkey.admin_revoke_all_user_passkeys(user_id, actor.user, ip=_ip(request))
 
 
 @router.delete("/api/admin/passkeys/{passkey_id}")

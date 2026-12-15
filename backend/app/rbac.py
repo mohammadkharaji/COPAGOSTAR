@@ -90,6 +90,7 @@ CREATE TABLE IF NOT EXISTS users(
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     username TEXT NOT NULL UNIQUE COLLATE NOCASE,
     display_name TEXT NOT NULL DEFAULT '',
+    email TEXT NOT NULL DEFAULT '',
     password_hash TEXT NOT NULL,
     role_id INTEGER NOT NULL REFERENCES roles(id) ON DELETE RESTRICT,
     is_active INTEGER NOT NULL DEFAULT 1,
@@ -435,6 +436,8 @@ def _migrate(con: sqlite3.Connection) -> None:
         con.execute("ALTER TABLE roles ADD COLUMN passkey_policy TEXT NOT NULL DEFAULT 'off'")
     if "passkey_bypass_until" not in _columns(con, "users"):
         con.execute("ALTER TABLE users ADD COLUMN passkey_bypass_until TEXT")
+    if "email" not in _columns(con, "users"):
+        con.execute("ALTER TABLE users ADD COLUMN email TEXT NOT NULL DEFAULT ''")
     for col in ("device_id", "mac", "domain"):
         if _columns(con, "sessions") and col not in _columns(con, "sessions"):
             con.execute(f"ALTER TABLE sessions ADD COLUMN {col} TEXT NOT NULL DEFAULT ''")
@@ -607,6 +610,11 @@ def _migrate(con: sqlite3.Connection) -> None:
                     ),
                 )
             con.execute("INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (9, ?)", (now_v9,))
+        if not con.execute("SELECT 1 FROM schema_migrations WHERE version=10").fetchone():
+            now_v10 = now_iso()
+            if "email" not in _columns(con, "users"):
+                con.execute("ALTER TABLE users ADD COLUMN email TEXT NOT NULL DEFAULT ''")
+            con.execute("INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (10, ?)", (now_v10,))
     except Exception:
         # a silent failure here leaves roles without new pages or skips scope backfill,
         # and ensure_store still marks the store ready — surface it, never swallow
@@ -743,6 +751,7 @@ class Principal:
     business_managers: tuple[str, ...] = ()  # assigned business manager identities (applied ONLY in business_managers menu)
     superadmin: bool = False
     display_name: str = ""
+    email: str = ""
     token_version: int | None = None      # None for the environment superadmin
     ip_exempt: bool = False
     passkey_policy: str = "off"
@@ -750,7 +759,7 @@ class Principal:
     passkey_bypass_active: bool = False
 
     def me(self) -> dict:
-        return {"user": self.user, "display_name": self.display_name, "role": self.role, "is_admin": self.is_admin,
+        return {"user": self.user, "display_name": self.display_name, "email": self.email, "role": self.role, "is_admin": self.is_admin,
                 "superadmin": self.superadmin, "ip_exempt": self.ip_exempt, "pages": list(self.pages), "cores": list(self.cores),
                 "scope_mode": self.scope_mode, "branches": list(self.branches), "supervisors": list(self.supervisors),
                 "offices": list(self.offices), "trade_supervisors": list(self.trade_supervisors),
@@ -776,7 +785,9 @@ def _principal(user: sqlite3.Row, role: sqlite3.Row, passkey_count: int = 0) -> 
     bypass_active = bool(bypass_until and bypass_until > now_iso())
     return Principal(user["username"], r["name"], r["is_admin"], pages, cores, mode,
                      tuple(json.loads(user["branches"])), tuple(json.loads(user["supervisors"])),
-                     display_name=user["display_name"], token_version=user["token_version"],
+                     display_name=user["display_name"],
+                     email=(user["email"] or "").strip() if "email" in user.keys() else "",
+                     token_version=user["token_version"],
                      offices=tuple(json.loads(user["offices"])) if "offices" in user.keys() else (),
                      trade_supervisors=tuple(json.loads(user["trade_supervisors"])) if "trade_supervisors" in user.keys() else (),
                      business_managers=tuple(json.loads(user["business_managers"])) if "business_managers" in user.keys() else (),

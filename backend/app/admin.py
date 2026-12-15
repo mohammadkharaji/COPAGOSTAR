@@ -47,6 +47,7 @@ class UserBody(BaseModel):
     password: str = Field(max_length=256)
     role_id: int
     display_name: str = Field("", max_length=100)
+    email: str = Field("", max_length=160)
     is_active: bool = True
     branches: list[str] = Field(default_factory=list, max_length=500)
     supervisors: list[str] = Field(default_factory=list, max_length=2000)
@@ -58,6 +59,7 @@ class UserBody(BaseModel):
 
 class UserPatch(BaseModel):
     display_name: str | None = Field(None, max_length=100)
+    email: str | None = Field(None, max_length=160)
     role_id: int | None = None
     is_active: bool | None = None
     branches: list[str] | None = Field(None, max_length=500)
@@ -226,6 +228,18 @@ def _password(pw: str) -> str:
     return auth.hash_password(pw)
 
 
+def _clean_email(raw: str | None) -> str:
+    val = (raw or "").strip().lower()
+    if not val:
+        return ""
+    if any(c in val for c in (" ", "\t", "\r", "\n")) or val.count("@") != 1:
+        raise HTTPException(400, "نشانی ایمیل نامعتبر است")
+    local, domain = val.split("@", 1)
+    if not local or not domain or "." not in domain or domain.startswith(".") or domain.endswith("."):
+        raise HTTPException(400, "نشانی ایمیل نامعتبر است")
+    return val
+
+
 def _ip(request: Request) -> str:
     return network_security.client_ip(request)
 
@@ -277,7 +291,8 @@ def _user_dict(row: sqlite3.Row) -> dict:
     is_admin = bool(row["role_is_admin"])
     role_cores = list(CORES) if is_admin else json.loads(row["role_cores"])
     keys = row.keys()
-    return {"id": row["id"], "username": row["username"], "display_name": row["display_name"], "role_id": row["role_id"],
+    return {"id": row["id"], "username": row["username"], "display_name": row["display_name"],
+            "email": (row["email"] or "") if "email" in keys else "", "role_id": row["role_id"],
             "role": row["role_name"], "is_admin": is_admin, "cores": role_cores, "is_active": bool(row["is_active"]),
             "scope_mode": row["role_scope_mode"], "branches": json.loads(row["branches"]),
             "supervisors": json.loads(row["supervisors"]),
@@ -488,6 +503,7 @@ def create_user(body: UserBody, request: Request):
     if username.lower() == auth.username().lower():
         raise HTTPException(409, "این نام کاربری برای مدیر ارشد رزرو است")
     pw_hash = _password(body.password)
+    email = _clean_email(body.email)
     now = rbac.now_iso()
 
     def write():
@@ -501,15 +517,15 @@ def create_user(body: UserBody, request: Request):
             known_bm = [x["name"] for x in _business_managers_options()]
             biz_mgrs = _clean(body.business_managers, tuple(known_bm) if known_bm else None, "مدیر بیزینس")
             cur = con.execute(
-                "INSERT INTO users(username, display_name, password_hash, role_id, is_active, branches, supervisors, "
-                "offices, trade_supervisors, business_managers, ip_exempt, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                (username, body.display_name.strip(), pw_hash, body.role_id, int(body.is_active),
+                "INSERT INTO users(username, display_name, email, password_hash, role_id, is_active, branches, supervisors, "
+                "offices, trade_supervisors, business_managers, ip_exempt, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                (username, body.display_name.strip(), email, pw_hash, body.role_id, int(body.is_active),
                  json.dumps(branches, ensure_ascii=False), json.dumps(supervisors, ensure_ascii=False),
                  json.dumps(offices, ensure_ascii=False), json.dumps(trade_sups, ensure_ascii=False),
                  json.dumps(biz_mgrs, ensure_ascii=False),
                  int(body.ip_exempt), now, now))
             rbac.audit_row(con, _actor(), "user.create", "user", username,
-                           {"user_id": cur.lastrowid, "role_id": body.role_id, "is_active": body.is_active,
+                           {"user_id": cur.lastrowid, "role_id": body.role_id, "email": email, "is_active": body.is_active,
                             "branches": branches, "supervisors": supervisors, "offices": offices,
                             "trade_supervisors": trade_sups, "business_managers": biz_mgrs, "ip_exempt": body.ip_exempt}, _ip(request))
             return _user_dict(_get_user(con, cur.lastrowid))
@@ -526,6 +542,8 @@ def update_user(user_id: int, body: UserPatch, request: Request):
         role_cores = list(CORES) if role_row["is_admin"] else json.loads(role_row["cores"])
         active = cur["is_active"] if body.is_active is None else int(body.is_active)
         name = cur["display_name"] if body.display_name is None else body.display_name.strip()
+        old_email = (cur["email"] or "") if "email" in cur.keys() else ""
+        email = old_email if body.email is None else _clean_email(body.email)
         old_b, old_s = json.loads(cur["branches"]), json.loads(cur["supervisors"])
         old_o = json.loads(cur["offices"]) if "offices" in cur.keys() else []
         old_ts = json.loads(cur["trade_supervisors"]) if "trade_supervisors" in cur.keys() else []
@@ -555,16 +573,16 @@ def update_user(user_id: int, body: UserPatch, request: Request):
         ip_exempt = old_ip_exempt if body.ip_exempt is None else bool(body.ip_exempt)
         # Deactivating ends the user's open sessions at once.
         bump = 1 if cur["is_active"] and not active else 0
-        con.execute("UPDATE users SET display_name=?, role_id=?, is_active=?, branches=?, supervisors=?, offices=?, "
+        con.execute("UPDATE users SET display_name=?, email=?, role_id=?, is_active=?, branches=?, supervisors=?, offices=?, "
                     "trade_supervisors=?, business_managers=?, ip_exempt=?, token_version=token_version+?, updated_at=? WHERE id=?",
-                    (name, role_id, active, json.dumps(branches, ensure_ascii=False),
+                    (name, email, role_id, active, json.dumps(branches, ensure_ascii=False),
                      json.dumps(supervisors, ensure_ascii=False), json.dumps(offices, ensure_ascii=False),
                      json.dumps(trade_sups, ensure_ascii=False), json.dumps(biz_mgrs, ensure_ascii=False),
                      int(ip_exempt), bump, rbac.now_iso(), user_id))
-        old = {"display_name": cur["display_name"], "role_id": cur["role_id"], "is_active": bool(cur["is_active"]),
+        old = {"display_name": cur["display_name"], "email": old_email, "role_id": cur["role_id"], "is_active": bool(cur["is_active"]),
                "branches": old_b, "supervisors": old_s, "offices": old_o, "trade_supervisors": old_ts,
                "business_managers": old_bm, "ip_exempt": old_ip_exempt}
-        new = {"display_name": name, "role_id": role_id, "is_active": bool(active), "branches": branches,
+        new = {"display_name": name, "email": email, "role_id": role_id, "is_active": bool(active), "branches": branches,
                "supervisors": supervisors, "offices": offices, "trade_supervisors": trade_sups,
                "business_managers": biz_mgrs, "ip_exempt": ip_exempt}
         changed = {k: v for k, v in new.items() if v != old[k]}

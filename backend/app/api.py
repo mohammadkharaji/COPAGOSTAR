@@ -16,7 +16,7 @@ from fastapi import BackgroundTasks, Body, FastAPI, HTTPException, Query, Reques
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from . import auth, login_alerts, network_security, rbac, config, bi_sync_service, bi_scheduler, widget_tokens
+from . import auth, login_alerts, network_security, passkey, rbac, config, bi_sync_service, bi_scheduler, widget_tokens
 from .config import CORES, DEFAULT_CORE, HOLIDAYS, PROMO_KALA_SOURCES, RAW_DIR, ROOT, DB_PATH
 from .db import connect
 from .jalali import (JALALI_MONTHS, JALALI_WEEKDAYS, days_in_jalali_month, format_jdate, format_month_label,
@@ -57,6 +57,7 @@ PUBLIC_API = {
     "/api/auth/passkey/enroll/options",
     "/api/auth/passkey/enroll/verify",
     "/api/auth/passkey/otp/request",
+    "/api/auth/passkey/otp/send-email",
     "/api/auth/passkey/otp/verify",
     "/api/auth/passkey/otp/poll",
 }
@@ -372,26 +373,24 @@ def login(body: LoginBody, request: Request, response: Response, background_task
             )
         time.sleep(0.4)
         raise HTTPException(401, "نام کاربری یا رمز عبور درست نیست")
-    extra_resp: dict | None = None
-    if not rbac._is_env_user(principal.user) and principal.passkey_policy == "required":
-        bypass_until = _user_passkey_bypass_until(principal.user)
-        bypass_active = bool(bypass_until and bypass_until > rbac.now_iso())
-        if principal.passkey_count >= 1 and not bypass_active:
-            rbac.audit(
-                principal.user,
-                "login.passkey_required",
-                ip=key,
-                detail={"device": device, "role": principal.role},
-            )
-            return JSONResponse(
-                {
-                    "detail": "ورود برای این نقش فقط با تشخیص چهره / کلید عبور (Passkey) مجاز است. لطفاً از دکمهٔ «ورود با چهره» استفاده کنید.",
-                    "code": "PASSKEY_REQUIRED",
-                },
-                status_code=403,
-            )
-        if principal.passkey_count == 0:
-            extra_resp = {"passkey_enrollment_recommended": True}
+    if (
+        not principal.superadmin
+        and principal.passkey_policy != "off"
+        and not principal.passkey_bypass_active
+        and (principal.passkey_count > 0 or principal.passkey_policy == "required")
+    ):
+        limiter.ok(pair)
+        mfa_token = passkey.create_mfa_challenge(principal)
+        return {
+            "mfa_required": True,
+            "mfa_token": mfa_token,
+            "username": principal.user,
+            "display_name": principal.display_name,
+            "has_passkey": principal.passkey_count > 0,
+            "has_email": bool(principal.email),
+            "masked_email": passkey.mask_email(principal.email),
+            "passkey_policy": principal.passkey_policy,
+        }
     return complete_login(
         principal,
         request,
@@ -400,7 +399,6 @@ def login(body: LoginBody, request: Request, response: Response, background_task
         domain=body.domain,
         auth_method="password",
         limiter_pair=pair,
-        extra_response=extra_resp,
     )
 
 

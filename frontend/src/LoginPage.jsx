@@ -3,6 +3,7 @@ import { browserSupportsWebAuthn, startAuthentication } from '@simplewebauthn/br
 import {
   Activity,
   AlertCircle,
+  ArrowRight,
   Award,
   Check,
   CheckCircle2,
@@ -13,6 +14,7 @@ import {
   Loader2,
   LockKeyhole,
   LogIn,
+  Mail,
   QrCode,
   ScanFace,
   ShieldAlert,
@@ -27,6 +29,7 @@ import {
   login,
   passkeyLoginOptions,
   passkeyLoginVerify,
+  passkeySendEmailOtp,
   pollPasskeyOtp,
   requestPasskeyOtp,
   verifyPasskeyOtp,
@@ -151,10 +154,13 @@ export default function LoginPage({ onSuccess }) {
   const [activeModuleIndex, setActiveModuleIndex] = useState(0)
   const [autoCyclePaused, setAutoCyclePaused] = useState(false)
 
-  // Passkey / Face ID & Emergency Admin OTP state (request_token stays in memory ONLY)
-  const [authMode, setAuthMode] = useState('password') // 'password' | 'passkey'
+  // 2FA Step-2 state (mfa_token & request_token stay in memory ONLY — never persisted)
+  const [mfaState, setMfaState] = useState(null) // { mfa_token, username, display_name, has_passkey, has_email, masked_email, passkey_policy }
   const [passkeyBusy, setPasskeyBusy] = useState(false)
-  const [passkeyHighlighted, setPasskeyHighlighted] = useState(false)
+  const [emailOtpBusy, setEmailOtpBusy] = useState(false)
+  const [emailOtpToken, setEmailOtpToken] = useState('')
+  const [emailOtpCode, setEmailOtpCode] = useState('')
+  const [emailOtpMessage, setEmailOtpMessage] = useState('')
   const [otpOpen, setOtpOpen] = useState(false)
   const [otpReason, setOtpReason] = useState('')
   const [otpRequestToken, setOtpRequestToken] = useState('')
@@ -162,7 +168,6 @@ export default function LoginPage({ onSuccess }) {
   const [otpCode, setOtpCode] = useState('')
   const [otpBusy, setOtpBusy] = useState(false)
   const [otpMessage, setOtpMessage] = useState('')
-  const passkeyBtnRef = useRef(null)
   const otpPollRef = useRef(null)
   const webAuthnSupported = typeof window !== 'undefined' && browserSupportsWebAuthn()
 
@@ -192,6 +197,20 @@ export default function LoginPage({ onSuccess }) {
     setOtpCode('')
     setOtpMessage('')
     setOtpBusy(false)
+  }
+
+  const resetMfaStep = () => {
+    resetOtpFlow()
+    setMfaState(null)
+    setPasskeyBusy(false)
+    setEmailOtpBusy(false)
+    setEmailOtpToken('')
+    setEmailOtpCode('')
+    setEmailOtpMessage('')
+    setOtpOpen(false)
+    setOtpReason('')
+    setError('')
+    setPassword('')
   }
 
   useEffect(() => () => stopOtpPolling(), [])
@@ -278,19 +297,23 @@ export default function LoginPage({ onSuccess }) {
     const cleanUser = username.trim()
     setBusy(true)
     setError('')
-    setPasskeyHighlighted(false)
-    const failure = await login(cleanUser, password)
+    const result = await login(cleanUser, password)
     setBusy(false)
-    if (failure) {
-      if (typeof failure === 'object' && failure.code === 'PASSKEY_REQUIRED') {
-        setError(failure.message || failure.detail || 'ورود برای این نقش فقط با تشخیص چهره / کلید عبور مجاز است.')
-        setPassword('')
-        setAuthMode('passkey')
-        setPasskeyHighlighted(true)
-        setTimeout(() => passkeyBtnRef.current?.focus?.(), 50)
-        return
-      }
-      setError(typeof failure === 'string' ? failure : failure.message || 'ورود ناموفق بود')
+    if (result && typeof result === 'object' && result.mfaRequired) {
+      setPassword('')
+      setMfaState({
+        mfa_token: result.mfa_token,
+        username: result.username || cleanUser,
+        display_name: result.display_name || '',
+        has_passkey: Boolean(result.has_passkey),
+        has_email: Boolean(result.has_email),
+        masked_email: result.masked_email || '',
+        passkey_policy: result.passkey_policy || 'optional',
+      })
+      return
+    }
+    if (result) {
+      setError(typeof result === 'string' ? result : result.message || 'ورود ناموفق بود')
       setPassword('')
       return
     }
@@ -300,48 +323,83 @@ export default function LoginPage({ onSuccess }) {
 
   const submitPasskey = async (e) => {
     e?.preventDefault?.()
-    if (busy || passkeyBusy) return
-    const cleanUser = username.trim()
-    if (!cleanUser) {
-      setError('ابتدا نام کاربری خود را وارد کنید.')
-      return
-    }
+    if (busy || passkeyBusy || !mfaState) return
+    const cleanUser = (mfaState.username || username).trim()
     if (!webAuthnSupported) {
-      setError('مرورگر فعلی از ورود با چهره / کلید عبور (Passkey) پشتیبانی نمی‌کند.')
+      setError('مرورگر فعلی از کلید عبور (Passkey) پشتیبانی نمی‌کند. از کد یک‌بارمصرف ایمیل یا تأیید ادمین استفاده کنید.')
       return
     }
     setPasskeyBusy(true)
     setError('')
-    setPasskeyHighlighted(false)
     try {
-      const optRes = await passkeyLoginOptions(cleanUser)
+      const optRes = await passkeyLoginOptions(cleanUser, mfaState.mfa_token)
       const credential = await startAuthentication({ optionsJSON: optRes.options })
       const domain = typeof window !== 'undefined' ? window.location.host : ''
       await passkeyLoginVerify({
         challenge_id: optRes.challenge_id,
         credential,
         domain,
+        mfa_token: mfaState.mfa_token,
       })
       persistRememberedUser(cleanUser)
       onSuccess()
     } catch (err) {
       const name = err?.name || ''
       if (name === 'NotAllowedError') {
-        setError('احراز هویت با چهره / کلید عبور لغو شد یا زمان آن به پایان رسید. می‌توانید دوباره تلاش کنید یا درخواست OTP اضطراری بفرستید.')
+        setError('تأیید کلید عبور لغو شد یا زمان آن به پایان رسید. می‌توانید دوباره تلاش کنید یا از کد ایمیل / تأیید ادمین استفاده کنید.')
       } else if (name === 'SecurityError') {
         setError('مرورگر اجازهٔ اجرای کلید عبور را روی این آدرس نداد. از آدرس امن HTTPS استفاده کنید.')
       } else {
-        setError(err?.message || 'ورود با چهره / کلید عبور ناموفق بود.')
+        setError(err?.message || 'تأیید کلید عبور (Passkey) ناموفق بود.')
       }
     } finally {
       setPasskeyBusy(false)
     }
   }
 
+  const handleSendEmailOtp = async () => {
+    if (emailOtpBusy || !mfaState?.mfa_token) return
+    setEmailOtpBusy(true)
+    setError('')
+    setEmailOtpMessage('')
+    try {
+      const res = await passkeySendEmailOtp(mfaState.mfa_token)
+      setEmailOtpToken(res.request_token || '')
+      setEmailOtpCode('')
+      setEmailOtpMessage(`کد تأیید ۶ رقمی به نشانی ${res.masked_email || mfaState.masked_email} ارسال شد.`)
+    } catch (err) {
+      setError(err?.message || 'ارسال کد تأیید به ایمیل ناموفق بود.')
+    } finally {
+      setEmailOtpBusy(false)
+    }
+  }
+
+  const submitEmailOtpVerify = async (e) => {
+    e?.preventDefault?.()
+    if (emailOtpBusy || !emailOtpToken) return
+    const cleanOtp = emailOtpCode.replace(/\D/g, '').slice(0, 6)
+    if (cleanOtp.length !== 6) {
+      setError('کد تأیید باید دقیقاً ۶ رقم باشد.')
+      return
+    }
+    setEmailOtpBusy(true)
+    setError('')
+    try {
+      const domain = typeof window !== 'undefined' ? window.location.host : ''
+      await verifyPasskeyOtp(emailOtpToken, cleanOtp, domain, mfaState?.mfa_token || null)
+      persistRememberedUser((mfaState?.username || username).trim())
+      onSuccess()
+    } catch (err) {
+      setError(err?.message || 'کد تأیید نادرست یا منقضی است.')
+    } finally {
+      setEmailOtpBusy(false)
+    }
+  }
+
   const submitOtpRequest = async (e) => {
     e?.preventDefault?.()
     if (otpBusy) return
-    const cleanUser = username.trim()
+    const cleanUser = (mfaState?.username || username).trim()
     if (!cleanUser) {
       setError('ابتدا نام کاربری خود را وارد کنید.')
       return
@@ -373,9 +431,9 @@ export default function LoginPage({ onSuccess }) {
     setError('')
     try {
       const domain = typeof window !== 'undefined' ? window.location.host : ''
-      await verifyPasskeyOtp(otpRequestToken, cleanOtp, domain)
+      await verifyPasskeyOtp(otpRequestToken, cleanOtp, domain, mfaState?.mfa_token || null)
       stopOtpPolling()
-      persistRememberedUser(username.trim())
+      persistRememberedUser((mfaState?.username || username).trim())
       onSuccess()
     } catch (err) {
       setError(err?.message || 'کد تأیید نادرست یا منقضی است.')
@@ -569,62 +627,8 @@ export default function LoginPage({ onSuccess }) {
                 برای دسترسی به گزارش‌های فروش، تارگت شعب و باشگاه مشتریان وارد شوید.
               </p>
 
-              {/* Auth Mode Switcher: Password vs Passkey / Face ID */}
-              <div
-                role="tablist"
-                aria-label="روش ورود به سامانه"
-                className={`grid grid-cols-2 gap-1.5 p-1 rounded-2xl mb-5 border ${
-                  isDark
-                    ? 'bg-white/[0.04] border-white/[0.08]'
-                    : 'bg-slate-100/90 border-slate-200/80'
-                }`}
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={authMode === 'password'}
-                  onClick={() => {
-                    setAuthMode('password')
-                    setPasskeyHighlighted(false)
-                    setError('')
-                  }}
-                  className={`sr-focus-ring flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
-                    authMode === 'password'
-                      ? isDark
-                        ? 'bg-emerald-600 text-white shadow-sm'
-                        : 'bg-white text-emerald-700 shadow-sm'
-                      : isDark
-                      ? 'text-slate-400 hover:text-slate-200'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  <KeyRound size={14} />
-                  <span>رمز عبور</span>
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={authMode === 'passkey'}
-                  onClick={() => {
-                    setAuthMode('passkey')
-                    setError('')
-                  }}
-                  className={`sr-focus-ring flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
-                    authMode === 'passkey'
-                      ? isDark
-                        ? 'bg-emerald-600 text-white shadow-sm'
-                        : 'bg-white text-emerald-700 shadow-sm'
-                      : isDark
-                      ? 'text-slate-400 hover:text-slate-200'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  <ScanFace size={14} />
-                  <span>چهره / کلید عبور</span>
-                </button>
-              </div>
-
-              <form onSubmit={authMode === 'passkey' ? submitPasskey : submit} className="space-y-4">
+              {!mfaState ? (
+              <form onSubmit={submit} className="space-y-4">
                 {/* Username */}
                 <div>
                   <label
@@ -652,7 +656,7 @@ export default function LoginPage({ onSuccess }) {
                       onChange={(e) => setUsername(e.target.value)}
                       onFocus={() => setFocusedField('username')}
                       onBlur={() => setFocusedField(null)}
-                      autoComplete="username webauthn"
+                      autoComplete="username"
                       autoCapitalize="none"
                       spellCheck={false}
                       dir="ltr"
@@ -668,8 +672,7 @@ export default function LoginPage({ onSuccess }) {
                   </div>
                 </div>
 
-                {/* Password field (only in password mode) */}
-                {authMode === 'password' && (
+                {/* Password */}
                 <div>
                   <div className="flex items-center justify-between mb-2">
                     <label
@@ -740,28 +743,6 @@ export default function LoginPage({ onSuccess }) {
                     </button>
                   </div>
                 </div>
-                )}
-
-                {/* PC Hybrid QR Guidance (only in passkey mode) */}
-                {authMode === 'passkey' && (
-                  <div
-                    className={`p-3.5 rounded-2xl border text-xs leading-relaxed flex items-start gap-2.5 ${
-                      isDark
-                        ? 'bg-emerald-500/[0.07] border-emerald-500/20 text-slate-300'
-                        : 'bg-emerald-50/70 border-emerald-200/80 text-slate-700'
-                    }`}
-                  >
-                    <QrCode size={18} className="text-emerald-500 shrink-0 mt-0.5" />
-                    <div>
-                      <div className="font-bold text-emerald-700 dark:text-emerald-300 mb-0.5">
-                        راهنمای ورود روی رایانه بدون وب‌کم
-                      </div>
-                      <span>
-                        پس از کلیک روی دکمهٔ زیر، کد QR مرورگر را با دوربین گوشی اسکن کنید (بلوتوث رایانه و گوشی روشن باشد) و چهره یا اثر انگشت را تأیید نمایید. روی گوشی، تشخیص چهره مستقیماً اجرا می‌شود.
-                      </span>
-                    </div>
-                  </div>
-                )}
 
                 {/* Remember Username */}
                 <div className="flex items-center justify-between pt-0.5">
@@ -802,218 +783,328 @@ export default function LoginPage({ onSuccess }) {
                 )}
 
                 {/* Primary CTA */}
-                {authMode === 'password' ? (
-                  <div className="space-y-2.5 pt-1">
-                    <button
-                      type="submit"
-                      disabled={busy || passkeyBusy || !username.trim() || !password}
-                      style={{ color: '#FFFFFF' }}
-                      className="sr-pressable group relative w-full min-h-[48px] py-3.5 px-5 rounded-2xl overflow-hidden bg-emerald-700 hover:bg-emerald-600 !text-white text-sm font-bold flex items-center justify-center gap-2 shadow-md shadow-emerald-950/25 transition-colors duration-200 disabled:opacity-75 disabled:pointer-events-none cursor-pointer"
-                    >
-                      <span className="absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-1000 bg-gradient-to-r from-transparent via-white/20 to-transparent pointer-events-none" />
-                      {busy ? (
-                        <>
-                          <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                          <span>در حال احراز هویت…</span>
-                        </>
-                      ) : (
-                        <>
-                          <LogIn size={18} />
-                          <span>ورود به داشبورد مدیریتی</span>
-                        </>
-                      )}
-                    </button>
+                <div className="pt-1">
+                  <button
+                    type="submit"
+                    disabled={busy || !username.trim() || !password}
+                    style={{ color: '#FFFFFF' }}
+                    className="sr-pressable group relative w-full min-h-[48px] py-3.5 px-5 rounded-2xl overflow-hidden bg-emerald-700 hover:bg-emerald-600 !text-white text-sm font-bold flex items-center justify-center gap-2 shadow-md shadow-emerald-950/25 transition-colors duration-200 disabled:opacity-75 disabled:pointer-events-none cursor-pointer"
+                  >
+                    <span className="absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-1000 bg-gradient-to-r from-transparent via-white/20 to-transparent pointer-events-none" />
+                    {busy ? (
+                      <>
+                        <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                        <span>در حال احراز هویت…</span>
+                      </>
+                    ) : (
+                      <>
+                        <LogIn size={18} />
+                        <span>ورود به داشبورد مدیریتی</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </form>
+              ) : (
+              /* ── Step 2: Two-Factor Authentication (2FA) ─────────────────── */
+              <div className="space-y-4">
+                <div
+                  className={`p-3.5 rounded-2xl border space-y-1 ${
+                    isDark
+                      ? 'bg-emerald-500/[0.08] border-emerald-500/25'
+                      : 'bg-emerald-50/80 border-emerald-200'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-black text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5">
+                      <ShieldCheck size={15} />
+                      <span>مرحله ۲: تأیید هویت دو مرحله‌ای (2FA)</span>
+                    </span>
+                    <span dir="ltr" className="font-mono text-[11px] font-bold text-[var(--sr-text-secondary)]">
+                      @{mfaState.username}
+                    </span>
+                  </div>
+                  <p className="text-xs text-[var(--sr-text-secondary)] leading-relaxed">
+                    {mfaState.display_name ? `${mfaState.display_name} عزیز، ` : ''}
+                    رمز عبور شما تأیید شد. برای تکمیل ورود، یکی از روش‌های زیر را انتخاب کنید.
+                  </p>
+                </div>
 
+                {/* Error Alert */}
+                {error && (
+                  <div
+                    className="sr-popover-enter p-3 rounded-2xl bg-rose-500/12 border border-rose-500/25 text-xs font-semibold text-rose-600 dark:text-rose-400 flex items-center gap-2.5"
+                    role="alert"
+                  >
+                    <AlertCircle size={16} className="shrink-0" />
+                    <span>{error}</span>
+                  </div>
+                )}
+
+                {/* Option 1: Passkey / Mobile QR */}
+                {mfaState.has_passkey && (
+                  <div className="space-y-2">
                     <button
                       type="button"
-                      onClick={() => {
-                        setAuthMode('passkey')
-                        if (username.trim()) submitPasskey()
-                      }}
-                      disabled={busy || passkeyBusy}
-                      className={`sr-focus-ring sr-pressable w-full min-h-[44px] py-2.5 px-4 rounded-2xl border text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer ${
-                        isDark
-                          ? 'bg-white/[0.04] hover:bg-white/[0.08] border-emerald-500/25 text-emerald-300'
-                          : 'bg-emerald-50/60 hover:bg-emerald-50 border-emerald-200 text-emerald-800'
-                      }`}
-                    >
-                      <ScanFace size={16} />
-                      <span>ورود با چهره / کلید عبور (Passkey)</span>
-                    </button>
-                  </div>
-                ) : (
-                  <div className="space-y-2.5 pt-1">
-                    <button
-                      ref={passkeyBtnRef}
-                      type="submit"
-                      disabled={passkeyBusy || busy || !username.trim()}
+                      onClick={submitPasskey}
+                      disabled={passkeyBusy || emailOtpBusy || otpBusy}
                       style={{ color: '#FFFFFF' }}
-                      className={`sr-focus-ring sr-pressable group relative w-full min-h-[48px] py-3.5 px-5 rounded-2xl overflow-hidden bg-emerald-700 hover:bg-emerald-600 !text-white text-sm font-bold flex items-center justify-center gap-2 shadow-md shadow-emerald-950/25 transition-colors duration-200 disabled:opacity-75 disabled:pointer-events-none cursor-pointer ${
-                        passkeyHighlighted ? 'ring-4 ring-emerald-400/50' : ''
-                      }`}
+                      className="sr-focus-ring sr-pressable w-full min-h-[48px] py-3.5 px-5 rounded-2xl bg-emerald-700 hover:bg-emerald-600 !text-white text-sm font-bold flex items-center justify-center gap-2 shadow-md shadow-emerald-950/25 transition-colors disabled:opacity-75 cursor-pointer"
                     >
                       {passkeyBusy ? (
                         <>
                           <Loader2 size={18} className="animate-spin" />
-                          <span>در انتظار تأیید چهره / اسکن QR…</span>
+                          <span>در انتظار تأیید کلید عبور / اسکن QR…</span>
                         </>
                       ) : (
                         <>
                           <ScanFace size={18} />
-                          <span>ورود با چهره / کلید عبور (Passkey)</span>
+                          <span>تأیید با کلید عبور (Passkey / QR موبایل)</span>
                         </>
                       )}
                     </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setOtpOpen((v) => !v)
-                        if (otpOpen) resetOtpFlow()
-                      }}
-                      className={`sr-focus-ring w-full py-2 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                    <div
+                      className={`p-3 rounded-xl border text-[11px] leading-relaxed flex items-start gap-2 ${
                         isDark
-                          ? 'text-amber-300 hover:bg-amber-500/10'
-                          : 'text-amber-800 hover:bg-amber-50'
+                          ? 'bg-white/[0.03] border-white/[0.08] text-slate-300'
+                          : 'bg-slate-50 border-slate-200 text-slate-600'
                       }`}
                     >
-                      <ShieldAlert size={14} />
-                      <span>اسکن وصل نشد؟ درخواست OTP / تأیید از ادمین</span>
-                    </button>
+                      <QrCode size={15} className="text-emerald-500 shrink-0 mt-0.5" />
+                      <span>
+                        اگر روی رایانه بدون بلوتوث هستید، از کد یک‌بارمصرف ایمیل یا درخواست تأیید ادمین استفاده کنید.
+                      </span>
+                    </div>
                   </div>
                 )}
-              </form>
 
-              {/* Emergency Admin OTP / Direct-Approval Fallback Drawer */}
-              {authMode === 'passkey' && otpOpen && (
-                <div
-                  className={`mt-4 p-4 rounded-2xl border space-y-3 ${
-                    isDark
-                      ? 'bg-amber-500/[0.06] border-amber-500/25'
-                      : 'bg-amber-50/70 border-amber-200'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-extrabold text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
-                      <ShieldAlert size={15} />
-                      <span>ورود اضطراری با تأیید مدیر سامانه</span>
-                    </span>
+                {/* Option 2: Email OTP */}
+                {mfaState.has_email && (
+                  <div
+                    className={`p-3.5 rounded-2xl border space-y-3 ${
+                      isDark
+                        ? 'bg-sky-500/[0.06] border-sky-500/25'
+                        : 'bg-sky-50/70 border-sky-200'
+                    }`}
+                  >
                     <button
                       type="button"
-                      onClick={() => {
-                        resetOtpFlow()
-                        setOtpOpen(false)
-                      }}
-                      className="text-xs font-semibold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white cursor-pointer"
+                      onClick={handleSendEmailOtp}
+                      disabled={emailOtpBusy || passkeyBusy}
+                      className={`sr-focus-ring sr-pressable w-full min-h-[44px] py-2.5 px-4 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60 ${
+                        isDark
+                          ? 'bg-sky-600 hover:bg-sky-500 text-white'
+                          : 'bg-sky-700 hover:bg-sky-600 text-white'
+                      }`}
                     >
-                      بستن
+                      {emailOtpBusy ? <Loader2 size={15} className="animate-spin" /> : <Mail size={15} />}
+                      <span>
+                        {emailOtpToken
+                          ? `ارسال مجدد کد یک‌بارمصرف به ایمیل (${mfaState.masked_email})`
+                          : `ارسال کد یک‌بارمصرف (OTP) به ایمیل (${mfaState.masked_email})`}
+                      </span>
                     </button>
-                  </div>
 
-                  {otpStatus === 'idle' && (
-                    <form onSubmit={submitOtpRequest} className="space-y-2.5">
-                      <p className="text-xs text-[var(--sr-text-secondary)] leading-relaxed">
-                        درخواست شما بلافاصله برای مدیر سامانه ارسال می‌شود. ادمین می‌تواند ورود همین نشست را مستقیماً تأیید کند یا یک کد ۶ رقمی یک‌بارمصرف در اختیارتان قرار دهد.
-                      </p>
-                      <input
-                        type="text"
-                        value={otpReason}
-                        onChange={(e) => setOtpReason(e.target.value)}
-                        maxLength={200}
-                        placeholder="علت (اختیاری؛ مثلاً بلوتوث رایانه وصل نشد)"
-                        className={`sr-focus-ring w-full rounded-xl px-3 py-2.5 text-xs border transition-colors ${
-                          isDark
-                            ? 'bg-white/[0.05] border-white/10 text-slate-100 placeholder:text-slate-500'
-                            : 'bg-white border-amber-200 text-slate-900 placeholder:text-slate-400'
-                        }`}
-                      />
-                      <button
-                        type="submit"
-                        disabled={otpBusy || !username.trim()}
-                        className="sr-focus-ring sr-pressable w-full min-h-[42px] py-2 px-4 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold flex items-center justify-center gap-2 transition-colors disabled:opacity-60 cursor-pointer"
-                      >
-                        {otpBusy ? <Loader2 size={15} className="animate-spin" /> : <ShieldCheck size={15} />}
-                        <span>ارسال درخواست به مدیر سامانه</span>
-                      </button>
-                    </form>
-                  )}
-
-                  {otpStatus === 'pending' && (
-                    <div className="space-y-3" role="status">
-                      <div className="flex items-center gap-2 text-xs font-semibold text-amber-800 dark:text-amber-200">
-                        <Loader2 size={15} className="animate-spin shrink-0" />
-                        <span>{otpMessage || 'در انتظار بررسی مدیر سامانه…'}</span>
-                      </div>
-                      <p className="text-xs text-[var(--sr-text-secondary)] leading-relaxed">
-                        این صفحه را نبندید؛ در صورت تأیید مستقیم ادمین، به‌طور خودکار وارد داشبورد می‌شوید و در صورت صدور کد ۶ رقمی، کادر ورود کد نمایش داده می‌شود.
-                      </p>
-                      <button
-                        type="button"
-                        onClick={resetOtpFlow}
-                        className="sr-focus-ring px-3 py-1.5 rounded-xl text-xs font-semibold bg-black/[0.06] dark:bg-white/10 hover:bg-black/10 dark:hover:bg-white/15 cursor-pointer transition-colors"
-                      >
-                        لغو انتظار
-                      </button>
-                    </div>
-                  )}
-
-                  {otpStatus === 'otp_issued' && (
-                    <form onSubmit={submitOtpVerify} className="space-y-3">
-                      <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">
-                        {otpMessage}
-                      </p>
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        pattern="[0-9]*"
-                        dir="ltr"
-                        maxLength={6}
-                        autoComplete="one-time-code"
-                        value={otpCode}
-                        onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                        placeholder="123456"
-                        aria-label="کد تأیید ۶ رقمی"
-                        className={`sr-focus-ring w-full rounded-xl px-4 py-3 text-center font-mono text-lg font-black border transition-colors ${
-                          isDark
-                            ? 'bg-white/[0.06] border-emerald-500/35 text-white'
-                            : 'bg-white border-emerald-300 text-slate-900'
-                        }`}
-                      />
-                      <div className="flex items-center gap-2">
+                    {emailOtpToken && (
+                      <form onSubmit={submitEmailOtpVerify} className="space-y-2.5">
+                        {emailOtpMessage && (
+                          <p className="text-xs font-semibold text-sky-800 dark:text-sky-200" role="status">
+                            {emailOtpMessage}
+                          </p>
+                        )}
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          pattern="[0-9]*"
+                          dir="ltr"
+                          maxLength={6}
+                          autoComplete="one-time-code"
+                          value={emailOtpCode}
+                          onChange={(e) => setEmailOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                          placeholder="123456"
+                          aria-label="کد تأیید ۶ رقمی ایمیل"
+                          className={`sr-focus-ring w-full rounded-xl px-4 py-3 text-center font-mono text-lg font-black border transition-colors ${
+                            isDark
+                              ? 'bg-white/[0.06] border-sky-500/35 text-white'
+                              : 'bg-white border-sky-300 text-slate-900'
+                          }`}
+                        />
                         <button
                           type="submit"
-                          disabled={otpBusy || otpCode.length !== 6}
-                          className="sr-focus-ring sr-pressable flex-1 min-h-[42px] py-2 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold flex items-center justify-center gap-2 transition-colors disabled:opacity-60 cursor-pointer"
+                          disabled={emailOtpBusy || emailOtpCode.length !== 6}
+                          className="sr-focus-ring sr-pressable w-full min-h-[42px] py-2 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold flex items-center justify-center gap-2 transition-colors disabled:opacity-60 cursor-pointer"
                         >
-                          {otpBusy ? <Loader2 size={15} className="animate-spin" /> : <CheckCircle2 size={15} />}
-                          <span>تأیید کد و ورود</span>
+                          {emailOtpBusy ? <Loader2 size={15} className="animate-spin" /> : <CheckCircle2 size={15} />}
+                          <span>تأیید کد ایمیل و ورود</span>
                         </button>
+                      </form>
+                    )}
+                  </div>
+                )}
+
+                {/* Option 3: Admin OTP / Direct Approval */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOtpOpen((v) => !v)
+                    if (otpOpen) resetOtpFlow()
+                  }}
+                  className={`sr-focus-ring w-full min-h-[42px] py-2.5 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                    isDark
+                      ? 'bg-amber-500/[0.08] hover:bg-amber-500/15 border-amber-500/25 text-amber-300'
+                      : 'bg-amber-50 hover:bg-amber-100/80 border-amber-200 text-amber-800'
+                  }`}
+                >
+                  <ShieldAlert size={15} />
+                  <span>درخواست OTP / تأیید از ادمین</span>
+                </button>
+
+                {/* Emergency Admin OTP / Direct-Approval Drawer */}
+                {otpOpen && (
+                  <div
+                    className={`p-4 rounded-2xl border space-y-3 ${
+                      isDark
+                        ? 'bg-amber-500/[0.06] border-amber-500/25'
+                        : 'bg-amber-50/70 border-amber-200'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-extrabold text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
+                        <ShieldAlert size={15} />
+                        <span>ورود اضطراری با تأیید مدیر سامانه</span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          resetOtpFlow()
+                          setOtpOpen(false)
+                        }}
+                        className="text-xs font-semibold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white cursor-pointer"
+                      >
+                        بستن
+                      </button>
+                    </div>
+
+                    {otpStatus === 'idle' && (
+                      <form onSubmit={submitOtpRequest} className="space-y-2.5">
+                        <p className="text-xs text-[var(--sr-text-secondary)] leading-relaxed">
+                          درخواست شما بلافاصله برای مدیر سامانه ارسال می‌شود. ادمین می‌تواند ورود همین نشست را مستقیماً تأیید کند یا یک کد ۶ رقمی یک‌بارمصرف در اختیارتان قرار دهد.
+                        </p>
+                        <input
+                          type="text"
+                          value={otpReason}
+                          onChange={(e) => setOtpReason(e.target.value)}
+                          maxLength={200}
+                          placeholder="علت (اختیاری؛ مثلاً بلوتوث رایانه وصل نشد)"
+                          className={`sr-focus-ring w-full rounded-xl px-3 py-2.5 text-xs border transition-colors ${
+                            isDark
+                              ? 'bg-white/[0.05] border-white/10 text-slate-100 placeholder:text-slate-500'
+                              : 'bg-white border-amber-200 text-slate-900 placeholder:text-slate-400'
+                          }`}
+                        />
+                        <button
+                          type="submit"
+                          disabled={otpBusy}
+                          className="sr-focus-ring sr-pressable w-full min-h-[42px] py-2 px-4 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold flex items-center justify-center gap-2 transition-colors disabled:opacity-60 cursor-pointer"
+                        >
+                          {otpBusy ? <Loader2 size={15} className="animate-spin" /> : <ShieldCheck size={15} />}
+                          <span>ارسال درخواست به مدیر سامانه</span>
+                        </button>
+                      </form>
+                    )}
+
+                    {otpStatus === 'pending' && (
+                      <div className="space-y-3" role="status">
+                        <div className="flex items-center gap-2 text-xs font-semibold text-amber-800 dark:text-amber-200">
+                          <Loader2 size={15} className="animate-spin shrink-0" />
+                          <span>{otpMessage || 'در انتظار بررسی مدیر سامانه…'}</span>
+                        </div>
+                        <p className="text-xs text-[var(--sr-text-secondary)] leading-relaxed">
+                          این صفحه را نبندید؛ در صورت تأیید مستقیم ادمین، به‌طور خودکار وارد داشبورد می‌شوید و در صورت صدور کد ۶ رقمی، کادر ورود کد نمایش داده می‌شود.
+                        </p>
                         <button
                           type="button"
                           onClick={resetOtpFlow}
-                          className="sr-focus-ring px-3 min-h-[42px] rounded-xl text-xs font-semibold bg-black/[0.06] dark:bg-white/10 cursor-pointer transition-colors"
+                          className="sr-focus-ring px-3 py-1.5 rounded-xl text-xs font-semibold bg-black/[0.06] dark:bg-white/10 hover:bg-black/10 dark:hover:bg-white/15 cursor-pointer transition-colors"
                         >
-                          انصراف
+                          لغو انتظار
                         </button>
                       </div>
-                    </form>
-                  )}
+                    )}
 
-                  {(otpStatus === 'rejected' || otpStatus === 'expired') && (
-                    <div className="space-y-2.5">
-                      <p className="text-xs font-semibold text-rose-700 dark:text-rose-300" role="alert">
-                        {otpMessage}
-                      </p>
-                      <button
-                        type="button"
-                        onClick={resetOtpFlow}
-                        className="sr-focus-ring px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-600 hover:bg-amber-500 text-white cursor-pointer transition-colors"
-                      >
-                        ثبت درخواست جدید
-                      </button>
-                    </div>
-                  )}
-                </div>
+                    {otpStatus === 'otp_issued' && (
+                      <form onSubmit={submitOtpVerify} className="space-y-3">
+                        <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                          {otpMessage}
+                        </p>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          pattern="[0-9]*"
+                          dir="ltr"
+                          maxLength={6}
+                          autoComplete="one-time-code"
+                          value={otpCode}
+                          onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                          placeholder="123456"
+                          aria-label="کد تأیید ۶ رقمی"
+                          className={`sr-focus-ring w-full rounded-xl px-4 py-3 text-center font-mono text-lg font-black border transition-colors ${
+                            isDark
+                              ? 'bg-white/[0.06] border-emerald-500/35 text-white'
+                              : 'bg-white border-emerald-300 text-slate-900'
+                          }`}
+                        />
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="submit"
+                            disabled={otpBusy || otpCode.length !== 6}
+                            className="sr-focus-ring sr-pressable flex-1 min-h-[42px] py-2 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold flex items-center justify-center gap-2 transition-colors disabled:opacity-60 cursor-pointer"
+                          >
+                            {otpBusy ? <Loader2 size={15} className="animate-spin" /> : <CheckCircle2 size={15} />}
+                            <span>تأیید کد و ورود</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={resetOtpFlow}
+                            className="sr-focus-ring px-3 min-h-[42px] rounded-xl text-xs font-semibold bg-black/[0.06] dark:bg-white/10 cursor-pointer transition-colors"
+                          >
+                            انصراف
+                          </button>
+                        </div>
+                      </form>
+                    )}
+
+                    {(otpStatus === 'rejected' || otpStatus === 'expired') && (
+                      <div className="space-y-2.5">
+                        <p className="text-xs font-semibold text-rose-700 dark:text-rose-300" role="alert">
+                          {otpMessage}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={resetOtpFlow}
+                          className="sr-focus-ring px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-600 hover:bg-amber-500 text-white cursor-pointer transition-colors"
+                        >
+                          ثبت درخواست جدید
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Back to Step 1 */}
+                <button
+                  type="button"
+                  onClick={resetMfaStep}
+                  className={`sr-focus-ring w-full py-2 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                    isDark
+                      ? 'text-slate-400 hover:text-slate-200 hover:bg-white/[0.05]'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                  }`}
+                >
+                  <ArrowRight size={14} />
+                  <span>بازگشت به ورود</span>
+                </button>
+              </div>
               )}
             </div>
 

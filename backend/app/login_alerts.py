@@ -620,6 +620,29 @@ def _send_via_configured_transport(cfg: dict[str, Any], event: dict[str, Any], r
     _deliver_smtp(cfg, recipients, msg)
 
 
+def send_custom_email(recipients: list[str], subject: str, plain_text: str, html_body: str) -> None:
+    """Deliver a custom email (e.g. 2FA OTP) via configured SMTP or Exchange EWS without requiring alert toggles."""
+    clean_recipients = _normalize_recipients(recipients)
+    if not clean_recipients:
+        raise ValueError("گیرنده ایمیل مشخص نشده است")
+    cfg = _effective_config()
+    host = str(cfg.get("smtp_host") or "").strip()
+    if not host:
+        raise ValueError("سرور ایمیل در تنظیمات سامانه پیکربندی نشده است")
+    transport = cfg.get("email_transport") if cfg.get("email_transport") in _VALID_TRANSPORTS else "smtp"
+    if transport == "exchange_ews":
+        _deliver_exchange_ews(cfg, clean_recipients, subject, html_body)
+        return
+    sender = str(cfg.get("smtp_from") or cfg.get("smtp_user") or "noreply@amadehlaziz.com").strip()
+    msg = EmailMessage()
+    msg["Subject"] = subject
+    msg["From"] = sender
+    msg["To"] = ", ".join(clean_recipients)
+    msg.set_content(plain_text, charset="utf-8")
+    msg.add_alternative(html_body, subtype="html", charset="utf-8")
+    _deliver_smtp(cfg, clean_recipients, msg)
+
+
 def maybe_send_email_alert(event: dict[str, Any]) -> None:
     """Send an email alert in a background task if enabled and matching configured sensitivity."""
     try:

@@ -12,7 +12,7 @@ import {
   UserPlus,
   Users,
 } from 'lucide-react'
-import { send, useApi } from './api'
+import { adminDeleteAllUserPasskeys, send, useApi } from './api'
 import { useAppearance } from './AppearanceContext'
 import { fa } from './format'
 import { AppleCard } from './ui'
@@ -42,7 +42,7 @@ import {
 } from './admin/rbacUi'
 
 /* ---------- کاربران (مویرگی و مشترک) ---------- */
-const NEW_USER = { id: null, username: '', display_name: '', password: '', role_id: '', is_active: true, ip_exempt: false, branches: [], supervisors: [], offices: [], trade_supervisors: [], business_managers: [] }
+const NEW_USER = { id: null, username: '', display_name: '', email: '', password: '', role_id: '', is_active: true, ip_exempt: false, branches: [], supervisors: [], offices: [], trade_supervisors: [], business_managers: [] }
 
 function UsersTab({ options, roles, ver, bump }) {
   const { isDark } = useAppearance()
@@ -98,13 +98,13 @@ function UsersTab({ options, roles, ver, bump }) {
   }
   const open = (u) => {
     act.setMsg(null)
-    setForm(u ? { id: u.id, username: u.username, display_name: u.display_name ?? '', password: '', role_id: String(u.role_id), is_active: u.is_active, ip_exempt: Boolean(u.ip_exempt), branches: u.branches ?? [], supervisors: u.supervisors ?? [], offices: u.offices ?? [], trade_supervisors: u.trade_supervisors ?? [], business_managers: u.business_managers ?? [] } : { ...NEW_USER })
+    setForm(u ? { id: u.id, username: u.username, display_name: u.display_name ?? '', email: u.email ?? '', password: '', role_id: String(u.role_id), is_active: u.is_active, ip_exempt: Boolean(u.ip_exempt), branches: u.branches ?? [], supervisors: u.supervisors ?? [], offices: u.offices ?? [], trade_supervisors: u.trade_supervisors ?? [], business_managers: u.business_managers ?? [] } : { ...NEW_USER })
   }
   const submit = async (e) => {
     e.preventDefault()
     const f = form
     const body = {
-      display_name: f.display_name.trim(), role_id: Number(f.role_id), is_active: f.is_active, ip_exempt: Boolean(f.ip_exempt),
+      display_name: f.display_name.trim(), email: (f.email ?? '').trim().toLowerCase(), role_id: Number(f.role_id), is_active: f.is_active, ip_exempt: Boolean(f.ip_exempt),
       branches: mode === 'branch' ? f.branches : [], supervisors: mode === 'supervisor' ? f.supervisors : [],
       offices: mode === 'office' ? f.offices : [],
       trade_supervisors: f.trade_supervisors ?? [],
@@ -120,6 +120,11 @@ function UsersTab({ options, roles, ver, bump }) {
     }, f.id == null ? 'کاربر ایجاد شد.' : f.password ? 'تغییرات ذخیره و رمز عبور بازنشانی شد.' : 'تغییرات ذخیره شد.')
     bump()
     if (ok) setForm(null)
+  }
+  const revokeAllPasskeys = async (u) => {
+    if (!window.confirm(`همهٔ ${fa(u.passkey_count)} کلید عبور (Passkey) کاربر «${u.username}» حذف شود؟`)) return
+    await act.run(() => adminDeleteAllUserPasskeys(u.id), `همهٔ کلیدهای عبور «${u.username}» حذف شد.`)
+    bump()
   }
   const deactivate = async (u) => {
     if (!window.confirm(`کاربر «${u.username}» غیرفعال شود؟ نشست‌های باز او بسته می‌شود.`)) return
@@ -202,6 +207,20 @@ function UsersTab({ options, roles, ver, bump }) {
                 value={form.display_name}
                 onChange={(e) => set({ display_name: e.target.value })}
                 maxLength={100}
+                className={`w-full border rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/25 ${
+                  isDark ? 'bg-white/5 border-white/10 text-slate-100' : 'bg-white border-black/[0.08] text-[#1D1D1F]'
+                }`}
+              />
+            </div>
+            <div>
+              <label className={`block text-xs font-medium mb-1 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>ایمیل (جهت ارسال OTP)</label>
+              <input
+                type="email"
+                dir="ltr"
+                value={form.email ?? ''}
+                onChange={(e) => set({ email: e.target.value })}
+                maxLength={160}
+                placeholder="name@amadehlaziz.com"
                 className={`w-full border rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/25 ${
                   isDark ? 'bg-white/5 border-white/10 text-slate-100' : 'bg-white border-black/[0.08] text-[#1D1D1F]'
                 }`}
@@ -352,6 +371,9 @@ function UsersTab({ options, roles, ver, bump }) {
                   <div className="min-w-0">
                     <div className={`font-bold text-sm truncate ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`} dir="ltr">{u.username}</div>
                     <div className={`text-xs truncate ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>{u.display_name || '—'}</div>
+                    {u.email && (
+                      <div className={`text-[11px] font-mono truncate ${isDark ? 'text-sky-300/90' : 'text-sky-700'}`} dir="ltr">{u.email}</div>
+                    )}
                   </div>
                   <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold shrink-0 ${
                     u.is_active
@@ -401,6 +423,16 @@ function UsersTab({ options, roles, ver, bump }) {
                   >
                     کلید عبور
                   </button>
+                  {(u.passkey_count ?? 0) > 0 && (
+                    <button
+                      type="button"
+                      className="px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer bg-rose-600 hover:bg-rose-500 text-white transition-colors disabled:opacity-50"
+                      onClick={() => revokeAllPasskeys(u)}
+                      disabled={act.busy}
+                    >
+                      حذف Passkey
+                    </button>
+                  )}
                   {u.is_active ? (
                     <button
                       type="button"
@@ -454,7 +486,12 @@ function UsersTab({ options, roles, ver, bump }) {
                 const sharedNonAdmin = !u.is_admin && (isSharedRole(uRole) || (Array.isArray(u.cores) && u.cores.includes('kg') && u.cores.includes('ch')))
                 return (
                 <tr key={u.id} className={`border-b transition-colors ${isDark ? 'border-white/[0.04] hover:bg-white/[0.03]' : 'border-black/[0.03] hover:bg-black/[0.015]'}`}>
-                  <td className={`py-3 px-3 font-medium ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`} dir="ltr">{u.username}</td>
+                  <td className={`py-3 px-3 font-medium ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`} dir="ltr">
+                    <div>{u.username}</div>
+                    {u.email && (
+                      <div className={`text-[11px] font-mono font-normal ${isDark ? 'text-sky-300/90' : 'text-sky-700'}`}>{u.email}</div>
+                    )}
+                  </td>
                   <td className={`py-3 px-3 ${isDark ? 'text-slate-200' : 'text-[#1D1D1F]'}`}>{u.display_name || '—'}</td>
                   <td className="py-3 px-3">
                     <div className="flex items-center flex-wrap gap-2">
@@ -548,6 +585,16 @@ function UsersTab({ options, roles, ver, bump }) {
                       >
                         کلید عبور
                       </button>
+                      {(u.passkey_count ?? 0) > 0 && (
+                        <button
+                          type="button"
+                          className="px-3 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer bg-rose-600 hover:bg-rose-500 text-white disabled:opacity-50"
+                          onClick={() => revokeAllPasskeys(u)}
+                          disabled={act.busy}
+                        >
+                          حذف Passkey
+                        </button>
+                      )}
                       {u.is_active ? (
                         <button
                           type="button"

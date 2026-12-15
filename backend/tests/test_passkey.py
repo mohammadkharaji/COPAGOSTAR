@@ -53,16 +53,16 @@ def _mkrole(c, name, *, mode="all", pages=("overview",), passkey_policy="optiona
     return r.json()["id"]
 
 
-def _mkuser(c, username, role_id, *, display_name="مدیر تست"):
-    r = c.post(
-        "/api/admin/users",
-        json={
-            "username": username,
-            "password": TEST_PASSWORD,
-            "display_name": display_name,
-            "role_id": role_id,
-        },
-    )
+def _mkuser(c, username, role_id, *, display_name="مدیر تست", email=""):
+    payload = {
+        "username": username,
+        "password": TEST_PASSWORD,
+        "display_name": display_name,
+        "role_id": role_id,
+    }
+    if email:
+        payload["email"] = email
+    r = c.post("/api/admin/users", json=payload)
     assert r.status_code == 201, r.text
     return r.json()
 
@@ -460,47 +460,57 @@ def test_enroll_qr_token_hashed_single_use_and_expiry(client, monkeypatch):
     assert anon.post("/api/auth/passkey/enroll/status", json={"token": tok3}).status_code == 403
 
 
-# ---------- 5. PASSKEY_REQUIRED Enforcement, Bypass & Superadmin Immunity ----------
+# ---------- 5. 2FA Step-1 Policy, Bypass & Superadmin Immunity ----------
 
 def test_passkey_required_policy_bypass_and_superadmin_immunity(client, monkeypatch):
     role_id = _mkrole(client, "مدیر الزامی", passkey_policy="required")
-    user = _mkuser(client, "mgr.req", role_id)
+    user = _mkuser(client, "mgr.req", role_id, email="Mgr.Req@AmadehLaziz.com")
+    assert user["email"] == "mgr.req@amadehlaziz.com"
 
-    # 1. With 0 passkeys, password login is ALLOWED (zero pre-enrollment lockout)
+    # 1. With required policy and no bypass, Step-1 password login returns mfa_required=True without sr_session cookie
     c_mgr = TestClient(client.app, base_url="https://testserver")
     r0 = c_mgr.post("/api/auth/login", json={"username": "mgr.req", "password": TEST_PASSWORD})
     assert r0.status_code == 200, r0.text
-    assert r0.json().get("passkey_enrollment_recommended") is True
+    body0 = r0.json()
+    assert body0["mfa_required"] is True
+    assert body0["has_passkey"] is False
+    assert body0["has_email"] is True
+    assert body0["masked_email"] == "mg***q@amadehlaziz.com"
+    assert "sr_session" not in r0.cookies
 
-    # 2. Register 1 passkey -> password login is now BLOCKED with 403 & top-level code == "PASSKEY_REQUIRED"
+    # 2. Admin grants 24h bypass -> password login completes directly and issues session cookie
+    bp = client.post(f"/api/admin/passkeys/users/{user['id']}/bypass", json={"hours": 24})
+    assert bp.status_code == 200
+    assert bp.json()["passkey_bypass_until"] is not None
+    r_ok = c_mgr.post("/api/auth/login", json={"username": "mgr.req", "password": TEST_PASSWORD})
+    assert r_ok.status_code == 200
+    assert "sr_session" in r_ok.cookies
+    assert r_ok.json().get("email") == "mgr.req@amadehlaziz.com"
+
+    # Register 1 passkey while logged in under bypass
     _, pk = _register_passkey_via_self_api(monkeypatch, c_mgr, cred_id=b"cred-req-1")
 
     # User cannot delete their own last passkey when policy == 'required'
     assert c_mgr.delete(f"/api/profile/passkeys/{pk['id']}").status_code == 409
 
-    c_pw = TestClient(client.app, base_url="https://testserver")
-    r_blk = c_pw.post("/api/auth/login", json={"username": "mgr.req", "password": TEST_PASSWORD})
-    assert r_blk.status_code == 403
-    assert r_blk.json().get("code") == "PASSKEY_REQUIRED"
-
-    # 3. Admin grants 24h bypass -> password login is ALLOWED
-    bp = client.post(f"/api/admin/passkeys/users/{user['id']}/bypass", json={"hours": 24})
-    assert bp.status_code == 200
-    assert bp.json()["passkey_bypass_until"] is not None
-    r_ok = c_pw.post("/api/auth/login", json={"username": "mgr.req", "password": TEST_PASSWORD})
-    assert r_ok.status_code == 200
-
-    # Clear bypass -> blocked again
+    # Clear bypass -> Step-1 password login returns mfa_required=True with has_passkey=True
     assert client.post(f"/api/admin/passkeys/users/{user['id']}/bypass", json={"hours": 0}).status_code == 200
-    assert c_pw.post("/api/auth/login", json={"username": "mgr.req", "password": TEST_PASSWORD}).status_code == 403
+    c_pw = TestClient(client.app, base_url="https://testserver")
+    r_mfa = c_pw.post("/api/auth/login", json={"username": "mgr.req", "password": TEST_PASSWORD})
+    assert r_mfa.status_code == 200
+    assert r_mfa.json()["mfa_required"] is True
+    assert r_mfa.json()["has_passkey"] is True
+    assert "sr_session" not in r_mfa.cookies
 
     # Admin CAN revoke user's last passkey
     assert client.delete(f"/api/admin/passkeys/{pk['id']}").status_code == 200
-    assert c_pw.post("/api/auth/login", json={"username": "mgr.req", "password": TEST_PASSWORD}).status_code == 200
 
-    # 4. Env superadmin is NEVER blocked by password login
+    # 3. Env superadmin is NEVER gated by 2FA
     c_super = TestClient(client.app, base_url="https://testserver")
-    assert c_super.post("/api/auth/login", json={"username": "admin", "password": TEST_PASSWORD}).status_code == 200
+    r_sup = c_super.post("/api/auth/login", json={"username": "admin", "password": TEST_PASSWORD})
+    assert r_sup.status_code == 200
+    assert "sr_session" in r_sup.cookies
+    assert r_sup.json().get("mfa_required") is not True
 
 
 # ---------- 6. Emergency Admin OTP & Direct-Approval Flows + Cascade Delete ----------
@@ -708,16 +718,156 @@ def test_db_admin_role_default_optional_policy_and_me_bypass_active(client):
     # DB user under 'required' policy: passkey_bypass_active toggles accurately with bypass grants
     req_role_id = _mkrole(client, "مدیر الزام بایپس", passkey_policy="required")
     u = _mkuser(client, "mgr.bypass", req_role_id)
-    c_u = _login(client.app, "mgr.bypass")
 
-    me0 = c_u.get("/api/auth/me").json()
-    assert me0["passkey_policy"] == "required"
-    assert me0["passkey_bypass_active"] is False
-
+    # Grant bypass so user can sign in with password directly and inspect /api/auth/me
     assert client.post(f"/api/admin/passkeys/users/{u['id']}/bypass", json={"hours": 24}).status_code == 200
+    c_u = _login(client.app, "mgr.bypass")
     me1 = c_u.get("/api/auth/me").json()
+    assert me1["passkey_policy"] == "required"
     assert me1["passkey_bypass_active"] is True
 
     assert client.post(f"/api/admin/passkeys/users/{u['id']}/bypass", json={"hours": 0}).status_code == 200
     me2 = c_u.get("/api/auth/me").json()
     assert me2["passkey_bypass_active"] is False
+
+
+# ---------- 9. 2FA Flow, Desktop Hybrid-Only Fix, Email OTP, Admin Auto-Email & Bulk Revoke ----------
+
+def test_2fa_passkey_desktop_hybrid_only_email_otp_and_bulk_revoke(client, monkeypatch):
+    role_id = _mkrole(client, "مدیر ۲FA", passkey_policy="optional")
+
+    # Invalid email rejected on user create/update
+    bad_u = client.post(
+        "/api/admin/users",
+        json={"username": "bad.mail", "password": TEST_PASSWORD, "role_id": role_id, "email": "not-an-email"},
+    )
+    assert bad_u.status_code == 400
+
+    user = _mkuser(client, "mgr.2fa", role_id, display_name="مدیر دو مرحله‌ای", email="Mgr.2FA@AmadehLaziz.com")
+    assert user["email"] == "mgr.2fa@amadehlaziz.com"
+
+    # Optional policy with 0 passkeys -> direct login succeeds
+    c_u = _login(client.app, "mgr.2fa")
+    assert c_u.get("/api/auth/me").json()["email"] == "mgr.2fa@amadehlaziz.com"
+
+    # Register a phone-enrolled passkey (transports includes "hybrid") AND a Windows Hello passkey (no "hybrid")
+    phone_cred_b64, _ = _register_passkey_via_self_api(monkeypatch, c_u, cred_id=b"cred-phone-hybrid", label="گوشی اندروید")
+
+    opt_win = c_u.post("/api/profile/passkeys/register/options").json()
+    monkeypatch.setattr(
+        passkey.webauthn,
+        "verify_registration_response",
+        lambda **kwargs: _mock_reg_verified(cred_id_bytes=b"cred-win-internal"),
+    )
+    win_cred_b64 = bytes_to_base64url(b"cred-win-internal")
+    assert c_u.post(
+        "/api/profile/passkeys/register/verify",
+        json={
+            "challenge_id": opt_win["challenge_id"],
+            "credential": {"id": win_cred_b64, "rawId": win_cred_b64, "type": "public-key", "response": {"transports": ["internal"]}},
+            "label": "ویندوز هلو",
+        },
+    ).status_code == 200
+
+    # Step 1: password login now triggers 2FA (mfa_required=True, NO sr_session cookie)
+    anon = TestClient(client.app, base_url="https://testserver")
+    step1 = anon.post("/api/auth/login", json={"username": "mgr.2fa", "password": TEST_PASSWORD})
+    assert step1.status_code == 200
+    s1 = step1.json()
+    assert s1["mfa_required"] is True
+    assert s1["has_passkey"] is True
+    assert s1["has_email"] is True
+    assert s1["masked_email"] == "mg***a@amadehlaziz.com"
+    assert "sr_session" not in step1.cookies
+    mfa_token = s1["mfa_token"]
+
+    # Desktop options: phone-enrolled credential MUST have transports == ["hybrid"] ONLY (no "internal")
+    opt_r = anon.post("/api/auth/passkey/login/options", json={"username": "mgr.2fa", "mfa_token": mfa_token})
+    assert opt_r.status_code == 200, opt_r.text
+    allow_map = {c["id"]: c.get("transports") for c in opt_r.json()["options"]["allowCredentials"]}
+    assert allow_map[phone_cred_b64] == ["hybrid"]
+    assert allow_map[win_cred_b64] == ["internal"]
+
+    # Step 2a: Passkey 2FA verify consumes mfa_token and logs auth_method="passkey_2fa"
+    monkeypatch.setattr(
+        passkey.webauthn,
+        "verify_authentication_response",
+        lambda **kwargs: _mock_auth_verified(new_sign_count=0),
+    )
+    ver_r = anon.post(
+        "/api/auth/passkey/login/verify",
+        json={
+            "challenge_id": opt_r.json()["challenge_id"],
+            "credential": {"id": phone_cred_b64, "rawId": phone_cred_b64, "type": "public-key", "response": {}},
+            "mfa_token": mfa_token,
+        },
+    )
+    assert ver_r.status_code == 200, ver_r.text
+    assert "sr_session" in ver_r.cookies
+    audits = client.get("/api/admin/audit", params={"actor": "mgr.2fa", "action": "login"}).json()["rows"]
+    assert any(row["detail"].get("auth_method") == "passkey_2fa" for row in audits)
+
+    # Step 2b: Email OTP flow with mocked send_custom_email
+    sent_emails: list[dict] = []
+
+    def fake_send_email(recipients, subject, plain_text, html_body):
+        sent_emails.append({"recipients": recipients, "subject": subject, "plain": plain_text, "html": html_body})
+
+    monkeypatch.setattr(login_alerts, "send_custom_email", fake_send_email)
+
+    anon2 = TestClient(client.app, base_url="https://testserver")
+    mfa2 = anon2.post("/api/auth/login", json={"username": "mgr.2fa", "password": TEST_PASSWORD}).json()["mfa_token"]
+    em_r = anon2.post("/api/auth/passkey/otp/send-email", json={"mfa_token": mfa2})
+    assert em_r.status_code == 200, em_r.text
+    assert em_r.json()["masked_email"] == "mg***a@amadehlaziz.com"
+    assert len(sent_emails) == 1
+    assert sent_emails[0]["recipients"] == ["mgr.2fa@amadehlaziz.com"]
+
+    # Extract 6-digit OTP from subject and verify
+    import re
+    m = re.search(r"(\d{6})", sent_emails[0]["subject"])
+    assert m is not None
+    code = m.group(1)
+    ver_em = anon2.post(
+        "/api/auth/passkey/otp/verify",
+        json={"request_token": em_r.json()["request_token"], "otp": code, "mfa_token": mfa2},
+    )
+    assert ver_em.status_code == 200, ver_em.text
+    assert "sr_session" in ver_em.cookies
+    audits2 = client.get("/api/admin/audit", params={"actor": "mgr.2fa", "action": "login"}).json()["rows"]
+    assert any(row["detail"].get("auth_method") == "email_otp" for row in audits2)
+
+    # Email OTP send failure marks row expired and returns 502
+    def failing_send_email(recipients, subject, plain_text, html_body):
+        raise RuntimeError("SMTP down")
+
+    monkeypatch.setattr(login_alerts, "send_custom_email", failing_send_email)
+    mfa3 = anon2.post("/api/auth/login", json={"username": "mgr.2fa", "password": TEST_PASSWORD}).json()["mfa_token"]
+    fail_em = anon2.post("/api/auth/passkey/otp/send-email", json={"mfa_token": mfa3})
+    assert fail_em.status_code == 502
+
+    # Admin approve-otp auto-emails user (both success & failure gracefully handled)
+    monkeypatch.setattr(login_alerts, "send_custom_email", fake_send_email)
+    req_tok = anon2.post("/api/auth/passkey/otp/request", json={"username": "mgr.2fa"}).json()["request_token"]
+    assert req_tok
+    req_id = client.get("/api/admin/passkeys/otp-requests").json()["requests"][0]["id"]
+    app_r = client.post(f"/api/admin/passkeys/otp-requests/{req_id}/approve-otp")
+    assert app_r.status_code == 200
+    assert app_r.json()["email_sent"] is True
+    assert app_r.json()["email_to"] == "mgr.2fa@amadehlaziz.com"
+    assert app_r.json()["email_error"] is None
+
+    # Admin bulk revoke all user passkeys
+    del_all = client.delete(f"/api/admin/passkeys/user/{user['id']}")
+    assert del_all.status_code == 200
+    assert del_all.json()["deleted"] == 2
+    assert client.get(f"/api/admin/passkeys/users/{user['id']}").json()["passkeys"] == []
+    rev_audits = client.get("/api/admin/audit", params={"action": "passkey.admin_revoke_all"}).json()["rows"]
+    assert any(r["detail"].get("deleted") == 2 for r in rev_audits)
+
+    # User without email gets 400 on otp/send-email
+    assert client.patch(f"/api/admin/users/{user['id']}", json={"email": ""}).status_code == 200
+    req_role_id = _mkrole(client, "مدیر بدون ایمیل", passkey_policy="required")
+    _mkuser(client, "mgr.noemail", req_role_id)
+    mfa_ne = anon2.post("/api/auth/login", json={"username": "mgr.noemail", "password": TEST_PASSWORD}).json()["mfa_token"]
+    assert anon2.post("/api/auth/passkey/otp/send-email", json={"mfa_token": mfa_ne}).status_code == 400

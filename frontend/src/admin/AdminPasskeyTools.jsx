@@ -413,6 +413,9 @@ export function EmergencyOtpRequestsTab() {
         displayName: req.display_name,
         otp: res.otp,
         expiresAt: res.expires_at,
+        emailSent: Boolean(res.email_sent),
+        emailTo: res.email_to || '',
+        emailError: res.email_error || '',
       })
       await load()
     } catch (ex) {
@@ -497,6 +500,16 @@ export function EmergencyOtpRequestsTab() {
             <div className="text-xs text-[var(--sr-text-secondary)]">
               این کد را از طریق تلفن یا پیام‌رسان به کاربر اعلام کنید. اعتبار تا {fmtDate(issuedCode.expiresAt)}
             </div>
+            {issuedCode.emailSent && issuedCode.emailTo && (
+              <div className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                ✓ کد به‌صورت خودکار به ایمیل <span dir="ltr" className="font-mono">{issuedCode.emailTo}</span> نیز ارسال شد.
+              </div>
+            )}
+            {!issuedCode.emailSent && issuedCode.emailError && (
+              <div className="text-xs font-semibold text-amber-700 dark:text-amber-300">
+                ارسال خودکار ایمیل به <span dir="ltr" className="font-mono">{issuedCode.emailTo}</span> ناموفق بود ({issuedCode.emailError})؛ کد را دستی در اختیار کاربر بگذارید.
+              </div>
+            )}
           </div>
           <div className="flex items-center gap-2">
             <span
