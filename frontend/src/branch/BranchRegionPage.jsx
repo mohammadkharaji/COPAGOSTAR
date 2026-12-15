@@ -266,6 +266,11 @@ function BranchChartTooltip({ active, payload, label, isDark, onNavigate, isVisi
  */
 export default function BranchRegionPage({ p, openProfile, openVisitor }) {
   const { isDark } = useAppearance()
+  const isChain = (p.core || 'kg') === 'ch'
+  const dimOptions = useMemo(
+    () => (isChain ? DIM_OPTIONS.filter(([k]) => k !== 'regional_manager') : DIM_OPTIONS),
+    [isChain],
+  )
   const [by, setBy] = useState('branch')
   const [sel, setSel] = useState(null) // { by: 'branch', key: 'شعبه تهران' }
   const [selSupervisor, setSelSupervisor] = useState(null)
@@ -274,48 +279,51 @@ export default function BranchRegionPage({ p, openProfile, openVisitor }) {
   const [metricView, setMetricView] = useState('gross') // 'gross' | 'net' | 'customers'
   const [duelOpen, setDuelOpen] = useState(false)
 
-  const children = sel ? DRILL_CHILDREN[selSupervisor ? 'supervisor' : sel.by] : null
-  const activeChild = sel ? (children && children.includes(childBy) ? childBy : children?.[0] || 'visitor') : null
+  const effectiveBy = isChain && by === 'regional_manager' ? 'branch' : by
+  const effectiveSel = isChain && sel?.by === 'regional_manager' ? null : sel
+
+  const children = effectiveSel ? DRILL_CHILDREN[selSupervisor ? 'supervisor' : effectiveSel.by] : null
+  const activeChild = effectiveSel ? (children && children.includes(childBy) ? childBy : children?.[0] || 'visitor') : null
 
   const handleItemNavigation = (key) => {
     if (!key) return
-    const currentDim = sel ? activeChild : by
+    const currentDim = effectiveSel ? activeChild : effectiveBy
     if (currentDim === 'visitor') {
       if (openVisitor) openVisitor(String(key))
       else if (openProfile) openProfile('visitor', String(key))
-    } else if (sel?.by === 'branch' && activeChild === 'supervisor' && !selSupervisor) {
+    } else if (effectiveSel?.by === 'branch' && activeChild === 'supervisor' && !selSupervisor) {
       setSelSupervisor(String(key))
       setChildBy(null)
-    } else if (!sel && (by === 'branch' || by === 'region')) {
-      setSel({ by, key: String(key) })
+    } else if (!effectiveSel && (effectiveBy === 'branch' || effectiveBy === 'region')) {
+      setSel({ by: effectiveBy, key: String(key) })
       setSelSupervisor(null)
       setChildBy(null)
     } else if (openProfile) {
-      openProfile(by === 'branch' ? 'branch' : 'brand', String(key))
+      openProfile(effectiveBy === 'branch' ? 'branch' : 'brand', String(key))
     }
   }
 
   // Fetch breakdown rows
   const query = useMemo(() => {
-    if (sel) {
+    if (effectiveSel) {
       return {
         ...p,
-        [sel.by]: sel.key,
+        [effectiveSel.by]: effectiveSel.key,
         ...(selSupervisor ? { supervisor: selSupervisor } : {}),
         by: activeChild,
         limit: 200,
       }
     }
-    return { ...p, by, limit: 60 }
-  }, [p, sel, selSupervisor, by, activeChild])
+    return { ...p, by: effectiveBy, limit: 60 }
+  }, [p, effectiveSel, selSupervisor, effectiveBy, activeChild])
 
   const r = useApi('/breakdown', query)
-  const targetRes = useApi('/target', { core: p.core || 'kg', ...(p.month ? { month: p.month } : {}), by: 'branch' }, by === 'branch' && (!sel || sel.by === 'branch'))
+  const targetRes = useApi('/target', { core: p.core || 'kg', ...(p.month ? { month: p.month } : {}), by: 'branch' }, effectiveBy === 'branch' && (!effectiveSel || effectiveSel.by === 'branch'))
   const branchTargets = (targetRes.data?.available ? targetRes.data.rows : []).filter((row) => !row.synthetic)
 
-  const activeLabel = sel
-    ? `${sel.key}${selSupervisor ? ` · سرپرست ${selSupervisor}` : ''} به تفکیک ${DIM_OPTIONS.find(([k]) => k === activeChild)?.[1]}`
-    : (DIM_OPTIONS.find(([k]) => k === by)?.[1] ?? 'واحد')
+  const activeLabel = effectiveSel
+    ? `${effectiveSel.key}${selSupervisor ? ` · سرپرست ${selSupervisor}` : ''} به تفکیک ${dimOptions.find(([k]) => k === activeChild)?.[1] ?? DIM_OPTIONS.find(([k]) => k === activeChild)?.[1]}`
+    : (dimOptions.find(([k]) => k === effectiveBy)?.[1] ?? 'واحد')
 
   return (
     <div className="w-full max-w-[1600px] mx-auto space-y-5 sm:space-y-6">
@@ -336,8 +344,8 @@ export default function BranchRegionPage({ p, openProfile, openVisitor }) {
           <div className={`flex items-center gap-1 p-1 rounded-2xl overflow-x-auto no-scrollbar border ${
             isDark ? 'bg-white/[0.04] border-white/[0.06]' : 'bg-slate-100 border-slate-200'
           }`} role="tablist">
-            {DIM_OPTIONS.map(([k, label]) => {
-              const active = !sel && by === k
+            {dimOptions.map(([k, label]) => {
+              const active = !effectiveSel && effectiveBy === k
               return (
                 <button
                   key={k}
@@ -386,7 +394,7 @@ export default function BranchRegionPage({ p, openProfile, openVisitor }) {
       </div>
 
       {/* Spatial Iran Distribution Hub Map & Head-to-Head Duel */}
-      {!sel && (by === 'branch' || by === 'region') && (r.data?.rows?.length ?? 0) > 0 && (
+      {!effectiveSel && (effectiveBy === 'branch' || effectiveBy === 'region') && (r.data?.rows?.length ?? 0) > 0 && (
         <div data-tour="branch-map">
           <IranSpatialMap
             rows={r.data.rows}
@@ -398,7 +406,7 @@ export default function BranchRegionPage({ p, openProfile, openVisitor }) {
       )}
 
       {/* Branch Target & Pace Comparison (BI-03) */}
-      {by === 'branch' && (!sel || sel.by === 'branch') && branchTargets.length > 0 && (
+      {effectiveBy === 'branch' && (!effectiveSel || effectiveSel.by === 'branch') && branchTargets.length > 0 && (
         <div className={`rounded-2xl sm:rounded-3xl p-4 sm:p-5 border ${
           isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100' : 'bg-white border-slate-200/90 text-slate-900 shadow-xs'
         }`}>
@@ -1174,11 +1182,11 @@ export default function BranchRegionPage({ p, openProfile, openVisitor }) {
                                 }`}
                               >
                                 <span>
-                                  {(sel ? activeChild === 'visitor' : by === 'visitor')
+                                  {(effectiveSel ? activeChild === 'visitor' : effectiveBy === 'visitor')
                                     ? 'پروفایل ویزیتور'
-                                    : (sel ? activeChild === 'supervisor' : by === 'supervisor')
+                                    : (effectiveSel ? activeChild === 'supervisor' : effectiveBy === 'supervisor')
                                     ? 'ویزیتورهای سرپرست'
-                                    : !sel && by === 'branch'
+                                    : !effectiveSel && effectiveBy === 'branch'
                                     ? 'سرپرستان شعبه'
                                     : 'مشاهده جزئیات'}
                                 </span>

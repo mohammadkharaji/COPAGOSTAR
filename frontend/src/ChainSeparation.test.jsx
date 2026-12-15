@@ -6,6 +6,7 @@ import DynamicIslandHeader from './DynamicIslandHeader'
 import { ExecShell } from './ExecutiveDashboard'
 import { HealthPage } from './HealthPage'
 import { OverviewHeader } from './overview/OverviewHeader'
+import BranchRegionPage from './branch/BranchRegionPage'
 import * as apiMod from './api'
 
 const KG_TITLE = 'سلامت تجمیع ۳ پروسیجر BI'
@@ -131,6 +132,15 @@ describe('chain separation in navigation and filters', () => {
     expect(screen.queryByText('مدیر ناحیه')).not.toBeInTheDocument()
     expect(screen.queryByText('مدیر شعبه')).not.toBeInTheDocument()
     expect(screen.getByText('سرپرست')).toBeInTheDocument()
+  })
+
+  it('hides regional_manager dimension tab in BranchRegionPage for ch and keeps it for kg', () => {
+    mockApi()
+    const { rerender } = render(<AppearanceProvider><BranchRegionPage p={{ core: 'ch' }} /></AppearanceProvider>)
+    expect(screen.queryByRole('tab', { name: 'مدیر ناحیه' })).not.toBeInTheDocument()
+
+    rerender(<AppearanceProvider><BranchRegionPage p={{ core: 'kg' }} /></AppearanceProvider>)
+    expect(screen.getByRole('tab', { name: 'مدیر ناحیه' })).toBeInTheDocument()
   })
 })
 

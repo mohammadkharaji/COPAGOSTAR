@@ -74,6 +74,14 @@ def test_filters_chain_does_not_borrow_kg_personnel_hierarchy(api_client):
     assert ch["manager"] == []
 
 
+def test_breakdown_chain_does_not_join_kg_regional_manager(api_client):
+    kg = api_client.get("/api/breakdown?core=kg&by=regional_manager").json()
+    assert any(r["key"] == "مدیر منطقه کیجی" for r in kg), f"kg={kg}"
+
+    ch = api_client.get("/api/breakdown?core=ch&by=regional_manager").json()
+    assert ch == []
+
+
 @pytest.mark.parametrize("path", [
     "/api/club/visitor/plans?core={core}",
     "/api/club/visitor/egm/profile?code=11&core={core}",

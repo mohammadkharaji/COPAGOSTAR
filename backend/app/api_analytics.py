@@ -57,6 +57,9 @@ def breakdown(request: Request, by: str, core: str = DEFAULT_CORE, start: str | 
     con = api_con()
     try:
         if by == "regional_manager":
+            if core != "kg":
+                api_cache_set(ck, [])
+                return []
             has_dp = bool(con.execute(
                 "SELECT COUNT(*) FROM information_schema.tables WHERE table_name='dim_personnel'"
             ).fetchone()[0])

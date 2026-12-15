@@ -228,7 +228,7 @@ def _dims(request: Request, skip: tuple[str, ...] = ()) -> tuple[str, list]:
                 sql += f" AND {col} IN ({','.join('?' * len(vals))})"
                 args += vals
     reg_vals = [v for v in request.query_params.getlist("regional_manager") if v]
-    if "regional_manager" not in skip and reg_vals:
+    if req_core == "kg" and "regional_manager" not in skip and reg_vals:
         placeholders = ",".join("?" * len(reg_vals))
         sql += (
             f" AND EXISTS (SELECT 1 FROM dim_personnel dp"
@@ -238,7 +238,7 @@ def _dims(request: Request, skip: tuple[str, ...] = ()) -> tuple[str, list]:
         )
         args += reg_vals
     mgr_vals = [v for v in request.query_params.getlist("manager") if v]
-    if "manager" not in skip and mgr_vals:
+    if req_core == "kg" and "manager" not in skip and mgr_vals:
         placeholders = ",".join("?" * len(mgr_vals))
         sql += (
             f" AND (EXISTS (SELECT 1 FROM dim_personnel dp"
