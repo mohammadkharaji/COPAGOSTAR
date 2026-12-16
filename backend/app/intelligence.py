@@ -16,7 +16,7 @@ import json
 
 from fastapi import APIRouter, Body, Query, Request
 
-from . import login_alerts, rbac
+from . import digest_report, login_alerts, rbac
 from .config import CORES, DATA_DIR, DEFAULT_CORE
 from .jalali import jalali_to_gregorian
 from .query_helpers import SALES_ONLY, _core, api_con as _con
@@ -57,6 +57,9 @@ def _default_digest_config() -> dict[str, Any]:
         "schedule_hour": 8,
         "core": DEFAULT_CORE,
         "recipients": [],
+        "sections": list(digest_report.DEFAULT_SECTION_IDS),
+        "top_n": 5,
+        "custom_note": "",
         "last_sent_at": None,
         "last_status": "never",
         "last_error": "",
@@ -135,6 +138,7 @@ def compute_anomalies(con, core_name: str, scope_where: str = "", scope_args: li
 
     for branch, latest_jk, latest_rial, avg14_rial, _hist in rows:
         drop_pct = round((1.0 - (float(latest_rial) / float(avg14_rial))) * 100.0, 1)
+        b_label = branch if str(branch).strip().startswith("شعبه") else f"شعبه {branch}"
         anomalies.append(
             {
                 "id": f"sales_drop:{branch}:{latest_jk}",
@@ -145,7 +149,7 @@ def compute_anomalies(con, core_name: str, scope_where: str = "", scope_args: li
                 "metric_pct": drop_pct,
                 "latest_rial": round(float(latest_rial), 0),
                 "baseline_rial": round(float(avg14_rial), 0),
-                "title": f"افت فروش روزانه شعبه {branch} ({drop_pct}٪ پایین‌تر از میانگین ۱۴ روز)",
+                "title": f"افت فروش روزانه {b_label} ({drop_pct}٪ پایین‌تر از میانگین ۱۴ روز)",
                 "target_page": "branch",
             }
         )
@@ -390,7 +394,10 @@ def get_churn_and_nbo(
 
 @router.get("/api/admin/digest/config")
 def get_digest_config():
-    return load_digest_config()
+    cfg = load_digest_config()
+    cfg["sections"] = digest_report.normalize_sections(cfg.get("sections"))
+    cfg["available_fields"] = digest_report.DIGEST_FIELDS
+    return cfg
 
 
 @router.put("/api/admin/digest/config")
@@ -413,72 +420,63 @@ def update_digest_config(payload: dict[str, Any] = Body(...)):
             raw_rec = [x.strip() for x in raw_rec.replace(";", ",").split(",") if x.strip()]
         if isinstance(raw_rec, list):
             cfg["recipients"] = [str(x).strip() for x in raw_rec if "@" in str(x)][:20]
-    return save_digest_config(cfg)
+    if "sections" in payload:
+        cfg["sections"] = digest_report.normalize_sections(payload["sections"])
+    if "top_n" in payload:
+        try:
+            cfg["top_n"] = max(3, min(10, int(payload["top_n"])))
+        except (TypeError, ValueError):
+            pass
+    if "custom_note" in payload:
+        cfg["custom_note"] = str(payload["custom_note"] or "").strip()[:300]
+    saved = save_digest_config(cfg)
+    saved["available_fields"] = digest_report.DIGEST_FIELDS
+    return saved
 
 
 @router.post("/api/admin/digest/send-now")
 def send_digest_now(payload: dict[str, Any] | None = Body(default=None)):
     cfg = load_digest_config()
-    core_code = (payload or {}).get("core") or cfg.get("core") or DEFAULT_CORE
-    db_core = CORES.get(core_code, core_code)
-    recipients = (payload or {}).get("recipients") or cfg.get("recipients") or []
+    body = payload or {}
+    core_code = body.get("core") or cfg.get("core") or DEFAULT_CORE
+    sections = digest_report.normalize_sections(
+        body["sections"] if "sections" in body else cfg.get("sections")
+    )
+    try:
+        top_n = max(3, min(10, int(body.get("top_n") or cfg.get("top_n") or 5)))
+    except (TypeError, ValueError):
+        top_n = 5
+    custom_note = str(
+        body["custom_note"] if "custom_note" in body else (cfg.get("custom_note") or "")
+    ).strip()[:300]
+    preview_only = bool(body.get("preview_only"))
+
+    recipients = body.get("recipients") if "recipients" in body else (cfg.get("recipients") or [])
     if isinstance(recipients, str):
         recipients = [x.strip() for x in recipients.replace(";", ",").split(",") if "@" in x]
 
     con = _con()
     try:
-        summary = {"gross_rial": 0.0, "customers": 0, "top_branches": [], "anomalies": []}
-        if _table_exists(con, "fact_sales"):
-            row = con.execute(
-                f"""
-                SELECT
-                    SUM(CASE WHEN {SALES_ONLY} THEN COALESCE(rial_vat, 0) ELSE 0 END),
-                    COUNT(DISTINCT customer_code)
-                FROM fact_sales
-                WHERE core = ?
-                """,
-                [db_core],
-            ).fetchone()
-            summary["gross_rial"] = round(float(row[0] or 0), 0)
-            summary["customers"] = int(row[1] or 0)
-            top = con.execute(
-                f"""
-                SELECT branch, SUM(CASE WHEN {SALES_ONLY} THEN COALESCE(rial_vat, 0) ELSE 0 END) AS s
-                FROM fact_sales
-                WHERE core = ? AND branch IS NOT NULL AND branch <> ''
-                GROUP BY branch
-                ORDER BY s DESC
-                LIMIT 3
-                """,
-                [db_core],
-            ).fetchall()
-            summary["top_branches"] = [{"branch": b, "rial": round(float(v or 0), 0)} for b, v in top]
-            summary["anomalies"] = compute_anomalies(con, db_core)[:4]
+        summary = digest_report.collect_digest_data(
+            con,
+            core_code=core_code,
+            sections=sections,
+            top_n=top_n,
+            anomalies_fn=compute_anomalies,
+        )
     finally:
         con.close()
 
-    subject = f"خلاصه مدیریتی نبض فروش کوپا گستر ({'زنجیره‌ای' if core_code == 'ch' else 'مویرگی'})"
-    branches_html = "".join(
-        f"<li><b>{b['branch']}</b>: {b['rial']:,.0f} ریال</li>" for b in summary["top_branches"]
-    )
-    anomalies_html = "".join(
-        f"<li>{a['title']}</li>" for a in summary["anomalies"]
-    ) or "<li>ناهنجاری بحرانی گزارش نشده است.</li>"
-
-    html_body = (
-        f"<div dir='rtl' style='font-family:Tahoma,Arial,sans-serif;line-height:1.8'>"
-        f"<h2>{subject}</h2>"
-        f"<p><b>فروش ناخالص کل:</b> {summary['gross_rial']:,.0f} ریال | "
-        f"<b>مشتریان فعال:</b> {summary['customers']:,}</p>"
-        f"<h3>۳ شعبه برتر</h3><ul>{branches_html}</ul>"
-        f"<h3>هشدارهای رادار ناهنجاری</h3><ul>{anomalies_html}</ul>"
-        f"<p style='color:#666;font-size:12px'>ارسال خودکار از سامانه نبض فروش — copadash.amadehlaziz.com</p>"
-        f"</div>"
+    subject, plain_text, html_body = digest_report.render_digest_email(
+        summary,
+        sections=sections,
+        custom_note=custom_note,
     )
 
     delivery = {"sent": False, "detail": "گیرنده‌ای ثبت نشده است (فقط پیش‌نمایش ساخته شد)."}
-    if recipients:
-        plain_text = f"{subject}\nفروش ناخالص: {summary['gross_rial']:,.0f} ریال"
+    if preview_only:
+        delivery = {"sent": True, "detail": "پیش‌نمایش گزارش آماده شد."}
+    elif recipients:
         try:
             login_alerts.send_custom_email(recipients, subject, plain_text, html_body)
             delivery = {"sent": True, "detail": f"با موفقیت به {len(recipients)} گیرنده ارسال شد."}
@@ -494,6 +492,7 @@ def send_digest_now(payload: dict[str, Any] | None = Body(default=None)):
     return {
         "ok": True,
         "core": core_code,
+        "sections": sections,
         "summary": summary,
         "delivery": delivery,
         "preview_html": html_body,

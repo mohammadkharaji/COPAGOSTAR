@@ -905,15 +905,17 @@ def _build_otp_email(display_name: str, username: str, otp: str, minutes: int = 
         f"اعتبار این کد {minutes} دقیقه است و فقط یک بار قابل استفاده می‌باشد.\n"
         f"اگر این درخواست توسط شما ثبت نشده است، لطفاً فوراً به مدیر سامانه اطلاع دهید."
     )
+    font = login_alerts.EMAIL_FONT_FAMILY
     html_body = f"""<!doctype html>
 <html lang="fa" dir="rtl">
-<body style="margin:0;padding:24px;background:#090C0B;font-family:Tahoma,Arial,sans-serif;color:#e2e8f0;direction:rtl;">
-  <div style="max-width:520px;margin:0 auto;background:#0F1412;border:1px solid rgba(255,255,255,0.1);border-radius:16px;overflow:hidden;">
+<head><meta charset="utf-8" /><style>body,div,h2,p{{font-family:{font} !important;}}</style></head>
+<body style="margin:0;padding:24px;background:#090C0B;font-family:{font};color:#e2e8f0;direction:rtl;">
+  <div style="max-width:520px;margin:0 auto;background:#0F1412;border:1px solid rgba(255,255,255,0.1);border-radius:16px;overflow:hidden;font-family:{font};">
     <div style="height:4px;background:#10B981;"></div>
-    <div style="padding:24px;">
-      <div style="font-size:12px;color:#94a3b8;margin-bottom:6px;">سامانه نبض فروش کوپا گستر</div>
-      <h2 style="margin:0 0 12px 0;font-size:17px;color:#ffffff;">کد تأیید ورود دو مرحله‌ای (OTP)</h2>
-      <p style="margin:0 0 16px 0;font-size:13px;color:#cbd5e1;line-height:1.8;">
+    <div style="padding:24px;font-family:{font};">
+      <div style="font-size:12px;color:#94a3b8;margin-bottom:6px;font-family:{font};">سامانه نبض فروش کوپا گستر</div>
+      <h2 style="margin:0 0 12px 0;font-size:17px;color:#ffffff;font-family:{font};">کد تأیید ورود دو مرحله‌ای (OTP)</h2>
+      <p style="margin:0 0 16px 0;font-size:13px;color:#cbd5e1;line-height:1.8;font-family:{font};">
         سلام <strong>{html.escape(who)}</strong>،<br/>
         برای تکمیل ورود به حساب <span dir="ltr" style="font-family:monospace;">@{html.escape(username)}</span>، کد ۶ رقمی زیر را وارد کنید:
       </p>

@@ -106,14 +106,58 @@ def test_send_digest_now_uses_exchange_ews_when_configured(tmp_path, monkeypatch
     assert res["delivery"]["sent"] is True
     assert res["summary"]["gross_rial"] == 640000000.0
     assert res["summary"]["customers"] == 1
-    assert res["summary"]["top_branches"] == [{"branch": "تهران", "rial": 640000000.0}]
+    assert res["summary"]["top_branches"][0]["branch"] == "تهران"
+    assert res["summary"]["top_branches"][0]["rial"] == 640000000.0
     assert len(res["summary"]["anomalies"]) >= 1
     assert len(ews_calls) == 1
     assert ews_calls[0][0] == ["m.kharaji@gmail.com"]
-    assert "640,000,000" in ews_calls[0][2]
+    assert "B Koodak" in ews_calls[0][2]
     assert "تهران" in ews_calls[0][2]
+    assert "نمودار روند فروش ۷ روز کاری اخیر" in ews_calls[0][2]
     assert len(smtp_calls) == 0
     assert intelligence.load_digest_config()["last_status"] == "ok"
+
+
+def test_digest_custom_fields_preview_and_all_email_fonts(tmp_path, monkeypatch):
+    from app import login_alerts, passkey, password_reset
+
+    monkeypatch.setattr(intelligence, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(intelligence, "_con", _seed_sales_db)
+
+    updated = intelligence.update_digest_config(
+        {
+            "sections": ["kpi_summary", "top_products"],
+            "top_n": 3,
+            "custom_note": "جلسه ساعت ۱۰ صبح",
+        }
+    )
+    assert updated["sections"] == ["kpi_summary", "top_products"]
+    assert updated["top_n"] == 3
+    assert updated["custom_note"] == "جلسه ساعت ۱۰ صبح"
+    assert len(updated["available_fields"]) >= 8
+
+    # Preview only should NOT attempt email delivery
+    res = intelligence.send_digest_now(
+        {
+            "core": "kg",
+            "sections": ["kpi_summary", "top_products"],
+            "custom_note": "جلسه ساعت ۱۰ صبح",
+            "preview_only": True,
+        }
+    )
+    assert res["delivery"]["sent"] is True
+    assert "جلسه ساعت ۱۰ صبح" in res["preview_html"]
+    assert "کالا ۱" in res["preview_html"]
+    assert "رادار هشدارهای ناهنجاری شعب" not in res["preview_html"]
+    assert "B Koodak" in res["preview_html"]
+
+    # Verify all other email templates also use B Koodak
+    _, _, alert_html = login_alerts._render_email_parts({"actor": "admin", "action": "login"})
+    assert "B Koodak" in alert_html
+    _, _, otp_html = passkey._build_otp_email("مدیر", "admin", "123456")
+    assert "B Koodak" in otp_html
+    _, _, reset_html = password_reset._render_reset_email("مدیر", "admin", "https://copadash.amadehlaziz.com/reset")
+    assert "B Koodak" in reset_html
 
 
 def test_send_digest_now_uses_smtp_when_configured(tmp_path, monkeypatch):

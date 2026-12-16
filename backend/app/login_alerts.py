@@ -34,6 +34,8 @@ _VALID_MODES = frozenset({"all", "sensitive"})
 _VALID_SECURITY = frozenset({"starttls", "ssl", "none"})
 _VALID_TRANSPORTS = frozenset({"smtp", "exchange_ews"})
 
+EMAIL_FONT_FAMILY = "'B Koodak', 'BKoodak', Tahoma, Arial, sans-serif"
+
 REASON_LABELS: dict[str, str] = {
     "admin_login": "ورود حساب ادمین / سطح بالا",
     "new_device": "دستگاه جدید",
@@ -439,13 +441,14 @@ def _render_email_parts(event: dict[str, Any], is_test: bool = False) -> tuple[s
     )
     html_body = f"""<!doctype html>
 <html lang="fa" dir="rtl">
-<body style="margin:0;padding:24px;background:#090C0B;font-family:Tahoma,Arial,sans-serif;color:#e2e8f0;direction:rtl;">
-  <div style="max-width:560px;margin:0 auto;background:#0F1412;border:1px solid rgba(255,255,255,0.1);border-radius:16px;overflow:hidden;">
+<head><meta charset="utf-8" /><style>body,table,td,div,h2,a,span{{font-family:{EMAIL_FONT_FAMILY} !important;}}</style></head>
+<body style="margin:0;padding:24px;background:#090C0B;font-family:{EMAIL_FONT_FAMILY};color:#e2e8f0;direction:rtl;">
+  <div style="max-width:560px;margin:0 auto;background:#0F1412;border:1px solid rgba(255,255,255,0.1);border-radius:16px;overflow:hidden;font-family:{EMAIL_FONT_FAMILY};">
     <div style="height:4px;background:{accent};"></div>
-    <div style="padding:20px 24px;">
-      <div style="font-size:12px;color:#94a3b8;margin-bottom:6px;">سامانه نبض فروش کوپا گستر</div>
-      <h2 style="margin:0 0 14px 0;font-size:17px;color:#ffffff;">{html.escape(action_fa)} — {html.escape(severity_fa)}</h2>
-      <table style="width:100%;border-collapse:collapse;font-size:13px;">
+    <div style="padding:20px 24px;font-family:{EMAIL_FONT_FAMILY};">
+      <div style="font-size:12px;color:#94a3b8;margin-bottom:6px;font-family:{EMAIL_FONT_FAMILY};">سامانه نبض فروش کوپا گستر</div>
+      <h2 style="margin:0 0 14px 0;font-size:17px;color:#ffffff;font-family:{EMAIL_FONT_FAMILY};">{html.escape(action_fa)} — {html.escape(severity_fa)}</h2>
+      <table style="width:100%;border-collapse:collapse;font-size:13px;font-family:{EMAIL_FONT_FAMILY};">
         <tr><td style="padding:6px 0;color:#94a3b8;width:120px;">کاربر:</td><td style="padding:6px 0;color:#f8fafc;font-weight:bold;">{html.escape(actor)}{f' ({html.escape(role)})' if role else ''}</td></tr>
         <tr><td style="padding:6px 0;color:#94a3b8;">دستگاه:</td><td style="padding:6px 0;color:#f8fafc;">{html.escape(device)}</td></tr>
         <tr><td style="padding:6px 0;color:#94a3b8;">IP:</td><td style="padding:6px 0;color:#f8fafc;font-family:monospace;">{html.escape(ip)}</td></tr>

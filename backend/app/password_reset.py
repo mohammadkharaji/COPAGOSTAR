@@ -45,15 +45,16 @@ def _render_reset_email(display_name: str, username: str, reset_url: str) -> tup
     safe_who = html.escape(who)
     safe_user = html.escape(username)
     safe_url = html.escape(reset_url, quote=True)
+    font = login_alerts.EMAIL_FONT_FAMILY
     html_body = f"""<!DOCTYPE html>
 <html lang="fa" dir="rtl">
-<head><meta charset="utf-8" /></head>
-<body style="margin:0;padding:24px;background:#f4f7f6;font-family:Tahoma,Arial,sans-serif;direction:rtl;text-align:right;color:#0f172a;">
-  <div style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;overflow:hidden;">
+<head><meta charset="utf-8" /><style>body,div,h2,p,a{{font-family:{font} !important;}}</style></head>
+<body style="margin:0;padding:24px;background:#f4f7f6;font-family:{font};direction:rtl;text-align:right;color:#0f172a;">
+  <div style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;overflow:hidden;font-family:{font};">
     <div style="height:5px;background:linear-gradient(90deg,#10b981,#14b8a6,#f59e0b);"></div>
-    <div style="padding:28px 24px;">
-      <h2 style="margin:0 0 12px 0;font-size:18px;color:#065f46;">بازیابی رمز عبور — نبض فروش کوپا گستر</h2>
-      <p style="margin:0 0 14px 0;font-size:14px;line-height:1.9;color:#334155;">
+    <div style="padding:28px 24px;font-family:{font};">
+      <h2 style="margin:0 0 12px 0;font-size:18px;color:#065f46;font-family:{font};">بازیابی رمز عبور — نبض فروش کوپا گستر</h2>
+      <p style="margin:0 0 14px 0;font-size:14px;line-height:1.9;color:#334155;font-family:{font};">
         سلام <strong>{safe_who}</strong>،<br/>
         درخواست بازیابی رمز عبور برای حساب کاربری <code dir="ltr" style="background:#f1f5f9;padding:2px 6px;border-radius:6px;">{safe_user}</code> ثبت شد.
       </p>
