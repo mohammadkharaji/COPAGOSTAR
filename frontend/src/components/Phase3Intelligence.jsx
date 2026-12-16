@@ -3,10 +3,12 @@ import {
   AlertOctagon,
   Bookmark,
   BookmarkPlus,
+  Eye,
   Mail,
   Radar,
   Send,
   ShoppingBag,
+  SlidersHorizontal,
   Sparkles,
   Trash2,
   UserX,
@@ -343,12 +345,26 @@ export function SavedViewsBar({
 /* ==========================================================================
    4. Scheduled Executive Digest Admin Card (Admin LoginAlertsTab)
    ========================================================================== */
+const FALLBACK_DIGEST_FIELDS = [
+  { id: 'kpi_summary', label: 'کارت‌های شاخص کلیدی (KPI)', description: 'فروش ناخالص ریالی، کارتن، مشتریان فعال و میانگین فاکتور', default: true },
+  { id: 'monthly_comparison', label: 'مقایسه ماه جاری با ماه قبل', description: 'نمودار مقایسه‌ای فروش ماه جاری در برابر ماه قبل و درصد رشد', default: true },
+  { id: 'daily_trend', label: 'نمودار ستونی روند فروش ۷ روز اخیر', description: 'نمودار ستونی فروش روزانه به تفکیک تاریخ شمسی', default: true },
+  { id: 'top_branches', label: 'نمودار میله‌ای شعب برتر', description: 'رتبه‌بندی شعب پرفروش با سهم درصدی و مبلغ ریالی', default: true },
+  { id: 'top_brands', label: 'نمودار میله‌ای برندهای برتر', description: 'رتبه‌بندی برندهای پرفروش با سهم درصدی', default: true },
+  { id: 'top_products', label: 'نمودار میله‌ای کالاهای پرفروش', description: 'پرفروش‌ترین کالاها به همراه برند و حجم فروش', default: false },
+  { id: 'returns_summary', label: 'خلاصه و نرخ مرجوعی', description: 'مبلغ کل مرجوعی و درصد آن نسبت به فروش ناخالص', default: true },
+  { id: 'anomalies', label: 'رادار هشدارهای ناهنجاری شعب', description: 'هشدارهای افت فروش روزانه و جهش نرخ مرجوعی', default: true },
+  { id: 'at_risk_customers', label: 'مشتریان در معرض ریزش', description: 'مشتریان باارزشی که از چرخه خرید معمول عقب افتاده‌اند', default: false },
+]
+
 export function DigestSchedulerCard() {
   const { isDark } = useAppearance()
   const [cfg, setCfg] = useState(null)
   const [recText, setRecText] = useState('')
   const [saving, setSaving] = useState(false)
   const [sending, setSending] = useState(false)
+  const [previewing, setPreviewing] = useState(false)
+  const [previewHtml, setPreviewHtml] = useState('')
   const [msg, setMsg] = useState('')
   const [msgIsError, setMsgIsError] = useState(false)
 
@@ -363,6 +379,22 @@ export function DigestSchedulerCard() {
 
   if (!cfg) return null
 
+  const availableFields = Array.isArray(cfg.available_fields) && cfg.available_fields.length > 0
+    ? cfg.available_fields
+    : FALLBACK_DIGEST_FIELDS
+  const activeSections = Array.isArray(cfg.sections) && cfg.sections.length > 0
+    ? cfg.sections
+    : availableFields.filter((f) => f.default).map((f) => f.id)
+
+  const toggleSection = (id) => {
+    const exists = activeSections.includes(id)
+    if (exists && activeSections.length <= 1) return
+    const next = exists
+      ? activeSections.filter((x) => x !== id)
+      : [...activeSections, id]
+    setCfg({ ...cfg, sections: next })
+  }
+
   const handleSave = async () => {
     setSaving(true)
     setMsg('')
@@ -370,11 +402,12 @@ export function DigestSchedulerCard() {
     try {
       const updated = await send('PUT', '/admin/digest/config', {
         ...cfg,
+        sections: activeSections,
         recipients: recText,
       })
       setCfg(updated)
       setRecText((updated.recipients ?? []).join(', '))
-      setMsg('تنظیمات ارسال خودکار خلاصه مدیریتی ذخیره شد.')
+      setMsg('تنظیمات و فیلدهای گزارش خلاصه مدیریتی ذخیره شد.')
     } catch (e) {
       setMsgIsError(true)
       setMsg(`خطا در ذخیره: ${e?.message || e}`)
@@ -383,15 +416,43 @@ export function DigestSchedulerCard() {
     }
   }
 
+  const handlePreview = async () => {
+    setPreviewing(true)
+    setMsg('')
+    setMsgIsError(false)
+    try {
+      const res = await postJson('/admin/digest/send-now', {
+        core: cfg.core,
+        sections: activeSections,
+        top_n: cfg.top_n || 5,
+        custom_note: cfg.custom_note || '',
+        preview_only: true,
+      })
+      setPreviewHtml(res?.preview_html || '')
+    } catch (e) {
+      setMsgIsError(true)
+      setMsg(`خطا در ساخت پیش‌نمایش: ${e?.message || e}`)
+    } finally {
+      setPreviewing(false)
+    }
+  }
+
   const handleSendNow = async () => {
     setSending(true)
     setMsg('')
     setMsgIsError(false)
     try {
-      const res = await postJson('/admin/digest/send-now', { core: cfg.core, recipients: recText })
+      const res = await postJson('/admin/digest/send-now', {
+        core: cfg.core,
+        recipients: recText,
+        sections: activeSections,
+        top_n: cfg.top_n || 5,
+        custom_note: cfg.custom_note || '',
+      })
       const sentOk = res?.delivery?.sent !== false
       setMsgIsError(!sentOk)
       setMsg(res?.delivery?.detail || 'خلاصه مدیریتی آماده شد.')
+      if (res?.preview_html) setPreviewHtml(res.preview_html)
     } catch (e) {
       setMsgIsError(true)
       setMsg(`خطا در ارسال: ${e?.message || e}`)
@@ -399,6 +460,10 @@ export function DigestSchedulerCard() {
       setSending(false)
     }
   }
+
+  const inputCls = isDark
+    ? 'bg-black/30 border-white/10 text-slate-100'
+    : 'bg-slate-50 border-slate-200 text-slate-900'
 
   return (
     <section
@@ -415,7 +480,7 @@ export function DigestSchedulerCard() {
               گزارش خلاصه مدیریتی زمان‌بندی‌شده (Executive Digest)
             </h3>
             <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-              ارسال خودکار خلاصه فروش، ۳ شعبه برتر و هشدارهای ناهنجاری از طریق تنظیمات ایمیل سرور
+              ارسال ایمیل نموداری و قابل سفارشی‌سازی با فونت B Koodak از طریق تنظیمات ایمیل سرور
             </p>
           </div>
         </div>
@@ -430,13 +495,13 @@ export function DigestSchedulerCard() {
         </label>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
         <label className="space-y-1">
           <span className="font-bold">دوره ارسال</span>
           <select
             value={cfg.frequency}
             onChange={(e) => setCfg({ ...cfg, frequency: e.target.value })}
-            className={`w-full rounded-xl border px-3 py-2 ${isDark ? 'bg-black/30 border-white/10 text-slate-100' : 'bg-slate-50 border-slate-200'}`}
+            className={`w-full rounded-xl border px-3 py-2 ${inputCls}`}
           >
             <option value="daily">روزانه (هر صبح)</option>
             <option value="weekly">هفتگی (شنبه‌ها)</option>
@@ -450,7 +515,7 @@ export function DigestSchedulerCard() {
             max={23}
             value={cfg.schedule_hour}
             onChange={(e) => setCfg({ ...cfg, schedule_hour: Number(e.target.value) })}
-            className={`w-full rounded-xl border px-3 py-2 tabular-nums ${isDark ? 'bg-black/30 border-white/10 text-slate-100' : 'bg-slate-50 border-slate-200'}`}
+            className={`w-full rounded-xl border px-3 py-2 tabular-nums ${inputCls}`}
           />
         </label>
         <label className="space-y-1">
@@ -458,25 +523,110 @@ export function DigestSchedulerCard() {
           <select
             value={cfg.core}
             onChange={(e) => setCfg({ ...cfg, core: e.target.value })}
-            className={`w-full rounded-xl border px-3 py-2 ${isDark ? 'bg-black/30 border-white/10 text-slate-100' : 'bg-slate-50 border-slate-200'}`}
+            className={`w-full rounded-xl border px-3 py-2 ${inputCls}`}
           >
             <option value="kg">کوپا گستر (مویرگی)</option>
             <option value="ch">فروشگاه‌های زنجیره‌ای</option>
           </select>
         </label>
+        <label className="space-y-1">
+          <span className="font-bold">تعداد ردیف در نمودارهای برتر</span>
+          <select
+            value={cfg.top_n || 5}
+            onChange={(e) => setCfg({ ...cfg, top_n: Number(e.target.value) })}
+            className={`w-full rounded-xl border px-3 py-2 ${inputCls}`}
+          >
+            <option value={3}>۳ مورد برتر</option>
+            <option value={5}>۵ مورد برتر</option>
+            <option value={8}>۸ مورد برتر</option>
+            <option value={10}>۱۰ مورد برتر</option>
+          </select>
+        </label>
       </div>
 
-      <label className="block space-y-1 text-xs">
-        <span className="font-bold">گیرندگان ایمیل (با ویرگول جدا کنید)</span>
-        <input
-          type="text"
-          dir="ltr"
-          value={recText}
-          onChange={(e) => setRecText(e.target.value)}
-          placeholder="ceo@amadehlaziz.com, sales@amadehlaziz.com"
-          className={`w-full rounded-xl border px-3 py-2 text-left ${isDark ? 'bg-black/30 border-white/10 text-slate-100' : 'bg-slate-50 border-slate-200'}`}
-        />
-      </label>
+      {/* Customizable Report Fields */}
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="inline-flex items-center gap-1.5 font-bold">
+            <SlidersHorizontal size={13} className="text-emerald-400" />
+            <span>فیلدها و نمودارهای داخل ایمیل ({fa(activeSections.length)} بخش فعال)</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setCfg({ ...cfg, sections: availableFields.map((f) => f.id) })}
+              className={`text-[11px] font-semibold cursor-pointer ${isDark ? 'text-emerald-400 hover:text-emerald-300' : 'text-emerald-700 hover:text-emerald-800'}`}
+            >
+              انتخاب همه
+            </button>
+            <span className="text-slate-500">|</span>
+            <button
+              type="button"
+              onClick={() => setCfg({ ...cfg, sections: availableFields.filter((f) => f.default).map((f) => f.id) })}
+              className={`text-[11px] font-semibold cursor-pointer ${isDark ? 'text-slate-400 hover:text-slate-200' : 'text-slate-600 hover:text-slate-900'}`}
+            >
+              حالت پیش‌فرض
+            </button>
+          </div>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+          {availableFields.map((field) => {
+            const checked = activeSections.includes(field.id)
+            return (
+              <label
+                key={field.id}
+                className={`flex items-start gap-2.5 rounded-xl border px-3 py-2.5 cursor-pointer transition-colors ${
+                  checked
+                    ? isDark
+                      ? 'bg-emerald-500/10 border-emerald-500/35 text-slate-100'
+                      : 'bg-emerald-50/70 border-emerald-300 text-slate-900'
+                    : isDark
+                      ? 'bg-white/[0.02] border-white/10 text-slate-400 hover:border-white/20'
+                      : 'bg-slate-50/60 border-slate-200 text-slate-600 hover:border-slate-300'
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  onChange={() => toggleSection(field.id)}
+                  className="mt-0.5 accent-emerald-500 shrink-0"
+                />
+                <div className="min-w-0">
+                  <div className="text-xs font-bold leading-snug">{field.label}</div>
+                  <div className={`text-[11px] leading-relaxed mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                    {field.description}
+                  </div>
+                </div>
+              </label>
+            )
+          })}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+        <label className="block space-y-1">
+          <span className="font-bold">گیرندگان ایمیل (با ویرگول جدا کنید)</span>
+          <input
+            type="text"
+            dir="ltr"
+            value={recText}
+            onChange={(e) => setRecText(e.target.value)}
+            placeholder="ceo@amadehlaziz.com, sales@amadehlaziz.com"
+            className={`w-full rounded-xl border px-3 py-2 text-left ${inputCls}`}
+          />
+        </label>
+        <label className="block space-y-1">
+          <span className="font-bold">یادداشت مدیریتی بالای ایمیل (اختیاری)</span>
+          <input
+            type="text"
+            value={cfg.custom_note || ''}
+            onChange={(e) => setCfg({ ...cfg, custom_note: e.target.value })}
+            placeholder="مثلاً: جلسه بررسی عملکرد شعب ساعت ۱۰ صبح برگزار می‌شود"
+            maxLength={300}
+            className={`w-full rounded-xl border px-3 py-2 ${inputCls}`}
+          />
+        </label>
+      </div>
 
       <div className="flex flex-wrap items-center gap-2">
         <button
@@ -486,6 +636,17 @@ export function DigestSchedulerCard() {
           className="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer transition-colors disabled:opacity-50"
         >
           {saving ? 'در حال ذخیره…' : 'ذخیره تنظیمات Digest'}
+        </button>
+        <button
+          type="button"
+          onClick={handlePreview}
+          disabled={previewing}
+          className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold border cursor-pointer transition-colors ${
+            isDark ? 'bg-white/[0.04] hover:bg-white/10 border-white/15 text-slate-200' : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-800'
+          }`}
+        >
+          <Eye size={13} />
+          <span>{previewing ? 'در حال ساخت…' : 'پیش‌نمایش ایمیل'}</span>
         </button>
         <button
           type="button"
@@ -510,6 +671,27 @@ export function DigestSchedulerCard() {
           </span>
         )}
       </div>
+
+      {previewHtml && (
+        <div className={`rounded-xl border overflow-hidden ${isDark ? 'border-white/15 bg-slate-950/40' : 'border-slate-200 bg-slate-50'}`}>
+          <div className={`flex items-center justify-between px-3 py-2 text-xs font-bold border-b ${isDark ? 'border-white/10 text-slate-300' : 'border-slate-200 text-slate-700'}`}>
+            <span>پیش‌نمایش ایمیل مدیریتی</span>
+            <button
+              type="button"
+              onClick={() => setPreviewHtml('')}
+              className="text-[11px] text-slate-400 hover:text-rose-400 cursor-pointer"
+            >
+              بستن پیش‌نمایش
+            </button>
+          </div>
+          <iframe
+            title="پیش‌نمایش ایمیل خلاصه مدیریتی"
+            srcDoc={previewHtml}
+            sandbox=""
+            className="w-full h-[540px] bg-white border-0"
+          />
+        </div>
+      )}
     </section>
   )
 }
