@@ -617,6 +617,7 @@ def delete_user(user_id: int, request: Request):
         con.execute("DELETE FROM passkey_otp_requests WHERE user_id=?", (user_id,))
         con.execute("DELETE FROM user_faces WHERE user_id=?", (user_id,))
         con.execute("DELETE FROM face_sessions WHERE user_id=?", (user_id,))
+        con.execute("DELETE FROM password_reset_tokens WHERE user_id=?", (user_id,))
         con.execute("DELETE FROM users WHERE id=?", (user_id,))
         rbac.audit_row(con, _actor(), "user.delete", "user", cur["username"], {"user_id": user_id}, _ip(request))
     return {"ok": True}

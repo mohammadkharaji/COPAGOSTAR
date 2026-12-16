@@ -16,6 +16,7 @@ import {
   Loader2,
   LockKeyhole,
   LogIn,
+  Mail,
   QrCode,
   ScanFace,
   ShieldAlert,
@@ -38,6 +39,7 @@ import {
   passkeyLoginVerify,
   pollPasskeyOtp,
   requestPasskeyOtp,
+  requestPasswordReset,
   verifyPasskeyOtp,
 } from './api'
 import { useAppearance } from './AppearanceContext'
@@ -160,6 +162,11 @@ export default function LoginPage({ onSuccess }) {
   const [capsLockOn, setCapsLockOn] = useState(false)
   const [activeModuleIndex, setActiveModuleIndex] = useState(0)
   const [autoCyclePaused, setAutoCyclePaused] = useState(false)
+  const [resetOpen, setResetOpen] = useState(false)
+  const [resetUsername, setResetUsername] = useState('')
+  const [resetBusy, setResetBusy] = useState(false)
+  const [resetMessage, setResetMessage] = useState('')
+  const [resetError, setResetError] = useState('')
 
   // 2FA Step-2 state (mfa_token, poll_token & request_token stay in memory ONLY — never persisted)
   const [mfaState, setMfaState] = useState(null) // { mfa_token, first_time_enrollment, username, display_name, has_face, has_passkey, has_email, masked_email, passkey_policy }
@@ -450,6 +457,46 @@ export default function LoginPage({ onSuccess }) {
   const handleKeyState = (e) => {
     if (typeof e.getModifierState === 'function') {
       setCapsLockOn(e.getModifierState('CapsLock'))
+    }
+  }
+
+  const isLockoutError = Boolean(error) && /زیاد|مسدود|قفل|429/.test(error)
+
+  const openResetPanel = () => {
+    setResetUsername(username.trim())
+    setResetMessage('')
+    setResetError('')
+    setResetOpen(true)
+  }
+
+  const closeResetPanel = () => {
+    setResetOpen(false)
+    setResetMessage('')
+    setResetError('')
+    setResetBusy(false)
+  }
+
+  const submitPasswordReset = async (e) => {
+    e.preventDefault()
+    if (resetBusy) return
+    const clean = resetUsername.trim()
+    if (!clean) {
+      setResetError('لطفاً نام کاربری خود را وارد کنید.')
+      return
+    }
+    setResetBusy(true)
+    setResetError('')
+    setResetMessage('')
+    try {
+      const res = await requestPasswordReset(clean)
+      setResetMessage(
+        res?.message ||
+          'در صورت ثبت ایمیل معتبر برای این نام کاربری، لینک بازیابی رمز عبور ارسال شد. لطفاً صندوق ایمیل (و پوشه Spam) خود را بررسی کنید.',
+      )
+    } catch (err) {
+      setResetError(err?.message || 'ارسال درخواست بازیابی رمز ناموفق بود.')
+    } finally {
+      setResetBusy(false)
     }
   }
 
@@ -846,6 +893,124 @@ export default function LoginPage({ onSuccess }) {
               </p>
 
               {!mfaState ? (
+                resetOpen ? (
+                  <div className="space-y-4">
+                    <div
+                      className={`p-4 rounded-2xl border space-y-1.5 ${
+                        isDark
+                          ? 'bg-emerald-500/[0.08] border-emerald-500/25'
+                          : 'bg-emerald-50/80 border-emerald-200'
+                      }`}
+                    >
+                      <div className="text-xs font-black text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5">
+                        <Mail size={15} />
+                        <span>بازیابی رمز عبور با ایمیل</span>
+                      </div>
+                      <p className="text-xs text-[var(--sr-text-secondary)] leading-relaxed">
+                        نام کاربری خود را وارد کنید تا لینک یک‌بارمصرف بازیابی رمز عبور (و رفع فوری قفل موقت ورود) به ایمیل ثبت‌شده شما ارسال شود.
+                      </p>
+                    </div>
+
+                    {resetMessage ? (
+                      <div className="space-y-3">
+                        <div
+                          className="p-3.5 rounded-2xl bg-emerald-500/12 border border-emerald-500/30 text-xs font-semibold text-emerald-800 dark:text-emerald-300 flex items-start gap-2.5 leading-relaxed"
+                          role="status"
+                        >
+                          <CheckCircle2 size={18} className="shrink-0 mt-0.5 text-emerald-600 dark:text-emerald-400" />
+                          <span>{resetMessage}</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={closeResetPanel}
+                          className="sr-focus-ring sr-pressable w-full min-h-[46px] py-3 px-4 rounded-2xl bg-emerald-700 hover:bg-emerald-600 text-white text-sm font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                        >
+                          <ArrowRight size={16} />
+                          <span>بازگشت به ورود</span>
+                        </button>
+                      </div>
+                    ) : (
+                      <form onSubmit={submitPasswordReset} className="space-y-4">
+                        <div>
+                          <label
+                            htmlFor="reset-username"
+                            className="block text-xs font-bold mb-2"
+                          >
+                            نام کاربری
+                          </label>
+                          <div className="relative flex items-center">
+                            <span
+                              className={`absolute right-3.5 pointer-events-none ${
+                                isDark ? 'text-slate-500' : 'text-slate-400'
+                              }`}
+                            >
+                              <UserRound size={18} />
+                            </span>
+                            <input
+                              id="reset-username"
+                              type="text"
+                              value={resetUsername}
+                              onChange={(e) => setResetUsername(e.target.value)}
+                              autoComplete="username"
+                              autoCapitalize="none"
+                              spellCheck={false}
+                              dir="ltr"
+                              placeholder="username"
+                              className={`sr-login-input w-full rounded-2xl pr-11 pl-4 py-3.5 text-sm transition-colors sr-focus-ring font-medium text-left ${
+                                isDark
+                                  ? 'bg-white/[0.04] border border-white/[0.09] text-slate-100 placeholder:text-slate-600 focus:bg-white/[0.07] focus:border-emerald-500/70 focus:ring-4 focus:ring-emerald-500/15'
+                                  : 'bg-slate-50 border border-slate-200 text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/15'
+                              }`}
+                              required
+                            />
+                          </div>
+                        </div>
+
+                        {resetError && (
+                          <div
+                            className="p-3 rounded-2xl bg-rose-500/12 border border-rose-500/25 text-xs font-semibold text-rose-600 dark:text-rose-400 flex items-center gap-2.5"
+                            role="alert"
+                          >
+                            <AlertCircle size={16} className="shrink-0" />
+                            <span>{resetError}</span>
+                          </div>
+                        )}
+
+                        <button
+                          type="submit"
+                          disabled={resetBusy || !resetUsername.trim()}
+                          style={{ color: '#FFFFFF' }}
+                          className="sr-focus-ring sr-pressable w-full min-h-[48px] py-3.5 px-5 rounded-2xl bg-emerald-700 hover:bg-emerald-600 !text-white text-sm font-bold flex items-center justify-center gap-2 shadow-md shadow-emerald-950/25 transition-colors disabled:opacity-70 cursor-pointer"
+                        >
+                          {resetBusy ? (
+                            <>
+                              <Loader2 size={18} className="animate-spin" />
+                              <span>در حال ارسال لینک بازیابی…</span>
+                            </>
+                          ) : (
+                            <>
+                              <Mail size={18} />
+                              <span>ارسال لینک بازیابی به ایمیل</span>
+                            </>
+                          )}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={closeResetPanel}
+                          className={`sr-focus-ring w-full py-2.5 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                            isDark
+                              ? 'text-slate-400 hover:text-slate-200 hover:bg-white/[0.05]'
+                              : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                          }`}
+                        >
+                          <ArrowRight size={14} />
+                          <span>بازگشت به ورود</span>
+                        </button>
+                      </form>
+                    )}
+                  </div>
+                ) : (
               <form onSubmit={submit} className="space-y-4">
                 {/* Username */}
                 <div>
@@ -992,16 +1157,32 @@ export default function LoginPage({ onSuccess }) {
                 {/* Error Alert */}
                 {error && (
                   <div
-                    className="sr-popover-enter p-3 rounded-2xl bg-rose-500/12 border border-rose-500/25 text-xs font-semibold text-rose-600 dark:text-rose-400 flex items-center gap-2.5"
+                    className="sr-popover-enter p-3 rounded-2xl bg-rose-500/12 border border-rose-500/25 text-xs font-semibold text-rose-600 dark:text-rose-400 space-y-2.5"
                     role="alert"
                   >
-                    <AlertCircle size={16} className="shrink-0" />
-                    <span>{error}</span>
+                    <div className="flex items-center gap-2.5">
+                      <AlertCircle size={16} className="shrink-0" />
+                      <span>{error}</span>
+                    </div>
+                    {isLockoutError && (
+                      <button
+                        type="button"
+                        onClick={openResetPanel}
+                        className={`sr-focus-ring w-full min-h-[40px] py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                          isDark
+                            ? 'bg-amber-500/15 hover:bg-amber-500/25 border-amber-400/35 text-amber-200'
+                            : 'bg-amber-50 hover:bg-amber-100 border-amber-300 text-amber-900'
+                        }`}
+                      >
+                        <Mail size={15} className="shrink-0" />
+                        <span>حساب شما موقتاً قفل شده است؟ ارسال لینک بازیابی رمز به ایمیل</span>
+                      </button>
+                    )}
                   </div>
                 )}
 
                 {/* Primary CTA */}
-                <div className="pt-1">
+                <div className="pt-1 space-y-2.5">
                   <button
                     type="submit"
                     disabled={busy || !username.trim() || !password}
@@ -1021,8 +1202,22 @@ export default function LoginPage({ onSuccess }) {
                       </>
                     )}
                   </button>
+
+                  <button
+                    type="button"
+                    onClick={openResetPanel}
+                    className={`sr-focus-ring w-full min-h-[40px] py-2 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                      isDark
+                        ? 'text-slate-400 hover:text-emerald-300 hover:bg-white/[0.04]'
+                        : 'text-slate-600 hover:text-emerald-700 hover:bg-slate-100/80'
+                    }`}
+                  >
+                    <KeyRound size={14} />
+                    <span>فراموشی / بازیابی رمز عبور</span>
+                  </button>
                 </div>
               </form>
+                )
               ) : enrollMfaState ? (
               /* ── Step 3: Mandatory First-Time Face Enrollment ────────────── */
               <div className="space-y-4">

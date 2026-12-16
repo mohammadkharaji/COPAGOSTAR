@@ -272,6 +272,15 @@ CREATE TABLE IF NOT EXISTS face_sessions(
     used_at TEXT);
 CREATE INDEX IF NOT EXISTS face_sessions_user ON face_sessions(user_id);
 CREATE INDEX IF NOT EXISTS face_sessions_status ON face_sessions(status, expires_at);
+CREATE TABLE IF NOT EXISTS password_reset_tokens(
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    token_hash TEXT NOT NULL UNIQUE,
+    ip TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    used_at TEXT);
+CREATE INDEX IF NOT EXISTS password_reset_user ON password_reset_tokens(user_id);
 """
 
 write_lock = threading.RLock()   # reentrant lock for SQLite check-then-write operations
@@ -303,7 +312,7 @@ _SERIAL_TABLES = frozenset({
     "roles", "users", "audit_log", "allowed_ip_ranges", "blocked_entries",
     "tickets", "ticket_messages", "kb_articles",
     "user_passkeys", "passkey_enroll_tokens", "passkey_otp_requests",
-    "user_faces", "face_sessions",
+    "user_faces", "face_sessions", "password_reset_tokens",
 })
 
 
@@ -673,6 +682,9 @@ def _migrate(con: sqlite3.Connection) -> None:
                         (now_v12, rid),
                     )
             con.execute("INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (12, ?)", (now_v12,))
+        if not con.execute("SELECT 1 FROM schema_migrations WHERE version=13").fetchone():
+            now_v13 = now_iso()
+            con.execute("INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (13, ?)", (now_v13,))
     except Exception:
         # a silent failure here leaves roles without new pages or skips scope backfill,
         # and ensure_store still marks the store ready — surface it, never swallow
@@ -1295,7 +1307,7 @@ def migrate_sqlite_to_pg(sqlite_path: Path | None = None, dsn: str | None = None
         "login_failures", "schema_migrations", "kb_articles",
         "user_tour_progress", "widget_tokens", "widget_token_block",
         "user_passkeys", "passkey_enroll_tokens", "passkey_otp_requests",
-        "user_faces", "face_sessions",
+        "user_faces", "face_sessions", "password_reset_tokens",
     )
     try:
         pg_con.execute("TRUNCATE TABLE " + ", ".join(tables) + " RESTART IDENTITY CASCADE")

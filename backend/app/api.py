@@ -68,6 +68,9 @@ PUBLIC_API = {
     "/api/auth/face/enroll-mfa/direct",
     "/api/auth/face/enroll-mfa/qr",
     "/api/auth/face/enroll-mfa/poll",
+    "/api/auth/password-reset/request",
+    "/api/auth/password-reset/status",
+    "/api/auth/password-reset/confirm",
 }
 limiter = auth.LoginLimiter(store=rbac)
 
@@ -1079,6 +1082,8 @@ from . import api_passkey as _api_passkey  # noqa: E402
 app.include_router(_api_passkey.router)
 from . import api_face as _api_face  # noqa: E402
 app.include_router(_api_face.router)
+from . import api_password_reset as _api_password_reset  # noqa: E402
+app.include_router(_api_password_reset.router)
 app.include_router(_analytics_alerts.router)
 breakdown = _api_analytics.breakdown
 branch_offices = _api_analytics.branch_offices

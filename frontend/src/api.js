@@ -356,6 +356,17 @@ export const adminCreateFaceEnrollQr = (userId, ttlSeconds = 300) =>
 
 export const adminDeleteAllUserFaces = (userId) => send('DELETE', `/admin/face/user/${userId}`)
 
+// ---------- Email Password Reset API (never cached) ----------
+
+export const requestPasswordReset = (username) =>
+  passkeyPublicPost('/auth/password-reset/request', { username })
+
+export const checkPasswordResetStatus = (token) =>
+  passkeyPublicPost('/auth/password-reset/status', { token })
+
+export const confirmPasswordReset = (token, newPassword) =>
+  passkeyPublicPost('/auth/password-reset/confirm', { token, new_password: newPassword })
+
 /**
  * @template T
  * @param {string} path
