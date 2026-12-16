@@ -183,11 +183,13 @@ export function IsometricWarehouseDeck({
       </div>
 
       <div className="overflow-x-auto pb-1">
-        <div className="grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-10 gap-2.5 sm:gap-3 sm:min-w-[680px] lg:min-w-0 items-end pt-2">
+        <div className="grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-10 gap-2 sm:gap-2.5 sm:min-w-[680px] lg:min-w-0 items-end pt-3">
           {topItems.map((w, idx) => {
             const val = Number(w.sellable_carton ?? w.on_hand_carton ?? 0)
+            const totalCarton = topItems.reduce((acc, item) => acc + Number(item.sellable_carton ?? item.on_hand_carton ?? 0), 0) || 1
+            const sharePct = Math.round((val / totalCarton) * 100)
             const ratio = Math.sqrt(Math.max(0, val) / maxCarton)
-            const bodyH = Math.round(22 + ratio * 84) // 22..106 in SVG units
+            const bodyH = Math.round(24 + ratio * 86) // 24..110 in SVG units
             const baseY = 128
             const topY = baseY - bodyH
             const palette = WAREHOUSE_PALETTE[w.warehouse_kind] || WAREHOUSE_PALETTE.branch
@@ -204,32 +206,42 @@ export function IsometricWarehouseDeck({
                 onFocus={() => setHoveredCode(w.warehouse_code)}
                 onClick={() => onSelect?.(selected ? '' : w.warehouse_code)}
                 style={{ '--ag-i': idx }}
-                title={`${w.warehouse_name} — ${fa1(val)} کارتن`}
-                className={`ag-iso-column ag-stagger-item group flex flex-col items-center gap-1.5 p-2 rounded-2xl border transition-colors cursor-pointer sr-focus-ring ${
+                title={`${w.warehouse_name} — ${fa1(val)} کارتن (${sharePct}٪)`}
+                className={`ag-iso-column ag-stagger-item group min-w-0 w-full flex flex-col items-center justify-end gap-1.5 px-2 py-2.5 rounded-2xl border transition-colors cursor-pointer sr-focus-ring ${
                   selected
                     ? isDark
                       ? 'bg-violet-500/15 border-violet-400/45'
                       : 'bg-violet-50 border-violet-300'
                     : isDark
-                    ? 'bg-white/[0.02] hover:bg-white/[0.05] border-transparent hover:border-white/10'
-                    : 'bg-slate-50/70 hover:bg-slate-100/80 border-transparent hover:border-slate-200'
+                    ? 'bg-white/[0.025] hover:bg-white/[0.06] border-white/[0.04] hover:border-white/12'
+                    : 'bg-slate-50/80 hover:bg-slate-100/90 border-slate-200/60 hover:border-slate-300'
                 }`}
               >
                 <span
-                  className={`text-[11px] font-extrabold tabular-nums px-1.5 py-0.5 rounded-md whitespace-nowrap ${
+                  className={`text-[11px] font-extrabold tabular-nums px-1.5 py-0.5 rounded-md whitespace-nowrap max-w-full truncate ${
                     active
                       ? isDark
                         ? 'bg-violet-500/20 text-violet-300'
                         : 'bg-violet-100 text-violet-800'
                       : isDark
-                      ? 'text-slate-300'
-                      : 'text-slate-700'
+                      ? 'text-slate-200'
+                      : 'text-slate-800'
                   }`}
                 >
                   {fa1(val)}
                 </span>
 
-                <svg viewBox="0 0 64 142" className="w-14 h-32 overflow-visible" aria-hidden="true">
+                <svg viewBox="0 0 64 144" className="w-14 h-36 overflow-visible shrink-0" aria-hidden="true">
+                  {/* Subtle shared stage baseline */}
+                  <line
+                    x1="4"
+                    y1="135"
+                    x2="60"
+                    y2="135"
+                    stroke={isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.09)'}
+                    strokeWidth="1"
+                    strokeDasharray="2 2"
+                  />
                   {/* Ground shadow */}
                   <ellipse
                     cx="32"
@@ -270,8 +282,8 @@ export function IsometricWarehouseDeck({
                 >
                   {w.warehouse_name}
                 </span>
-                <span className={`text-[10px] font-semibold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                  {palette.tag}
+                <span className={`text-[10px] font-semibold tabular-nums ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                  {palette.tag} · {new Intl.NumberFormat('fa-IR').format(sharePct)}٪
                 </span>
               </button>
             )
