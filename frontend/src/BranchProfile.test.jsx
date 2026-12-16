@@ -14,6 +14,7 @@ vi.mock('./api', async () => {
 })
 
 import { BranchProfileDirectory, ProfilePage } from './ProfilePage'
+import { SplitPie } from './VisitorPage'
 import { NAV_MAP, SIDEBAR_WORKSPACES, TAB_SHORT_LABEL } from './layout/navConfig'
 
 function wrap(ui) {
@@ -204,5 +205,37 @@ describe('Branch Profile & Sub-Offices (پروفایل شعبه)', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: /کل شعبه تهران/ }))
     expect(openProfile).toHaveBeenCalledWith('branch', 'شعبه تهران')
+
+    const chartsGrid = document.querySelector('[data-tour="profile-charts"]')
+    expect(chartsGrid).toBeTruthy()
+    expect(chartsGrid.className).toContain('lg:grid-cols-2')
+    expect(chartsGrid.className).not.toContain('lg:grid-cols-4')
+  })
+
+  it('renders SplitPie with Persian digits, interactive legend hover, and unclipped overflow', () => {
+    const { container } = render(wrap(
+      <SplitPie
+        title="سهم لاین"
+        rows={[
+          { name: 'لاین سوپرمارکت', sales_rial: 1763284977000 },
+          { name: 'لاین داروخانه', sales_rial: 1316115023000 },
+        ]}
+      />,
+    ))
+
+    // Card uses !overflow-visible so Recharts tooltips are never clipped
+    expect(container.querySelector('.apple-card')?.className).toContain('!overflow-visible')
+    // Center readout uses Persian digits (۳٬۰۷۹٫۴ م.ر) rather than English 3079.4
+    expect(screen.getByText('مجموع')).toBeInTheDocument()
+    expect(screen.getByText('۳٬۰۷۹٫۴ م.ر')).toBeInTheDocument()
+
+    // Hovering a legend row updates the center readout to the active item
+    const item = screen.getByText('لاین سوپرمارکت').closest('li')
+    fireEvent.mouseEnter(item)
+    expect(screen.queryByText('مجموع')).not.toBeInTheDocument()
+    expect(screen.getAllByText('۱٬۷۶۳٫۳ م.ر').length).toBeGreaterThanOrEqual(1)
+
+    fireEvent.mouseLeave(item)
+    expect(screen.getByText('مجموع')).toBeInTheDocument()
   })
 })

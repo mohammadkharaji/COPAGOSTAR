@@ -97,12 +97,12 @@ export function AppleCard({ title, subtitle, badge, action, children, className 
           <div className="absolute top-0 inset-x-6 h-[1.5px] pointer-events-none bg-gradient-to-l from-amber-500/0 via-amber-400/75 to-emerald-400/60" />
         )}
         {(title || subtitle || badge || action || canFocus) && (
-          <div className="flex items-start sm:items-center justify-between mb-4 flex-wrap gap-2.5 min-w-0">
-            <div className="min-w-0 max-w-full">
+          <div className="flex items-start justify-between mb-4 flex-wrap gap-2.5 min-w-0">
+            <div className="min-w-0 flex-1">
               {title && <h2 className={`text-sm sm:text-base font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>{title}</h2>}
               {subtitle && <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{subtitle}</p>}
             </div>
-            <div className="flex items-center flex-wrap gap-2 min-w-0 max-w-full w-full sm:w-auto">
+            <div className={`flex items-center flex-wrap gap-2 min-w-0 max-w-full ${action || badge ? 'w-full sm:w-auto' : 'shrink-0'}`}>
               {badge && (
                 <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 ${
                   goldAccent

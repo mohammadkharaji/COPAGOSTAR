@@ -11,80 +11,139 @@ export const PIE_COLORS = ['#2563eb', '#0f766e', '#8b5cf6', '#f59e0b', '#ec4899'
 const billions = (v) => v / 1e9
 export const dash = (v, f = rial) => (v == null ? '—' : f(v))
 
+function formatDonutCompact(val) {
+  const n = Number(val) || 0
+  if (n >= 1e9) return `${billions1(n)} م.ر`
+  if (n >= 1e6) return `${fa(Math.round(n / 1e6))} میلیون`
+  return `${fa(n)} ریال`
+}
+
+function SplitPieTooltip({ active, payload, total, isDark }) {
+  if (!active || !payload?.length) return null
+  const item = payload[0]
+  const val = Number(item?.value) || 0
+  const share = total > 0 ? val / total : 0
+  const color = item?.payload?.fill || item?.color || PIE_COLORS[0]
+  return (
+    <div
+      dir="rtl"
+      className={`rounded-xl px-3 py-2 text-xs border shadow-lg max-w-[220px] pointer-events-none ${
+        isDark
+          ? 'bg-[var(--sr-bg-elevated)] border-white/15 text-slate-100'
+          : 'bg-white border-slate-200 text-slate-900'
+      }`}
+    >
+      <div className="flex items-center gap-1.5 font-bold mb-1">
+        <span className="w-2 h-2 rounded-full shrink-0" style={{ background: color }} />
+        <span className="truncate">{item?.name}</span>
+      </div>
+      <div className="flex items-center justify-between gap-3 tabular-nums">
+        <span className={isDark ? 'text-slate-300' : 'text-slate-600'}>{fa(val)} ریال</span>
+        <span className={`font-extrabold ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>{pct(share, 1)}</span>
+      </div>
+    </div>
+  )
+}
+
 export function SplitPie({ title, rows }) {
   const { isDark } = useAppearance()
+  const [hoveredIdx, setHoveredIdx] = useState(null)
   const top = (rows ?? []).slice(0, 8).map((x) => ({ name: String(x.name), value: x.sales_rial }))
   const rest = (rows ?? []).slice(8).reduce((s, x) => s + x.sales_rial, 0)
   if (rest > 0) top.push({ name: 'سایر', value: rest })
   const total = top.reduce((s, x) => s + x.value, 0)
+  const activeItem = hoveredIdx != null ? top[hoveredIdx] : null
+  const activeShare = activeItem && total > 0 ? activeItem.value / total : null
+
   return (
-    <AppleCard title={title} subtitle="توزیع فروش عادی" className="h-full flex flex-col justify-between">
+    <AppleCard title={title} subtitle="توزیع فروش عادی" className="h-full flex flex-col justify-between !overflow-visible">
       {!top.length ? (
         <div className={`text-center py-12 text-xs ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>داده‌ای برای این فیلترها وجود ندارد.</div>
       ) : (
-        <div className="flex flex-col xl:flex-row items-center justify-between gap-4 mt-2 flex-1">
-          {/* Donut Chart with Center Metric */}
-          <div className="w-[140px] h-[140px] sm:w-[150px] sm:h-[150px] shrink-0 relative flex items-center justify-center" dir="ltr">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={top}
-                  dataKey="value"
-                  nameKey="name"
-                  innerRadius="60%"
-                  outerRadius="88%"
-                  paddingAngle={2.5}
-                  stroke="none"
-                >
-                  {top.map((_, i) => <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />)}
-                </Pie>
-                <Tooltip
-                  formatter={(v, n) => [`${fa(v)} ریال (${pct(v / total, 1)})`, n]}
-                  contentStyle={{
-                    background: isDark ? '#1C1C1E' : '#FFFFFF',
-                    borderRadius: '12px',
-                    border: isDark ? '1px solid rgba(255,255,255,0.12)' : '1px solid #E2E8F0',
-                    color: isDark ? '#F1F5F9' : '#0F172A',
-                    fontSize: '12px',
-                    direction: 'rtl',
-                    fontFamily: 'Vazirmatn, sans-serif',
-                    boxShadow: '0 12px 30px rgba(0,0,0,0.35)',
-                  }}
-                  itemStyle={{ color: isDark ? '#F1F5F9' : '#0F172A' }}
-                />
-              </PieChart>
-            </ResponsiveContainer>
-            <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center">
-              <span className={`text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>مجموع</span>
-              <span className={`text-xs font-black tabular-nums ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>
-                {billions(total) >= 1 ? `${billions(total).toFixed(1)} م.ر` : `${fa(Math.round(total / 1e6))} م.ر`}
-              </span>
-            </div>
-          </div>
-
-          {/* Legend List with dedicated safe padding and sleek scrollbar */}
-          <ul className="flex-1 min-w-0 w-full space-y-1.5 max-h-[200px] overflow-y-auto px-2 pl-3.5 pr-1 exec-hover-scrollbar">
-            {top.map((s, i) => (
-              <li key={s.name} className={`flex items-center justify-between gap-2 text-xs py-1 px-1.5 rounded-lg transition-colors ${
-                isDark ? 'hover:bg-white/5' : 'hover:bg-slate-100/70'
-              }`}>
-                <div className="flex items-center gap-2 min-w-0 flex-1">
-                  <span
-                    className="w-2.5 h-2.5 rounded-full shrink-0 shadow-xs"
-                    style={{ background: PIE_COLORS[i % PIE_COLORS.length] }}
+        <div className="@container mt-1 flex-1 flex flex-col justify-center min-w-0">
+          <div className="flex flex-col @[380px]:flex-row items-center justify-between gap-4 @[380px]:gap-5 min-w-0">
+            {/* Donut Chart with Center Metric */}
+            <div className="w-[152px] h-[152px] shrink-0 relative flex items-center justify-center" dir="ltr">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={top}
+                    dataKey="value"
+                    nameKey="name"
+                    innerRadius="62%"
+                    outerRadius="90%"
+                    paddingAngle={top.length > 1 ? 2 : 0}
+                    stroke="none"
+                    onMouseEnter={(_, idx) => setHoveredIdx(idx)}
+                    onMouseLeave={() => setHoveredIdx(null)}
+                  >
+                    {top.map((item, i) => (
+                      <Cell
+                        key={item.name}
+                        fill={PIE_COLORS[i % PIE_COLORS.length]}
+                        opacity={hoveredIdx != null && hoveredIdx !== i ? 0.35 : 1}
+                        className="transition-opacity duration-150 cursor-pointer"
+                      />
+                    ))}
+                  </Pie>
+                  <Tooltip
+                    wrapperStyle={{ zIndex: 40, pointerEvents: 'none' }}
+                    content={<SplitPieTooltip total={total} isDark={isDark} />}
                   />
-                  <span className={`font-semibold truncate text-[12px] ${isDark ? 'text-slate-200' : 'text-slate-800'}`} title={s.name}>
-                    {s.name}
+                </PieChart>
+              </ResponsiveContainer>
+              <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center px-3" dir="rtl">
+                <span className={`text-[11px] font-medium max-w-[84px] truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                  {activeItem ? activeItem.name : 'مجموع'}
+                </span>
+                <span className={`text-xs font-black tabular-nums leading-tight mt-0.5 ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>
+                  {formatDonutCompact(activeItem ? activeItem.value : total)}
+                </span>
+                {activeShare != null && (
+                  <span className={`text-[11px] font-bold tabular-nums mt-0.5 ${isDark ? 'text-slate-200' : 'text-slate-700'}`}>
+                    {pct(activeShare, 1)}
                   </span>
-                </div>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <span className={`font-bold tabular-nums text-[12px] min-w-[38px] text-left ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
-                    {pct(s.value / total, 1)}
-                  </span>
-                </div>
-              </li>
-            ))}
-          </ul>
+                )}
+              </div>
+            </div>
+
+            {/* Legend List */}
+            <ul className="flex-1 min-w-0 w-full space-y-1 max-h-[260px] overflow-y-auto px-1 exec-hover-scrollbar">
+              {top.map((s, i) => {
+                const isActive = hoveredIdx === i
+                return (
+                  <li
+                    key={s.name}
+                    onMouseEnter={() => setHoveredIdx(i)}
+                    onMouseLeave={() => setHoveredIdx(null)}
+                    className={`flex items-center justify-between gap-2.5 text-xs py-1 px-2 rounded-lg transition-colors cursor-default ${
+                      isActive
+                        ? isDark ? 'bg-white/10' : 'bg-slate-100'
+                        : isDark ? 'hover:bg-white/5' : 'hover:bg-slate-100/70'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 min-w-0 flex-1">
+                      <span
+                        className="w-2.5 h-2.5 rounded-full shrink-0"
+                        style={{ background: PIE_COLORS[i % PIE_COLORS.length] }}
+                      />
+                      <span className={`font-medium truncate text-xs ${isDark ? 'text-slate-200' : 'text-slate-800'}`} title={s.name}>
+                        {s.name}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0 tabular-nums">
+                      <span className={`hidden @[460px]:inline text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                        {formatDonutCompact(s.value)}
+                      </span>
+                      <span className={`font-bold text-xs min-w-[42px] text-left ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
+                        {pct(total > 0 ? s.value / total : 0, 1)}
+                      </span>
+                    </div>
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
         </div>
       )}
     </AppleCard>

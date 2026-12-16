@@ -300,7 +300,7 @@ export function ProfileCommon({ j, core = 'kg', back, openProfile, openCustomer,
       </div>
 
       {/* Donut Charts Bento Grid */}
-      <div data-tour="profile-charts" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4.5 w-full items-stretch">
+      <div data-tour="profile-charts" className="grid grid-cols-1 lg:grid-cols-2 gap-4.5 w-full items-stretch">
         {Object.entries(PROFILE_SPLITS)
           .filter(([key]) => key !== j.by)
           .map(([key, label]) => (
