@@ -39,6 +39,14 @@ const COV_BADGES = {
   dead: { label: 'راکد (بدون فروش ۳۰ر)', cls: 'bg-zinc-500/15 text-zinc-700 dark:text-zinc-300 border-zinc-500/30' },
 }
 
+const AGING_BUCKETS = {
+  slow_30_60: { label: 'کندگردش ۳۱–۶۰ روز', cls: 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/30' },
+  slow_60_90: { label: 'کندگردش ۶۱–۹۰ روز', cls: 'bg-orange-500/15 text-orange-800 dark:text-orange-300 border-orange-500/30' },
+  dead_90_180: { label: 'راکد ۹۱–۱۸۰ روز', cls: 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30' },
+  dead_180p: { label: 'راکد شدید +۱۸۰ روز', cls: 'bg-rose-700/20 text-rose-800 dark:text-rose-200 border-rose-600/40' },
+  no_sale: { label: 'بدون فروش ثبت‌شده', cls: 'bg-zinc-500/15 text-zinc-700 dark:text-zinc-300 border-zinc-500/30' },
+}
+
 function downloadCsv(filename, headers, rows) {
   const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`
   const lines = [headers.map(esc).join(','), ...rows.map((r) => r.map(esc).join(','))]
@@ -76,6 +84,7 @@ export default function InventoryPage({ core = 'kg' }) {
   const ov = useApi('/inventory/overview', baseParams)
   const cov = useApi('/inventory/coverage', tab === 'coverage' ? { ...baseParams, status: covStatus } : null)
   const mat = useApi('/inventory/matrix', tab === 'matrix' ? baseParams : null)
+  const agi = useApi('/inventory/aging', tab === 'aging' ? baseParams : null)
   const hist = useApi('/inventory/history', tab === 'overview' ? { core, ...(warehouseCode ? { warehouse_code: warehouseCode } : {}) } : null)
 
   const data = ov.data
@@ -160,6 +169,7 @@ export default function InventoryPage({ core = 'kg' }) {
           {[
             ['overview', 'نمای کلی و انبارها'],
             ['coverage', 'پوشش موجودی و تارگت'],
+            ['aging', 'رکود و عمر موجودی'],
             ['matrix', 'ماتریس توزیع و انبارهای ویژه'],
           ].map(([id, label]) => (
             <button
@@ -671,6 +681,177 @@ export default function InventoryPage({ core = 'kg' }) {
                                 {fa1(t.gap_qty)}
                               </span>
                             </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      )}
+
+      {/* TAB: AGING & SLOW-MOVING STOCK */}
+      {tab === 'aging' && (
+        <div className="space-y-4 min-w-0">
+          {agi.loading && !agi.data ? (
+            <div className="banner">در حال محاسبه عمر موجودی و اقلام راکد…</div>
+          ) : (
+            <>
+              <div data-tour="inventory-aging" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <div className={CARD}>
+                  <div className="text-xs text-[var(--sr-text-secondary)]">سرمایه خوابیده در موجودی کند/راکد</div>
+                  <div className={`text-2xl font-bold mt-1 tabular-nums ${isDark ? 'text-rose-300' : 'text-rose-700'}`}>
+                    {billions1(agi.data?.summary?.total_slow_value_rial ?? 0)}
+                  </div>
+                  <div className="text-xs text-[var(--sr-text-tertiary)] mt-1">
+                    از کل {billions1(agi.data?.summary?.total_value_rial ?? 0)} ارزش موجودی قابل فروش ({fa1(agi.data?.summary?.slow_share_pct ?? 0)}٪)
+                  </div>
+                </div>
+                <div className={CARD}>
+                  <div className="text-xs text-[var(--sr-text-secondary)]">موجودی راکد (بیش از ۹۰ روز یا بدون فروش)</div>
+                  <div className={`text-2xl font-bold mt-1 tabular-nums ${isDark ? 'text-amber-300' : 'text-amber-700'}`}>
+                    {fa1(agi.data?.summary?.dead_carton ?? 0)} <span className="text-xs font-normal text-[var(--sr-text-secondary)]">کارتن</span>
+                  </div>
+                  <div className="text-xs text-[var(--sr-text-tertiary)] mt-1">اقلامی که در ۹۰ روز اخیر فروش نداشته‌اند</div>
+                </div>
+                <div className={CARD}>
+                  <div className="text-xs text-[var(--sr-text-secondary)]">اقلام راکد در فهرست</div>
+                  <div className={`text-2xl font-bold mt-1 tabular-nums ${isDark ? 'text-violet-300' : 'text-violet-700'}`}>
+                    {fa(agi.data?.items?.length ?? 0)} <span className="text-xs font-normal text-[var(--sr-text-secondary)]">ردیف کالا×انبار</span>
+                  </div>
+                  <div className="text-xs text-[var(--sr-text-tertiary)] mt-1">بر اساس ارزش موجودی مرتب شده</div>
+                </div>
+              </div>
+
+              {/* Aging bucket bars */}
+              <div className={CARD}>
+                <div className="flex items-center gap-2 font-semibold text-sm text-[var(--sr-text-primary)] mb-3">
+                  <Clock className={`w-4 h-4 ${isDark ? 'text-violet-400' : 'text-violet-700'}`} />
+                  تفکیک موجودی قابل فروش بر اساس عمر آخرین فروش (روز)
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                  {(agi.data?.buckets ?? []).map((b) => {
+                    const meta = AGING_BUCKETS[b.key] || { label: b.label, cls: 'bg-slate-500/15 text-slate-700 dark:text-slate-300 border-slate-500/30' }
+                    return (
+                      <div key={b.key} className="rounded-xl border p-3 min-w-0"
+                        style={{ borderColor: 'var(--sr-border-subtle)', backgroundColor: 'var(--sr-bg-surface)' }}>
+                        <div className="flex items-center justify-between gap-2 mb-1">
+                          <span className={`text-[11px] px-2 py-0.5 rounded-full border whitespace-nowrap ${meta.cls}`}>
+                            {meta.label}
+                          </span>
+                        </div>
+                        <div className="flex items-baseline justify-between gap-2 mt-1.5">
+                          <span className="font-bold tabular-nums text-sm">{fa1(b.carton)} <span className="text-[11px] font-normal text-[var(--sr-text-secondary)]">کارتن</span></span>
+                          <span className={`font-semibold tabular-nums text-xs ${isDark ? 'text-rose-300' : 'text-rose-700'}`}>{billions1(b.value_rial)}</span>
+                        </div>
+                        <div className="text-[11px] text-[var(--sr-text-tertiary)] mt-1">{fa(b.rows)} ردیف کالا×انبار</div>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+
+              {/* Slow / dead items table */}
+              <div className={CARD}>
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                  <div className="flex items-center gap-2 font-semibold text-sm text-[var(--sr-text-primary)]">
+                    <AlertTriangle className={`w-4 h-4 ${isDark ? 'text-amber-400' : 'text-amber-600'}`} />
+                    فهرست اقلام کندگردش و راکد (بیش از ۳۰ روز بدون فروش)
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      downloadCsv(
+                        `inventory-aging-${core}.csv`,
+                        ['کد کالا', 'نام کالا', 'برند', 'انبار', 'قابل فروش (کارتن)', 'ارزش (ریال)', 'آخرین فروش', 'عمر (روز)', 'وضعیت'],
+                        (agi.data?.items ?? []).map((r) => [
+                          r.product_code, r.product_name, r.brand, r.warehouse_name,
+                          r.sellable_carton, r.value_rial, r.last_sale_jdate ?? '', r.age_days ?? '',
+                          AGING_BUCKETS[r.bucket]?.label || r.bucket,
+                        ]),
+                      )
+                    }
+                    className={`flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs border cursor-pointer ${
+                      isDark ? 'bg-white/5 hover:bg-white/10 border-white/10 text-slate-200' : 'bg-slate-100 hover:bg-slate-200 border-slate-200 text-slate-700'
+                    }`}
+                  >
+                    <Download className="w-3.5 h-3.5" /> خروجی اکسل
+                  </button>
+                </div>
+                {(agi.data?.items?.length ?? 0) === 0 ? (
+                  <div className="text-xs text-[var(--sr-text-secondary)] py-6 text-center">
+                    هیچ کالای کندگردش یا راکدی در محدوده فیلتر فعلی یافت نشد.
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto max-h-[460px] w-full">
+                    <table className="w-full text-xs text-right">
+                      <thead className={`${tblHeadCls} sticky top-0 bg-[var(--sr-bg-surface)]`}>
+                        <tr>
+                          <th className="py-2 px-2">کد</th>
+                          <th className="py-2 px-2">نام کالا</th>
+                          <th className="py-2 px-2">برند</th>
+                          <th className="py-2 px-2">انبار</th>
+                          <th className="py-2 px-2">قابل فروش (کارتن)</th>
+                          <th className="py-2 px-2">ارزش</th>
+                          <th className="py-2 px-2">آخرین فروش</th>
+                          <th className="py-2 px-2">عمر (روز)</th>
+                          <th className="py-2 px-2">وضعیت</th>
+                        </tr>
+                      </thead>
+                      <tbody className={tblBodyCls}>
+                        {(agi.data?.items ?? []).map((r) => {
+                          const meta = AGING_BUCKETS[r.bucket] || { label: r.bucket, cls: 'bg-slate-500/15 text-slate-700 dark:text-slate-300 border-slate-500/30' }
+                          return (
+                            <tr key={`${r.product_code}-${r.warehouse_code}`} className={tblRowHoverCls}>
+                              <td className="py-2 px-2 font-mono text-[var(--sr-text-secondary)]">{r.product_code}</td>
+                              <td className="py-2 px-2 text-[var(--sr-text-primary)] font-medium">{r.product_name}</td>
+                              <td className="py-2 px-2 text-[var(--sr-text-secondary)]">{r.brand || '—'}</td>
+                              <td className="py-2 px-2 text-[var(--sr-text-secondary)]">{r.warehouse_name}</td>
+                              <td className={`py-2 px-2 font-semibold tabular-nums ${isDark ? 'text-violet-300' : 'text-violet-700'}`}>{fa1(r.sellable_carton)}</td>
+                              <td className={`py-2 px-2 tabular-nums ${isDark ? 'text-emerald-300' : 'text-emerald-700'}`}>{billions1(r.value_rial)}</td>
+                              <td className="py-2 px-2 text-[var(--sr-text-secondary)] tabular-nums">{r.last_sale_jdate || '—'}</td>
+                              <td className="py-2 px-2 font-semibold tabular-nums">{r.age_days != null ? fa(r.age_days) : '—'}</td>
+                              <td className="py-2 px-2">
+                                <span className={`inline-block px-2 py-0.5 rounded-full border text-[11px] whitespace-nowrap ${meta.cls}`}>
+                                  {meta.label}
+                                </span>
+                              </td>
+                            </tr>
+                          )
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+
+              {/* Slow value by brand */}
+              {(agi.data?.by_brand?.length ?? 0) > 0 && (
+                <div className={CARD}>
+                  <div className="flex items-center gap-2 font-semibold text-sm text-[var(--sr-text-primary)] mb-3">
+                    <Layers className={`w-4 h-4 ${isDark ? 'text-amber-400' : 'text-amber-600'}`} />
+                    سرمایه خوابیده بر اساس برند (اقلام کندگردش و راکد)
+                  </div>
+                  <div className="overflow-x-auto w-full">
+                    <table className="w-full text-xs text-right">
+                      <thead className={tblHeadCls}>
+                        <tr>
+                          <th className="py-2 px-2">برند</th>
+                          <th className="py-2 px-2">تعداد کالا</th>
+                          <th className="py-2 px-2">کارتن راکد/کند</th>
+                          <th className="py-2 px-2">ارزش (ریال)</th>
+                        </tr>
+                      </thead>
+                      <tbody className={tblBodyCls}>
+                        {agi.data.by_brand.map((b) => (
+                          <tr key={b.brand} className={tblRowHoverCls}>
+                            <td className="py-2 px-2 font-medium text-[var(--sr-text-primary)]">{b.brand}</td>
+                            <td className="py-2 px-2 text-[var(--sr-text-secondary)] tabular-nums">{fa(b.sku_count)}</td>
+                            <td className={`py-2 px-2 font-semibold tabular-nums ${isDark ? 'text-amber-300' : 'text-amber-700'}`}>{fa1(b.carton)}</td>
+                            <td className={`py-2 px-2 tabular-nums ${isDark ? 'text-rose-300' : 'text-rose-700'}`}>{billions1(b.value_rial)}</td>
                           </tr>
                         ))}
                       </tbody>

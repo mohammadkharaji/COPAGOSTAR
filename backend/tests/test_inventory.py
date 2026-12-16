@@ -2,7 +2,7 @@
 from fastapi.testclient import TestClient
 from test_api import TEST_PASSWORD, build_client, make_row
 
-from app import config, db, inventory_sync
+from app import config, db, inventory, inventory_sync
 
 S = "SRSalesProcedure1405"
 
@@ -96,6 +96,7 @@ def test_inventory_core_and_branch_isolation(tmp_path, monkeypatch):
     # Create kg branch-scoped role/user (Isfahan only) and ch all-scope role/user
     r_kg = admin.post("/api/admin/roles", json={
         "name": "مدیر شعبه انبار", "pages": ["inventory"], "cores": ["kg"], "scope_mode": "branch",
+        "passkey_policy": "off",
     })
     assert r_kg.status_code == 201, r_kg.text
     u_kg = admin.post("/api/admin/users", json={
@@ -106,6 +107,7 @@ def test_inventory_core_and_branch_isolation(tmp_path, monkeypatch):
 
     r_ch = admin.post("/api/admin/roles", json={
         "name": "انبار زنجیره ای", "pages": ["inventory"], "cores": ["ch"], "scope_mode": "all",
+        "passkey_policy": "off",
     })
     assert r_ch.status_code == 201, r_ch.text
     u_ch = admin.post("/api/admin/users", json={
@@ -153,3 +155,68 @@ def test_inventory_core_and_branch_isolation(tmp_path, monkeypatch):
     hist = ch_client.get("/api/inventory/history", params={"core": "ch"})
     assert hist.status_code == 200
     assert len(hist.json()["points"]) == 1
+
+
+def test_inventory_aging_buckets_scope_and_core(tmp_path, monkeypatch):
+    admin = build_client(tmp_path, monkeypatch, _seed_sales())
+    _seed_inventory()
+    # Pin "today" so the age of the seeded 1405/09/20 sales is deterministic (~103 days -> dead_90_180)
+    monkeypatch.setattr(inventory, "_today_key", lambda: 14060101)
+
+    r_kg = admin.post("/api/admin/roles", json={
+        "name": "ناظر رکود اصفهان", "pages": ["inventory"], "cores": ["kg"], "scope_mode": "branch",
+        "passkey_policy": "off",
+    })
+    assert r_kg.status_code == 201, r_kg.text
+    u_kg = admin.post("/api/admin/users", json={
+        "username": "isfahan.aging", "password": TEST_PASSWORD, "role_id": r_kg.json()["id"],
+        "branches": ["شعبه اصفهان"],
+    })
+    assert u_kg.status_code == 201, u_kg.text
+    kg_client = _login_as(admin, "isfahan.aging", TEST_PASSWORD)
+
+    # Admin sees all kg sellable warehouses
+    res = admin.get("/api/inventory/aging", params={"core": "kg"})
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["ready"] is True
+
+    bucket_keys = [b["key"] for b in body["buckets"]]
+    assert bucket_keys == ["active", "slow_30_60", "slow_60_90", "dead_90_180", "dead_180p", "no_sale"]
+
+    # Data sits in 1405/09 while "today" is later, so both selling SKUs fall in a slow/dead bucket
+    slow = {it["product_code"]: it for it in body["items"]}
+    assert set(slow) == {"P1", "P2"}
+    assert slow["P1"]["warehouse_code"] == "5"
+    assert slow["P2"]["warehouse_code"] == "9"
+    # Special warehouses (unsellable) are never part of the aging report
+    assert "4" not in {it["warehouse_code"] for it in body["items"]}
+    # Central warehouse stock is sellable and therefore counted
+    central = [it for it in body["items"] if it["warehouse_code"] == "1"]
+    assert len(central) == 1 and central[0]["bucket"] != "active"
+    # Every listed row has a concrete age and an actionable bucket
+    for it in body["items"]:
+        assert it["age_days"] is not None and it["age_days"] > 30
+        assert it["bucket"] in ("slow_30_60", "slow_60_90", "dead_90_180", "dead_180p")
+
+    bucket_sum = sum(b["value_rial"] for b in body["buckets"] if b["key"] != "active")
+    assert bucket_sum == body["summary"]["total_slow_value_rial"]
+    assert body["summary"]["slow_share_pct"] > 0
+    assert body["by_brand"] and body["by_brand"][0]["value_rial"] >= body["by_brand"][-1]["value_rial"]
+
+    # Branch-scoped user only sees Isfahan stock (warehouse 5)
+    res_kg = kg_client.get("/api/inventory/aging", params={"core": "kg"})
+    assert res_kg.status_code == 200, res_kg.text
+    scoped = res_kg.json()
+    assert {it["warehouse_code"] for it in scoped["items"]} == {"5"}
+    assert {it["product_code"] for it in scoped["items"]} == {"P1"}
+    assert {w["warehouse_code"] for w in scoped["filters"]["warehouses"]} == {"5"}
+
+    # Core isolation: kg-scoped user is refused the chain core
+    assert kg_client.get("/api/inventory/aging", params={"core": "ch"}).status_code == 403
+
+    # Warehouse filter narrows the report to the chain's sellable warehouse only
+    res_ch = admin.get("/api/inventory/aging", params={"core": "ch"})
+    assert res_ch.status_code == 200, res_ch.text
+    ch_body = res_ch.json()
+    assert {it["warehouse_code"] for it in ch_body["items"]} == {"61"}

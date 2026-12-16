@@ -740,6 +740,206 @@ def inventory_matrix(
         con.close()
 
 
+@router.get("/aging")
+def inventory_aging(
+    core: str = DEFAULT_CORE,
+    warehouse_code: Optional[str] = None,
+    brand: Optional[str] = None,
+    main_group: Optional[str] = None,
+    search: Optional[str] = None,
+    limit: int = Query(300, ge=20, le=1000),
+):
+    """Slow-moving stock: for each SKU x warehouse, how long since its last sale and how much capital is frozen."""
+    core_name = _core(core)
+    scope_sql, scope_args = _inv_scope_clause()
+    ck = (
+        "inv_aging", db_version(), scope_signature(), core, _today_key(),
+        warehouse_code or "", brand or "", main_group or "", search or "", limit,
+    )
+    if (hit := cache_get(ck)) is not None:
+        return hit
+
+    con = _con()
+    try:
+        if not _has_inventory_table(con):
+            return {"ready": False, "core": core, "buckets": [], "items": [], "by_brand": [], "summary": {}}
+
+        sellable_kinds = _sellable_kinds(core)
+        kind_in = ",".join("?" * len(sellable_kinds))
+        start_jdk, end_jdk, _ = _recent_30d_bounds(con, core_name)
+
+        where_sql, where_args = _base_where(
+            core, scope_sql, scope_args,
+            warehouse_code=warehouse_code, brand=brand, main_group=main_group,
+            search=search, alias="i",
+        )
+
+        price_cte = """
+            WITH avg_price AS (
+                SELECT product_code,
+                    CASE WHEN SUM(qty) > 0 THEN SUM(rial_vat) / SUM(qty) ELSE 0 END AS rial_per_carton
+                FROM fact_sales
+                WHERE core = ? AND jdate_key BETWEEN ? AND ? AND qty > 0 AND rial_vat > 0 AND NOT is_return
+                GROUP BY product_code
+            ),
+            last_sale AS (
+                SELECT product_code, MAX(jdate_key) AS last_jdk
+                FROM fact_sales
+                WHERE core = ? AND NOT is_return AND jdate_key IS NOT NULL
+                GROUP BY product_code
+            )
+        """
+        rows = con.execute(
+            f"""
+            {price_cte}
+            SELECT
+                i.product_code,
+                ANY_VALUE(i.product_name) AS product_name,
+                ANY_VALUE(i.brand) AS brand,
+                ANY_VALUE(i.main_group) AS main_group,
+                i.warehouse_code,
+                ANY_VALUE(i.warehouse_name) AS warehouse_name,
+                ANY_VALUE(i.warehouse_kind) AS warehouse_kind,
+                COALESCE(SUM(i.on_hand_carton), 0) AS on_hand_carton,
+                COALESCE(SUM(i.sellable_carton), 0) AS sellable_carton,
+                COALESCE(SUM(i.sellable_carton * COALESCE(ap.rial_per_carton, 0)), 0) AS value_rial,
+                MAX(ls.last_jdk) AS last_sale_jdk,
+                MAX(i.stock_date) AS stock_date
+            FROM fact_inventory_current i
+            LEFT JOIN avg_price ap ON i.product_code = ap.product_code
+            LEFT JOIN last_sale ls ON i.product_code = ls.product_code
+            WHERE {where_sql} AND i.warehouse_kind IN ({kind_in}) AND i.sellable_carton > 0
+            GROUP BY i.product_code, i.warehouse_code
+            """,
+            [core_name, start_jdk, end_jdk, core_name, *where_args, *sellable_kinds],
+        ).fetchall()
+
+        today_j = parse_jdate(f"{str(_today_key())[:4]}/{str(_today_key())[4:6]}/{str(_today_key())[6:8]}")
+        items = []
+        buckets = {
+            "active": {"key": "active", "label": "فعال (فروش در ۳۰ روز)", "carton": 0.0, "value_rial": 0.0, "rows": 0},
+            "slow_30_60": {"key": "slow_30_60", "label": "کندگردش (۳۱ تا ۶۰ روز)", "carton": 0.0, "value_rial": 0.0, "rows": 0},
+            "slow_60_90": {"key": "slow_60_90", "label": "کندگردش (۶۱ تا ۹۰ روز)", "carton": 0.0, "value_rial": 0.0, "rows": 0},
+            "dead_90_180": {"key": "dead_90_180", "label": "راکد (۹۱ تا ۱۸۰ روز)", "carton": 0.0, "value_rial": 0.0, "rows": 0},
+            "dead_180p": {"key": "dead_180p", "label": "راکد شدید (بیش از ۱۸۰ روز)", "carton": 0.0, "value_rial": 0.0, "rows": 0},
+            "no_sale": {"key": "no_sale", "label": "بدون هیچ فروش ثبت‌شده", "carton": 0.0, "value_rial": 0.0, "rows": 0},
+        }
+
+        for r in rows:
+            pcode = r[0]
+            last_jdk = int(r[10]) if r[10] is not None else None
+            age_days = None
+            if last_jdk and today_j:
+                lv = parse_jdate(f"{str(last_jdk)[:4]}/{str(last_jdk)[4:6]}/{str(last_jdk)[6:8]}")
+                if lv:
+                    age_days = max((jalali_to_gregorian(*today_j) - jalali_to_gregorian(*lv)).days, 0)
+            if age_days is None:
+                bucket = "no_sale"
+                age_days = None
+            elif age_days <= 30:
+                bucket = "active"
+            elif age_days <= 60:
+                bucket = "slow_30_60"
+            elif age_days <= 90:
+                bucket = "slow_60_90"
+            elif age_days <= 180:
+                bucket = "dead_90_180"
+            else:
+                bucket = "dead_180p"
+
+            carton = round(float(r[8] or 0), 1)
+            value = round(float(r[9] or 0), 0)
+            items.append({
+                "product_code": pcode,
+                "product_name": r[1] or "",
+                "brand": r[2] or "",
+                "main_group": r[3] or "",
+                "warehouse_code": r[4],
+                "warehouse_name": r[5] or "",
+                "warehouse_kind": r[6] or "",
+                "on_hand_carton": round(float(r[7] or 0), 1),
+                "sellable_carton": carton,
+                "value_rial": value,
+                "last_sale_jdate": f"{str(last_jdk)[:4]}/{str(last_jdk)[4:6]}/{str(last_jdk)[6:8]}" if last_jdk else None,
+                "age_days": age_days,
+                "bucket": bucket,
+            })
+            b = buckets[bucket]
+            b["carton"] = round(b["carton"] + carton, 1)
+            b["value_rial"] = round(b["value_rial"] + value, 0)
+            b["rows"] += 1
+
+        # Only slow/dead rows are the actionable list; active stock is not "aging".
+        slow_items = [it for it in items if it["bucket"] not in ("active",)]
+        slow_items.sort(key=lambda x: (-x["value_rial"], -(x["age_days"] or 10**6)))
+        slow_items = slow_items[:limit]
+
+        # Brand-level frozen capital for the slow/dead buckets
+        by_brand_map: Dict[str, Dict[str, Any]] = {}
+        for it in items:
+            if it["bucket"] == "active":
+                continue
+            key = it["brand"] or "نامشخص"
+            e = by_brand_map.setdefault(key, {"brand": key, "carton": 0.0, "value_rial": 0.0, "skus": set()})
+            e["carton"] += it["sellable_carton"]
+            e["value_rial"] += it["value_rial"]
+            e["skus"].add(it["product_code"])
+        by_brand = sorted(
+            (
+                {"brand": v["brand"], "carton": round(v["carton"], 1), "value_rial": round(v["value_rial"], 0), "sku_count": len(v["skus"])}
+                for v in by_brand_map.values()
+            ),
+            key=lambda x: -x["value_rial"],
+        )[:15]
+
+        total_slow_value = sum(b["value_rial"] for k, b in buckets.items() if k != "active")
+        total_value = sum(b["value_rial"] for b in buckets.values())
+        res = {
+            "ready": True,
+            "core": core,
+            "core_name": core_name,
+            "buckets": [
+                {k: (v if k != "value_rial" else round(v, 0)) for k, v in b.items()}
+                for b in buckets.values()
+            ],
+            "summary": {
+                "total_slow_value_rial": round(total_slow_value, 0),
+                "total_value_rial": round(total_value, 0),
+                "slow_share_pct": round(total_slow_value / total_value * 100, 1) if total_value > 0 else 0.0,
+                "dead_carton": round(buckets["dead_90_180"]["carton"] + buckets["dead_180p"]["carton"] + buckets["no_sale"]["carton"], 1),
+            },
+            "items": slow_items,
+            "by_brand": by_brand,
+            "filters": {
+                "warehouses": [
+                    {"warehouse_code": wr[0], "warehouse_name": wr[1], "warehouse_kind": wr[2]}
+                    for wr in con.execute(
+                        f"SELECT DISTINCT warehouse_code, warehouse_name, warehouse_kind FROM fact_inventory_current "
+                        f"WHERE core_key = ?{scope_sql} ORDER BY warehouse_kind, warehouse_name",
+                        [core, *scope_args],
+                    ).fetchall()
+                ],
+                "brands": [
+                    br[0] for br in con.execute(
+                        f"SELECT DISTINCT brand FROM fact_inventory_current WHERE core_key = ? AND brand IS NOT NULL AND brand <> ''{scope_sql} ORDER BY 1",
+                        [core, *scope_args],
+                    ).fetchall()
+                ],
+            },
+        }
+        cache_set(ck, res)
+        return res
+    finally:
+        con.close()
+
+
+def _today_key() -> int:
+    from datetime import date as _date
+    from .jalali import gregorian_to_jalali as _g2j
+    jy, jm, jd = _g2j(_date.today())
+    return int(f"{jy}{jm:02d}{jd:02d}")
+
+
 @router.get("/history")
 def inventory_history(core: str = DEFAULT_CORE, warehouse_code: Optional[str] = None):
     _core(core)
