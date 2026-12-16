@@ -53,9 +53,15 @@ SHARED_CORE_ROLES = frozenset({"مدیرعامل", "مدیر عامل", "معا�
 KG_ONLY_PAGES = frozenset({"club_b2b", "club_visitor", "visitor", "vip_customers", "potential"})
 CHAIN_SCOPE_MODES = ("all", "branch", "supervisor")
 PASSKEY_POLICIES = ("off", "optional", "required")
+PASSKEY_EXEMPT_ROLES = frozenset({
+    "customerclub",
+    "sales power club",
+    "باشگاه مشتریان",
+    "باشگاه فروشندگان",
+})
 MANAGER_SUPERVISOR_ROLES = frozenset({
     "مدیرعامل", "مدیر عامل", "معاونت فروش", "مدیر ناحیه", "مدیر شعبه", "سرپرست شعبه",
-    "مدیر VIP", "سرپرست VIP", "مدیر بیزینس",
+    "مدیر VIP", "دستیار VIP", "سرپرست VIP", "مدیر بیزینس",
     "مدیر برنامه‌ریزی کوپا", "مدیر برنامه‌ریزی زنجیره‌ای",
     "مدیر فروش زنجیره‌ای", "مدیر واحد زنجیره‌ای", "سرپرست زنجیره‌ای",
 })
@@ -67,10 +73,23 @@ def is_shared_role_name(name: str) -> bool:
     return normalized in SHARED_CORE_ROLES
 
 
+def is_passkey_exempt_role(name: str) -> bool:
+    """Return True for Customer Club and Salesperson Club roles excluded from 2FA by default."""
+    normalized = " ".join((name or "").strip().split()).lower()
+    return normalized in PASSKEY_EXEMPT_ROLES
+
+
 def is_manager_supervisor_role(name: str) -> bool:
     """Return True when `name` is a manager or supervisor role eligible for default 'optional' passkey policy."""
     normalized = " ".join((name or "").strip().split())
     return normalized in MANAGER_SUPERVISOR_ROLES
+
+
+def default_passkey_policy_for_role(name: str, *, is_admin: bool = False) -> str:
+    """All roles except Customer Club & Sales Power Club default to 'optional' 2FA."""
+    if not is_admin and is_passkey_exempt_role(name):
+        return "off"
+    return "optional"
 
 # roles.branches is the legacy role-level branch list: kept only so old files migrate, never read for access any more.
 SCHEMA = """
@@ -645,6 +664,15 @@ def _migrate(con: sqlite3.Connection) -> None:
         if not con.execute("SELECT 1 FROM schema_migrations WHERE version=11").fetchone():
             now_v11 = now_iso()
             con.execute("INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (11, ?)", (now_v11,))
+        if not con.execute("SELECT 1 FROM schema_migrations WHERE version=12").fetchone():
+            now_v12 = now_iso()
+            for rid, rname, is_admin, cur_pol in con.execute("SELECT id, name, is_admin, passkey_policy FROM roles").fetchall():
+                if (bool(is_admin) or not is_passkey_exempt_role(rname)) and (cur_pol or "off") == "off":
+                    con.execute(
+                        "UPDATE roles SET passkey_policy='optional', updated_at=? WHERE id=?",
+                        (now_v12, rid),
+                    )
+            con.execute("INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (12, ?)", (now_v12,))
     except Exception:
         # a silent failure here leaves roles without new pages or skips scope backfill,
         # and ensure_store still marks the store ready — surface it, never swallow

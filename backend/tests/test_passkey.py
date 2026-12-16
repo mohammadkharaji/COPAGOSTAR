@@ -228,7 +228,7 @@ def test_default_roles_passkey_policies_and_off_blocks_all_flows(client):
     roles = {row["name"]: row for row in client.get("/api/admin/roles").json()}
     assert roles["CustomerClub"]["passkey_policy"] == "off"
     assert roles["Sales Power Club"]["passkey_policy"] == "off"
-    assert roles["دستیار VIP"]["passkey_policy"] == "off"
+    assert roles["دستیار VIP"]["passkey_policy"] == "optional"
     assert roles["مدیرعامل"]["passkey_policy"] == "optional"
     assert roles["مدیر شعبه"]["passkey_policy"] == "optional"
     assert roles["سرپرست شعبه"]["passkey_policy"] == "optional"

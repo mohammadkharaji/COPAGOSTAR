@@ -377,7 +377,7 @@ def create_role(body: RoleBody, request: Request):
     name = body.name.strip()
     if len(name) < 2:
         raise HTTPException(400, "نام نقش کوتاه است")
-    effective_policy = body.passkey_policy if body.passkey_policy is not None else ("optional" if body.is_admin else "off")
+    effective_policy = body.passkey_policy if body.passkey_policy is not None else rbac.default_passkey_policy_for_role(name, is_admin=body.is_admin)
     fields = _role_fields(body.pages, body.cores, body.scope_mode, body.is_admin, name=name, passkey_policy=effective_policy)
     now = rbac.now_iso()
 
@@ -456,7 +456,7 @@ def create_default_roles(request: Request, core: Literal["kg", "ch"] | None = Qu
         for name, desc, pages, mode, role_cores in defs:
             if con.execute("SELECT 1 FROM roles WHERE name=?", (name,)).fetchone():
                 continue
-            pol = "optional" if rbac.is_manager_supervisor_role(name) else "off"
+            pol = rbac.default_passkey_policy_for_role(name, is_admin=False)
             con.execute("INSERT INTO roles(name, description, pages, cores, scope_mode, is_admin, passkey_policy, created_at, updated_at) "
                         "VALUES (?,?,?,?,?,0,?,?,?)", (name, desc, json.dumps(pages), json.dumps(role_cores), mode, pol, now, now))
             created.append(name)
