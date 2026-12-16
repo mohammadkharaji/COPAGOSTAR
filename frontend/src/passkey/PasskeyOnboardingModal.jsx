@@ -444,6 +444,7 @@ export default function PasskeyOnboardingModal({ me, onEnrolled, onLogout }) {
         {faceDirectOpen && (
           <div className="p-4 rounded-2xl border border-emerald-500/25 bg-[var(--sr-bg-surface-2)]">
             <FaceCameraCapture
+              probeAuth={{ authenticated: true }}
               onCapture={handleFaceDirectCapture}
               busy={busy}
               submitLabel="ثبت تصویر دوم و ذخیره چهره"

@@ -19,6 +19,7 @@ import {
 } from '@simplewebauthn/browser'
 import { AppearanceProvider } from './AppearanceContext'
 import FaceAuthPage from './FaceAuthPage'
+import FaceCameraCapture from './face/FaceCameraCapture'
 import LoginPage from './LoginPage'
 import PasskeyEnrollPage from './PasskeyEnrollPage'
 import PasskeyOnboardingModal from './passkey/PasskeyOnboardingModal'
@@ -100,30 +101,18 @@ describe('LoginPage 2FA (Passkey, Email OTP & Emergency Admin OTP) flows', () =>
     expect(JSON.stringify(sessionStorage)).not.toContain('mfa-secret-tok-123456')
   })
 
-  it('supports Step 2 Email OTP send and 6-digit verification', async () => {
-    const emailReqToken = 'email-otp-req-token-999'
-    const sendSpy = vi.spyOn(apiMod, 'passkeySendEmailOtp').mockResolvedValue({
-      request_token: emailReqToken,
-      masked_email: 'mg***e@amadehlaziz.com',
-      expires_in: 600,
-    })
-    const verifySpy = vi.spyOn(apiMod, 'verifyPasskeyOtp').mockResolvedValue({ ok: true })
+  it('has NO self-service Email OTP button in Step 2 and routes OTP strictly through Admin approval', async () => {
+    await goToStep2('mgr.face')
 
-    const { onSuccess } = await goToStep2('mgr.face')
+    // Self-service Email OTP button must NOT exist
+    expect(
+      screen.queryByRole('button', { name: /ارسال کد یک‌بارمصرف \(OTP\) به ایمیل/ }),
+    ).not.toBeInTheDocument()
 
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: /ارسال کد یک‌بارمصرف \(OTP\) به ایمیل/ }))
-    })
-    expect(sendSpy).toHaveBeenCalledWith('mfa-secret-tok-123456')
-
-    const otpInput = screen.getByLabelText('کد تأیید ۶ رقمی ایمیل')
-    fireEvent.change(otpInput, { target: { value: '654321' } })
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: /تأیید کد ایمیل و ورود/ }))
-    })
-
-    expect(verifySpy).toHaveBeenCalledWith(emailReqToken, '654321', expect.any(String), 'mfa-secret-tok-123456')
-    expect(onSuccess).toHaveBeenCalledTimes(1)
+    // Admin OTP drawer explains that 6-digit OTP is emailed after admin approval
+    fireEvent.click(screen.getByRole('button', { name: /درخواست OTP \/ تأیید از ادمین/ }))
+    expect(screen.getByText(/پس از تأیید ادمین/)).toBeInTheDocument()
+    expect(screen.getByText('mg***e@amadehlaziz.com')).toBeInTheDocument()
   })
 
   it('maps WebAuthn NotAllowedError to a clear Persian cancellation message and allows going back', async () => {
@@ -695,5 +684,96 @@ describe('FaceAuthPage & LoginPage 2FA Face QR flows', () => {
     expect(JSON.stringify(localStorage)).not.toContain(enrollMfaTok)
     expect(JSON.stringify(sessionStorage)).not.toContain(enrollMfaTok)
     expect(JSON.stringify(localStorage)).not.toContain(enrollPollTok)
+  })
+
+  it('FaceCameraCapture auto-captures Step 1 and Step 2 with zero clicks when faceProbeFrame returns ok: true', async () => {
+    vi.useFakeTimers()
+    const stopTrack = vi.fn()
+    const fakeStream = { getTracks: () => [{ stop: stopTrack }] }
+    const origMediaDevices = navigator.mediaDevices
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getUserMedia: vi.fn(async () => fakeStream) },
+    })
+    const origGetContext = HTMLCanvasElement.prototype.getContext
+    const origToDataURL = HTMLCanvasElement.prototype.toDataURL
+    HTMLCanvasElement.prototype.getContext = vi.fn(() => ({ drawImage: vi.fn() }))
+    HTMLCanvasElement.prototype.toDataURL = vi.fn(() => 'data:image/jpeg;base64,QVVUT19DQVBUVVJFX0ZSQU1F')
+    const origPlay = HTMLMediaElement.prototype.play
+    HTMLMediaElement.prototype.play = vi.fn(async () => {})
+
+    try {
+      const probeSpy = vi
+        .spyOn(apiMod, 'faceProbeFrame')
+        .mockResolvedValueOnce({
+          ok: true,
+          face_count: 1,
+          yaw: 0.5,
+          hint: 'عالی! ثابت بمانید — در حال ثبت خودکار...',
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          face_count: 1,
+          yaw: 0.51,
+          hint: 'عالی! ثابت بمانید — در حال ثبت خودکار...',
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          face_count: 1,
+          yaw: 0.72,
+          hint: 'تأیید شد! در حال ثبت تصویر دوم...',
+        })
+      const onCapture = vi.fn()
+
+      render(
+        <FaceCameraCapture
+          probeAuth={{ mfa_token: 'mfa-auto-tok-1' }}
+          onCapture={onCapture}
+        />,
+      )
+
+      // Allow camera stream promise to resolve
+      await act(async () => {
+        await Promise.resolve()
+        await Promise.resolve()
+      })
+
+      // Tick 1 (500ms): Step 1 ok streak = 1
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(520)
+      })
+      expect(probeSpy).toHaveBeenCalledTimes(1)
+      expect(probeSpy).toHaveBeenLastCalledWith(
+        expect.objectContaining({ step: 1, base_yaw: null, mfa_token: 'mfa-auto-tok-1' }),
+      )
+      expect(onCapture).not.toHaveBeenCalled()
+
+      // Tick 2 (500ms): Step 1 ok streak = 2 -> auto-captures frame1 & advances to Step 2
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(520)
+      })
+      expect(probeSpy).toHaveBeenCalledTimes(2)
+      expect(onCapture).not.toHaveBeenCalled()
+
+      // Tick 3 (500ms): Step 2 ok -> auto-captures frame2 & invokes onCapture with ZERO clicks
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(520)
+      })
+      expect(probeSpy).toHaveBeenCalledTimes(3)
+      expect(probeSpy).toHaveBeenLastCalledWith(
+        expect.objectContaining({ step: 2, base_yaw: 0.51, mfa_token: 'mfa-auto-tok-1' }),
+      )
+      expect(onCapture).toHaveBeenCalledTimes(1)
+      expect(onCapture).toHaveBeenCalledWith({
+        frame1_b64: 'data:image/jpeg;base64,QVVUT19DQVBUVVJFX0ZSQU1F',
+        frame2_b64: 'data:image/jpeg;base64,QVVUT19DQVBUVVJFX0ZSQU1F',
+      })
+      expect(stopTrack).toHaveBeenCalled()
+    } finally {
+      Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: origMediaDevices })
+      HTMLCanvasElement.prototype.getContext = origGetContext
+      HTMLCanvasElement.prototype.toDataURL = origToDataURL
+      HTMLMediaElement.prototype.play = origPlay
+    }
   })
 })

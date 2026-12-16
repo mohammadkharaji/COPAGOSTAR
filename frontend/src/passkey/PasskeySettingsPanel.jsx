@@ -425,6 +425,7 @@ export default function PasskeySettingsPanel({ initialData = null }) {
         {faceDirectOpen && (
           <div className="p-3.5 rounded-2xl border border-[var(--sr-border-subtle)] bg-[var(--sr-bg-surface)]">
             <FaceCameraCapture
+              probeAuth={{ authenticated: true }}
               onCapture={handleFaceDirectCapture}
               busy={busy}
               submitLabel="ثبت تصویر دوم و ذخیره چهره"

@@ -21,6 +21,7 @@ SFACE_FILENAME = "face_recognition_sface_2021dec.onnx"
 
 MAX_IMAGE_BYTES = 2 * 1024 * 1024
 MAX_IMAGE_DIM = 800
+PROBE_MAX_DIM = 360
 MIN_FACE_WIDTH_RATIO = 0.10
 STATIC_PHOTO_CORR_THRESHOLD = 0.996
 SAME_PERSON_FRAME_THRESHOLD = 0.35
@@ -57,6 +58,36 @@ def _model_paths() -> tuple[Path, Path]:
 def models_ready() -> bool:
     yunet_path, sface_path = _model_paths()
     return yunet_path.is_file() and sface_path.is_file()
+
+
+def _load_detector():
+    global _DETECTOR, _LOADED_DIR
+    yunet_path, _ = _model_paths()
+    if not yunet_path.is_file():
+        raise HTTPException(
+            503,
+            "فایل مدل تشخیص چهره (YuNet) روی سرور آماده نیست؛ لطفاً به مدیر سامانه اطلاع دهید",
+        )
+    try:
+        import cv2
+    except ImportError as exc:
+        raise HTTPException(
+            503,
+            "کتابخانه پردازش تصویر (OpenCV) روی سرور نصب نیست",
+        ) from exc
+
+    cur_dir = str(yunet_path.parent)
+    if _DETECTOR is None or _LOADED_DIR != cur_dir:
+        _DETECTOR = cv2.FaceDetectorYN.create(
+            str(yunet_path),
+            "",
+            (320, 320),
+            score_threshold=0.72,
+            nms_threshold=0.3,
+            top_k=5000,
+        )
+        _LOADED_DIR = cur_dir
+    return cv2, _DETECTOR
 
 
 def _load_models():
@@ -173,6 +204,138 @@ def decode_embedding(b64_str: str):
     if norm > 1e-8:
         arr = arr / norm
     return arr
+
+
+def probe_frame(
+    image_bytes: bytes,
+    *,
+    step: int = 1,
+    base_yaw: float | None = None,
+) -> dict[str, Any]:
+    """Fast CPU-only YuNet framing/pose probe (~10-15ms) for automatic live capture. Skips SFace."""
+    try:
+        import numpy as np
+    except ImportError as exc:
+        raise HTTPException(503, "کتابخانه محاسبات عددی (NumPy) روی سرور نصب نیست") from exc
+
+    with _MODEL_LOCK:
+        cv2, detector = _load_detector()
+        buf = np.frombuffer(image_bytes, dtype=np.uint8)
+        img = cv2.imdecode(buf, cv2.IMREAD_COLOR)
+        if img is None or img.size == 0:
+            return {
+                "ok": False,
+                "face_count": 0,
+                "yaw": None,
+                "hint": "چهره‌ای در کادر نیست — مستقیم به دوربین نگاه کنید",
+            }
+
+        h, w = img.shape[:2]
+        if max(h, w) > PROBE_MAX_DIM:
+            scale = PROBE_MAX_DIM / float(max(h, w))
+            w = max(1, int(round(w * scale)))
+            h = max(1, int(round(h * scale)))
+            img = cv2.resize(img, (w, h), interpolation=cv2.INTER_AREA)
+
+        detector.setInputSize((w, h))
+        _, faces = detector.detect(img)
+        face_count = 0 if faces is None else int(len(faces))
+        if face_count == 0:
+            return {
+                "ok": False,
+                "face_count": 0,
+                "yaw": None,
+                "hint": "چهره‌ای در کادر نیست — مستقیم به دوربین نگاه کنید",
+            }
+        if face_count > 1:
+            return {
+                "ok": False,
+                "face_count": face_count,
+                "yaw": None,
+                "hint": "بیش از یک چهره در کادر است — فقط خودتان باشید",
+            }
+
+        face = faces[0]
+        fx, fy, fw, fh = float(face[0]), float(face[1]), float(face[2]), float(face[3])
+        right_eye_x = float(face[4])
+        left_eye_x = float(face[6])
+        nose_x = float(face[8])
+        yaw = round(float((nose_x - right_eye_x) / max(abs(left_eye_x - right_eye_x), 1.0)), 4)
+
+        if fw / float(w) < 0.14:
+            return {
+                "ok": False,
+                "face_count": 1,
+                "yaw": yaw,
+                "hint": "کمی به دوربین نزدیک‌تر شوید",
+            }
+
+        cx = (fx + fw * 0.5) / float(w)
+        cy = (fy + fh * 0.5) / float(h)
+        if cx < 0.22 or cx > 0.78 or cy < 0.15 or cy > 0.85:
+            return {
+                "ok": False,
+                "face_count": 1,
+                "yaw": yaw,
+                "hint": "چهره را در مرکز کادر بیضی قرار دهید",
+            }
+
+        if step == 1:
+            if yaw < 0.26 or yaw > 0.74:
+                return {
+                    "ok": False,
+                    "face_count": 1,
+                    "yaw": yaw,
+                    "hint": "مستقیم و صاف به دوربین نگاه کنید",
+                }
+            return {
+                "ok": True,
+                "face_count": 1,
+                "yaw": yaw,
+                "hint": "عالی! ثابت بمانید — در حال ثبت خودکار...",
+            }
+
+        # step == 2
+        if base_yaw is not None and abs(yaw - float(base_yaw)) < 0.075:
+            return {
+                "ok": False,
+                "face_count": 1,
+                "yaw": yaw,
+                "hint": "سر خود را کمی به راست یا چپ بچرخانید",
+            }
+        return {
+            "ok": True,
+            "face_count": 1,
+            "yaw": yaw,
+            "hint": "تأیید شد! در حال ثبت تصویر دوم...",
+        }
+
+
+def validate_active_face_session(qr_token: str) -> bool:
+    """Return True iff qr_token matches a live, non-expired pending face_sessions row."""
+    tok = (qr_token or "").strip()
+    if len(tok) < 8:
+        return False
+    con = rbac.connect()
+    if con is None:
+        return False
+    now = rbac.now_iso()
+    with closing(con):
+        row = con.execute(
+            """SELECT s.status, s.expires_at, s.attempts, u.is_active
+               FROM face_sessions s
+               JOIN users u ON u.id = s.user_id
+               WHERE s.token_hash=?""",
+            (_sha256_hex(tok),),
+        ).fetchone()
+    if row is None:
+        return False
+    return (
+        row["status"] == "pending"
+        and bool(row["is_active"])
+        and row["expires_at"] > now
+        and int(row["attempts"] or 0) < SESSION_MAX_ATTEMPTS
+    )
 
 
 def analyze_frame(image_bytes: bytes) -> dict[str, Any]:

@@ -205,9 +205,6 @@ export const passkeyEnrollVerify = (tokenOrPayload, challengeId, credential, lab
   return passkeyPublicPost('/auth/passkey/enroll/verify', payload)
 }
 
-export const passkeySendEmailOtp = (mfaToken) =>
-  passkeyPublicPost('/auth/passkey/otp/send-email', { mfa_token: mfaToken }, { withDevice: true })
-
 export const requestPasskeyOtp = (username, reason = '') =>
   passkeyPublicPost('/auth/passkey/otp/request', { username, reason }, { withDevice: true })
 
@@ -279,6 +276,9 @@ export const pollFaceEnroll = (pollToken) =>
   send('POST', '/profile/face/enroll/poll', { poll_token: pollToken })
 
 export const deleteMyFace = (faceId) => send('DELETE', `/profile/face/${faceId}`)
+
+export const faceProbeFrame = (payload) =>
+  passkeyPublicPost('/auth/face/probe', payload, { withDevice: true })
 
 export const faceSessionStatus = (token) =>
   passkeyPublicPost('/auth/face/session/status', { qr_token: token })

@@ -520,3 +520,112 @@ def test_first_time_login_direct_approve_then_direct_face_enroll_completes_login
         },
     )
     assert replay.status_code == 401
+
+
+def test_face_probe_auth_guards_and_yunet_guidance(client, monkeypatch):
+    role_id = _mkrole(client, "مدیران پروب زنده", passkey_policy="optional")
+    user = _mkuser(client, "face.probe.user", role_id, display_name="کاربر پروب")
+
+    # 1. Unauthenticated / invalid-token calls MUST be rejected with 401
+    anon = TestClient(client.app, base_url="https://testserver")
+    r_unauth = anon.post("/api/auth/face/probe", json={"frame_b64": DUMMY_FRAME_1, "step": 1})
+    assert r_unauth.status_code == 401
+    r_bad_tok = anon.post(
+        "/api/auth/face/probe",
+        json={"frame_b64": DUMMY_FRAME_1, "step": 1, "mfa_token": "not-a-valid-mfa-token"},
+    )
+    assert r_bad_tok.status_code == 401
+
+    # Mock YuNet detector (skipping real ONNX & SFace) to exercise real probe_frame() geometry
+    detected_faces: list = []
+
+    class FakeDetector:
+        def setInputSize(self, size):
+            self.size = size
+
+        def detect(self, img):
+            if not detected_faces:
+                return 1, None
+            return 1, np.asarray(detected_faces, dtype=np.float32)
+
+    class FakeCv2:
+        IMREAD_COLOR = 1
+        INTER_AREA = 3
+
+        @staticmethod
+        def imdecode(buf, flags):
+            return np.zeros((240, 320, 3), dtype=np.uint8)
+
+        @staticmethod
+        def resize(img, size, interpolation=None):
+            return np.zeros((size[1], size[0], 3), dtype=np.uint8)
+
+    monkeypatch.setattr(face_auth, "_load_detector", lambda: (FakeCv2, FakeDetector()))
+
+    # 2. Valid mfa_token -> step 1 frontal OK
+    s1 = anon.post("/api/auth/login", json={"username": "face.probe.user", "password": TEST_PASSWORD})
+    assert s1.status_code == 200
+    mfa_token = s1.json()["mfa_token"]
+
+    # No face
+    detected_faces[:] = []
+    r0 = anon.post(
+        "/api/auth/face/probe",
+        json={"frame_b64": DUMMY_FRAME_1, "step": 1, "mfa_token": mfa_token},
+    )
+    assert r0.status_code == 200, r0.text
+    assert r0.json()["ok"] is False
+    assert r0.json()["face_count"] == 0
+    assert "چهره‌ای در کادر نیست" in r0.json()["hint"]
+
+    # Centered frontal face: x=100, y=50, w=120, h=140; right_eye_x=135, left_eye_x=185, nose_x=160 -> yaw=0.5
+    detected_faces[:] = [[100, 50, 120, 140, 135, 95, 185, 95, 160, 120, 140, 150, 180, 150, 0.98]]
+    r1 = anon.post(
+        "/api/auth/face/probe",
+        json={"frame_b64": DUMMY_FRAME_1, "step": 1, "mfa_token": mfa_token},
+    )
+    assert r1.status_code == 200, r1.text
+    b1 = r1.json()
+    assert b1["ok"] is True
+    assert b1["face_count"] == 1
+    assert b1["yaw"] == pytest.approx(0.5, abs=0.01)
+    assert "ثبت خودکار" in b1["hint"]
+
+    # Step 2 with no head turn (same yaw=0.5 vs base_yaw=0.5) -> ok=False
+    r2_still = anon.post(
+        "/api/auth/face/probe",
+        json={"frame_b64": DUMMY_FRAME_2, "step": 2, "base_yaw": b1["yaw"], "mfa_token": mfa_token},
+    )
+    assert r2_still.status_code == 200
+    assert r2_still.json()["ok"] is False
+    assert "بچرخانید" in r2_still.json()["hint"]
+
+    # Step 2 with head turn (nose_x=175 -> yaw=0.8, delta=0.3 >= 0.075) -> ok=True
+    detected_faces[:] = [[100, 50, 120, 140, 135, 95, 185, 95, 175, 120, 140, 150, 180, 150, 0.98]]
+    r2_turn = anon.post(
+        "/api/auth/face/probe",
+        json={"frame_b64": DUMMY_FRAME_2, "step": 2, "base_yaw": b1["yaw"], "mfa_token": mfa_token},
+    )
+    assert r2_turn.status_code == 200
+    assert r2_turn.json()["ok"] is True
+    assert "تأیید شد" in r2_turn.json()["hint"]
+
+    # 3. Valid enroll_mfa_token -> authorized (200)
+    req_tok = anon.post("/api/auth/passkey/otp/request", json={"username": "face.probe.user"}).json()["request_token"]
+    req_id = client.get("/api/admin/passkeys/otp-requests").json()["requests"][0]["id"]
+    otp_code = client.post(f"/api/admin/passkeys/otp-requests/{req_id}/approve-otp").json()["otp"]
+    enroll_tok = anon.post(
+        "/api/auth/passkey/otp/verify",
+        json={"request_token": req_tok, "otp": otp_code},
+    ).json()["enroll_mfa_token"]
+    r_enr = anon.post(
+        "/api/auth/face/probe",
+        json={"frame_b64": DUMMY_FRAME_1, "step": 1, "enroll_mfa_token": enroll_tok},
+    )
+    assert r_enr.status_code == 200
+
+    # 4. Authenticated session cookie -> authorized (200)
+    uc = _login_client(client.app, "face.probe.user", admin_client=client, user_id=user["id"])
+    r_sess = uc.post("/api/auth/face/probe", json={"frame_b64": DUMMY_FRAME_1, "step": 1})
+    assert r_sess.status_code == 200
+    assert r_sess.json()["face_count"] == 1

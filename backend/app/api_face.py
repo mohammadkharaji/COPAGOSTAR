@@ -65,6 +65,15 @@ class FaceEnrollMfaQrBody(BaseModel):
     ttl_seconds: int = Field(300, ge=60, le=600)
 
 
+class FaceProbeBody(BaseModel):
+    frame_b64: str = Field(min_length=16, max_length=1_500_000)
+    step: int = Field(1, ge=1, le=2)
+    base_yaw: float | None = None
+    token: str | None = Field(None, max_length=256)
+    mfa_token: str | None = Field(None, max_length=128)
+    enroll_mfa_token: str | None = Field(None, max_length=128)
+
+
 def _ip(request: Request) -> str:
     return network_security.client_ip(request)
 
@@ -166,6 +175,43 @@ def delete_my_face(face_id: int, request: Request):
 
 
 # ---------- Public Phone QR Session & Face 2FA Login (PUBLIC_API) ----------
+
+def _authorize_face_probe(body: FaceProbeBody, request: Request) -> None:
+    """Allow probe iff caller has a valid session cookie, active QR token, mfa_token, or enroll_mfa_token."""
+    if rbac.CURRENT.get() is not None:
+        return
+    cookie_tok = request.cookies.get(auth.COOKIE)
+    if cookie_tok and rbac.principal_from_token(cookie_tok) is not None:
+        return
+    if body.token and face_auth.validate_active_face_session(body.token):
+        return
+    if body.mfa_token:
+        try:
+            passkey.peek_mfa_challenge(body.mfa_token)
+            return
+        except HTTPException:
+            pass
+    if body.enroll_mfa_token:
+        try:
+            passkey.peek_enroll_mfa_challenge(body.enroll_mfa_token)
+            return
+        except HTTPException:
+            pass
+    raise HTTPException(401, "نشست معتبر برای بررسی زنده چهره یافت نشد")
+
+
+@router.post("/api/auth/face/probe")
+def face_probe(body: FaceProbeBody, request: Request):
+    from . import api as _api
+
+    ip = _ip(request)
+    # Check blocked(ip) ONLY — NEVER call limiter.fail() on live framing probes
+    if _api.limiter.blocked(ip):
+        raise HTTPException(429, "تلاش ناموفق زیاد بود؛ چند دقیقه بعد دوباره امتحان کنید")
+    _authorize_face_probe(body, request)
+    img_bytes = face_auth.decode_b64_image(body.frame_b64)
+    return face_auth.probe_frame(img_bytes, step=body.step, base_yaw=body.base_yaw)
+
 
 @router.post("/api/auth/face/session/status")
 def face_session_status(body: FaceSessionStatusBody, request: Request):

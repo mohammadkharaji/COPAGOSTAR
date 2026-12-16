@@ -189,6 +189,7 @@ export default function FaceAuthPage({ token: initialToken, onDone }) {
 
               <FaceCameraCapture
                 livenessPrompt={info.liveness_prompt_fa}
+                probeAuth={{ token }}
                 onCapture={handleCapture}
                 busy={status === 'busy'}
                 error={error}

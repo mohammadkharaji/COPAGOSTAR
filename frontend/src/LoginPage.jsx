@@ -16,7 +16,6 @@ import {
   Loader2,
   LockKeyhole,
   LogIn,
-  Mail,
   QrCode,
   ScanFace,
   ShieldAlert,
@@ -37,7 +36,6 @@ import {
   login,
   passkeyLoginOptions,
   passkeyLoginVerify,
-  passkeySendEmailOtp,
   pollPasskeyOtp,
   requestPasskeyOtp,
   verifyPasskeyOtp,
@@ -176,10 +174,6 @@ export default function LoginPage({ onSuccess }) {
   const [faceQr, setFaceQr] = useState(null) // { dataUrl, qrUrl, pollToken, secondsLeft }
   const facePollRef = useRef(null)
   const [passkeyBusy, setPasskeyBusy] = useState(false)
-  const [emailOtpBusy, setEmailOtpBusy] = useState(false)
-  const [emailOtpToken, setEmailOtpToken] = useState('')
-  const [emailOtpCode, setEmailOtpCode] = useState('')
-  const [emailOtpMessage, setEmailOtpMessage] = useState('')
   const [otpOpen, setOtpOpen] = useState(false)
   const [otpReason, setOtpReason] = useState('')
   const [otpRequestToken, setOtpRequestToken] = useState('')
@@ -265,10 +259,6 @@ export default function LoginPage({ onSuccess }) {
     setMfaState(null)
     setEnrollMfaState(null)
     setPasskeyBusy(false)
-    setEmailOtpBusy(false)
-    setEmailOtpToken('')
-    setEmailOtpCode('')
-    setEmailOtpMessage('')
     setOtpOpen(false)
     setOtpReason('')
     setError('')
@@ -589,7 +579,7 @@ export default function LoginPage({ onSuccess }) {
     if (busy || passkeyBusy || !mfaState) return
     const cleanUser = (mfaState.username || username).trim()
     if (!webAuthnSupported) {
-      setError('مرورگر فعلی از کلید عبور (Passkey) پشتیبانی نمی‌کند. از کد یک‌بارمصرف ایمیل یا تأیید ادمین استفاده کنید.')
+      setError('مرورگر فعلی از کلید عبور (Passkey) پشتیبانی نمی‌کند. از گزینهٔ درخواست کد OTP / تأیید از ادمین استفاده کنید.')
       return
     }
     setPasskeyBusy(true)
@@ -609,7 +599,7 @@ export default function LoginPage({ onSuccess }) {
     } catch (err) {
       const name = err?.name || ''
       if (name === 'NotAllowedError') {
-        setError('تأیید کلید عبور لغو شد یا زمان آن به پایان رسید. می‌توانید دوباره تلاش کنید یا از کد ایمیل / تأیید ادمین استفاده کنید.')
+        setError('تأیید کلید عبور لغو شد یا زمان آن به پایان رسید. می‌توانید دوباره تلاش کنید یا از درخواست کد OTP / تأیید از ادمین استفاده کنید.')
       } else if (name === 'SecurityError') {
         setError('مرورگر اجازهٔ اجرای کلید عبور را روی این آدرس نداد. از آدرس امن HTTPS استفاده کنید.')
       } else {
@@ -617,49 +607,6 @@ export default function LoginPage({ onSuccess }) {
       }
     } finally {
       setPasskeyBusy(false)
-    }
-  }
-
-  const handleSendEmailOtp = async () => {
-    if (emailOtpBusy || !mfaState?.mfa_token) return
-    setEmailOtpBusy(true)
-    setError('')
-    setEmailOtpMessage('')
-    try {
-      const res = await passkeySendEmailOtp(mfaState.mfa_token)
-      setEmailOtpToken(res.request_token || '')
-      setEmailOtpCode('')
-      setEmailOtpMessage(`کد تأیید ۶ رقمی به نشانی ${res.masked_email || mfaState.masked_email} ارسال شد.`)
-    } catch (err) {
-      setError(err?.message || 'ارسال کد تأیید به ایمیل ناموفق بود.')
-    } finally {
-      setEmailOtpBusy(false)
-    }
-  }
-
-  const submitEmailOtpVerify = async (e) => {
-    e?.preventDefault?.()
-    if (emailOtpBusy || !emailOtpToken) return
-    const cleanOtp = emailOtpCode.replace(/\D/g, '').slice(0, 6)
-    if (cleanOtp.length !== 6) {
-      setError('کد تأیید باید دقیقاً ۶ رقم باشد.')
-      return
-    }
-    setEmailOtpBusy(true)
-    setError('')
-    try {
-      const domain = typeof window !== 'undefined' ? window.location.host : ''
-      const res = await verifyPasskeyOtp(emailOtpToken, cleanOtp, domain, mfaState?.mfa_token || null)
-      if (res && res.enroll_required && res.enroll_mfa_token) {
-        enterEnrollStep(res)
-        return
-      }
-      persistRememberedUser((mfaState?.username || username).trim())
-      onSuccess()
-    } catch (err) {
-      setError(err?.message || 'کد تأیید نادرست یا منقضی است.')
-    } finally {
-      setEmailOtpBusy(false)
     }
   }
 
@@ -1225,6 +1172,7 @@ export default function LoginPage({ onSuccess }) {
                         </button>
                       </div>
                       <FaceCameraCapture
+                        probeAuth={{ enroll_mfa_token: enrollMfaState.enroll_mfa_token }}
                         onCapture={handleEnrollDirectCapture}
                         busy={enrollBusy}
                         submitLabel="ثبت تصویر دوم و ورود به داشبورد"
@@ -1307,7 +1255,7 @@ export default function LoginPage({ onSuccess }) {
                     <button
                       type="button"
                       onClick={handleStartFaceQr}
-                      disabled={faceBusy || passkeyBusy || emailOtpBusy || otpBusy}
+                      disabled={faceBusy || passkeyBusy || otpBusy}
                       style={{ color: '#FFFFFF' }}
                       className="sr-focus-ring sr-pressable w-full min-h-[48px] py-3.5 px-5 rounded-2xl bg-emerald-700 hover:bg-emerald-600 !text-white text-sm font-bold flex items-center justify-center gap-2 shadow-md shadow-emerald-950/25 transition-colors disabled:opacity-75 cursor-pointer"
                     >
@@ -1406,6 +1354,7 @@ export default function LoginPage({ onSuccess }) {
                           </button>
                         </div>
                         <FaceCameraCapture
+                          probeAuth={{ mfa_token: mfaState.mfa_token }}
                           onCapture={handleFaceDirectCapture}
                           busy={faceBusy}
                           submitLabel="ثبت تصویر دوم و تأیید چهره"
@@ -1422,7 +1371,7 @@ export default function LoginPage({ onSuccess }) {
                           setError('')
                           setFaceMode('direct')
                         }}
-                        disabled={faceBusy || passkeyBusy || emailOtpBusy || otpBusy}
+                        disabled={faceBusy || passkeyBusy || otpBusy}
                         className={`sr-focus-ring sr-pressable w-full min-h-[42px] py-2 px-4 rounded-xl border text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60 ${
                           isDark
                             ? 'bg-white/[0.04] hover:bg-white/[0.08] border-white/15 text-slate-200'
@@ -1442,7 +1391,7 @@ export default function LoginPage({ onSuccess }) {
                     <button
                       type="button"
                       onClick={submitPasskey}
-                      disabled={faceBusy || passkeyBusy || emailOtpBusy || otpBusy}
+                      disabled={faceBusy || passkeyBusy || otpBusy}
                       style={mfaState.has_face ? undefined : { color: '#FFFFFF' }}
                       className={
                         mfaState.has_face
@@ -1475,77 +1424,13 @@ export default function LoginPage({ onSuccess }) {
                     >
                       <QrCode size={15} className="text-emerald-500 shrink-0 mt-0.5" />
                       <span>
-                        اگر روی رایانه بدون بلوتوث هستید، از کد یک‌بارمصرف ایمیل یا درخواست تأیید ادمین استفاده کنید.
+                        اگر روی رایانه بدون بلوتوث هستید، از گزینهٔ «درخواست OTP / تأیید از ادمین» استفاده کنید.
                       </span>
                     </div>
                   </div>
                 )}
 
-                {/* Option 2: Email OTP */}
-                {mfaState.has_email && (
-                  <div
-                    className={`p-3.5 rounded-2xl border space-y-3 ${
-                      isDark
-                        ? 'bg-sky-500/[0.06] border-sky-500/25'
-                        : 'bg-sky-50/70 border-sky-200'
-                    }`}
-                  >
-                    <button
-                      type="button"
-                      onClick={handleSendEmailOtp}
-                      disabled={emailOtpBusy || passkeyBusy}
-                      className={`sr-focus-ring sr-pressable w-full min-h-[44px] py-2.5 px-4 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60 ${
-                        isDark
-                          ? 'bg-sky-600 hover:bg-sky-500 text-white'
-                          : 'bg-sky-700 hover:bg-sky-600 text-white'
-                      }`}
-                    >
-                      {emailOtpBusy ? <Loader2 size={15} className="animate-spin" /> : <Mail size={15} />}
-                      <span>
-                        {emailOtpToken
-                          ? `ارسال مجدد کد یک‌بارمصرف به ایمیل (${mfaState.masked_email})`
-                          : `ارسال کد یک‌بارمصرف (OTP) به ایمیل (${mfaState.masked_email})`}
-                      </span>
-                    </button>
-
-                    {emailOtpToken && (
-                      <form onSubmit={submitEmailOtpVerify} className="space-y-2.5">
-                        {emailOtpMessage && (
-                          <p className="text-xs font-semibold text-sky-800 dark:text-sky-200" role="status">
-                            {emailOtpMessage}
-                          </p>
-                        )}
-                        <input
-                          type="text"
-                          inputMode="numeric"
-                          pattern="[0-9]*"
-                          dir="ltr"
-                          maxLength={6}
-                          autoComplete="one-time-code"
-                          value={emailOtpCode}
-                          onChange={(e) => setEmailOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                          placeholder="123456"
-                          aria-label="کد تأیید ۶ رقمی ایمیل"
-                          className={`sr-focus-ring w-full rounded-xl px-4 py-3 text-center font-mono text-lg font-black border transition-colors ${
-                            isDark
-                              ? 'bg-white/[0.06] border-sky-500/35 text-white'
-                              : 'bg-white border-sky-300 text-slate-900'
-                          }`}
-                        />
-                        <button
-                          type="submit"
-                          disabled={emailOtpBusy || emailOtpCode.length !== 6}
-                          className="sr-focus-ring sr-pressable w-full min-h-[42px] py-2 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold flex items-center justify-center gap-2 transition-colors disabled:opacity-60 cursor-pointer"
-                        >
-                          {emailOtpBusy ? <Loader2 size={15} className="animate-spin" /> : <CheckCircle2 size={15} />}
-                          <span>تأیید کد ایمیل و ورود</span>
-                        </button>
-                      </form>
-                    )}
-                  </div>
-                )}
-
-                {/* Option 3: Admin OTP / Direct Approval */}
+                {/* Option 2: Admin OTP / Direct Approval */}
                 <button
                   type="button"
                   onClick={() => {
@@ -1591,7 +1476,19 @@ export default function LoginPage({ onSuccess }) {
                     {otpStatus === 'idle' && (
                       <form onSubmit={submitOtpRequest} className="space-y-2.5">
                         <p className="text-xs text-[var(--sr-text-secondary)] leading-relaxed">
-                          درخواست شما بلافاصله برای مدیر سامانه ارسال می‌شود. ادمین می‌تواند ورود همین نشست را مستقیماً تأیید کند یا یک کد ۶ رقمی یک‌بارمصرف در اختیارتان قرار دهد.
+                          درخواست شما برای مدیر سامانه ارسال می‌شود. پس از تأیید ادمین،{' '}
+                          {mfaState?.masked_email ? (
+                            <>
+                              کد ۶ رقمی یک‌بارمصرف به‌صورت خودکار به ایمیل ثبت‌شده شما (
+                              <span dir="ltr" className="font-mono font-bold">
+                                {mfaState.masked_email}
+                              </span>
+                              ) ارسال می‌شود
+                            </>
+                          ) : (
+                            'مدیر سامانه کد ۶ رقمی یک‌بارمصرف در اختیارتان قرار می‌دهد'
+                          )}{' '}
+                          یا ورود همین نشست را مستقیماً تأیید می‌کند.
                         </p>
                         <input
                           type="text"

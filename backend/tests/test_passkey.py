@@ -842,7 +842,7 @@ def test_2fa_passkey_desktop_hybrid_only_email_otp_and_bulk_revoke(client, monke
     audits = client.get("/api/admin/audit", params={"actor": "mgr.2fa", "action": "login"}).json()["rows"]
     assert any(row["detail"].get("auth_method") == "passkey_2fa" for row in audits)
 
-    # Step 2b: Email OTP flow with mocked send_custom_email
+    # Step 2b: Self-service /api/auth/passkey/otp/send-email is REMOVED (strict admin-approval-only OTP)
     sent_emails: list[dict] = []
 
     def fake_send_email(recipients, subject, plain_text, html_body):
@@ -852,45 +852,42 @@ def test_2fa_passkey_desktop_hybrid_only_email_otp_and_bulk_revoke(client, monke
 
     anon2 = TestClient(client.app, base_url="https://testserver")
     mfa2 = anon2.post("/api/auth/login", json={"username": "mgr.2fa", "password": TEST_PASSWORD}).json()["mfa_token"]
-    em_r = anon2.post("/api/auth/passkey/otp/send-email", json={"mfa_token": mfa2})
-    assert em_r.status_code == 200, em_r.text
-    assert em_r.json()["masked_email"] == "mg***a@amadehlaziz.com"
-    assert len(sent_emails) == 1
-    assert sent_emails[0]["recipients"] == ["mgr.2fa@amadehlaziz.com"]
+    assert "/api/auth/passkey/otp/send-email" not in api.PUBLIC_API
+    assert not any(getattr(r, "path", "") == "/api/auth/passkey/otp/send-email" for r in client.app.routes)
+    # Route no longer exists (SPA GET catch-all returns 404/405 for authenticated POST; unauthenticated gets 401)
+    assert client.post("/api/auth/passkey/otp/send-email", json={"mfa_token": mfa2}).status_code in (404, 405)
+    assert anon2.post("/api/auth/passkey/otp/send-email", json={"mfa_token": mfa2}).status_code in (401, 404, 405)
+    assert len(sent_emails) == 0
 
-    # Extract 6-digit OTP from subject and verify
-    import re
-    m = re.search(r"(\d{6})", sent_emails[0]["subject"])
-    assert m is not None
-    code = m.group(1)
-    ver_em = anon2.post(
-        "/api/auth/passkey/otp/verify",
-        json={"request_token": em_r.json()["request_token"], "otp": code, "mfa_token": mfa2},
-    )
-    assert ver_em.status_code == 200, ver_em.text
-    assert "sr_session" in ver_em.cookies
-    audits2 = client.get("/api/admin/audit", params={"actor": "mgr.2fa", "action": "login"}).json()["rows"]
-    assert any(row["detail"].get("auth_method") == "email_otp" for row in audits2)
-
-    # Email OTP send failure marks row expired and returns 502
-    def failing_send_email(recipients, subject, plain_text, html_body):
-        raise RuntimeError("SMTP down")
-
-    monkeypatch.setattr(login_alerts, "send_custom_email", failing_send_email)
-    mfa3 = anon2.post("/api/auth/login", json={"username": "mgr.2fa", "password": TEST_PASSWORD}).json()["mfa_token"]
-    fail_em = anon2.post("/api/auth/passkey/otp/send-email", json={"mfa_token": mfa3})
-    assert fail_em.status_code == 502
-
-    # Admin approve-otp auto-emails user (both success & failure gracefully handled)
-    monkeypatch.setattr(login_alerts, "send_custom_email", fake_send_email)
+    # Requesting OTP creates a pending request and NEVER auto-emails an OTP on its own
     req_tok = anon2.post("/api/auth/passkey/otp/request", json={"username": "mgr.2fa"}).json()["request_token"]
     assert req_tok
+    assert len(sent_emails) == 0
+
+    # Admin approve-otp generates 6-digit OTP and auto-emails user ONLY after admin approval
     req_id = client.get("/api/admin/passkeys/otp-requests").json()["requests"][0]["id"]
     app_r = client.post(f"/api/admin/passkeys/otp-requests/{req_id}/approve-otp")
     assert app_r.status_code == 200
     assert app_r.json()["email_sent"] is True
     assert app_r.json()["email_to"] == "mgr.2fa@amadehlaziz.com"
     assert app_r.json()["email_error"] is None
+    assert len(sent_emails) == 1
+    assert sent_emails[0]["recipients"] == ["mgr.2fa@amadehlaziz.com"]
+
+    # Extract 6-digit OTP from emailed subject and verify login succeeds
+    import re
+    m = re.search(r"(\d{6})", sent_emails[0]["subject"])
+    assert m is not None
+    code = m.group(1)
+    assert code == app_r.json()["otp"]
+    ver_em = anon2.post(
+        "/api/auth/passkey/otp/verify",
+        json={"request_token": req_tok, "otp": code, "mfa_token": mfa2},
+    )
+    assert ver_em.status_code == 200, ver_em.text
+    assert "sr_session" in ver_em.cookies
+    audits2 = client.get("/api/admin/audit", params={"actor": "mgr.2fa", "action": "login"}).json()["rows"]
+    assert any(row["detail"].get("auth_method") == "admin_otp" for row in audits2)
 
     # Admin bulk revoke all user passkeys
     del_all = client.delete(f"/api/admin/passkeys/user/{user['id']}")
@@ -899,10 +896,3 @@ def test_2fa_passkey_desktop_hybrid_only_email_otp_and_bulk_revoke(client, monke
     assert client.get(f"/api/admin/passkeys/users/{user['id']}").json()["passkeys"] == []
     rev_audits = client.get("/api/admin/audit", params={"action": "passkey.admin_revoke_all"}).json()["rows"]
     assert any(r["detail"].get("deleted") == 2 for r in rev_audits)
-
-    # User without email gets 400 on otp/send-email
-    assert client.patch(f"/api/admin/users/{user['id']}", json={"email": ""}).status_code == 200
-    req_role_id = _mkrole(client, "مدیر بدون ایمیل", passkey_policy="required")
-    _mkuser(client, "mgr.noemail", req_role_id)
-    mfa_ne = anon2.post("/api/auth/login", json={"username": "mgr.noemail", "password": TEST_PASSWORD}).json()["mfa_token"]
-    assert anon2.post("/api/auth/passkey/otp/send-email", json={"mfa_token": mfa_ne}).status_code == 400

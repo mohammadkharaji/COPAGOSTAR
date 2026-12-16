@@ -66,10 +66,6 @@ class OtpVerifyBody(BaseModel):
     mfa_token: str | None = Field(None, max_length=128)
 
 
-class EmailOtpSendBody(BaseModel):
-    mfa_token: str = Field(max_length=128)
-
-
 class OtpPollBody(BaseModel):
     request_token: str = Field(max_length=256)
     domain: str = Field("", max_length=120)
@@ -273,20 +269,6 @@ def passkey_otp_request(
             },
         )
     return res["response"]
-
-
-@router.post("/api/auth/passkey/otp/send-email")
-def passkey_otp_send_email(body: EmailOtpSendBody, request: Request):
-    from . import api as _api
-
-    ip = _ip(request)
-    _check_rate_limit(ip)
-    try:
-        return passkey.send_email_otp(body.mfa_token, ip=ip, device=_device(request))
-    except HTTPException as exc:
-        if exc.status_code in (400, 401, 403):
-            _api.limiter.fail(ip)
-        raise
 
 
 @router.post("/api/auth/passkey/otp/verify")
