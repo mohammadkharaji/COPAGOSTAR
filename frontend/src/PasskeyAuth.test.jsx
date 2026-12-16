@@ -585,4 +585,115 @@ describe('FaceAuthPage & LoginPage 2FA Face QR flows', () => {
     expect(onSuccess).toHaveBeenCalledTimes(1)
     expect(JSON.stringify(localStorage)).not.toContain(pollToken)
   })
+
+  it('enforces strict 3-step First-Time Login UI flow: Password -> Admin OTP -> Mandatory Face QR Enroll -> onSuccess', async () => {
+    vi.useFakeTimers()
+    const mfaTok = 'mfa-first-time-tok-111'
+    const otpReqTok = 'otp-first-time-req-222'
+    const enrollMfaTok = 'enroll-mfa-secret-333'
+    const enrollPollTok = 'enroll-poll-secret-444'
+
+    vi.spyOn(apiMod, 'login').mockResolvedValue({
+      mfaRequired: true,
+      mfa_required: true,
+      first_time_enrollment: true,
+      mfa_token: mfaTok,
+      username: 'new.mgr',
+      display_name: 'مدیر جدید',
+      has_face: false,
+      has_passkey: false,
+      has_email: false,
+      masked_email: '',
+      passkey_policy: 'optional',
+    })
+    const reqOtpSpy = vi.spyOn(apiMod, 'requestPasskeyOtp').mockResolvedValue({
+      ok: true,
+      request_token: otpReqTok,
+      expires_in: 900,
+    })
+    vi.spyOn(apiMod, 'pollPasskeyOtp').mockResolvedValue({ status: 'otp_issued' })
+    const verifyOtpSpy = vi.spyOn(apiMod, 'verifyPasskeyOtp').mockResolvedValue({
+      enroll_required: true,
+      enroll_mfa_token: enrollMfaTok,
+      username: 'new.mgr',
+      display_name: 'مدیر جدید',
+    })
+    const enrollQrSpy = vi.spyOn(apiMod, 'faceEnrollMfaQr').mockResolvedValue({
+      kind: 'enroll',
+      qr_token: 'qr-enr-1',
+      qr_url: 'https://copadash.amadehlaziz.com/?face_auth=qr-enr-1',
+      poll_token: enrollPollTok,
+      liveness_action: 'turn_right',
+      liveness_prompt_fa: 'سر خود را کمی به سمت راست بچرخانید',
+      expires_in: 300,
+    })
+    const enrollPollSpy = vi
+      .spyOn(apiMod, 'faceEnrollMfaPoll')
+      .mockResolvedValueOnce({ status: 'pending' })
+      .mockResolvedValueOnce({ status: 'approved', ok: true, user: 'new.mgr' })
+
+    const { onSuccess } = renderLogin()
+
+    // Step 1: Password
+    fireEvent.change(screen.getByLabelText('نام کاربری'), { target: { value: 'new.mgr' } })
+    fireEvent.change(screen.getByLabelText('رمز عبور'), { target: { value: 'Secret1234' } })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /ورود به داشبورد مدیریتی/ }))
+    })
+
+    // Step 2: 3-step indicator & first-time OTP guidance shown, Admin OTP form auto-opened
+    expect(screen.getByText(/برای ورود اول و فعال‌سازی تشخیص چهره/)).toBeInTheDocument()
+    expect(screen.getByText('۱. رمز عبور ✓')).toBeInTheDocument()
+    expect(screen.getByText('۲. تأیید OTP از ادمین')).toBeInTheDocument()
+    expect(screen.getByText('۳. ثبت چهره با دوربین')).toBeInTheDocument()
+    expect(onSuccess).not.toHaveBeenCalled()
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /ارسال درخواست به مدیر سامانه/ }))
+    })
+    expect(reqOtpSpy).toHaveBeenCalledWith('new.mgr', '')
+
+    // Advance 3s poll -> otp_issued
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3100)
+    })
+
+    fireEvent.change(screen.getByLabelText('کد تأیید ۶ رقمی'), { target: { value: '123456' } })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /تأیید کد و ورود/ }))
+    })
+    expect(verifyOtpSpy).toHaveBeenCalledWith(otpReqTok, '123456', expect.any(String), mfaTok)
+    // Must NOT enter dashboard yet!
+    expect(onSuccess).not.toHaveBeenCalled()
+
+    // Step 3: Mandatory Face Enrollment screen
+    expect(screen.getByText(/مرحله ۳: ثبت چهره با دوربین/)).toBeInTheDocument()
+    expect(screen.getByText('۲. تأیید OTP از ادمین ✓')).toBeInTheDocument()
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /اسکن QR با گوشی اندروید\/آیفون/ }))
+    })
+    expect(enrollQrSpy).toHaveBeenCalledWith(enrollMfaTok)
+    expect(screen.getByAltText(/کد QR ثبت چهره با گوشی/)).toBeInTheDocument()
+
+    // First 2s poll -> pending
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2100)
+    })
+    expect(enrollPollSpy).toHaveBeenCalledTimes(1)
+    expect(onSuccess).not.toHaveBeenCalled()
+
+    // Second 2s poll -> approved -> onSuccess()
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2100)
+    })
+    expect(enrollPollSpy).toHaveBeenCalledTimes(2)
+    expect(enrollPollSpy).toHaveBeenCalledWith(enrollPollTok, expect.any(String))
+    expect(onSuccess).toHaveBeenCalledTimes(1)
+
+    // No sensitive tokens persisted in storage
+    expect(JSON.stringify(localStorage)).not.toContain(enrollMfaTok)
+    expect(JSON.stringify(sessionStorage)).not.toContain(enrollMfaTok)
+    expect(JSON.stringify(localStorage)).not.toContain(enrollPollTok)
+  })
 })

@@ -28,6 +28,9 @@ import {
   Users,
 } from 'lucide-react'
 import {
+  faceEnrollMfaDirect,
+  faceEnrollMfaPoll,
+  faceEnrollMfaQr,
   faceLoginDirect,
   faceLoginPoll,
   faceLoginStart,
@@ -161,7 +164,13 @@ export default function LoginPage({ onSuccess }) {
   const [autoCyclePaused, setAutoCyclePaused] = useState(false)
 
   // 2FA Step-2 state (mfa_token, poll_token & request_token stay in memory ONLY — never persisted)
-  const [mfaState, setMfaState] = useState(null) // { mfa_token, username, display_name, has_face, has_passkey, has_email, masked_email, passkey_policy }
+  const [mfaState, setMfaState] = useState(null) // { mfa_token, first_time_enrollment, username, display_name, has_face, has_passkey, has_email, masked_email, passkey_policy }
+  // Step-3 First-Time Mandatory Face Enrollment state (enroll_mfa_token stays in memory ONLY)
+  const [enrollMfaState, setEnrollMfaState] = useState(null) // { enroll_mfa_token, username, display_name }
+  const [enrollMode, setEnrollMode] = useState('idle') // 'idle' | 'qr' | 'direct'
+  const [enrollBusy, setEnrollBusy] = useState(false)
+  const [enrollQr, setEnrollQr] = useState(null) // { dataUrl, qrUrl, pollToken, secondsLeft }
+  const enrollPollRef = useRef(null)
   const [faceMode, setFaceMode] = useState('idle') // 'idle' | 'qr' | 'direct'
   const [faceBusy, setFaceBusy] = useState(false)
   const [faceQr, setFaceQr] = useState(null) // { dataUrl, qrUrl, pollToken, secondsLeft }
@@ -207,6 +216,32 @@ export default function LoginPage({ onSuccess }) {
     }
   }
 
+  const stopEnrollPolling = () => {
+    if (enrollPollRef.current) {
+      clearInterval(enrollPollRef.current)
+      enrollPollRef.current = null
+    }
+  }
+
+  const resetEnrollFlow = () => {
+    stopEnrollPolling()
+    setEnrollMode('idle')
+    setEnrollQr(null)
+    setEnrollBusy(false)
+  }
+
+  const enterEnrollStep = (res) => {
+    stopOtpPolling()
+    stopFacePolling()
+    resetEnrollFlow()
+    setError('')
+    setEnrollMfaState({
+      enroll_mfa_token: res.enroll_mfa_token,
+      username: res.username || mfaState?.username || username.trim(),
+      display_name: res.display_name || mfaState?.display_name || '',
+    })
+  }
+
   const resetFaceFlow = () => {
     stopFacePolling()
     setFaceMode('idle')
@@ -225,8 +260,10 @@ export default function LoginPage({ onSuccess }) {
 
   const resetMfaStep = () => {
     resetFaceFlow()
+    resetEnrollFlow()
     resetOtpFlow()
     setMfaState(null)
+    setEnrollMfaState(null)
     setPasskeyBusy(false)
     setEmailOtpBusy(false)
     setEmailOtpToken('')
@@ -241,6 +278,7 @@ export default function LoginPage({ onSuccess }) {
   useEffect(() => () => {
     stopOtpPolling()
     stopFacePolling()
+    stopEnrollPolling()
   }, [])
 
   // Countdown for Face Login QR
@@ -294,6 +332,57 @@ export default function LoginPage({ onSuccess }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [faceMode, faceQr?.pollToken, faceQr?.secondsLeft])
 
+  // Countdown for Step-3 Face Enroll QR
+  useEffect(() => {
+    if (enrollMode !== 'qr' || !enrollQr || enrollQr.secondsLeft <= 0) return undefined
+    const timer = setInterval(() => {
+      setEnrollQr((prev) => {
+        if (!prev) return null
+        const next = prev.secondsLeft - 1
+        return next <= 0 ? { ...prev, secondsLeft: 0 } : { ...prev, secondsLeft: next }
+      })
+    }, 1000)
+    return () => clearInterval(timer)
+  }, [enrollMode, enrollQr?.pollToken])
+
+  // Poll faceEnrollMfaPoll every 2s while Step-3 QR is active
+  useEffect(() => {
+    if (enrollMode !== 'qr' || !enrollQr?.pollToken || enrollQr.secondsLeft <= 0) {
+      stopEnrollPolling()
+      return undefined
+    }
+    let cancelled = false
+    const domain = typeof window !== 'undefined' ? window.location.host : ''
+    const pollToken = enrollQr.pollToken
+    const check = async () => {
+      try {
+        const res = await faceEnrollMfaPoll(pollToken, domain)
+        if (cancelled || !res) return
+        if (res.status === 'approved') {
+          stopEnrollPolling()
+          persistRememberedUser((enrollMfaState?.username || mfaState?.username || username).trim())
+          onSuccess()
+          return
+        }
+        if (res.status === 'expired' || res.status === 'used') {
+          stopEnrollPolling()
+          setEnrollQr((prev) => (prev ? { ...prev, secondsLeft: 0 } : null))
+          if (res.status === 'expired') {
+            setError('مهلت کد QR ثبت چهره به پایان رسید. لطفاً دوباره روی دکمهٔ ساخت QR بزنید.')
+          }
+        }
+      } catch {
+        // transient network hiccup — keep polling until cancelled/expired
+      }
+    }
+    enrollPollRef.current = setInterval(check, 2000)
+    return () => {
+      cancelled = true
+      stopEnrollPolling()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enrollMode, enrollQr?.pollToken, enrollQr?.secondsLeft])
+
   useEffect(() => {
     if (otpStatus !== 'pending' || !otpRequestToken) {
       stopOtpPolling()
@@ -305,6 +394,10 @@ export default function LoginPage({ onSuccess }) {
       try {
         const res = await pollPasskeyOtp(otpRequestToken, domain)
         if (cancelled || !res) return
+        if ((res.status === 'enroll_required' || res.enroll_required) && res.enroll_mfa_token) {
+          enterEnrollStep(res)
+          return
+        }
         if (res.status === 'approved') {
           stopOtpPolling()
           persistRememberedUser(username.trim())
@@ -381,8 +474,12 @@ export default function LoginPage({ onSuccess }) {
     if (result && typeof result === 'object' && result.mfaRequired) {
       setPassword('')
       resetFaceFlow()
+      resetEnrollFlow()
+      setEnrollMfaState(null)
+      const isFirstTime = Boolean(result.first_time_enrollment)
       setMfaState({
         mfa_token: result.mfa_token,
+        first_time_enrollment: isFirstTime,
         username: result.username || cleanUser,
         display_name: result.display_name || '',
         has_face: Boolean(result.has_face),
@@ -391,6 +488,9 @@ export default function LoginPage({ onSuccess }) {
         masked_email: result.masked_email || '',
         passkey_policy: result.passkey_policy || 'optional',
       })
+      if (isFirstTime) {
+        setOtpOpen(true)
+      }
       return
     }
     if (result) {
@@ -437,6 +537,50 @@ export default function LoginPage({ onSuccess }) {
       setError(err?.message || 'تأیید چهره با دوربین ناموفق بود. لطفاً دوباره تلاش کنید.')
     } finally {
       setFaceBusy(false)
+    }
+  }
+
+  const handleStartEnrollQr = async () => {
+    if (enrollBusy || !enrollMfaState?.enroll_mfa_token) return
+    stopEnrollPolling()
+    setEnrollBusy(true)
+    setError('')
+    try {
+      const res = await faceEnrollMfaQr(enrollMfaState.enroll_mfa_token)
+      const dataUrl = await QRCode.toDataURL(res.qr_url, { width: 220, margin: 2 })
+      setEnrollQr({
+        dataUrl,
+        qrUrl: res.qr_url,
+        pollToken: res.poll_token,
+        secondsLeft: res.expires_in || 300,
+      })
+      setEnrollMode('qr')
+    } catch (err) {
+      setError(err?.message || 'ایجاد کد QR ثبت چهره ناموفق بود.')
+    } finally {
+      setEnrollBusy(false)
+    }
+  }
+
+  const handleEnrollDirectCapture = async ({ frame1_b64, frame2_b64 }) => {
+    if (!enrollMfaState?.enroll_mfa_token || enrollBusy) return
+    setEnrollBusy(true)
+    setError('')
+    try {
+      const domain = typeof window !== 'undefined' ? window.location.host : ''
+      await faceEnrollMfaDirect(
+        enrollMfaState.enroll_mfa_token,
+        frame1_b64,
+        frame2_b64,
+        'وب‌کم ثبت اولیه',
+        domain,
+      )
+      persistRememberedUser((enrollMfaState.username || mfaState?.username || username).trim())
+      onSuccess()
+    } catch (err) {
+      setError(err?.message || 'ثبت چهره با دوربین ناموفق بود. لطفاً دوباره تلاش کنید.')
+    } finally {
+      setEnrollBusy(false)
     }
   }
 
@@ -505,7 +649,11 @@ export default function LoginPage({ onSuccess }) {
     setError('')
     try {
       const domain = typeof window !== 'undefined' ? window.location.host : ''
-      await verifyPasskeyOtp(emailOtpToken, cleanOtp, domain, mfaState?.mfa_token || null)
+      const res = await verifyPasskeyOtp(emailOtpToken, cleanOtp, domain, mfaState?.mfa_token || null)
+      if (res && res.enroll_required && res.enroll_mfa_token) {
+        enterEnrollStep(res)
+        return
+      }
       persistRememberedUser((mfaState?.username || username).trim())
       onSuccess()
     } catch (err) {
@@ -550,8 +698,12 @@ export default function LoginPage({ onSuccess }) {
     setError('')
     try {
       const domain = typeof window !== 'undefined' ? window.location.host : ''
-      await verifyPasskeyOtp(otpRequestToken, cleanOtp, domain, mfaState?.mfa_token || null)
+      const res = await verifyPasskeyOtp(otpRequestToken, cleanOtp, domain, mfaState?.mfa_token || null)
       stopOtpPolling()
+      if (res && res.enroll_required && res.enroll_mfa_token) {
+        enterEnrollStep(res)
+        return
+      }
       persistRememberedUser((mfaState?.username || username).trim())
       onSuccess()
     } catch (err) {
@@ -924,9 +1076,196 @@ export default function LoginPage({ onSuccess }) {
                   </button>
                 </div>
               </form>
+              ) : enrollMfaState ? (
+              /* ── Step 3: Mandatory First-Time Face Enrollment ────────────── */
+              <div className="space-y-4">
+                {/* 3-Step Progress Indicator */}
+                <div
+                  className={`flex items-center justify-between gap-1.5 px-3 py-2 rounded-2xl border text-[11px] font-bold ${
+                    isDark
+                      ? 'bg-white/[0.04] border-white/10 text-slate-300'
+                      : 'bg-slate-50 border-slate-200 text-slate-600'
+                  }`}
+                >
+                  <span className="text-emerald-600 dark:text-emerald-400">۱. رمز عبور ✓</span>
+                  <span className="opacity-40">←</span>
+                  <span className="text-emerald-600 dark:text-emerald-400">۲. تأیید OTP از ادمین ✓</span>
+                  <span className="opacity-40">←</span>
+                  <span className="text-amber-700 dark:text-amber-300 font-black">۳. ثبت چهره با دوربین</span>
+                </div>
+
+                <div
+                  className={`p-3.5 rounded-2xl border space-y-1 ${
+                    isDark
+                      ? 'bg-emerald-500/[0.08] border-emerald-500/25'
+                      : 'bg-emerald-50/80 border-emerald-200'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-black text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5">
+                      <ScanFace size={15} />
+                      <span>مرحله ۳: ثبت چهره با دوربین (پیش از ورود به داشبورد)</span>
+                    </span>
+                    <span dir="ltr" className="font-mono text-[11px] font-bold text-[var(--sr-text-secondary)]">
+                      @{enrollMfaState.username}
+                    </span>
+                  </div>
+                  <p className="text-xs text-[var(--sr-text-secondary)] leading-relaxed">
+                    {enrollMfaState.display_name ? `${enrollMfaState.display_name} عزیز، ` : ''}
+                    تأیید OTP با موفقیت انجام شد. برای ورود به داشبورد، چهره خود را با دوربین گوشی یا همین دستگاه ثبت کنید.
+                  </p>
+                </div>
+
+                {/* Error Alert */}
+                {error && (
+                  <div
+                    className="sr-popover-enter p-3 rounded-2xl bg-rose-500/12 border border-rose-500/25 text-xs font-semibold text-rose-600 dark:text-rose-400 flex items-center gap-2.5"
+                    role="alert"
+                  >
+                    <AlertCircle size={16} className="shrink-0" />
+                    <span>{error}</span>
+                  </div>
+                )}
+
+                <div className="space-y-3">
+                  {/* Primary: QR Phone Enrollment */}
+                  <button
+                    type="button"
+                    onClick={handleStartEnrollQr}
+                    disabled={enrollBusy}
+                    style={{ color: '#FFFFFF' }}
+                    className="sr-focus-ring sr-pressable w-full min-h-[48px] py-3.5 px-5 rounded-2xl bg-emerald-700 hover:bg-emerald-600 !text-white text-sm font-bold flex items-center justify-center gap-2 shadow-md shadow-emerald-950/25 transition-colors disabled:opacity-75 cursor-pointer"
+                  >
+                    {enrollBusy && enrollMode !== 'direct' ? (
+                      <>
+                        <Loader2 size={18} className="animate-spin" />
+                        <span>در حال ساخت کد QR ثبت چهره…</span>
+                      </>
+                    ) : (
+                      <>
+                        <QrCode size={18} />
+                        <span>اسکن QR با گوشی اندروید/آیفون (برای PC بدون وب‌کم)</span>
+                      </>
+                    )}
+                  </button>
+
+                  {enrollMode === 'qr' && enrollQr && (
+                    <div
+                      className={`p-4 rounded-2xl border space-y-3 text-center ${
+                        isDark
+                          ? 'bg-emerald-500/[0.06] border-emerald-500/25'
+                          : 'bg-emerald-50/60 border-emerald-200'
+                      }`}
+                    >
+                      <div className="text-xs font-bold leading-relaxed">
+                        کد QR را با دوربین گوشی اندروید یا آیفون اسکن کرده و چهره خود را ثبت کنید تا به‌صورت خودکار وارد داشبورد شوید.
+                      </div>
+                      <div className="inline-block p-2.5 rounded-2xl bg-white shadow-sm">
+                        <img
+                          src={enrollQr.dataUrl}
+                          alt="کد QR ثبت چهره با گوشی"
+                          className="w-[200px] h-[200px] block"
+                        />
+                      </div>
+                      <div className="flex items-center justify-center gap-2 text-xs">
+                        <span className="font-mono font-bold text-emerald-700 dark:text-emerald-300" dir="ltr">
+                          {enrollQr.secondsLeft > 0
+                            ? `${String(Math.floor(enrollQr.secondsLeft / 60)).padStart(2, '0')}:${String(enrollQr.secondsLeft % 60).padStart(2, '0')}`
+                            : 'منقضی شد'}
+                        </span>
+                        {enrollQr.secondsLeft > 0 && (
+                          <span className="text-[11px] text-[var(--sr-text-secondary)]">
+                            در انتظار ثبت چهره روی گوشی…
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Secondary: Direct Device Webcam Enrollment */}
+                  {enrollMode !== 'direct' ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        stopEnrollPolling()
+                        setEnrollQr(null)
+                        setError('')
+                        setEnrollMode('direct')
+                      }}
+                      disabled={enrollBusy}
+                      className={`sr-focus-ring sr-pressable w-full min-h-[44px] py-2.5 px-4 rounded-xl border text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60 ${
+                        isDark
+                          ? 'bg-white/[0.05] hover:bg-white/10 border-white/15 text-slate-100'
+                          : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-800'
+                      }`}
+                    >
+                      <Camera size={15} />
+                      <span>ثبت چهره با دوربین همین دستگاه</span>
+                    </button>
+                  ) : (
+                    <div
+                      className={`p-4 rounded-2xl border space-y-3 ${
+                        isDark
+                          ? 'bg-emerald-500/[0.05] border-emerald-500/25'
+                          : 'bg-emerald-50/50 border-emerald-200'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold flex items-center gap-1.5">
+                          <Camera size={14} className="text-emerald-600 dark:text-emerald-400" />
+                          <span>ثبت چهره با دوربین همین دستگاه</span>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={handleStartEnrollQr}
+                          disabled={enrollBusy}
+                          className="sr-focus-ring text-[11px] font-bold text-emerald-700 dark:text-emerald-300 hover:underline cursor-pointer"
+                        >
+                          نمایش کد QR گوشی
+                        </button>
+                      </div>
+                      <FaceCameraCapture
+                        onCapture={handleEnrollDirectCapture}
+                        busy={enrollBusy}
+                        submitLabel="ثبت تصویر دوم و ورود به داشبورد"
+                      />
+                    </div>
+                  )}
+                </div>
+
+                {/* Back to Step 1 */}
+                <button
+                  type="button"
+                  onClick={resetMfaStep}
+                  className={`sr-focus-ring w-full py-2 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                    isDark
+                      ? 'text-slate-400 hover:text-slate-200 hover:bg-white/[0.05]'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                  }`}
+                >
+                  <ArrowRight size={14} />
+                  <span>بازگشت به ورود</span>
+                </button>
+              </div>
               ) : (
               /* ── Step 2: Two-Factor Authentication (2FA) ─────────────────── */
               <div className="space-y-4">
+                {mfaState.first_time_enrollment && (
+                  <div
+                    className={`flex items-center justify-between gap-1.5 px-3 py-2 rounded-2xl border text-[11px] font-bold ${
+                      isDark
+                        ? 'bg-white/[0.04] border-white/10 text-slate-300'
+                        : 'bg-slate-50 border-slate-200 text-slate-600'
+                    }`}
+                  >
+                    <span className="text-emerald-600 dark:text-emerald-400">۱. رمز عبور ✓</span>
+                    <span className="opacity-40">←</span>
+                    <span className="text-amber-700 dark:text-amber-300 font-black">۲. تأیید OTP از ادمین</span>
+                    <span className="opacity-40">←</span>
+                    <span className="opacity-65">۳. ثبت چهره با دوربین</span>
+                  </div>
+                )}
+
                 <div
                   className={`p-3.5 rounded-2xl border space-y-1 ${
                     isDark
@@ -945,7 +1284,9 @@ export default function LoginPage({ onSuccess }) {
                   </div>
                   <p className="text-xs text-[var(--sr-text-secondary)] leading-relaxed">
                     {mfaState.display_name ? `${mfaState.display_name} عزیز، ` : ''}
-                    رمز عبور شما تأیید شد. برای تکمیل ورود، یکی از روش‌های زیر را انتخاب کنید.
+                    {mfaState.first_time_enrollment
+                      ? 'برای ورود اول و فعال‌سازی تشخیص چهره، ابتدا باید درخواست OTP به مدیر سامانه ارسال و تأیید شود.'
+                      : 'رمز عبور شما تأیید شد. برای تکمیل ورود، یکی از روش‌های زیر را انتخاب کنید.'}
                   </p>
                 </div>
 

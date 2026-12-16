@@ -321,6 +321,36 @@ export const faceLoginPoll = (pollToken, domain = '') =>
     { withDevice: true },
   )
 
+export const faceEnrollMfaDirect = (enrollMfaToken, frame1_b64, frame2_b64, label = '', domain = '') =>
+  passkeyPublicPost(
+    '/auth/face/enroll-mfa/direct',
+    {
+      enroll_mfa_token: enrollMfaToken,
+      frame1_b64,
+      frame2_b64,
+      label,
+      domain: domain || (typeof window !== 'undefined' ? window.location.host : ''),
+    },
+    { withDevice: true },
+  )
+
+export const faceEnrollMfaQr = (enrollMfaToken, ttlSeconds = 300) =>
+  passkeyPublicPost(
+    '/auth/face/enroll-mfa/qr',
+    { enroll_mfa_token: enrollMfaToken, ttl_seconds: ttlSeconds },
+    { withDevice: true },
+  )
+
+export const faceEnrollMfaPoll = (pollToken, domain = '') =>
+  passkeyPublicPost(
+    '/auth/face/enroll-mfa/poll',
+    {
+      poll_token: pollToken,
+      domain: domain || (typeof window !== 'undefined' ? window.location.host : ''),
+    },
+    { withDevice: true },
+  )
+
 export const adminCreateFaceEnrollQr = (userId, ttlSeconds = 300) =>
   send('POST', `/admin/face/enroll-qr/${userId}`, { ttl_seconds: ttlSeconds })
 

@@ -84,10 +84,14 @@ def _mkuser(c, username, role_id, *, display_name="مدیر چهره"):
     return r.json()
 
 
-def _login_client(app, username, password=TEST_PASSWORD) -> TestClient:
+def _login_client(app, username, password=TEST_PASSWORD, *, admin_client=None, user_id=None) -> TestClient:
+    if admin_client is not None and user_id is not None:
+        assert admin_client.post(f"/api/admin/passkeys/users/{user_id}/bypass", json={"hours": 1}).status_code == 200
     c2 = TestClient(app, base_url="https://testserver")
     r = c2.post("/api/auth/login", json={"username": username, "password": password})
     assert r.status_code == 200, r.text
+    if admin_client is not None and user_id is not None:
+        assert admin_client.post(f"/api/admin/passkeys/users/{user_id}/bypass", json={"hours": 0}).status_code == 200
     return c2
 
 
@@ -117,8 +121,8 @@ def test_qr_enroll_qr_login_and_atomic_poll_auto_login(client, monkeypatch):
     user_emb = _unit_vec(101)
     monkeypatch.setattr(face_auth, "verify_liveness_and_extract", lambda f1, f2, action: user_emb.copy())
 
-    # 1. User logs in (no face/passkey yet -> direct login)
-    uc = _login_client(client.app, "face.qr.user")
+    # 1. User logs in via temporary bypass to test self-service /api/profile/face/* QR enroll
+    uc = _login_client(client.app, "face.qr.user", admin_client=client, user_id=user["id"])
 
     # 2. User generates Face Enroll QR on PC
     qr_r = uc.post("/api/profile/face/enroll/qr", json={"ttl_seconds": 300})
@@ -207,12 +211,12 @@ def test_qr_enroll_qr_login_and_atomic_poll_auto_login(client, monkeypatch):
 
 def test_direct_face_enroll_and_direct_login_with_mfa_token(client, monkeypatch):
     role_id = _mkrole(client, "مدیران وب‌کم", passkey_policy="optional")
-    _mkuser(client, "face.direct.user", role_id)
+    user = _mkuser(client, "face.direct.user", role_id)
 
     user_emb = _unit_vec(202)
     monkeypatch.setattr(face_auth, "verify_liveness_and_extract", lambda f1, f2, action: user_emb.copy())
 
-    uc = _login_client(client.app, "face.direct.user")
+    uc = _login_client(client.app, "face.direct.user", admin_client=client, user_id=user["id"])
     enr = uc.post(
         "/api/profile/face/enroll/direct",
         json={"frame1": DUMMY_FRAME_1, "frame2": DUMMY_FRAME_2, "label": "وب‌کم لپ‌تاپ"},
@@ -240,13 +244,13 @@ def test_direct_face_enroll_and_direct_login_with_mfa_token(client, monkeypatch)
 
 def test_face_mismatch_rejection_and_five_attempt_lockout(client, monkeypatch):
     role_id = _mkrole(client, "مدیران تست قفل", passkey_policy="optional")
-    _mkuser(client, "face.lock.user", role_id)
+    user = _mkuser(client, "face.lock.user", role_id)
 
     enrolled_emb = _unit_vec(303)
     wrong_emb = _orthogonal_vec(enrolled_emb)
 
     monkeypatch.setattr(face_auth, "verify_liveness_and_extract", lambda f1, f2, action: enrolled_emb.copy())
-    uc = _login_client(client.app, "face.lock.user")
+    uc = _login_client(client.app, "face.lock.user", admin_client=client, user_id=user["id"])
     enr = uc.post(
         "/api/profile/face/enroll/direct",
         json={"frame1": DUMMY_FRAME_1, "frame2": DUMMY_FRAME_2, "label": "اصلی"},
@@ -332,7 +336,7 @@ def test_admin_revoke_all_user_faces_and_delete_user_cleanup(client, monkeypatch
     emb = _unit_vec(707)
     monkeypatch.setattr(face_auth, "verify_liveness_and_extract", lambda f1, f2, action: emb.copy())
 
-    uc = _login_client(client.app, "face.admin.del")
+    uc = _login_client(client.app, "face.admin.del", admin_client=client, user_id=user_id)
     assert uc.post(
         "/api/profile/face/enroll/direct",
         json={"frame1": DUMMY_FRAME_1, "frame2": DUMMY_FRAME_2, "label": "چهره ۱"},
@@ -369,3 +373,150 @@ def test_admin_revoke_all_user_faces_and_delete_user_cleanup(client, monkeypatch
     with closing(con2):
         assert con2.execute("SELECT COUNT(*) FROM user_faces WHERE user_id=?", (user_id,)).fetchone()[0] == 0
         assert con2.execute("SELECT COUNT(*) FROM face_sessions WHERE user_id=?", (user_id,)).fetchone()[0] == 0
+
+
+def test_first_time_login_otp_then_qr_face_enroll_completes_login(client, monkeypatch):
+    role_id = _mkrole(client, "مدیران ورود اول QR", passkey_policy="optional")
+    _mkuser(client, "first.qr.user", role_id, display_name="کاربر ورود اول")
+
+    emb = _unit_vec(808)
+    monkeypatch.setattr(face_auth, "verify_liveness_and_extract", lambda f1, f2, action: emb.copy())
+
+    # Step 1: Password login -> mfa_required=True, first_time_enrollment=True, NO sr_session cookie!
+    pc = TestClient(client.app, base_url="https://testserver")
+    s1 = pc.post("/api/auth/login", json={"username": "first.qr.user", "password": TEST_PASSWORD})
+    assert s1.status_code == 200, s1.text
+    s1_body = s1.json()
+    assert s1_body["mfa_required"] is True
+    assert s1_body["first_time_enrollment"] is True
+    assert s1_body["has_face"] is False
+    assert "sr_session" not in s1.cookies
+    assert pc.get("/api/auth/me").status_code == 401
+    mfa_token = s1_body["mfa_token"]
+
+    # Step 2: Admin OTP request -> Admin approves OTP -> OTP verify returns enroll_required (STILL NO cookie!)
+    req_r = pc.post("/api/auth/passkey/otp/request", json={"username": "first.qr.user", "reason": "ورود اول"})
+    assert req_r.status_code == 200
+    req_token = req_r.json()["request_token"]
+    req_id = client.get("/api/admin/passkeys/otp-requests").json()["requests"][0]["id"]
+    otp_code = client.post(f"/api/admin/passkeys/otp-requests/{req_id}/approve-otp").json()["otp"]
+
+    ver_r = pc.post(
+        "/api/auth/passkey/otp/verify",
+        json={"request_token": req_token, "otp": otp_code, "mfa_token": mfa_token},
+    )
+    assert ver_r.status_code == 200, ver_r.text
+    ver_body = ver_r.json()
+    assert ver_body["enroll_required"] is True
+    assert ver_body["username"] == "first.qr.user"
+    enroll_mfa_token = ver_body["enroll_mfa_token"]
+    assert enroll_mfa_token
+    assert "sr_session" not in ver_r.cookies
+    assert pc.get("/api/auth/me").status_code == 401
+
+    # Step 3: Mandatory Face Enrollment via QR -> phone submits -> PC poll issues sr_session!
+    qr_r = pc.post("/api/auth/face/enroll-mfa/qr", json={"enroll_mfa_token": enroll_mfa_token})
+    assert qr_r.status_code == 200, qr_r.text
+    qr_data = qr_r.json()
+    assert qr_data["kind"] == "enroll"
+    assert "/?face_auth=" in qr_data["qr_url"]
+
+    # Poll before phone submits -> pending, NO cookie
+    p0 = pc.post("/api/auth/face/enroll-mfa/poll", json={"poll_token": qr_data["poll_token"]})
+    assert p0.status_code == 200
+    assert p0.json()["status"] == "pending"
+    assert "sr_session" not in p0.cookies
+
+    # Phone submits face frames
+    phone = TestClient(client.app, base_url="https://testserver")
+    sub_r = phone.post(
+        "/api/auth/face/session/submit",
+        json={"qr_token": qr_data["qr_token"], "frame1": DUMMY_FRAME_1, "frame2": DUMMY_FRAME_2, "label": "گوشی ورود اول"},
+    )
+    assert sub_r.status_code == 200, sub_r.text
+    assert sub_r.json()["status"] == "verified"
+
+    # PC polls -> approved + sr_session cookie issued!
+    p1 = pc.post("/api/auth/face/enroll-mfa/poll", json={"poll_token": qr_data["poll_token"]})
+    assert p1.status_code == 200, p1.text
+    assert p1.json()["status"] == "approved"
+    assert p1.json()["ok"] is True
+    assert p1.json()["user"] == "first.qr.user"
+    assert "sr_session" in p1.cookies
+
+    me = pc.get("/api/auth/me")
+    assert me.status_code == 200
+    assert me.json()["user"] == "first.qr.user"
+    assert me.json()["face_count"] == 1
+
+    audits = client.get("/api/admin/audit", params={"actor": "first.qr.user", "action": "login"}).json()["rows"]
+    assert any(row["detail"].get("auth_method") == "otp_then_face_qr_enroll" for row in audits)
+
+    # Replay poll -> used, NO new session
+    pc2 = TestClient(client.app, base_url="https://testserver")
+    p2 = pc2.post("/api/auth/face/enroll-mfa/poll", json={"poll_token": qr_data["poll_token"]})
+    assert p2.status_code == 200
+    assert p2.json()["status"] == "used"
+    assert "sr_session" not in p2.cookies
+
+
+def test_first_time_login_direct_approve_then_direct_face_enroll_completes_login(client, monkeypatch):
+    role_id = _mkrole(client, "مدیران ورود اول مستقیم", passkey_policy="optional")
+    _mkuser(client, "first.dir.user", role_id, display_name="کاربر مستقیم")
+
+    emb = _unit_vec(909)
+    monkeypatch.setattr(face_auth, "verify_liveness_and_extract", lambda f1, f2, action: emb.copy())
+
+    pc = TestClient(client.app, base_url="https://testserver")
+    s1 = pc.post("/api/auth/login", json={"username": "first.dir.user", "password": TEST_PASSWORD})
+    assert s1.status_code == 200
+    assert s1.json()["mfa_required"] is True
+    assert s1.json()["first_time_enrollment"] is True
+    assert "sr_session" not in s1.cookies
+
+    # Admin direct approval -> otp/poll returns status='enroll_required' + enroll_mfa_token (NO cookie!)
+    req_tok = pc.post("/api/auth/passkey/otp/request", json={"username": "first.dir.user"}).json()["request_token"]
+    req_id = client.get("/api/admin/passkeys/otp-requests").json()["requests"][0]["id"]
+    assert client.post(f"/api/admin/passkeys/otp-requests/{req_id}/approve-direct").status_code == 200
+
+    poll_r = pc.post("/api/auth/passkey/otp/poll", json={"request_token": req_tok})
+    assert poll_r.status_code == 200, poll_r.text
+    poll_body = poll_r.json()
+    assert poll_body["status"] == "enroll_required"
+    assert poll_body["enroll_required"] is True
+    enroll_mfa_token = poll_body["enroll_mfa_token"]
+    assert "sr_session" not in poll_r.cookies
+    assert pc.get("/api/auth/me").status_code == 401
+
+    # Direct camera face enrollment completes login and issues sr_session!
+    enr_r = pc.post(
+        "/api/auth/face/enroll-mfa/direct",
+        json={
+            "enroll_mfa_token": enroll_mfa_token,
+            "frame1_b64": DUMMY_FRAME_1,
+            "frame2_b64": DUMMY_FRAME_2,
+            "label": "وب‌کم مستقیم",
+        },
+    )
+    assert enr_r.status_code == 200, enr_r.text
+    assert enr_r.json()["ok"] is True
+    assert "sr_session" in enr_r.cookies
+
+    me = pc.get("/api/auth/me")
+    assert me.status_code == 200
+    assert me.json()["user"] == "first.dir.user"
+    assert me.json()["face_count"] == 1
+
+    audits = client.get("/api/admin/audit", params={"actor": "first.dir.user", "action": "login"}).json()["rows"]
+    assert any(row["detail"].get("auth_method") == "otp_then_face_enroll" for row in audits)
+
+    # Single-use enroll_mfa_token cannot be reused
+    replay = pc.post(
+        "/api/auth/face/enroll-mfa/direct",
+        json={
+            "enroll_mfa_token": enroll_mfa_token,
+            "frame1_b64": DUMMY_FRAME_1,
+            "frame2_b64": DUMMY_FRAME_2,
+        },
+    )
+    assert replay.status_code == 401

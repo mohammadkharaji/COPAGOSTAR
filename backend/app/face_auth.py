@@ -778,6 +778,93 @@ def poll_face_enroll(poll_token: str, user_id: int) -> dict[str, Any]:
     return {"status": status, "face_count": fc_count}
 
 
+def enroll_face_mfa_direct(
+    enroll_mfa_token: str,
+    frame1_b64: str,
+    frame2_b64: str,
+    *,
+    label: str = "",
+    ip: str = "",
+    action: str = "turn_right",
+) -> rbac.Principal:
+    chal = passkey.peek_enroll_mfa_challenge(enroll_mfa_token)
+    user_id = int(chal["user_id"])
+    enroll_face_direct(
+        user_id,
+        frame1_b64,
+        frame2_b64,
+        label=label or "چهره ثبت اولیه",
+        ip=ip,
+        action=action,
+    )
+    passkey.consume_enroll_mfa_challenge(enroll_mfa_token)
+    now = rbac.now_iso()
+    with _Tx() as tx_con:
+        user, role = _load_user_role_by_id(tx_con, user_id)
+        if user is None or role is None or not user["is_active"]:
+            raise HTTPException(403, "حساب کاربری غیرفعال است")
+        tx_con.execute("UPDATE users SET last_login_at=? WHERE id=?", (now, user_id))
+        pk_count = rbac._passkey_count_for_user(tx_con, user_id)
+        fc_count = rbac._face_count_for_user(tx_con, user_id)
+        return rbac._principal(user, role, pk_count, fc_count)
+
+
+def poll_face_enroll_mfa(poll_token: str, ip: str = "") -> tuple[str, rbac.Principal | None]:
+    tok = (poll_token or "").strip()
+    if not tok:
+        return "expired", None
+    tok_hash = _sha256_hex(tok)
+    now = rbac.now_iso()
+
+    con = rbac.connect()
+    if con is None:
+        return "expired", None
+    with closing(con):
+        row = con.execute(
+            "SELECT * FROM face_sessions WHERE poll_token_hash=? AND kind='enroll' AND mfa_token != ''",
+            (tok_hash,),
+        ).fetchone()
+    if row is None:
+        return "expired", None
+    if row["status"] == "used":
+        return "used", None
+    if row["status"] == "expired" or row["expires_at"] <= now:
+        return "expired", None
+    if row["status"] == "pending":
+        return "pending", None
+    if row["status"] != "verified":
+        return "expired", None
+
+    with _Tx() as tx_con:
+        cur_s = tx_con.execute(
+            "SELECT * FROM face_sessions WHERE id=? AND kind='enroll' AND mfa_token != ''",
+            (row["id"],),
+        ).fetchone()
+        if cur_s is None or cur_s["expires_at"] <= now:
+            return "expired", None
+        if cur_s["status"] != "verified":
+            return ("used" if cur_s["status"] == "used" else "expired"), None
+        user, role = _load_user_role_by_id(tx_con, int(cur_s["user_id"]))
+        if user is None or role is None or not user["is_active"]:
+            return "expired", None
+        upd = tx_con.execute(
+            "UPDATE face_sessions SET status='used', used_at=? WHERE id=? AND status='verified'",
+            (now, cur_s["id"]),
+        )
+        if upd.rowcount != 1:
+            return "used", None
+        if cur_s["mfa_token"]:
+            try:
+                passkey.consume_enroll_mfa_challenge(cur_s["mfa_token"])
+            except HTTPException:
+                pass
+        tx_con.execute("UPDATE users SET last_login_at=? WHERE id=?", (now, int(user["id"])))
+        pk_count = rbac._passkey_count_for_user(tx_con, int(user["id"]))
+        fc_count = rbac._face_count_for_user(tx_con, int(user["id"]))
+        principal = rbac._principal(user, role, pk_count, fc_count)
+        return "approved", principal
+
+
 def delete_user_face(user_id: int, face_id: int, actor: str = "", ip: str = "") -> dict[str, Any]:
     with _Tx() as con:
         row = con.execute(

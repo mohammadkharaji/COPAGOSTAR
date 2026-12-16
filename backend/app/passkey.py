@@ -30,6 +30,7 @@ from . import login_alerts, query_helpers, rbac
 
 CHALLENGE_TTL_SECONDS = 120
 MFA_CHALLENGE_TTL_SECONDS = 300
+ENROLL_MFA_TTL_SECONDS = 600
 ENROLL_TOKEN_DEFAULT_TTL = 300
 ENROLL_TOKEN_MAX_TTL = 900
 OTP_REQUEST_TTL_SECONDS = 900
@@ -184,6 +185,34 @@ def consume_mfa_challenge(mfa_token: str) -> dict[str, Any]:
     chal = _consume_challenge(mfa_token)
     if chal is None or chal.get("kind") != "mfa":
         raise HTTPException(401, "نشست تأیید دومرحله‌ای منقضی یا نامعتبر است؛ لطفاً دوباره وارد شوید")
+    return chal
+
+
+def create_enroll_mfa_challenge(principal: rbac.Principal) -> str:
+    con = rbac.connect()
+    if con is None:
+        raise HTTPException(401, "کاربر یافت نشد")
+    with closing(con):
+        row = con.execute("SELECT id, username FROM users WHERE username=?", (principal.user,)).fetchone()
+    if row is None:
+        raise HTTPException(401, "کاربر یافت نشد")
+    return _save_challenge(
+        {"kind": "enroll_mfa", "user_id": int(row["id"]), "username": row["username"]},
+        ttl_seconds=ENROLL_MFA_TTL_SECONDS,
+    )
+
+
+def peek_enroll_mfa_challenge(enroll_mfa_token: str) -> dict[str, Any]:
+    chal = _peek_challenge(enroll_mfa_token)
+    if chal is None or chal.get("kind") != "enroll_mfa":
+        raise HTTPException(401, "نشست ثبت چهره منقضی یا نامعتبر است؛ لطفاً دوباره وارد شوید")
+    return chal
+
+
+def consume_enroll_mfa_challenge(enroll_mfa_token: str) -> dict[str, Any]:
+    chal = _consume_challenge(enroll_mfa_token)
+    if chal is None or chal.get("kind") != "enroll_mfa":
+        raise HTTPException(401, "نشست ثبت چهره منقضی یا نامعتبر است؛ لطفاً دوباره وارد شوید")
     return chal
 
 
@@ -750,7 +779,8 @@ def finish_authentication(
         )
         con.execute("UPDATE users SET last_login_at=? WHERE id=?", (now, user_id))
         pk_count = rbac._passkey_count_for_user(con, user_id)
-        principal = rbac._principal(user, role, pk_count)
+        fc_count = rbac._face_count_for_user(con, user_id)
+        principal = rbac._principal(user, role, pk_count, fc_count)
         updated_row = con.execute("SELECT * FROM user_passkeys WHERE id=?", (pk_row["id"],)).fetchone()
         return principal, _passkey_dict(updated_row)
 
@@ -1073,7 +1103,8 @@ def poll_otp(raw_request_token: str) -> tuple[str, rbac.Principal | None, dict[s
                 return "expired", None, None
             tx_con.execute("UPDATE users SET last_login_at=? WHERE id=?", (now, row["user_id"]))
             pk_count = rbac._passkey_count_for_user(tx_con, row["user_id"])
-            principal = rbac._principal(user, role, pk_count)
+            fc_count = rbac._face_count_for_user(tx_con, row["user_id"])
+            principal = rbac._principal(user, role, pk_count, fc_count)
             return "approved", principal, {
                 "otp_request_id": int(row["id"]),
                 "approved_by": row["approved_by"] or "",
@@ -1136,7 +1167,8 @@ def verify_otp(raw_request_token: str, otp_code: str) -> tuple[rbac.Principal, d
             raise HTTPException(401, "کد تأیید قبلاً استفاده شده یا منقضی شده است")
         tx_con.execute("UPDATE users SET last_login_at=? WHERE id=?", (now, row["user_id"]))
         pk_count = rbac._passkey_count_for_user(tx_con, row["user_id"])
-        principal = rbac._principal(user, role, pk_count)
+        fc_count = rbac._face_count_for_user(tx_con, row["user_id"])
+        principal = rbac._principal(user, role, pk_count, fc_count)
         return principal, {
             "otp_request_id": int(row["id"]),
             "approved_by": row["approved_by"] or "",

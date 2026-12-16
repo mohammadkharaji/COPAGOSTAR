@@ -67,11 +67,24 @@ def _mkuser(c, username, role_id, *, display_name="مدیر تست", email=""):
     return r.json()
 
 
-def _login(app, username, password=TEST_PASSWORD) -> TestClient:
+def _login(app, username, password=TEST_PASSWORD, *, admin_client=None, user_id=None) -> TestClient:
+    if admin_client is not None and user_id is not None:
+        assert admin_client.post(f"/api/admin/passkeys/users/{user_id}/bypass", json={"hours": 1}).status_code == 200
     c2 = TestClient(app, base_url="https://testserver")
     r = c2.post("/api/auth/login", json={"username": username, "password": password})
     assert r.status_code == 200, r.text
+    if admin_client is not None and user_id is not None:
+        assert admin_client.post(f"/api/admin/passkeys/users/{user_id}/bypass", json={"hours": 0}).status_code == 200
     return c2
+
+
+def _seed_dummy_face(user_id: int) -> None:
+    with closing(rbac.connect(create=True)) as con:
+        con.execute(
+            "INSERT INTO user_faces(user_id, embedding_b64, label, created_at) VALUES (?,?,?,?)",
+            (user_id, "AAAA", "چهره تست", rbac.now_iso()),
+        )
+        con.commit()
 
 
 def _mock_reg_verified(cred_id_bytes=b"cred-id-0001", pub_key_bytes=b"pub-key-bytes-0001", sign_count=0, backed_up=True):
@@ -248,7 +261,7 @@ def test_default_roles_passkey_policies_and_off_blocks_all_flows(client):
 def test_webauthn_register_login_replay_sign_count_and_audit(client, monkeypatch):
     role_id = _mkrole(client, "مدیر فروش تست", pages=("overview",), passkey_policy="optional")
     user = _mkuser(client, "mgr.face", role_id, display_name="مدیر چهره")
-    c_mgr = _login(client.app, "mgr.face")
+    c_mgr = _login(client.app, "mgr.face", admin_client=client, user_id=user["id"])
 
     cred_b64, pk = _register_passkey_via_self_api(monkeypatch, c_mgr, cred_id=b"cred-mgr-001", sign_count=0, label="آیفون ۱۵")
     assert pk["credential_id"] == cred_b64
@@ -342,7 +355,7 @@ def test_webauthn_register_login_replay_sign_count_and_audit(client, monkeypatch
 def test_inactive_user_blocked_on_begin_and_mid_flow_finish(client, monkeypatch):
     role_id = _mkrole(client, "مدیر تست غیرفعال", passkey_policy="optional")
     user = _mkuser(client, "mgr.deact", role_id)
-    c_mgr = _login(client.app, "mgr.deact")
+    c_mgr = _login(client.app, "mgr.deact", admin_client=client, user_id=user["id"])
     cred_b64, _ = _register_passkey_via_self_api(monkeypatch, c_mgr, cred_id=b"cred-deact-1")
 
     # Start authentication while active
@@ -562,18 +575,30 @@ def test_emergency_otp_flow_verify_lockout_expiry_and_no_enumeration(client, mon
     # Poll shows otp_issued
     assert anon.post("/api/auth/passkey/otp/poll", json={"request_token": req_token}).json() == {"status": "otp_issued"}
 
-    # Verify OTP succeeds once, sets cookie, updates last_login_at, audits auth_method="admin_otp"
+    # Verify OTP for user with face_count == 0 returns enroll_required (NO sr_session cookie yet!)
     ver_r = anon.post("/api/auth/passkey/otp/verify", json={"request_token": req_token, "otp": otp_code})
     assert ver_r.status_code == 200, ver_r.text
-    assert "sr_session" in ver_r.cookies
+    assert ver_r.json()["enroll_required"] is True
+    assert ver_r.json()["enroll_mfa_token"]
+    assert "sr_session" not in ver_r.cookies
+    assert anon.get("/api/auth/me").status_code == 401
+
+    # Replay verify fails with 401
+    assert anon.post("/api/auth/passkey/otp/verify", json={"request_token": req_token, "otp": otp_code}).status_code == 401
+
+    # Once user HAS a registered face, OTP verify completes login, sets cookie, updates last_login_at, audits auth_method="admin_otp"
+    _seed_dummy_face(user["id"])
+    req_f_tok = anon.post("/api/auth/passkey/otp/request", json={"username": "mgr.otp"}).json()["request_token"]
+    req_f_id = client.get("/api/admin/passkeys/otp-requests").json()["requests"][0]["id"]
+    otp_f = client.post(f"/api/admin/passkeys/otp-requests/{req_f_id}/approve-otp").json()["otp"]
+    ver_f = anon.post("/api/auth/passkey/otp/verify", json={"request_token": req_f_tok, "otp": otp_f})
+    assert ver_f.status_code == 200, ver_f.text
+    assert "sr_session" in ver_f.cookies
     assert anon.get("/api/auth/me").status_code == 200
     with closing(rbac.connect()) as con:
         assert con.execute("SELECT last_login_at FROM users WHERE id=?", (user["id"],)).fetchone()["last_login_at"] is not None
     audits = client.get("/api/admin/audit", params={"actor": "mgr.otp", "action": "login"}).json()["rows"]
     assert any(row["detail"].get("auth_method") == "admin_otp" for row in audits)
-
-    # Replay verify fails with 401
-    assert anon.post("/api/auth/passkey/otp/verify", json={"request_token": req_token, "otp": otp_code}).status_code == 401
 
     # 5 wrong attempts lock out / expire OTP
     req2_tok = anon.post("/api/auth/passkey/otp/request", json={"username": "mgr.otp"}).json()["request_token"]
@@ -607,7 +632,8 @@ def test_emergency_otp_flow_verify_lockout_expiry_and_no_enumeration(client, mon
 def test_emergency_direct_approve_reject_and_delete_user_cleanup(client, monkeypatch):
     role_id = _mkrole(client, "مدیر مستقیم", passkey_policy="optional")
     user = _mkuser(client, "mgr.direct", role_id)
-    c_mgr = _login(client.app, "mgr.direct")
+    _seed_dummy_face(user["id"])
+    c_mgr = _login(client.app, "mgr.direct", admin_client=client, user_id=user["id"])
     _register_passkey_via_self_api(monkeypatch, c_mgr, cred_id=b"cred-dir-1")
     client.post(f"/api/admin/passkeys/users/{user['id']}/enroll-token")
 
@@ -659,10 +685,10 @@ def test_emergency_direct_approve_reject_and_delete_user_cleanup(client, monkeyp
 def test_profile_passkeys_shell_access_admin_isolation_and_rate_limit(client, monkeypatch):
     # Role WITHOUT analytics 'profile' page can still access /api/profile/passkeys* (SHELL / SHELL_PREFIXES)
     role_id = _mkrole(client, "فقط نمای کلی", pages=("overview",), passkey_policy="optional")
-    _mkuser(client, "mgr.a", role_id)
-    _mkuser(client, "mgr.b", role_id)
-    c_a = _login(client.app, "mgr.a")
-    c_b = _login(client.app, "mgr.b")
+    u_a = _mkuser(client, "mgr.a", role_id)
+    u_b = _mkuser(client, "mgr.b", role_id)
+    c_a = _login(client.app, "mgr.a", admin_client=client, user_id=u_a["id"])
+    c_b = _login(client.app, "mgr.b", admin_client=client, user_id=u_b["id"])
 
     # /api/profile/passkeys works without 'profile' page
     assert c_a.get("/api/profile/passkeys").status_code == 200
@@ -746,9 +772,18 @@ def test_2fa_passkey_desktop_hybrid_only_email_otp_and_bulk_revoke(client, monke
     user = _mkuser(client, "mgr.2fa", role_id, display_name="مدیر دو مرحله‌ای", email="Mgr.2FA@AmadehLaziz.com")
     assert user["email"] == "mgr.2fa@amadehlaziz.com"
 
-    # Optional policy with 0 passkeys -> direct login succeeds
-    c_u = _login(client.app, "mgr.2fa")
+    # Optional policy with 0 faces -> strict first-time login requires MFA (NO direct login!)
+    first_c = TestClient(client.app, base_url="https://testserver")
+    first_r = first_c.post("/api/auth/login", json={"username": "mgr.2fa", "password": TEST_PASSWORD})
+    assert first_r.status_code == 200
+    assert first_r.json()["mfa_required"] is True
+    assert first_r.json()["first_time_enrollment"] is True
+    assert "sr_session" not in first_r.cookies
+
+    # Log in via temporary bypass to register passkeys & seed a face for 2FA tests
+    c_u = _login(client.app, "mgr.2fa", admin_client=client, user_id=user["id"])
     assert c_u.get("/api/auth/me").json()["email"] == "mgr.2fa@amadehlaziz.com"
+    _seed_dummy_face(user["id"])
 
     # Register a phone-enrolled passkey (transports includes "hybrid") AND a Windows Hello passkey (no "hybrid")
     phone_cred_b64, _ = _register_passkey_via_self_api(monkeypatch, c_u, cred_id=b"cred-phone-hybrid", label="گوشی اندروید")

@@ -51,6 +51,20 @@ class FaceLoginDirectBody(BaseModel):
     domain: str = Field("", max_length=120)
 
 
+class FaceEnrollMfaDirectBody(BaseModel):
+    enroll_mfa_token: str = Field(min_length=8, max_length=128)
+    frame1_b64: str = Field(min_length=16, max_length=3_000_000)
+    frame2_b64: str = Field(min_length=16, max_length=3_000_000)
+    label: str = Field("", max_length=80)
+    action: str = Field("turn_right", max_length=32)
+    domain: str = Field("", max_length=120)
+
+
+class FaceEnrollMfaQrBody(BaseModel):
+    enroll_mfa_token: str = Field(min_length=8, max_length=128)
+    ttl_seconds: int = Field(300, ge=60, le=600)
+
+
 def _ip(request: Request) -> str:
     return network_security.client_ip(request)
 
@@ -264,6 +278,98 @@ def face_login_poll(
             background_tasks,
             domain=body.domain,
             auth_method="face_2fa_qr",
+        )
+        return {"status": "approved", **payload}
+    return {"status": status}
+
+
+# ---------- Public First-Time Mandatory Face Enrollment Completing Login (PUBLIC_API) ----------
+
+@router.post("/api/auth/face/enroll-mfa/direct")
+def face_enroll_mfa_direct(
+    body: FaceEnrollMfaDirectBody,
+    request: Request,
+    response: Response,
+    background_tasks: BackgroundTasks,
+):
+    from . import api as _api
+
+    if not auth.configured():
+        raise HTTPException(503, "ورود پیکربندی نشده است")
+    ip = _ip(request)
+    _check_rate_limit(ip)
+    try:
+        principal = face_auth.enroll_face_mfa_direct(
+            body.enroll_mfa_token,
+            body.frame1_b64,
+            body.frame2_b64,
+            label=body.label,
+            ip=ip,
+            action=body.action,
+        )
+    except HTTPException as exc:
+        if exc.status_code in (401, 403):
+            _api.limiter.fail(ip)
+        raise
+    pair = f"{ip}|face:{_api._audit_name(principal.user.strip().casefold())}"
+    return _api.complete_login(
+        principal,
+        request,
+        response,
+        background_tasks,
+        domain=body.domain,
+        auth_method="otp_then_face_enroll",
+        limiter_pair=pair,
+    )
+
+
+@router.post("/api/auth/face/enroll-mfa/qr")
+def face_enroll_mfa_qr(body: FaceEnrollMfaQrBody, request: Request):
+    from . import api as _api
+
+    ip = _ip(request)
+    _check_rate_limit(ip)
+    try:
+        chal = passkey.peek_enroll_mfa_challenge(body.enroll_mfa_token)
+        return face_auth.create_face_session(
+            "enroll",
+            int(chal["user_id"]),
+            mfa_token=body.enroll_mfa_token,
+            ip=ip,
+            device=_device(request),
+            origin=_request_origin(request),
+            ttl_seconds=body.ttl_seconds,
+        )
+    except HTTPException as exc:
+        if exc.status_code in (401, 403):
+            _api.limiter.fail(ip)
+        raise
+
+
+@router.post("/api/auth/face/enroll-mfa/poll")
+def face_enroll_mfa_poll(
+    body: FacePollBody,
+    request: Request,
+    response: Response,
+    background_tasks: BackgroundTasks,
+):
+    from . import api as _api
+
+    ip = _ip(request)
+    # Check blocked(ip) ONLY — NEVER call limiter.fail() on normal pending polls
+    if _api.limiter.blocked(ip):
+        raise HTTPException(429, "تلاش ناموفق زیاد بود؛ چند دقیقه بعد دوباره امتحان کنید")
+    status, principal = face_auth.poll_face_enroll_mfa(body.poll_token, ip=ip)
+    if status == "approved" and principal is not None:
+        if not auth.configured():
+            raise HTTPException(503, "ورود پیکربندی نشده است")
+        payload = _api.complete_login(
+            principal,
+            request,
+            response,
+            background_tasks,
+            domain=body.domain,
+            auth_method="otp_then_face_qr_enroll",
         )
         return {"status": "approved", **payload}
     return {"status": status}

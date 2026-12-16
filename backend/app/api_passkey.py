@@ -312,6 +312,19 @@ def passkey_otp_verify(
             passkey.consume_mfa_challenge(body.mfa_token)
         except HTTPException:
             pass
+    if (
+        not principal.superadmin
+        and principal.passkey_policy != "off"
+        and not principal.passkey_bypass_active
+        and principal.face_count == 0
+    ):
+        enroll_mfa_token = passkey.create_enroll_mfa_challenge(principal)
+        return {
+            "enroll_required": True,
+            "enroll_mfa_token": enroll_mfa_token,
+            "username": principal.user,
+            "display_name": principal.display_name,
+        }
     auth_method = "email_otp" if extra.get("approved_by") == "system:email" else "admin_otp"
     return _api.complete_login(
         principal,
@@ -341,6 +354,20 @@ def passkey_otp_poll(
     if status == "approved" and principal is not None:
         if not auth.configured():
             raise HTTPException(503, "ورود پیکربندی نشده است")
+        if (
+            not principal.superadmin
+            and principal.passkey_policy != "off"
+            and not principal.passkey_bypass_active
+            and principal.face_count == 0
+        ):
+            enroll_mfa_token = passkey.create_enroll_mfa_challenge(principal)
+            return {
+                "status": "enroll_required",
+                "enroll_required": True,
+                "enroll_mfa_token": enroll_mfa_token,
+                "username": principal.user,
+                "display_name": principal.display_name,
+            }
         payload = _api.complete_login(
             principal,
             request,
