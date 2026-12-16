@@ -53,7 +53,7 @@ def test_branch_offices_split_tehran(client):
 def test_branch_offices_allows_a_non_admin_with_the_branch_page(client):
     """Must be in rbac.EXACT, otherwise a non-admin holding the branch page gets 403 (fail closed)."""
     role = client.post("/api/admin/roles", json={"name": "شعبه‌خوان", "pages": ["branch"], "cores": ["kg"],
-                                                 "scope_mode": "all"}).json()["id"]
+                                                 "scope_mode": "all", "passkey_policy": "off"}).json()["id"]
     client.post("/api/admin/users", json={"username": "branch.reader", "password": "test-password-123", "role_id": role})
     from fastapi.testclient import TestClient
     c2 = TestClient(client.app, base_url="https://testserver")

@@ -31,14 +31,14 @@ def test_cache_does_not_leak_between_admin_and_scoped_users(tmp_path, monkeypatc
 
     r_branch_role = admin.post(
         "/api/admin/roles",
-        json={"name": "مدیر شعبه", "pages": ["overview", "pareto", "trend"], "cores": ["kg"], "scope_mode": "branch"},
+        json={"name": "مدیر شعبه", "pages": ["overview", "pareto", "trend"], "cores": ["kg"], "scope_mode": "branch", "passkey_policy": "off"},
     )
     assert r_branch_role.status_code == 201, r_branch_role.text
     branch_role_id = r_branch_role.json()["id"]
 
     r_sup_role = admin.post(
         "/api/admin/roles",
-        json={"name": "سرپرست", "pages": ["overview", "pareto", "trend"], "cores": ["kg"], "scope_mode": "supervisor"},
+        json={"name": "سرپرست", "pages": ["overview", "pareto", "trend"], "cores": ["kg"], "scope_mode": "supervisor", "passkey_policy": "off"},
     )
     assert r_sup_role.status_code == 201, r_sup_role.text
     sup_role_id = r_sup_role.json()["id"]

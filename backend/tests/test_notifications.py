@@ -38,6 +38,7 @@ def test_notifications_rbacs_and_scope_isolation(tmp_path, monkeypatch):
             "pages": ["overview", "target", "inventory"],
             "cores": ["kg"],
             "scope_mode": "branch",
+            "passkey_policy": "off",
         },
     )
     assert r_tehran.status_code == 201, r_tehran.text
@@ -70,6 +71,7 @@ def test_notifications_rbacs_and_scope_isolation(tmp_path, monkeypatch):
             "pages": ["club_b2b"],
             "cores": ["kg"],
             "scope_mode": "all",
+            "passkey_policy": "off",
         },
     )
     assert r_b2b.status_code == 201, r_b2b.text

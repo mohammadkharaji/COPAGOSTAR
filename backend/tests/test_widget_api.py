@@ -124,6 +124,7 @@ def test_widget_pulse_branch_scoped_executive(client):
             "pages": ["overview"],
             "cores": ["kg"],
             "scope_mode": "branch",
+            "passkey_policy": "off",
         },
     )
     assert r_role.status_code == 201

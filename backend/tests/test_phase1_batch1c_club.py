@@ -154,7 +154,7 @@ def test_b1c_egm_multi_brand_invoice_awards_all_matching_rules_and_hides_antifra
     assert any("خرید خالص" in d for d in ev_types), ev_types
 
     # Non-admin must NOT receive anti_fraud details from /rules
-    rr = admin.post("/api/admin/roles", json={"name": "مشتری تست", "pages": ["club_b2b"], "cores": ["kg"], "scope_mode": "all"})
+    rr = admin.post("/api/admin/roles", json={"name": "مشتری تست", "pages": ["club_b2b"], "cores": ["kg"], "scope_mode": "all", "passkey_policy": "off"})
     rid = rr.json()["id"]
     admin.post("/api/admin/users", json={"username": "cust1", "password": TEST_PASSWORD, "role_id": rid})
     c_user = _login(admin.app, "cust1")
@@ -175,7 +175,7 @@ def test_b1c_redeem_does_not_reset_decay_and_admin_can_cancel_or_fulfill(tmp_pat
         })
 
     # Redeem in 1405/08/15 (45 days after last earned activity 1405/07/01)
-    rr = admin.post("/api/admin/roles", json={"name": "ویزیتور تست", "pages": ["club_visitor"], "cores": ["kg"], "scope_mode": "all"})
+    rr = admin.post("/api/admin/roles", json={"name": "ویزیتور تست", "pages": ["club_visitor"], "cores": ["kg"], "scope_mode": "all", "passkey_policy": "off"})
     rid = rr.json()["id"]
     admin.post("/api/admin/users", json={"username": "vis1", "password": TEST_PASSWORD, "role_id": rid})
     v_client = _login(admin.app, "vis1")

@@ -75,7 +75,7 @@ def test_login_alerts_admin_only_and_login_feed(client, monkeypatch):
     # Create a non-admin user
     role_resp = client.post(
         "/api/admin/roles",
-        json={"name": "کاربر عادی", "pages": ["overview"], "cores": ["kg"], "scope_mode": "all"},
+        json={"name": "کاربر عادی", "pages": ["overview"], "cores": ["kg"], "scope_mode": "all", "passkey_policy": "off"},
     )
     assert role_resp.status_code == 201
     role_id = role_resp.json()["id"]

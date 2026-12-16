@@ -61,7 +61,7 @@ def test_branch_profile_filters_single_office_and_keeps_core_and_branch_shares(c
 def test_office_scoped_user_only_sees_assigned_office_in_branch_profile(client):
     role_id = client.post(
         "/api/admin/roles",
-        json={"name": "مدیر دفتر غرب", "pages": ["profile"], "cores": ["kg"], "scope_mode": "office"},
+        json={"name": "مدیر دفتر غرب", "pages": ["profile"], "cores": ["kg"], "scope_mode": "office", "passkey_policy": "off"},
     ).json()["id"]
     r_user = client.post(
         "/api/admin/users",
@@ -91,7 +91,7 @@ def test_office_scoped_user_only_sees_assigned_office_in_branch_profile(client):
 def test_profile_only_role_can_access_branch_offices(client):
     role_id = client.post(
         "/api/admin/roles",
-        json={"name": "فقط پروفایل شعبه", "pages": ["profile"], "cores": ["kg"], "scope_mode": "all"},
+        json={"name": "فقط پروفایل شعبه", "pages": ["profile"], "cores": ["kg"], "scope_mode": "all", "passkey_policy": "off"},
     ).json()["id"]
     client.post(
         "/api/admin/users",

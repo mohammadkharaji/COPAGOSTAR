@@ -229,7 +229,7 @@ def test_breakdown_by_customer_needs_the_customer_page(tmp_path, monkeypatch):
     from app.api import app
     c = seeded(tmp_path, monkeypatch)
     role = c.post("/api/admin/roles", json={"name": "ov", "description": "", "pages": ["overview"], "cores": ["kg"],
-                                             "scope_mode": "all", "is_admin": False})
+                                             "scope_mode": "all", "is_admin": False, "passkey_policy": "off"})
     assert role.status_code in (200, 201), role.text
     c.post("/api/admin/users", json={"username": "ov1", "password": "password-123", "role_id": role.json()["id"]})
     u = TestClient(app, base_url="https://testserver")

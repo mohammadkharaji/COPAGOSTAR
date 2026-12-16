@@ -76,7 +76,7 @@ def _setup_multi_branch_db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> T
 
 def _create_role_and_user(admin_client: TestClient, role_name: str, mode: str, pages: list[str],
                           username: str, branches=None, supervisors=None, offices=None, trade_supervisors=None):
-    rr = admin_client.post("/api/admin/roles", json={"name": role_name, "pages": pages, "cores": ["kg"], "scope_mode": mode})
+    rr = admin_client.post("/api/admin/roles", json={"name": role_name, "pages": pages, "cores": ["kg"], "scope_mode": mode, "passkey_policy": "off"})
     assert rr.status_code in (200, 201), rr.text
     rid = rr.json()["id"]
     body = {"username": username, "password": TEST_PASSWORD, "role_id": rid}
@@ -180,7 +180,7 @@ def test_sec04_migration_runs_once_and_default_roles_exclude_admin_only(tmp_path
     assert r_defaults.status_code in (200, 201)
 
     with closing(sqlite3.connect(rbac.accounts_path())) as con:
-        roles = con.execute("SELECT name, pages FROM roles").fetchall()
+        roles = con.execute("SELECT name, pages FROM roles WHERE is_admin = 0").fetchall()
         for rname, pjson in roles:
             plist = json.loads(pjson)
             for p in rbac.ADMIN_ONLY_PAGES:

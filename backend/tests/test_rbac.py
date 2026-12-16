@@ -27,7 +27,7 @@ def client(tmp_path, monkeypatch):
 
 
 def _mkrole(c, name, mode, pages=("overview", "trend")):
-    r = c.post("/api/admin/roles", json={"name": name, "pages": list(pages), "cores": ["kg"], "scope_mode": mode})
+    r = c.post("/api/admin/roles", json={"name": name, "pages": list(pages), "cores": ["kg"], "scope_mode": mode, "passkey_policy": "off"})
     assert r.status_code == 201, r.text
     return r.json()["id"]
 

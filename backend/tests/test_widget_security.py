@@ -59,7 +59,7 @@ def test_widget_token_expiry(session):
 
 def test_widget_token_tracks_account_version_and_ownership(session):
     role = session.post('/api/admin/roles', json={
-        'name': 'Widget manager', 'pages': ['overview'], 'cores': ['kg'], 'scope_mode': 'all',
+        'name': 'Widget manager', 'pages': ['overview'], 'cores': ['kg'], 'scope_mode': 'all', 'passkey_policy': 'off',
     }).json()['id']
     result = session.post('/api/admin/users', json={
         'username': 'widget.manager', 'password': 'widget-password', 'role_id': role,
@@ -120,7 +120,7 @@ def test_basket_uses_achieved_groups_and_shared_plan_order(monkeypatch):
 def test_widget_is_for_managers_only(session):
     """A viewer with no `overview` page gets no widget token; a scoped manager does."""
     viewer_role = session.post('/api/admin/roles', json={
-        'name': 'Plain viewer', 'pages': ['tickets'], 'cores': ['kg'], 'scope_mode': 'all',
+        'name': 'Plain viewer', 'pages': ['tickets'], 'cores': ['kg'], 'scope_mode': 'all', 'passkey_policy': 'off',
     }).json()['id']
     session.post('/api/admin/users', json={
         'username': 'plain.viewer', 'password': 'widget-password', 'role_id': viewer_role,

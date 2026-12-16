@@ -128,6 +128,7 @@ def test_bm_kpi_math_and_strict_rbac_isolation(tmp_path, monkeypatch):
     assert dr.status_code == 200
     roles = {r["name"]: r for r in admin.get("/api/admin/roles").json()}
     bm_role_id = roles["مدیر بیزینس"]["id"]
+    assert admin.patch(f"/api/admin/roles/{bm_role_id}", json={"passkey_policy": "off"}).status_code == 200
 
     # Create two business manager users and one unassigned user
     assert admin.post(

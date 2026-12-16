@@ -196,8 +196,8 @@ def test_runtime_core_and_scope_isolation_for_chain_kg_and_shared_users(dual_cor
     c.post("/api/admin/roles/defaults")
     c.post("/api/admin/roles/defaults?core=ch")
     roles = {r["name"]: r for r in c.get("/api/admin/roles").json()}
-
-    # 1. Chain branch-scoped user sees only assigned chain branch and is blocked from kg
+    for r in roles.values():
+        assert c.patch(f"/api/admin/roles/{r['id']}", json={"passkey_policy": "off"}).status_code == 200
     r_u_ch = c.post("/api/admin/users", json={
         "username": "chain.amadeh", "password": TEST_PASSWORD,
         "role_id": roles["مدیر واحد زنجیره‌ای"]["id"],

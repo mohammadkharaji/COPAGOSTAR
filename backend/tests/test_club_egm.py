@@ -117,6 +117,7 @@ def test_b2b_customer_club_egm_sync_and_rules(tmp_path: Path, monkeypatch):
     ]
     admin = build_client(tmp_path, monkeypatch, {"sr_kg_140508": rows})
     club_store._ready.clear()
+    monkeypatch.setattr("app.club_egm._today_jdate", lambda: 14050815)
 
     rules = admin.get("/api/club/b2b/egm/rules").json()["rules"]
     assert any(r["event_type"] == "basket_diversity" for r in rules)

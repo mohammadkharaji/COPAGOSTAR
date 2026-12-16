@@ -105,7 +105,7 @@ describe('PasswordResetPage standalone flow', () => {
 
     expect(replaceSpy).toHaveBeenCalledWith(null, '', '/')
     await waitFor(() => expect(statusSpy).toHaveBeenCalledWith('tok-secret-reset-1234567890'))
-    expect(screen.getByText('مهدی احمدی')).toBeInTheDocument()
+    expect(await screen.findByText('مهدی احمدی')).toBeInTheDocument()
     expect(screen.getByText('@locked.mgr')).toBeInTheDocument()
 
     // Mismatched passwords show inline error without calling confirm API.

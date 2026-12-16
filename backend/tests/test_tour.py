@@ -25,7 +25,7 @@ def test_tour_state_rbac_and_per_user_isolation(tmp_path, monkeypatch):
     # Create two non-admin users (one B2B club user, one branch-scoped analyst)
     r_b2b = admin.post(
         "/api/admin/roles",
-        json={"name": "باشگاه تست", "pages": ["club_b2b"], "cores": ["kg"], "scope_mode": "all"},
+        json={"name": "باشگاه تست", "pages": ["club_b2b"], "cores": ["kg"], "scope_mode": "all", "passkey_policy": "off"},
     )
     assert r_b2b.status_code == 201, r_b2b.text
     assert admin.post(
@@ -35,7 +35,7 @@ def test_tour_state_rbac_and_per_user_isolation(tmp_path, monkeypatch):
 
     r_branch = admin.post(
         "/api/admin/roles",
-        json={"name": "تحلیل‌گر شعبه", "pages": ["overview", "target"], "cores": ["kg"], "scope_mode": "branch"},
+        json={"name": "تحلیل‌گر شعبه", "pages": ["overview", "target"], "cores": ["kg"], "scope_mode": "branch", "passkey_policy": "off"},
     )
     assert r_branch.status_code == 201, r_branch.text
     assert admin.post(

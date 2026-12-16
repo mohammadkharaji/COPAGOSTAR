@@ -25,7 +25,7 @@ def test_allowed_ip_ranges_crud_and_enforcement(tmp_path, monkeypatch):
         # Create a non-admin role and two users: one normal, one ip_exempt (e.g. CEO)
         role_res = client.post(
             "/api/admin/roles",
-            json={"name": "مدیر فروش", "pages": ["overview"], "cores": ["kg"], "scope_mode": "all", "is_admin": False},
+            json={"name": "مدیر فروش", "pages": ["overview"], "cores": ["kg"], "scope_mode": "all", "is_admin": False, "passkey_policy": "off"},
         )
         assert role_res.status_code == 201
         role_id = role_res.json()["id"]
@@ -140,7 +140,7 @@ def test_block_ip_and_device_and_session_mac_domain(tmp_path, monkeypatch):
         # Cookie-based device block: a second device logs in, the admin blocks its cookie, and the device is refused
         role_id = client.post(
             "/api/admin/roles",
-            json={"name": "کاربر تست دستگاه", "pages": ["overview"], "cores": ["kg"], "scope_mode": "all", "is_admin": False},
+            json={"name": "کاربر تست دستگاه", "pages": ["overview"], "cores": ["kg"], "scope_mode": "all", "is_admin": False, "passkey_policy": "off"},
         ).json()["id"]
         assert client.post(
             "/api/admin/users",
