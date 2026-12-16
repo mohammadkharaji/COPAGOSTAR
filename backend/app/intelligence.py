@@ -17,7 +17,7 @@ import json
 from fastapi import APIRouter, Body, Query, Request
 
 from . import login_alerts, rbac
-from .config import DATA_DIR, DEFAULT_CORE
+from .config import CORES, DATA_DIR, DEFAULT_CORE
 from .jalali import jalali_to_gregorian
 from .query_helpers import SALES_ONLY, _core, api_con as _con
 
@@ -419,7 +419,8 @@ def update_digest_config(payload: dict[str, Any] = Body(...)):
 @router.post("/api/admin/digest/send-now")
 def send_digest_now(payload: dict[str, Any] | None = Body(default=None)):
     cfg = load_digest_config()
-    core_name = (payload or {}).get("core") or cfg.get("core") or DEFAULT_CORE
+    core_code = (payload or {}).get("core") or cfg.get("core") or DEFAULT_CORE
+    db_core = CORES.get(core_code, core_code)
     recipients = (payload or {}).get("recipients") or cfg.get("recipients") or []
     if isinstance(recipients, str):
         recipients = [x.strip() for x in recipients.replace(";", ",").split(",") if "@" in x]
@@ -436,7 +437,7 @@ def send_digest_now(payload: dict[str, Any] | None = Body(default=None)):
                 FROM fact_sales
                 WHERE core = ?
                 """,
-                [core_name],
+                [db_core],
             ).fetchone()
             summary["gross_rial"] = round(float(row[0] or 0), 0)
             summary["customers"] = int(row[1] or 0)
@@ -449,14 +450,14 @@ def send_digest_now(payload: dict[str, Any] | None = Body(default=None)):
                 ORDER BY s DESC
                 LIMIT 3
                 """,
-                [core_name],
+                [db_core],
             ).fetchall()
             summary["top_branches"] = [{"branch": b, "rial": round(float(v or 0), 0)} for b, v in top]
-            summary["anomalies"] = compute_anomalies(con, core_name)[:4]
+            summary["anomalies"] = compute_anomalies(con, db_core)[:4]
     finally:
         con.close()
 
-    subject = f"خلاصه مدیریتی نبض فروش کوپا گستر ({'زنجیره‌ای' if core_name == 'ch' else 'مویرگی'})"
+    subject = f"خلاصه مدیریتی نبض فروش کوپا گستر ({'زنجیره‌ای' if core_code == 'ch' else 'مویرگی'})"
     branches_html = "".join(
         f"<li><b>{b['branch']}</b>: {b['rial']:,.0f} ریال</li>" for b in summary["top_branches"]
     )
@@ -492,7 +493,7 @@ def send_digest_now(payload: dict[str, Any] | None = Body(default=None)):
 
     return {
         "ok": True,
-        "core": core_name,
+        "core": core_code,
         "summary": summary,
         "delivery": delivery,
         "preview_html": html_body,

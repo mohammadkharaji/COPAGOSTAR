@@ -27,11 +27,11 @@ def _seed_sales_db():
     # Branch A: 6 historical days of 100M, then latest day drops to 40M (60% drop -> high severity)
     for idx, jk in enumerate([14050801, 14050802, 14050803, 14050804, 14050805, 14050806]):
         con.execute(
-            "INSERT INTO fact_sales VALUES ('kg','تهران','C1','مشتری ۱','P1','کالا ۱','اوکوپا',?,100000000,FALSE,FALSE)",
+            "INSERT INTO fact_sales VALUES ('کوپا گستر','تهران','C1','مشتری ۱','P1','کالا ۱','اوکوپا',?,100000000,FALSE,FALSE)",
             [jk],
         )
     con.execute(
-        "INSERT INTO fact_sales VALUES ('kg','تهران','C1','مشتری ۱','P1','کالا ۱','اوکوپا',14050807,40000000,FALSE,FALSE)"
+        "INSERT INTO fact_sales VALUES ('کوپا گستر','تهران','C1','مشتری ۱','P1','کالا ۱','اوکوپا',14050807,40000000,FALSE,FALSE)"
     )
     return con
 
@@ -39,7 +39,7 @@ def _seed_sales_db():
 def test_compute_anomalies_detects_branch_drop():
     con = _seed_sales_db()
     try:
-        items = intelligence.compute_anomalies(con, "kg")
+        items = intelligence.compute_anomalies(con, "کوپا گستر")
         assert len(items) >= 1
         drop = next(a for a in items if a["kind"] == "sales_drop")
         assert drop["branch"] == "تهران"
@@ -104,8 +104,14 @@ def test_send_digest_now_uses_exchange_ews_when_configured(tmp_path, monkeypatch
     res = intelligence.send_digest_now({"core": "kg", "recipients": "m.kharaji@gmail.com"})
     assert res["ok"] is True
     assert res["delivery"]["sent"] is True
+    assert res["summary"]["gross_rial"] == 640000000.0
+    assert res["summary"]["customers"] == 1
+    assert res["summary"]["top_branches"] == [{"branch": "تهران", "rial": 640000000.0}]
+    assert len(res["summary"]["anomalies"]) >= 1
     assert len(ews_calls) == 1
     assert ews_calls[0][0] == ["m.kharaji@gmail.com"]
+    assert "640,000,000" in ews_calls[0][2]
+    assert "تهران" in ews_calls[0][2]
     assert len(smtp_calls) == 0
     assert intelligence.load_digest_config()["last_status"] == "ok"
 
