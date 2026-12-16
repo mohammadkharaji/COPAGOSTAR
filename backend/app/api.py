@@ -462,7 +462,7 @@ CONSOLIDATION_STATUS = {
 }
 
 from .queries import METRICS_SQL, metrics_dict as _metrics, distinct_months as _distinct_months
-from .query_helpers import _con, _core, DIMS, _dims, _jdate, _range, BREAKDOWN_BY, SALES_ONLY, CHAIN_REGIONS, cache_key, cache_get, cache_set, db_version, scope_signature, require_kg_core
+from .query_helpers import _con, _core, DIMS, _dims, _jdate, _range, BREAKDOWN_BY, SALES_ONLY, CHAIN_REGIONS, cache_key, cache_get, cache_set, db_version, scope_signature, require_kg_core, excluded_branch_office_sql
 
 
 @app.get("/health/live")
@@ -851,6 +851,10 @@ def filters(request: Request, core: str = DEFAULT_CORE):
             if key == "brand":
                 where += f" AND {col} NOT IN ({','.join('?' * len(HIDDEN_BRANDS))})"
                 args += list(HIDDEN_BRANDS)
+            if key == "office":
+                ex_off_sql, ex_off_args = excluded_branch_office_sql()
+                where += ex_off_sql
+                args += ex_off_args
             out[key] = [r[0] for r in con.execute(
                 f"SELECT {col} FROM fact_sales WHERE core=? AND {col} IS NOT NULL{where}{dim_where} GROUP BY 1 ORDER BY {order} LIMIT 300",
                 [name, *args, *dim_args]).fetchall()]

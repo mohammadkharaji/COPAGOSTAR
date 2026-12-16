@@ -28,6 +28,7 @@ from .query_helpers import (
     _range,
     api_cache_get,
     api_cache_set,
+    excluded_branch_office_sql,
     api_con,
     cache_key,
 )
@@ -112,13 +113,14 @@ def branch_offices(request: Request, core: str = DEFAULT_CORE, start: str | None
     name = _core(core)
     rng, args = _range(start, end)
     dim, dargs = _dims(request)
+    ex_office_sql, ex_office_args = excluded_branch_office_sql()
     con = api_con()
     try:
         rows = con.execute(
             f"""SELECT branch, COALESCE(NULLIF(account_class, ''), 'بدون دفتر'), {METRICS_SQL}
-                FROM fact_sales WHERE core=? AND branch IS NOT NULL{rng}{dim}
+                FROM fact_sales WHERE core=? AND branch IS NOT NULL{rng}{dim}{ex_office_sql}
                 GROUP BY 1, 2 ORDER BY 1, 3 DESC""",
-            [*PROMO_KALA_SOURCES, name, *args, *dargs]).fetchall()
+            [*PROMO_KALA_SOURCES, name, *args, *dargs, *ex_office_args]).fetchall()
     finally:
         con.close()
     offices: dict[str, list] = {}

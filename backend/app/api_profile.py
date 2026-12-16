@@ -7,7 +7,7 @@ from . import rbac, returns as _returns
 from .config import DEFAULT_CORE, PROMO_KALA_SOURCES
 from .jalali import days_in_jalali_month
 from .queries import METRICS_SQL, metrics_dict as _metrics
-from .query_helpers import SALES_ONLY, _core, _dims, _jdate, _range, api_con as _con
+from .query_helpers import SALES_ONLY, _core, _dims, _jdate, _range, api_con as _con, excluded_branch_office_sql
 
 router = APIRouter()
 
@@ -92,16 +92,17 @@ def dimension_profile(by: str, key: str, request: Request, core: str = DEFAULT_C
                 f"SELECT COALESCE(SUM(rial_vat), 0), COALESCE(SUM(qty), 0) FROM fact_sales WHERE core=? AND branch=? AND {SALES_ONLY}{rng}{dim_no_office}",
                 [name, key, *args, *dargs_no_office],
             ).fetchone()
+            ex_office_sql, ex_office_args = excluded_branch_office_sql()
             offices_rows = con.execute(
                 f"""SELECT COALESCE(NULLIF(account_class, ''), 'بدون دفتر') AS off,
                            {METRICS_SQL},
                            COALESCE(SUM(rial_vat) FILTER (WHERE {SALES_ONLY}), 0) AS sales_rial,
                            COALESCE(SUM(qty) FILTER (WHERE {SALES_ONLY}), 0) AS sales_cartons
                     FROM fact_sales
-                    WHERE core=? AND branch=?{rng}{dim_no_office}
+                    WHERE core=? AND branch=?{rng}{dim_no_office}{ex_office_sql}
                     GROUP BY 1
                     ORDER BY sales_rial DESC""",
-                [*PROMO_KALA_SOURCES, name, key, *args, *dargs_no_office],
+                [*PROMO_KALA_SOURCES, name, key, *args, *dargs_no_office, *ex_office_args],
             ).fetchall()
             supervisor_rows = con.execute(
                 f"""SELECT supervisor, SUM(rial_vat), COUNT(DISTINCT customer_code), COUNT(DISTINCT visitor_code), COALESCE(SUM(qty), 0)

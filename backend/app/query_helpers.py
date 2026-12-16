@@ -186,6 +186,42 @@ CHAIN_REGIONS = (
 )
 CHAIN_REGIONS_SET = frozenset(CHAIN_REGIONS)
 
+# Stray cross-branch (branch, account_class) pairings from ERP/BI invoices that are NOT real sub-offices.
+# Underlying rows remain in fact_sales for exact financial reconciliation, while sub-office listings,
+# branch profile office switchers, cascading office filters, and admin office scope options exclude them.
+EXCLUDED_BRANCH_OFFICES: dict[str, frozenset[str]] = {
+    "شعبه تهران": frozenset({"شعبه کرج"}),
+    "شعبه کرج": frozenset({"شعبه غرب تهران"}),
+    "شعبه شهرکرد": frozenset({"شعبه اصفهان", "شعبه کاشان"}),
+    "شعبه تالش": frozenset({"شعبه رشت"}),
+}
+
+
+def is_excluded_branch_office(branch: str | None, office: str | None) -> bool:
+    """Return True if (branch, office) is a known stray cross-branch pairing."""
+    if not branch or not office:
+        return False
+    excluded = EXCLUDED_BRANCH_OFFICES.get(branch)
+    return bool(excluded and office in excluded)
+
+
+def excluded_branch_office_sql(
+    branch_col: str = "branch",
+    office_col: str = "account_class",
+) -> tuple[str, list]:
+    """Return (SQL predicate with leading AND, params) excluding stray (branch, office) pairs."""
+    if not EXCLUDED_BRANCH_OFFICES:
+        return "", []
+    clauses: list[str] = []
+    params: list[str] = []
+    for br, offs in EXCLUDED_BRANCH_OFFICES.items():
+        sorted_offs = sorted(offs)
+        placeholders = ",".join("?" * len(sorted_offs))
+        clauses.append(f"({branch_col} = ? AND {office_col} IN ({placeholders}))")
+        params.append(br)
+        params.extend(sorted_offs)
+    return " AND NOT (" + " OR ".join(clauses) + ")", params
+
 
 def branch_filter_sql(core: str, vals: list[str]) -> tuple[str, list]:
     """Return (SQL predicate without leading AND, params) for filtering `branch` in `fact_sales`."""

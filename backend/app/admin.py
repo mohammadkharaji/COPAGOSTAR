@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field
 from . import auth, diagnostics, login_alerts, network_security, rbac, widget_tokens
 from .config import CORES, DB_PATH
 from .db import connect as connect_sales
+from .query_helpers import is_excluded_branch_office
 
 router = APIRouter(prefix="/api/admin")
 
@@ -150,17 +151,18 @@ def _scope_values(core: str | None = None) -> tuple[list[str], list[tuple[str, s
         offices = []
         if core != "ch" and "fact_sales" in tables:
             if core is not None:
-                offices = [f"{b}|{o}" for b, o in con.execute(
+                office_pairs = con.execute(
                     "SELECT DISTINCT branch, account_class FROM fact_sales "
                     "WHERE core = ? AND branch IS NOT NULL AND account_class IS NOT NULL AND account_class <> '' "
                     "ORDER BY 1, 2",
                     [CORES[core]],
-                ).fetchall()]
+                ).fetchall()
             else:
-                offices = [f"{b}|{o}" for b, o in con.execute(
+                office_pairs = con.execute(
                     "SELECT DISTINCT branch, account_class FROM fact_sales "
                     "WHERE branch IS NOT NULL AND account_class IS NOT NULL AND account_class <> '' "
-                    "ORDER BY 1, 2").fetchall()]
+                    "ORDER BY 1, 2").fetchall()
+            offices = [f"{b}|{o}" for b, o in office_pairs if not is_excluded_branch_office(b, o)]
     finally:
         con.close()
     branches = sorted({r[0] for r in rows if r[0]})

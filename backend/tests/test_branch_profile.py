@@ -100,3 +100,86 @@ def test_profile_only_role_can_access_branch_offices(client):
     c2 = TestClient(client.app, base_url="https://testserver")
     assert c2.post("/api/auth/login", json={"username": "profile.reader", "password": TEST_PASSWORD}).status_code == 200
     assert c2.get("/api/branch-offices", params={"core": "kg"}).status_code == 200
+
+
+def test_excluded_stray_branch_office_pairings(tmp_path, monkeypatch):
+    """Stray cross-branch (branch, account_class) rows are hidden from sub-office lists,
+    profile office switchers, cascading office filters, and admin scope options, while
+    valid parent-child hierarchies (اصفهان→شهرکرد/کاشان، رشت→تالش، کرج→قزوین) stay intact."""
+    rows = [
+        # تهران: غرب تهران (valid) + کرج (stray -> excluded)
+        _row("1", "C1", 5000, 50, "شعبه تهران", "شعبه غرب تهران"),
+        _row("2", "C2", 4000, 40, "شعبه تهران", "شعبه شرق تهران"),
+        _row("3", "C3", 100, 1, "شعبه تهران", "شعبه کرج"),
+        # کرج: کرج & قزوین (valid) + غرب تهران (stray -> excluded)
+        _row("4", "C4", 3000, 30, "شعبه کرج", "شعبه کرج"),
+        _row("5", "C5", 200, 2, "شعبه کرج", "شعبه قزوین"),
+        _row("6", "C6", 50, 1, "شعبه کرج", "شعبه غرب تهران"),
+        # اصفهان: اصفهان + کاشان + شهرکرد (all valid)
+        _row("7", "C7", 2500, 25, "شعبه اصفهان", "شعبه اصفهان"),
+        _row("8", "C8", 400, 4, "شعبه اصفهان", "شعبه کاشان"),
+        _row("9", "C9", 300, 3, "شعبه اصفهان", "شعبه شهرکرد"),
+        # شهرکرد: شهرکرد (valid) + کاشان & اصفهان (stray -> excluded)
+        _row("10", "C10", 800, 8, "شعبه شهرکرد", "شعبه شهرکرد"),
+        _row("11", "C11", 30, 1, "شعبه شهرکرد", "شعبه کاشان"),
+        _row("12", "C12", 10, 1, "شعبه شهرکرد", "شعبه اصفهان"),
+        # رشت: رشت + تالش (valid)
+        _row("13", "C13", 900, 9, "شعبه رشت", "شعبه رشت"),
+        _row("14", "C14", 150, 2, "شعبه رشت", "شعبه تالش"),
+        # تالش: تالش (valid) + رشت (stray -> excluded)
+        _row("15", "C15", 250, 3, "شعبه تالش", "شعبه تالش"),
+        _row("16", "C16", 20, 1, "شعبه تالش", "شعبه رشت"),
+    ]
+    c = build_client(tmp_path, monkeypatch, {"sr_kg_140507": rows})
+
+    # 1. /api/branch-offices
+    bo = {b["branch"]: [o["office"] for o in b["offices"]] for b in c.get("/api/branch-offices", params={"core": "kg"}).json()}
+    assert "شعبه کرج" not in bo["شعبه تهران"]
+    assert set(bo["شعبه تهران"]) == {"شعبه غرب تهران", "شعبه شرق تهران"}
+    assert "شعبه غرب تهران" not in bo["شعبه کرج"]
+    assert set(bo["شعبه کرج"]) == {"شعبه کرج", "شعبه قزوین"}
+    assert set(bo["شعبه اصفهان"]) == {"شعبه اصفهان", "شعبه کاشان", "شعبه شهرکرد"}
+    assert bo["شعبه شهرکرد"] == ["شعبه شهرکرد"]
+    assert set(bo["شعبه رشت"]) == {"شعبه رشت", "شعبه تالش"}
+    assert bo["شعبه تالش"] == ["شعبه تالش"]
+
+    # 2. /api/profile/branch/{key} keeps exact branch total sales while hiding stray sub-offices
+    tehran = c.get("/api/profile/branch/شعبه تهران").json()
+    assert tehran["sales_rial"] == 9100
+    assert "شعبه کرج" not in [o["office"] for o in tehran["offices"]]
+
+    karaj = c.get("/api/profile/branch/شعبه کرج").json()
+    assert karaj["sales_rial"] == 3250
+    assert set(o["office"] for o in karaj["offices"]) == {"شعبه کرج", "شعبه قزوین"}
+
+    shahrekord = c.get("/api/profile/branch/شعبه شهرکرد").json()
+    assert [o["office"] for o in shahrekord["offices"]] == ["شعبه شهرکرد"]
+
+    talesh = c.get("/api/profile/branch/شعبه تالش").json()
+    assert [o["office"] for o in talesh["offices"]] == ["شعبه تالش"]
+
+    # 3. /api/filters cascading office options
+    assert "شعبه کرج" not in c.get("/api/filters", params={"core": "kg", "branch": "شعبه تهران"}).json()["office"]
+    assert "شعبه غرب تهران" not in c.get("/api/filters", params={"core": "kg", "branch": "شعبه کرج"}).json()["office"]
+    assert c.get("/api/filters", params={"core": "kg", "branch": "شعبه شهرکرد"}).json()["office"] == ["شعبه شهرکرد"]
+    assert c.get("/api/filters", params={"core": "kg", "branch": "شعبه تالش"}).json()["office"] == ["شعبه تالش"]
+    assert set(c.get("/api/filters", params={"core": "kg", "branch": "شعبه اصفهان"}).json()["office"]) == {
+        "شعبه اصفهان", "شعبه کاشان", "شعبه شهرکرد",
+    }
+    assert set(c.get("/api/filters", params={"core": "kg", "branch": "شعبه رشت"}).json()["office"]) == {
+        "شعبه رشت", "شعبه تالش",
+    }
+
+    # 4. /api/admin/options hides stray pairs from office scope picker
+    admin_offices = set(c.get("/api/admin/options").json()["offices"])
+    for stray in (
+        "شعبه تهران|شعبه کرج",
+        "شعبه کرج|شعبه غرب تهران",
+        "شعبه شهرکرد|شعبه اصفهان",
+        "شعبه شهرکرد|شعبه کاشان",
+        "شعبه تالش|شعبه رشت",
+    ):
+        assert stray not in admin_offices
+    assert "شعبه اصفهان|شعبه شهرکرد" in admin_offices
+    assert "شعبه اصفهان|شعبه کاشان" in admin_offices
+    assert "شعبه رشت|شعبه تالش" in admin_offices
