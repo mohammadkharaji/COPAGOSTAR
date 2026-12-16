@@ -10,7 +10,6 @@ Provides:
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from email.message import EmailMessage
 from pathlib import Path
 from typing import Any
 import json
@@ -478,19 +477,9 @@ def send_digest_now(payload: dict[str, Any] | None = Body(default=None)):
 
     delivery = {"sent": False, "detail": "گیرنده‌ای ثبت نشده است (فقط پیش‌نمایش ساخته شد)."}
     if recipients:
-        mail_cfg = login_alerts._effective_config()
+        plain_text = f"{subject}\nفروش ناخالص: {summary['gross_rial']:,.0f} ریال"
         try:
-            transport = mail_cfg.get("transport", "smtp")
-            if transport == "exchange_ews":
-                login_alerts._deliver_exchange_ews(mail_cfg, recipients, subject, html_body)
-            else:
-                msg = EmailMessage()
-                msg["Subject"] = subject
-                msg["From"] = mail_cfg.get("smtp_from") or mail_cfg.get("smtp_user") or "noreply@amadehlaziz.com"
-                msg["To"] = ", ".join(recipients)
-                msg.set_content(f"{subject}\nفروش ناخالص: {summary['gross_rial']:,.0f} ریال")
-                msg.add_alternative(html_body, subtype="html")
-                login_alerts._deliver_smtp(mail_cfg, recipients, msg)
+            login_alerts.send_custom_email(recipients, subject, plain_text, html_body)
             delivery = {"sent": True, "detail": f"با موفقیت به {len(recipients)} گیرنده ارسال شد."}
             cfg["last_status"] = "ok"
             cfg["last_error"] = ""

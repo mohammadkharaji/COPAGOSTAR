@@ -67,3 +67,77 @@ def test_digest_config_roundtrip(tmp_path, monkeypatch):
     assert cfg["recipients"] == ["ceo@amadehlaziz.com", "sales@amadehlaziz.com"]
     reloaded = intelligence.load_digest_config()
     assert reloaded["recipients"] == ["ceo@amadehlaziz.com", "sales@amadehlaziz.com"]
+
+
+def test_send_digest_now_uses_exchange_ews_when_configured(tmp_path, monkeypatch):
+    from app import login_alerts
+
+    monkeypatch.setattr(intelligence, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(intelligence, "_con", _seed_sales_db)
+    monkeypatch.setattr(
+        login_alerts,
+        "_effective_config",
+        lambda: {
+            "email_transport": "exchange_ews",
+            "smtp_host": "mail.amadehlaziz.com",
+            "smtp_port": 587,
+            "smtp_security": "starttls",
+            "smtp_user": "DOMAIN\\user",
+            "smtp_password": "secret",
+            "smtp_from": "noreply@amadehlaziz.com",
+        },
+    )
+
+    ews_calls = []
+    smtp_calls = []
+    monkeypatch.setattr(
+        login_alerts,
+        "_deliver_exchange_ews",
+        lambda cfg, recs, subj, body: ews_calls.append((recs, subj, body)),
+    )
+    monkeypatch.setattr(
+        login_alerts,
+        "_deliver_smtp",
+        lambda cfg, recs, msg: smtp_calls.append((recs, msg)),
+    )
+
+    res = intelligence.send_digest_now({"core": "kg", "recipients": "m.kharaji@gmail.com"})
+    assert res["ok"] is True
+    assert res["delivery"]["sent"] is True
+    assert len(ews_calls) == 1
+    assert ews_calls[0][0] == ["m.kharaji@gmail.com"]
+    assert len(smtp_calls) == 0
+    assert intelligence.load_digest_config()["last_status"] == "ok"
+
+
+def test_send_digest_now_uses_smtp_when_configured(tmp_path, monkeypatch):
+    from app import login_alerts
+
+    monkeypatch.setattr(intelligence, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(intelligence, "_con", _seed_sales_db)
+    monkeypatch.setattr(
+        login_alerts,
+        "_effective_config",
+        lambda: {
+            "email_transport": "smtp",
+            "smtp_host": "smtp.example.com",
+            "smtp_port": 587,
+            "smtp_security": "starttls",
+            "smtp_user": "user@example.com",
+            "smtp_password": "secret",
+            "smtp_from": "noreply@amadehlaziz.com",
+        },
+    )
+
+    smtp_calls = []
+    monkeypatch.setattr(
+        login_alerts,
+        "_deliver_smtp",
+        lambda cfg, recs, msg: smtp_calls.append((recs, msg)),
+    )
+
+    res = intelligence.send_digest_now({"core": "kg", "recipients": "m.kharaji@gmail.com"})
+    assert res["ok"] is True
+    assert res["delivery"]["sent"] is True
+    assert len(smtp_calls) == 1
+    assert smtp_calls[0][0] == ["m.kharaji@gmail.com"]
