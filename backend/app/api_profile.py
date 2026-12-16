@@ -80,10 +80,44 @@ def dimension_profile(by: str, key: str, request: Request, core: str = DEFAULT_C
             f"""SELECT customer_code, ANY_VALUE(customer_name), SUM(rial_vat), COUNT(DISTINCT invoice_code), COALESCE(SUM(qty), 0)
                 FROM fact_sales WHERE {base} AND {SALES_ONLY} AND customer_code IS NOT NULL
                 GROUP BY 1 HAVING SUM(rial_vat) > 0 ORDER BY 3 DESC LIMIT 20""", bargs).fetchall()
-        visitors = con.execute(
-            f"""SELECT visitor_code, MODE(visitor), SUM(rial_vat), COUNT(DISTINCT customer_code), COALESCE(SUM(qty), 0)
-                FROM fact_sales WHERE {base} AND {SALES_ONLY} AND visitor_code IS NOT NULL
-                GROUP BY 1 HAVING SUM(rial_vat) > 0 ORDER BY 3 DESC LIMIT 15""", bargs).fetchall()
+        if by == "branch" and selected_office:
+            branch_args = [name, key, *args, *dargs_no_office]
+            visitors = con.execute(
+                f"""WITH vis_off AS (
+                        SELECT visitor_code,
+                               COALESCE(NULLIF(account_class, ''), 'بدون دفتر') AS off,
+                               SUM(rial_vat) AS s
+                        FROM fact_sales
+                        WHERE core=? AND branch=?{rng}{dim_no_office} AND {SALES_ONLY} AND visitor_code IS NOT NULL
+                        GROUP BY 1, 2
+                    ),
+                    vis_primary AS (
+                        SELECT visitor_code
+                        FROM vis_off
+                        GROUP BY 1
+                        HAVING ARG_MAX(off, s) = ?
+                    )
+                    SELECT visitor_code, MODE(visitor), SUM(rial_vat), COUNT(DISTINCT customer_code), COALESCE(SUM(qty), 0)
+                    FROM fact_sales
+                    WHERE {base} AND {SALES_ONLY} AND visitor_code IS NOT NULL
+                      AND visitor_code IN (SELECT visitor_code FROM vis_primary)
+                    GROUP BY 1 HAVING SUM(rial_vat) > 0 ORDER BY 3 DESC LIMIT 15""",
+                [*branch_args, selected_office, *bargs],
+            ).fetchall()
+            if not visitors:
+                visitors = con.execute(
+                    f"""SELECT visitor_code, MODE(visitor), SUM(rial_vat), COUNT(DISTINCT customer_code), COALESCE(SUM(qty), 0)
+                        FROM fact_sales WHERE {base} AND {SALES_ONLY} AND visitor_code IS NOT NULL
+                        GROUP BY 1 HAVING SUM(rial_vat) > 0 ORDER BY 3 DESC LIMIT 15""",
+                    bargs,
+                ).fetchall()
+        else:
+            visitors = con.execute(
+                f"""SELECT visitor_code, MODE(visitor), SUM(rial_vat), COUNT(DISTINCT customer_code), COALESCE(SUM(qty), 0)
+                    FROM fact_sales WHERE {base} AND {SALES_ONLY} AND visitor_code IS NOT NULL
+                    GROUP BY 1 HAVING SUM(rial_vat) > 0 ORDER BY 3 DESC LIMIT 15""",
+                bargs,
+            ).fetchall()
         branch_total_sales, branch_total_cartons = 0, 0
         offices_rows = []
         supervisor_rows = []
@@ -104,13 +138,48 @@ def dimension_profile(by: str, key: str, request: Request, core: str = DEFAULT_C
                     ORDER BY sales_rial DESC""",
                 [*PROMO_KALA_SOURCES, name, key, *args, *dargs_no_office, *ex_office_args],
             ).fetchall()
-            supervisor_rows = con.execute(
-                f"""SELECT supervisor, SUM(rial_vat), COUNT(DISTINCT customer_code), COUNT(DISTINCT visitor_code), COALESCE(SUM(qty), 0)
-                    FROM fact_sales
-                    WHERE {base} AND {SALES_ONLY} AND supervisor IS NOT NULL AND supervisor <> ''
-                    GROUP BY 1 HAVING SUM(rial_vat) > 0 ORDER BY 2 DESC LIMIT 20""",
-                bargs,
-            ).fetchall()
+            if selected_office:
+                branch_args = [name, key, *args, *dargs_no_office]
+                supervisor_rows = con.execute(
+                    f"""WITH sup_off AS (
+                            SELECT supervisor,
+                                   COALESCE(NULLIF(account_class, ''), 'بدون دفتر') AS off,
+                                   SUM(rial_vat) AS s
+                            FROM fact_sales
+                            WHERE core=? AND branch=?{rng}{dim_no_office} AND {SALES_ONLY} AND supervisor IS NOT NULL AND supervisor <> ''
+                            GROUP BY 1, 2
+                        ),
+                        sup_primary AS (
+                            SELECT supervisor
+                            FROM sup_off
+                            GROUP BY 1
+                            HAVING ARG_MAX(off, s) = ?
+                        )
+                        SELECT supervisor, SUM(rial_vat), COUNT(DISTINCT customer_code), COUNT(DISTINCT visitor_code), COALESCE(SUM(qty), 0)
+                        FROM fact_sales
+                        WHERE {base} AND {SALES_ONLY} AND supervisor IS NOT NULL AND supervisor <> ''
+                          AND supervisor IN (SELECT supervisor FROM sup_primary)
+                        GROUP BY 1 HAVING SUM(rial_vat) > 0 ORDER BY 2 DESC LIMIT 20""",
+                    [*branch_args, selected_office, *bargs],
+                ).fetchall()
+                if not supervisor_rows:
+                    office_sales = row[9] or 0
+                    min_share_sales = office_sales * 0.05 if office_sales > 0 else 0
+                    supervisor_rows = con.execute(
+                        f"""SELECT supervisor, SUM(rial_vat), COUNT(DISTINCT customer_code), COUNT(DISTINCT visitor_code), COALESCE(SUM(qty), 0)
+                            FROM fact_sales
+                            WHERE {base} AND {SALES_ONLY} AND supervisor IS NOT NULL AND supervisor <> ''
+                            GROUP BY 1 HAVING SUM(rial_vat) > ? ORDER BY 2 DESC LIMIT 20""",
+                        [*bargs, min_share_sales],
+                    ).fetchall()
+            else:
+                supervisor_rows = con.execute(
+                    f"""SELECT supervisor, SUM(rial_vat), COUNT(DISTINCT customer_code), COUNT(DISTINCT visitor_code), COALESCE(SUM(qty), 0)
+                        FROM fact_sales
+                        WHERE {base} AND {SALES_ONLY} AND supervisor IS NOT NULL AND supervisor <> ''
+                        GROUP BY 1 HAVING SUM(rial_vat) > 0 ORDER BY 2 DESC LIMIT 20""",
+                    bargs,
+                ).fetchall()
     finally:
         con.close()
     m = _metrics(row[:9])

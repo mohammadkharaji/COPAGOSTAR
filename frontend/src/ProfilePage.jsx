@@ -693,16 +693,24 @@ export function ProfilePage({ p, core = 'kg', arg, openProfile, back, openCustom
   return (
     <Status state={r}>
       {(j) => (
-        <ProfileCommon
-          j={j}
-          core={core}
-          back={back}
-          openProfile={openProfile}
-          openCustomer={openCustomer}
-          openVisitor={openVisitor}
-          openSupervisor={openSupervisor}
-          openProduct={openProduct}
-        />
+        <div className={`relative transition-opacity duration-150 ${r.loading ? 'opacity-60 pointer-events-none' : ''}`} aria-busy={r.loading || undefined}>
+          {r.loading && (
+            <div className="fixed bottom-5 left-5 z-40 px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold shadow-lg flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-white animate-pulse" />
+              <span>در حال بارگذاری اطلاعات دفتر…</span>
+            </div>
+          )}
+          <ProfileCommon
+            j={j}
+            core={core}
+            back={back}
+            openProfile={openProfile}
+            openCustomer={openCustomer}
+            openVisitor={openVisitor}
+            openSupervisor={openSupervisor}
+            openProduct={openProduct}
+          />
+        </div>
       )}
     </Status>
   )

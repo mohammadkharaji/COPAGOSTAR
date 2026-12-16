@@ -183,3 +183,34 @@ def test_excluded_stray_branch_office_pairings(tmp_path, monkeypatch):
     assert "شعبه اصفهان|شعبه شهرکرد" in admin_offices
     assert "شعبه اصفهان|شعبه کاشان" in admin_offices
     assert "شعبه رشت|شعبه تالش" in admin_offices
+
+
+def test_single_office_excludes_spillover_supervisors_and_visitors(tmp_path, monkeypatch):
+    """In a single-office branch profile, supervisors and visitors whose primary office is another
+    office in the same branch must not pollute the office's supervisors/visitors tables, while
+    satellite offices with no dedicated primary supervisor fall back to significant (>=5%) ones."""
+    rows = [
+        # West Tehran home supervisor & visitor
+        _row("1", "C1", 5000, 50, "شعبه تهران", "شعبه غرب تهران", sup="سرپرست غرب", vcode="11", vname="ویزیتور غرب"),
+        # East Tehran home supervisor & visitor, plus a small spillover invoice to a West Tehran customer
+        _row("2", "C2", 6000, 60, "شعبه تهران", "شعبه شرق تهران", sup="سرپرست شرق", vcode="12", vname="ویزیتور شرق"),
+        _row("3", "C3", 400, 4, "شعبه تهران", "شعبه غرب تهران", sup="سرپرست شرق", vcode="12", vname="ویزیتور شرق"),
+        # South Tehran home supervisor who also covers satellite office Varamin, plus tiny noise in Varamin
+        _row("4", "C4", 4000, 40, "شعبه تهران", "شعبه جنوب تهران", sup="سرپرست جنوب", vcode="13", vname="ویزیتور جنوب"),
+        _row("5", "C5", 1000, 10, "شعبه تهران", "شعبه ورامین", sup="سرپرست جنوب", vcode="13", vname="ویزیتور جنوب"),
+        _row("6", "C6", 10, 1, "شعبه تهران", "شعبه ورامین", sup="سرپرست شرق", vcode="12", vname="ویزیتور شرق"),
+    ]
+    c = build_client(tmp_path, monkeypatch, {"sr_kg_140507": rows})
+
+    west = c.get("/api/profile/branch/شعبه تهران", params={"office": "شعبه غرب تهران"}).json()
+    assert west["sales_rial"] == 5400  # Exact invoice total for West customers
+    assert [s["name"] for s in west["supervisors"]] == ["سرپرست غرب"]
+    assert [v["code"] for v in west["visitors"]] == ["11"]
+
+    east = c.get("/api/profile/branch/شعبه تهران", params={"office": "شعبه شرق تهران"}).json()
+    assert [s["name"] for s in east["supervisors"]] == ["سرپرست شرق"]
+    assert [v["code"] for v in east["visitors"]] == ["12"]
+
+    # Satellite office Varamin has no primary supervisor -> falls back to significant (>=5%) supervisor only
+    varamin = c.get("/api/profile/branch/شعبه تهران", params={"office": "شعبه ورامین"}).json()
+    assert [s["name"] for s in varamin["supervisors"]] == ["سرپرست جنوب"]
