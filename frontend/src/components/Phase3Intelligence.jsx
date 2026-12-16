@@ -350,6 +350,7 @@ export function DigestSchedulerCard() {
   const [saving, setSaving] = useState(false)
   const [sending, setSending] = useState(false)
   const [msg, setMsg] = useState('')
+  const [msgIsError, setMsgIsError] = useState(false)
 
   useEffect(() => {
     get('/admin/digest/config')
@@ -365,6 +366,7 @@ export function DigestSchedulerCard() {
   const handleSave = async () => {
     setSaving(true)
     setMsg('')
+    setMsgIsError(false)
     try {
       const updated = await send('PUT', '/admin/digest/config', {
         ...cfg,
@@ -374,6 +376,7 @@ export function DigestSchedulerCard() {
       setRecText((updated.recipients ?? []).join(', '))
       setMsg('تنظیمات ارسال خودکار خلاصه مدیریتی ذخیره شد.')
     } catch (e) {
+      setMsgIsError(true)
       setMsg(`خطا در ذخیره: ${e?.message || e}`)
     } finally {
       setSaving(false)
@@ -383,10 +386,14 @@ export function DigestSchedulerCard() {
   const handleSendNow = async () => {
     setSending(true)
     setMsg('')
+    setMsgIsError(false)
     try {
       const res = await postJson('/admin/digest/send-now', { core: cfg.core, recipients: recText })
+      const sentOk = res?.delivery?.sent !== false
+      setMsgIsError(!sentOk)
       setMsg(res?.delivery?.detail || 'خلاصه مدیریتی آماده شد.')
     } catch (e) {
+      setMsgIsError(true)
       setMsg(`خطا در ارسال: ${e?.message || e}`)
     } finally {
       setSending(false)
@@ -491,7 +498,17 @@ export function DigestSchedulerCard() {
           <Send size={13} />
           <span>{sending ? 'در حال ارسال…' : 'ارسال آزمایشی همین الان'}</span>
         </button>
-        {msg && <span className="text-xs font-semibold text-emerald-400">{msg}</span>}
+        {msg && (
+          <span
+            className={`text-xs font-semibold ${
+              msgIsError
+                ? isDark ? 'text-rose-400' : 'text-rose-600'
+                : isDark ? 'text-emerald-400' : 'text-emerald-700'
+            }`}
+          >
+            {msg}
+          </span>
+        )}
       </div>
     </section>
   )
