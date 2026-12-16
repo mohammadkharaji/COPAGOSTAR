@@ -46,6 +46,11 @@ import {
   optValue,
 } from './target/targetPrimitives'
 import { TargetSimulatorCard } from './components/Phase2SpatialBI'
+import {
+  DashboardStatsSkeleton,
+  EmptyFiltersState,
+  NumberFlowValue,
+} from './components/ModernDashboardPrimitives'
 
 export default function TargetPage({ core, selectedMonth, onMonthChange, selectedFilters, onFiltersChange }) {
   const { isDark } = useAppearance()
@@ -223,9 +228,8 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
 
   if (r.loading && !r.data) {
     return (
-      <div className="flex items-center justify-center p-16 text-xs text-slate-400 gap-2">
-        <Sparkles size={16} className="animate-spin text-emerald-400" />
-        <span>در حال بارگذاری اطلاعات تارگت و تحلیل تحقق…</span>
+      <div className="w-full max-w-[1600px] mx-auto px-1 sm:px-4 py-4">
+        <DashboardStatsSkeleton cards={4} rows={5} />
       </div>
     )
   }
@@ -559,7 +563,11 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
                 isDark ? 'text-slate-100' : 'text-slate-900'
               }`}
             >
-              {fmtMain(mainActual)}{' '}
+              <NumberFlowValue
+                value={mainActual}
+                format={(v) => fmtMain(v)}
+                round={isQty}
+              />{' '}
               <span className={`text-xs font-bold ${isDark ? 'text-teal-400' : 'text-teal-700'}`}>
                 {mainUnit}
               </span>
@@ -1080,22 +1088,22 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
             <tbody className={`divide-y ${isDark ? 'divide-white/[0.04]' : 'divide-slate-100'}`}>
               {filteredRows.length === 0 ? (
                 <tr>
-                  <td colSpan={isChain ? 9 : 8} className="py-10 text-center">
-                    <p className={`text-xs mb-3 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                      موردی مطابق با فیلتر یا جستجوی فعلی یافت نشد.
-                    </p>
-                    {(statusFilter || searchQuery) && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setStatusFilter(null)
-                          setSearchQuery('')
-                        }}
-                        className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer"
-                      >
-                        نمایش همه ردیف‌ها
-                      </button>
-                    )}
+                  <td colSpan={isChain ? 9 : 8} className="p-4">
+                    <EmptyFiltersState
+                      compact
+                      variant={searchQuery ? 'search' : 'filter'}
+                      title="موردی مطابق با فیلتر یا جستجوی فعلی یافت نشد"
+                      description="فیلتر وضعیت یا عبارت جستجو را پاک کنید تا همه ردیف‌های تارگت نمایش داده شوند."
+                      actionLabel="نمایش همه ردیف‌ها"
+                      onReset={
+                        statusFilter || searchQuery
+                          ? () => {
+                              setStatusFilter(null)
+                              setSearchQuery('')
+                            }
+                          : undefined
+                      }
+                    />
                   </td>
                 </tr>
               ) : (

@@ -5,6 +5,7 @@ import { fa, fa2, billions1, monthLabel } from '../format'
 import { SpatialTiltCard } from '../components/AntigravityPrimitives'
 import { AnimatedNumber } from '../components/Phase1Spatial'
 import { LiquidEomGauge } from '../components/RedesignObservatory'
+import { InsetSparkline, NumberFlowValue } from '../components/ModernDashboardPrimitives'
 
 const pct = (v) => (v == null ? '—' : `${new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 1 }).format(v * 100)}٪`)
 
@@ -340,8 +341,20 @@ export function KpiCard({ m, idx = 0 }) {
           <div className={`text-lg sm:text-xl xl:text-2xl font-black tabular-nums font-sans break-words ${
             isDark ? 'text-slate-100' : 'text-slate-900'
           }`}>
-            {m.value}
+            {m.numericValue != null ? (
+              <NumberFlowValue
+                value={m.numericValue}
+                format={m.format || fa}
+                round={m.round ?? true}
+                fallback={m.value || '—'}
+              />
+            ) : (
+              m.value
+            )}
           </div>
+          {Array.isArray(m.sparkline) && m.sparkline.length >= 2 && (
+            <InsetSparkline data={m.sparkline} tone={m.tone || 'emerald'} height={30} />
+          )}
         </div>
 
         <div className="mt-1 min-w-0">

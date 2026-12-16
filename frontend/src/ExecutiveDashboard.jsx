@@ -1,6 +1,7 @@
 import { Suspense } from 'react'
 import { lazyWithRetry } from './lib/lazyWithRetry'
 import AppShell from './shell/AppShell'
+import { DashboardStatsSkeleton } from './components/ModernDashboardPrimitives'
 
 const SalesOverview = lazyWithRetry(() => import('./overview/SalesOverview'))
 
@@ -33,7 +34,7 @@ export default function ExecutiveDashboard({
   onNavigate,
 }) {
   return (
-    <Suspense fallback={<div className="banner" dir="rtl" role="status">در حال بارگذاری نمای کلی…</div>}>
+    <Suspense fallback={<div className="w-full max-w-[1600px] mx-auto px-1 sm:px-4 py-4" dir="rtl"><DashboardStatsSkeleton showHero cards={4} rows={2} /></div>}>
       <SalesOverview
         p={p}
         cal={cal}

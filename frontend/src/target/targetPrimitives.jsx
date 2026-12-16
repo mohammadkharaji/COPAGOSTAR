@@ -1,6 +1,7 @@
 import { AlertTriangle, Calendar, CheckCircle2, Clock } from 'lucide-react'
 import { billions1, dayLabel, fa } from '../format'
 import { pct } from '../ui'
+import { SegmentedMeter } from '../components/ModernDashboardPrimitives'
 
 export const BY = [
   ['branch', 'شعبه'],
@@ -242,74 +243,20 @@ export function StatusBadge({ status, isDark }) {
 }
 
 /**
- * Target Progress Mini-Bar with Expected Pace Marker
+ * Target Progress Mini-Bar with Expected Pace Marker (Segmented Meter)
  */
 export function TargetProgressBar({ value, expected, isDark }) {
-  if (value == null) {
-    return <span className={`text-xs font-sans tabular-nums ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>—</span>
-  }
-
-  const w = Math.min(value / 1.2, 1) * 100
-  const expW = Math.min((expected ?? 0) / 1.2, 1) * 100
-
-  const isAhead = value >= (expected ?? 0)
-  const isNear = value >= (expected ?? 0) * 0.9
-
   return (
-    <div className="flex items-center gap-2">
-      <span
-        className={`text-xs font-bold tabular-nums font-sans min-w-[42px] ${
-          isAhead
-            ? isDark
-              ? 'text-emerald-400'
-              : 'text-emerald-700'
-            : isNear
-            ? isDark
-              ? 'text-amber-400'
-              : 'text-amber-700'
-            : isDark
-            ? 'text-rose-400'
-            : 'text-rose-700'
-        }`}
-      >
-        {pct(value)}
-      </span>
-      <div
-        className={`relative w-28 h-2.5 rounded-full overflow-hidden shrink-0 ${isDark ? 'bg-white/[0.08]' : 'bg-slate-200'}`}
-        title={`تحقق: ${pct(value)} · انتظار تا امروز: ${pct(expected)} · مرجع ۱۰۰٪`}
-      >
-        {/* Qualitative bullet-graph range bands (<90%, 90-100%, >100% on 120% scale) */}
-        <div className={`absolute inset-y-0 right-0 ${isDark ? 'bg-white/[0.04]' : 'bg-slate-300/40'}`} style={{ width: '75%' }} />
-        <div className={`absolute inset-y-0 ${isDark ? 'bg-white/[0.07]' : 'bg-slate-300/70'}`} style={{ right: '75%', width: '8.33%' }} />
-        <div
-          className={`relative h-full rounded-full ag-pace-bar ${
-            isAhead
-              ? 'bg-gradient-to-l from-emerald-400 to-teal-500'
-              : isNear
-              ? 'bg-gradient-to-l from-amber-400 to-orange-500'
-              : 'bg-gradient-to-l from-rose-400 to-rose-600'
-          }`}
-          style={{
-            width: `${w}%`,
-            '--ag-pace-glow': isAhead
-              ? 'rgba(16, 185, 129, 0.45)'
-              : isNear
-              ? 'rgba(245, 158, 11, 0.45)'
-              : 'rgba(244, 63, 94, 0.45)',
-          }}
-        />
-        {/* 100% target reference line (1.0 / 1.2 = 83.33%) */}
-        <div
-          className={`absolute top-0 bottom-0 w-px z-10 ${isDark ? 'bg-white/40' : 'bg-slate-500/60'}`}
-          style={{ right: '83.33%' }}
-        />
-        {/* Expected working-day pace marker */}
-        <div
-          className={`absolute top-0 bottom-0 w-0.5 z-20 ${isDark ? 'bg-white' : 'bg-slate-900'}`}
-          style={{ right: `${expW}%` }}
-        />
-      </div>
-    </div>
+    <SegmentedMeter
+      value={value}
+      expected={expected}
+      segments={12}
+      maxScale={1.2}
+      isDark={isDark}
+      label={value != null ? pct(value) : undefined}
+      title={`تحقق: ${pct(value)} · انتظار تا امروز: ${pct(expected)} · مرجع ۱۰۰٪`}
+      compact
+    />
   )
 }
 

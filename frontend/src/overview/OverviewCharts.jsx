@@ -6,6 +6,7 @@ import {
   Bar,
   AreaChart,
   Area,
+  ReferenceDot,
   XAxis,
   YAxis,
   Tooltip,
@@ -220,7 +221,19 @@ export function DailyTrendCard({ days = [], month, core = 'kg' }) {
   const { isDark } = useAppearance()
   const isCh = core === 'ch'
   const lineClr = isCh ? '#0EA5E9' : '#10B981'
-  const data = days.map((r) => ({ ...r, value: (r.sum_rial_vat || 0) / 1e9 }))
+  const data = useMemo(
+    () => days.map((r) => ({ ...r, value: (r.sum_rial_vat || 0) / 1e9 })),
+    [days],
+  )
+
+  const peakPoint = useMemo(() => {
+    if (!data.length) return null
+    let best = null
+    for (const pt of data) {
+      if (!best || pt.value > best.value) best = pt
+    }
+    return best && best.value > 0 ? best : null
+  }, [data])
 
   return (
     <div className={`rounded-[24px] p-5 sm:p-6 flex flex-col justify-between h-full border transition-colors ${
@@ -228,7 +241,7 @@ export function DailyTrendCard({ days = [], month, core = 'kg' }) {
         ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] shadow-[0_8px_30px_rgba(0,0,0,0.35)] text-slate-100'
         : 'bg-white border-slate-200/90 shadow-[0_4px_24px_rgba(15,23,42,0.05)] text-slate-900'
     }`}>
-      <div className={`flex items-center justify-between pb-3 border-b ${isDark ? 'border-white/[0.06]' : 'border-slate-100'}`}>
+      <div className={`flex items-center justify-between pb-3 border-b gap-2 flex-wrap ${isDark ? 'border-white/[0.06]' : 'border-slate-100'}`}>
         <div>
           <div className="flex items-center gap-2">
             <Activity size={16} className={isCh ? (isDark ? 'text-sky-400' : 'text-sky-600') : (isDark ? 'text-emerald-400' : 'text-emerald-600')} />
@@ -238,16 +251,35 @@ export function DailyTrendCard({ days = [], month, core = 'kg' }) {
             {month ? `روزهای ${monthLabel(month)} · میلیارد ریال` : 'روزهای دورهٔ انتخاب‌شده · میلیارد ریال'}
           </p>
         </div>
-        <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full border ${
-          isDark ? 'text-slate-400 bg-white/[0.04] border-white/[0.06]' : 'text-slate-600 bg-slate-100 border-slate-200'
-        }`}>
-          Rial+Vat
-        </span>
+        <div className="flex items-center gap-2 flex-wrap">
+          {peakPoint && (
+            <span
+              className={`inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-0.5 rounded-full border tabular-nums ${
+                isCh
+                  ? isDark
+                    ? 'bg-sky-500/15 text-sky-300 border-sky-500/30'
+                    : 'bg-sky-50 text-sky-800 border-sky-200'
+                  : isDark
+                    ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                    : 'bg-emerald-50 text-emerald-800 border-emerald-200'
+              }`}
+              title={`اوج فروش روزانه: ${dayLabel(peakPoint.date)}`}
+            >
+              <span className={`w-1.5 h-1.5 rounded-full animate-pulse ${isCh ? 'bg-sky-400' : 'bg-emerald-400'}`} />
+              <span>اوج: {dayLabel(peakPoint.date)} · {fa(Number(peakPoint.value.toFixed(1)))} م.ر</span>
+            </span>
+          )}
+          <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full border ${
+            isDark ? 'text-slate-400 bg-white/[0.04] border-white/[0.06]' : 'text-slate-600 bg-slate-100 border-slate-200'
+          }`}>
+            Rial+Vat
+          </span>
+        </div>
       </div>
 
       <div className="w-full h-[240px] mt-4" dir="ltr" style={{ direction: 'ltr' }}>
         <ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={data} margin={{ top: 12, right: 10, left: -10, bottom: 0 }}>
+          <AreaChart data={data} margin={{ top: 16, right: 10, left: -10, bottom: 0 }}>
             <defs>
               <linearGradient id="dailyAreaGrad" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stopColor={lineClr} stopOpacity="0.35" />
@@ -280,6 +312,17 @@ export function DailyTrendCard({ days = [], month, core = 'kg' }) {
               strokeLinejoin="round"
               activeDot={{ r: 5, fill: lineClr, stroke: isDark ? '#090B0E' : '#FFFFFF', strokeWidth: 2 }}
             />
+            {peakPoint && (
+              <ReferenceDot
+                x={peakPoint.date}
+                y={peakPoint.value}
+                r={5.5}
+                fill={lineClr}
+                stroke={isDark ? '#14171D' : '#FFFFFF'}
+                strokeWidth={2.5}
+                isFront
+              />
+            )}
           </AreaChart>
         </ResponsiveContainer>
       </div>

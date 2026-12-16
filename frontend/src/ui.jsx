@@ -2,6 +2,23 @@
 import { fa } from './format'
 import { useAppearance } from './AppearanceContext'
 import { FocusLensModal, FocusLensTrigger, useCardFocusLens } from './components/CardFocusLens'
+import {
+  DashboardStatsSkeleton,
+  EmptyFiltersState,
+  InlineSparkline,
+  NumberFlowValue,
+  SegmentedMeter,
+  SlidingTabs,
+} from './components/ModernDashboardPrimitives'
+
+export {
+  DashboardStatsSkeleton,
+  EmptyFiltersState,
+  InlineSparkline,
+  NumberFlowValue,
+  SegmentedMeter,
+  SlidingTabs,
+}
 
 export const pct = (v, d = 1) => (v == null ? '—' : `${new Intl.NumberFormat('fa-IR', { maximumFractionDigits: d }).format(v * 100)}٪`)
 export const rial = (v) => fa(v)
@@ -178,27 +195,7 @@ export function Panel({ title, note, full, children }) {
 }
 
 export function StatusSkeleton({ rows = 3 }) {
-  return (
-    <div className="space-y-4 w-full" role="status" aria-label="در حال بارگذاری…">
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="sr-surface-card rounded-2xl p-4 h-[104px] flex flex-col justify-between animate-pulse">
-            <div className="flex items-center justify-between">
-              <div className="h-3 w-20 rounded-md bg-black/[0.06] dark:bg-white/[0.08]" />
-              <div className="w-8 h-8 rounded-xl bg-black/[0.06] dark:bg-white/[0.08]" />
-            </div>
-            <div className="h-5 w-28 rounded-md bg-black/[0.08] dark:bg-white/[0.1]" />
-          </div>
-        ))}
-      </div>
-      <div className="sr-surface-card rounded-3xl p-5 space-y-3 animate-pulse">
-        <div className="h-4 w-40 rounded-md bg-black/[0.08] dark:bg-white/[0.1]" />
-        {Array.from({ length: rows }).map((_, idx) => (
-          <div key={idx} className="h-10 w-full rounded-xl bg-black/[0.05] dark:bg-white/[0.06]" />
-        ))}
-      </div>
-    </div>
-  )
+  return <DashboardStatsSkeleton cards={4} rows={rows} />
 }
 
 export function Status({ state, onRetry, children }) {
@@ -273,7 +270,17 @@ export function Table({ columns, rows, onRow, highlight, rowClassName, name = '�
   const cur = Math.min(page, pages - 1)
   const visible = pageSize ? shown.slice(cur * pageSize, (cur + 1) * pageSize) : shown
   const nextSort = (i) => setSort((s) => (!s || s.i !== i ? { i, dir: 'desc' } : s.dir === 'desc' ? { i, dir: 'asc' } : null))
-  if (!rows.length) return <div className="empty">داده‌ای برای این فیلترها وجود ندارد.</div>
+  if (!rows.length) {
+    return (
+      <div className="my-2">
+        <EmptyFiltersState
+          compact
+          title="داده‌ای برای این فیلترها وجود ندارد."
+          description="فیلترها یا بازه زمانی انتخاب‌شده را تغییر دهید تا نتایج نمایش داده شوند."
+        />
+      </div>
+    )
+  }
   return (
     <div className="smart-table-surface p-3 sm:p-4 my-2 transition-colors">
       <div className="tbl-tools flex items-center justify-between gap-3 mb-3 flex-wrap">
@@ -327,7 +334,18 @@ export function Table({ columns, rows, onRow, highlight, rowClassName, name = '�
             </div>
           </div>
         ))}
-        {!shown.length && <div className="empty text-center py-8 text-xs text-slate-600 dark:text-slate-400">ردیفی با این جستجو پیدا نشد.</div>}
+        {!shown.length && (
+          <div className="py-3">
+            <EmptyFiltersState
+              compact
+              variant="search"
+              title="ردیفی با این جستجو پیدا نشد."
+              description="عبارت جستجو را پاک کنید یا کلمه دیگری وارد کنید."
+              actionLabel="پاک کردن جستجو"
+              onReset={() => setQ('')}
+            />
+          </div>
+        )}
       </div>
 
       <div className="hidden md:block table-wrap w-full overflow-x-auto exec-hover-scrollbar rounded-2xl" tabIndex={0} role="region" aria-label={`جدول ${name}`}>
@@ -363,7 +381,18 @@ export function Table({ columns, rows, onRow, highlight, rowClassName, name = '�
             </tfoot>
           )}
         </table>
-        {!shown.length && <div className="empty text-center py-8 text-xs text-slate-600 dark:text-slate-400">ردیفی با این جستجو پیدا نشد.</div>}
+        {!shown.length && (
+          <div className="py-3">
+            <EmptyFiltersState
+              compact
+              variant="search"
+              title="ردیفی با این جستجو پیدا نشد."
+              description="عبارت جستجو را پاک کنید یا کلمه دیگری وارد کنید."
+              actionLabel="پاک کردن جستجو"
+              onReset={() => setQ('')}
+            />
+          </div>
+        )}
       </div>
 
       {pageSize && shown.length > pageSize && (

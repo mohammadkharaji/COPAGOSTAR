@@ -23,6 +23,7 @@ import DynamicIslandHeader from '../DynamicIslandHeader'
 import OverviewHeader, { HeaderSlotContext } from '../overview/OverviewHeader'
 import AdminLoginAlerts from '../admin/AdminLoginAlerts'
 import { CoreHorizonGlow, SpatialCommandPalette } from '../components/AntigravityPrimitives'
+import { SlidingTabs } from '../components/ModernDashboardPrimitives'
 import { BOARDROOM_PAGES, BoardroomBar } from '../components/Phase1Spatial'
 import { SavedViewsBar } from '../components/Phase3Intelligence'
 import { ExecutiveStoryModal } from '../components/RedesignObservatory'
@@ -602,50 +603,22 @@ export default function AppShell({
 
           {!isRoleFocusedApp && activeWorkspace && activeWorkspace.tabs.length > 1 && (
             <div className="w-full max-w-[1600px] mx-auto px-2 sm:px-6 mb-3">
-              <div
-                ref={workspaceTabsRef}
-                role="tablist"
-                aria-label={`بخش‌های ${activeWorkspace.label}`}
-                data-workspace-tabs
-                data-tour="workspace-tabs"
-                className={`flex items-center gap-1.5 overflow-x-auto p-1.5 rounded-2xl border [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] ${
-                  isDark
-                    ? 'bg-[var(--sr-bg-surface)] border-white/[0.07]'
-                    : 'bg-white border-slate-200/80 shadow-xs'
-                }`}
-              >
-                {activeWorkspace.tabs.map((tabId) => {
+              <SlidingTabs
+                containerRef={workspaceTabsRef}
+                ariaLabel={`بخش‌های ${activeWorkspace.label}`}
+                accent={core === 'ch' ? 'sky' : 'emerald'}
+                value={page}
+                onChange={onNavigate}
+                dataAttr={{ 'data-workspace-tabs': '', 'data-tour': 'workspace-tabs' }}
+                items={activeWorkspace.tabs.map((tabId) => {
                   const meta = NAV_MAP[tabId]
-                  const TabIcon = meta?.icon || LayoutDashboard
-                  const tabActive = page === tabId
-                  const tabLabel = TAB_SHORT_LABEL[tabId] || meta?.label || tabId
-                  return (
-                    <button
-                      key={tabId}
-                      type="button"
-                      role="tab"
-                      aria-selected={tabActive}
-                      onClick={() => onNavigate(tabId)}
-                      className={`sr-pressable sr-focus-ring flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-colors shrink-0 ${
-                        tabActive
-                          ? core === 'ch'
-                            ? isDark
-                              ? 'bg-sky-500/20 text-sky-300 border border-sky-500/30 shadow-xs'
-                              : 'bg-sky-700 text-white border border-sky-700 shadow-xs'
-                            : isDark
-                              ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 shadow-xs'
-                              : 'bg-emerald-700 text-white border border-emerald-700 shadow-xs'
-                          : isDark
-                            ? 'text-slate-300 hover:text-white hover:bg-white/[0.05] border border-transparent'
-                            : 'text-slate-700 hover:text-slate-900 hover:bg-slate-100 border border-transparent'
-                      }`}
-                    >
-                      <TabIcon size={13} />
-                      <span>{tabLabel}</span>
-                    </button>
-                  )
+                  return {
+                    id: tabId,
+                    icon: meta?.icon || LayoutDashboard,
+                    label: TAB_SHORT_LABEL[tabId] || meta?.label || tabId,
+                  }
                 })}
-              </div>
+              />
             </div>
           )}
 

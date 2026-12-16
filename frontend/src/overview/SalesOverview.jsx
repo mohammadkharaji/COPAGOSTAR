@@ -69,6 +69,12 @@ import { ExecutiveSnapshotButton } from '../components/Phase2SpatialBI'
 import { FocusLensModal, FocusLensTrigger } from '../components/CardFocusLens'
 import { SupplyFlowStream, TemporalHeatPulseCalendar, TimeTravelCurtain } from '../components/RedesignObservatory'
 import LiveTelemetryDrawer, { LiveTelemetryButton } from '../shell/LiveTelemetryDrawer'
+import {
+  DashboardStatsSkeleton,
+  InlineSparkline,
+  NumberFlowValue,
+  SegmentedMeter,
+} from '../components/ModernDashboardPrimitives'
 
 const pct = (v) => (v == null ? '—' : `${new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 1 }).format(v * 100)}٪`)
 
@@ -134,6 +140,18 @@ export default function SalesOverview({
 
   const toggle = (ym) => setMonth(ym === month ? '' : ym)
 
+  // Monthly sparkline series for inset KPI cards
+  const sparkSeries = useMemo(() => {
+    if (!rows || rows.length < 2) return {}
+    return {
+      qty: rows.map((r) => Number(r.sum_qty ?? 0)),
+      qtyNet: rows.map((r) => Number(r.sum_qty_net ?? r.sum_qty ?? 0)),
+      invoices: rows.map((r) => Number(r.invoice_count ?? 0)),
+      aov: rows.map((r) => (r.invoice_count ? Number(r.net_rial ?? 0) / r.invoice_count : 0)),
+      netRial: rows.map((r) => Number(r.net_rial ?? 0)),
+    }
+  }, [rows])
+
   // 12 Real KPI Cards
   const kpiItems = [
     {
@@ -141,6 +159,7 @@ export default function SalesOverview({
       tone: 'indigo',
       label: 'میانگین خرید هر مشتری',
       value: arpu ? fa(arpu) : '—',
+      numericValue: arpu ?? null,
       unit: 'ریال · میانگین هر مشتری یکتا',
     },
     {
@@ -148,6 +167,8 @@ export default function SalesOverview({
       tone: 'violet',
       label: 'فروش کل تعدادی',
       value: o ? fa(Math.round(o.sum_qty)) : '—',
+      numericValue: o?.sum_qty != null ? Math.round(o.sum_qty) : null,
+      sparkline: sparkSeries.qty,
       unit: 'قلم کالا · شامل فروش و پروموشن',
       onClick: onNavigate ? () => onNavigate('quantity') : undefined,
     },
@@ -156,6 +177,8 @@ export default function SalesOverview({
       tone: 'violet',
       label: 'فروش خالص تعدادی',
       value: o ? fa(Math.round(o.sum_qty_net)) : '—',
+      numericValue: o?.sum_qty_net != null ? Math.round(o.sum_qty_net) : null,
+      sparkline: sparkSeries.qtyNet,
       unit: 'قلم کالا · منهای مرجوعی و پروموشن',
       onClick: onNavigate ? () => onNavigate('quantity') : undefined,
     },
@@ -164,6 +187,8 @@ export default function SalesOverview({
       tone: 'amber',
       label: 'تعداد فاکتور',
       value: o ? fa(o.invoice_count) : '—',
+      numericValue: o?.invoice_count ?? null,
+      sparkline: sparkSeries.invoices,
       unit: 'فقره',
     },
     {
@@ -178,6 +203,9 @@ export default function SalesOverview({
       tone: 'sky',
       label: 'میانگین سطر فاکتور',
       value: invoiceLines.data ? fa2(invoiceLines.data.avg_lines_per_invoice) : '—',
+      numericValue: invoiceLines.data?.avg_lines_per_invoice ?? null,
+      format: fa2,
+      round: false,
       unit: 'سطر در هر فاکتور',
     },
     {
@@ -185,6 +213,7 @@ export default function SalesOverview({
       tone: 'pink',
       label: 'مشتری فعال',
       value: o ? fa(o.active_customers) : '—',
+      numericValue: o?.active_customers ?? null,
       unit: 'مشتری یکتا',
     },
     {
@@ -192,6 +221,8 @@ export default function SalesOverview({
       tone: 'emerald',
       label: 'میانگین مبلغ فاکتور',
       value: aov ? fa(aov) : '—',
+      numericValue: aov ?? null,
+      sparkline: sparkSeries.aov,
       unit: 'ریال · ارزش سفارش',
     },
     {
@@ -562,12 +593,14 @@ export default function SalesOverview({
       />
 
       {/* 5-Second Executive Pulse Strip + Target Pace Rail */}
-      {(() => {
+      {bundle.loading && !o ? (
+        <div className="my-4">
+          <DashboardStatsSkeleton showHero cards={4} rows={3} />
+        </div>
+      ) : (() => {
         const pacePct = targetAchieved ?? target.data?.summary?.achieved_pct ?? null
         const expPct = target.data?.expected_pct ?? target.data?.summary?.expected_pct ?? null
         const returnPct = retTotal?.return_percent ?? o?.return_percent ?? null
-        const paceFill = pacePct != null ? Math.min(100, Math.max(0, pacePct * 100)) : 0
-        const expMarker = expPct != null ? Math.min(100, Math.max(0, expPct * 100)) : null
         return (
           <section
             aria-label="خلاصه اجرایی ۵ ثانیه‌ای"
@@ -580,45 +613,34 @@ export default function SalesOverview({
               <div className={`absolute top-0 inset-x-4 h-[2px] ${p?.core === 'ch' ? 'bg-sky-500/70' : 'bg-emerald-500/70'}`} aria-hidden="true" />
               <span className={`text-xs font-semibold block ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>فروش خالص دوره</span>
               <b className={`text-sm sm:text-base font-extrabold tabular-nums mt-1 block ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
-                {o?.net_rial != null ? `${billions1(o.net_rial)} میلیارد ریال` : '—'}
+                {o?.net_rial != null ? (
+                  <>
+                    <NumberFlowValue value={o.net_rial} format={billions1} round={false} /> میلیارد ریال
+                  </>
+                ) : '—'}
               </b>
             </div>
             <div className={`rounded-2xl border p-3.5 relative overflow-hidden ${
               isDark ? 'bg-[var(--sr-bg-surface)] border-white/[0.08]' : 'bg-white border-slate-200/90 shadow-xs'
             }`}>
               <div className="absolute top-0 inset-x-4 h-[2px] bg-amber-500/70" aria-hidden="true" />
-              <span className={`text-xs font-semibold block ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>نبض تحقق تارگت (Pace Rail)</span>
-              <div className="flex items-baseline justify-between gap-2 mt-1">
-                <b className={`text-sm sm:text-base font-extrabold tabular-nums ${
-                  pacePct == null ? (isDark ? 'text-slate-300' : 'text-slate-700')
-                  : pacePct >= (expPct ?? 1) ? 'text-emerald-700 dark:text-emerald-400'
-                  : pacePct >= (expPct ?? 1) * 0.9 ? 'text-amber-700 dark:text-amber-400'
-                  : 'text-rose-700 dark:text-rose-400'
-                }`}>
-                  {pacePct != null ? pct(pacePct) : '—'}
-                </b>
+              <div className="flex items-center justify-between gap-2">
+                <span className={`text-xs font-semibold block ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>نبض تحقق تارگت (Pace Rail)</span>
                 {expPct != null && (
                   <span className={`text-xs tabular-nums ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
                     انتظار: {pct(expPct)}
                   </span>
                 )}
               </div>
-              <div className={`relative h-1.5 rounded-full overflow-hidden mt-2 ${isDark ? 'bg-white/[0.08]' : 'bg-slate-200'}`} aria-hidden="true">
-                <div
-                  className={`h-full rounded-full transition-[width] duration-500 ease-[var(--ease-out)] ${
-                    pacePct == null ? 'bg-slate-400'
-                    : pacePct >= (expPct ?? 1) ? 'bg-emerald-600/90 dark:bg-emerald-500/85'
-                    : pacePct >= (expPct ?? 1) * 0.9 ? 'bg-amber-500/90'
-                    : 'bg-rose-500/80 dark:bg-rose-400/80'
-                  }`}
-                  style={{ width: `${paceFill}%` }}
+              <div className="mt-2">
+                <SegmentedMeter
+                  value={pacePct}
+                  expected={expPct ?? 1}
+                  segments={12}
+                  isDark={isDark}
+                  compact={false}
+                  title={pacePct != null ? `تحقق: ${pct(pacePct)} · انتظار: ${pct(expPct)}` : 'تحقق تارگت'}
                 />
-                {expMarker != null && (
-                  <div
-                    className={`absolute inset-y-0 w-0.5 ${isDark ? 'bg-white' : 'bg-slate-900'}`}
-                    style={{ insetInlineStart: `${expMarker}%` }}
-                  />
-                )}
               </div>
             </div>
             <div className={`rounded-2xl border p-3.5 relative overflow-hidden ${
@@ -627,7 +649,9 @@ export default function SalesOverview({
               <div className="absolute top-0 inset-x-4 h-[2px] bg-violet-500/70" aria-hidden="true" />
               <span className={`text-xs font-semibold block ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>حجم خالص (کارتن)</span>
               <b className={`text-sm sm:text-base font-extrabold tabular-nums mt-1 block ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
-                {o?.sum_qty_net != null || o?.sum_qty != null ? fa(Math.round(o?.sum_qty_net ?? o?.sum_qty)) : '—'}
+                {o?.sum_qty_net != null || o?.sum_qty != null ? (
+                  <NumberFlowValue value={Math.round(o?.sum_qty_net ?? o?.sum_qty)} />
+                ) : '—'}
               </b>
             </div>
             <div className={`rounded-2xl border p-3.5 relative overflow-hidden ${
@@ -720,10 +744,28 @@ export default function SalesOverview({
 function MonthlySummaryTableCard({ rows, month, toggle, isDark }) {
   const [lensOpen, setLensOpen] = useState(false)
 
+  const rowTrendMap = useMemo(() => {
+    const m = new Map()
+    rows.forEach((r, idx) => {
+      const start = Math.max(0, idx - 3)
+      const slice = rows.slice(start, idx + 1).map((x) => Number(x.net_rial ?? x.sum_rial_vat ?? 0))
+      m.set(r.year_month, slice)
+    })
+    return m
+  }, [rows])
+
   const columns = [
     { label: 'ماه', render: (r) => monthName(r.year_month), value: (r) => r.year_month },
     { label: 'فروش ناخالص', render: (r) => fa(r.sum_rial_vat), value: (r) => r.sum_rial_vat },
     { label: 'ریال خالص', render: (r) => fa(r.net_rial), value: (r) => r.net_rial },
+    {
+      label: 'روند',
+      render: (r) => {
+        const series = rowTrendMap.get(r.year_month) || []
+        return <InlineSparkline data={series} title={`روند فروش تا ${monthName(r.year_month)}`} />
+      },
+      value: (r) => r.net_rial,
+    },
     { label: 'قلم کالا خالص', render: (r) => fa(Math.round(r.sum_qty_net ?? r.sum_qty ?? 0)), value: (r) => r.sum_qty_net ?? r.sum_qty ?? 0 },
     { label: 'فاکتور', render: (r) => fa(r.invoice_count), value: (r) => r.invoice_count },
     { label: 'پروموشن', render: (r) => pct(r.promo_percent), value: (r) => r.promo_percent * 100, unit: '٪' },
