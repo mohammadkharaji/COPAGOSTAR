@@ -5,7 +5,7 @@ import os
 import time
 from datetime import datetime
 
-from . import bi_sync_service
+from . import bi_sync_service, intelligence
 
 logger = logging.getLogger(__name__)
 
@@ -32,6 +32,10 @@ async def run():
                 elif 8 <= now.hour <= 18 and time.time() - last_hourly >= 3600:
                     last_hourly = time.time()
                     bi_sync_service.trigger_sync_background()
+                try:
+                    await asyncio.to_thread(intelligence.maybe_send_scheduled_digest)
+                except Exception:
+                    logger.exception("Scheduled Executive Digest check failed")
             except Exception:
                 logger.exception("BI scheduler iteration failed")
                 await asyncio.sleep(60)

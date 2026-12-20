@@ -12,7 +12,9 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 import json
+import logging
 
 from fastapi import APIRouter, Body, Query, Request
 
@@ -21,6 +23,7 @@ from .config import CORES, DATA_DIR, DEFAULT_CORE
 from .jalali import jalali_to_gregorian
 from .query_helpers import SALES_ONLY, _core, api_con as _con
 
+logger = logging.getLogger("sr.intelligence")
 router = APIRouter()
 
 
@@ -61,6 +64,7 @@ def _default_digest_config() -> dict[str, Any]:
         "top_n": 5,
         "custom_note": "",
         "last_sent_at": None,
+        "last_scheduled_date": None,
         "last_status": "never",
         "last_error": "",
     }
@@ -497,3 +501,64 @@ def send_digest_now(payload: dict[str, Any] | None = Body(default=None)):
         "delivery": delivery,
         "preview_html": html_body,
     }
+
+
+def _tehran_now() -> datetime:
+    try:
+        return datetime.now(ZoneInfo("Asia/Tehran"))
+    except Exception:
+        return datetime.now()
+
+
+def maybe_send_scheduled_digest(now: datetime | None = None) -> dict[str, Any] | None:
+    """Check digest_config.json and send the scheduled Executive Digest once per due day.
+
+    Called periodically by the single-leader `bi_scheduler` loop (every ~30s).
+    Uses Tehran local time so `schedule_hour` matches what admins configure in the UI,
+    and persists `last_scheduled_date` so restarts never double-send on the same day.
+    """
+    cfg = load_digest_config()
+    if not cfg.get("enabled"):
+        return None
+    recipients = cfg.get("recipients") or []
+    if not recipients:
+        return None
+
+    current = now if now is not None else _tehran_now()
+    today_str = current.strftime("%Y-%m-%d")
+    if cfg.get("last_scheduled_date") == today_str:
+        return None
+
+    try:
+        target_hour = max(0, min(23, int(cfg.get("schedule_hour", 8))))
+    except (TypeError, ValueError):
+        target_hour = 8
+    if current.hour != target_hour:
+        return None
+
+    freq = str(cfg.get("frequency") or "daily").lower()
+    # Weekly digest runs on Saturdays (Python weekday(): Mon=0 .. Sat=5, Sun=6)
+    if freq == "weekly" and current.weekday() != 5:
+        return None
+
+    # Mark today's date before sending to prevent duplicate delivery on rapid retries
+    cfg["last_scheduled_date"] = today_str
+    save_digest_config(cfg)
+
+    logger.info(
+        "Running scheduled Executive Digest (core=%s, freq=%s, hour=%s, recipients=%d)",
+        cfg.get("core"),
+        freq,
+        target_hour,
+        len(recipients),
+    )
+    res = send_digest_now(None)
+    # Preserve last_scheduled_date after send_digest_now re-saves config
+    latest = load_digest_config()
+    latest["last_scheduled_date"] = today_str
+    save_digest_config(latest)
+    if not res.get("delivery", {}).get("sent"):
+        logger.warning("Scheduled Executive Digest failed: %s", res.get("delivery", {}).get("detail"))
+    else:
+        logger.info("Scheduled Executive Digest delivered: %s", res.get("delivery", {}).get("detail"))
+    return res

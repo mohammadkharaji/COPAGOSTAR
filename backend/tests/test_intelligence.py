@@ -160,6 +160,61 @@ def test_digest_custom_fields_preview_and_all_email_fonts(tmp_path, monkeypatch)
     assert "B Koodak" in reset_html
 
 
+def test_scheduled_digest_daily_once_per_day_and_weekly_saturday(tmp_path, monkeypatch):
+    from datetime import datetime
+    from app import login_alerts
+
+    monkeypatch.setattr(intelligence, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(intelligence, "_con", _seed_sales_db)
+
+    sent = []
+    monkeypatch.setattr(
+        login_alerts,
+        "send_custom_email",
+        lambda recs, subj, plain, html_body: sent.append((recs, subj)),
+    )
+
+    # Disabled -> does not send
+    intelligence.update_digest_config(
+        {
+            "enabled": False,
+            "frequency": "daily",
+            "schedule_hour": 8,
+            "core": "kg",
+            "recipients": ["ceo@amadehlaziz.com"],
+        }
+    )
+    assert intelligence.maybe_send_scheduled_digest(datetime(2026, 12, 20, 8, 5)) is None
+    assert len(sent) == 0
+
+    # Enabled daily at hour 8: wrong hour -> does not send
+    intelligence.update_digest_config({"enabled": True})
+    assert intelligence.maybe_send_scheduled_digest(datetime(2026, 12, 20, 7, 59)) is None
+    assert len(sent) == 0
+
+    # Exact hour -> sends once
+    res = intelligence.maybe_send_scheduled_digest(datetime(2026, 12, 20, 8, 0))
+    assert res is not None and res["delivery"]["sent"] is True
+    assert len(sent) == 1
+
+    # Same day 5 minutes later -> must NOT double-send
+    assert intelligence.maybe_send_scheduled_digest(datetime(2026, 12, 20, 8, 5)) is None
+    assert len(sent) == 1
+
+    # Next day at 08:00 -> sends again
+    res2 = intelligence.maybe_send_scheduled_digest(datetime(2026, 12, 21, 8, 0))
+    assert res2 is not None and res2["delivery"]["sent"] is True
+    assert len(sent) == 2
+
+    # Weekly frequency: Sunday (2026-12-27, weekday=6) skipped, Saturday (2026-12-26, weekday=5) sent
+    intelligence.update_digest_config({"frequency": "weekly"})
+    assert intelligence.maybe_send_scheduled_digest(datetime(2026, 12, 27, 8, 0)) is None
+    assert len(sent) == 2
+    res3 = intelligence.maybe_send_scheduled_digest(datetime(2026, 12, 26, 8, 1))
+    assert res3 is not None and res3["delivery"]["sent"] is True
+    assert len(sent) == 3
+
+
 def test_send_digest_now_uses_smtp_when_configured(tmp_path, monkeypatch):
     from app import login_alerts
 
