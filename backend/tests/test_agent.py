@@ -104,7 +104,7 @@ def test_chat_auth_flag_and_timeout_handling(monkeypatch):
     client = TestClient(api.app, base_url="https://testserver")
     assert client.post("/api/chat", json={"question": "فروش"}).status_code == 401
 
-    mock_admin = rbac.Principal(user="admin", role="admin", is_admin=True, pages=("chat",), cores=("kg",))
+    mock_admin = rbac.Principal(user="admin", role="admin", is_admin=True, pages=("chat",), cores=("kg",), face_count=1)
     monkeypatch.setattr(rbac, "principal_from_token", lambda tok: mock_admin)
     monkeypatch.setattr(rbac, "allowed", lambda p, m, path: True)
     monkeypatch.setattr(config, "ENABLE_EXPERIMENTAL_AGENT", False)
@@ -122,12 +122,12 @@ def test_chat_allows_non_admin_with_chat_page_and_denies_without(monkeypatch):
     import app.agent.graph as gmod
     monkeypatch.setattr(gmod, "run", lambda q, model=None: {"answer": "ok", "used_memory": False, "used_db": False, "tools_used": []})
 
-    no_chat = rbac.Principal(user="u1", role="sales", is_admin=False, pages=("overview",), cores=("kg",))
+    no_chat = rbac.Principal(user="u1", role="sales", is_admin=False, pages=("overview",), cores=("kg",), face_count=1)
     monkeypatch.setattr(rbac, "principal_from_token", lambda tok: no_chat)
     assert client.get("/api/chat/models").status_code == 403
     assert client.post("/api/chat", json={"question": "فروش"}).status_code == 403
 
-    with_chat = rbac.Principal(user="u2", role="sales", is_admin=False, pages=("overview", "chat"), cores=("kg",))
+    with_chat = rbac.Principal(user="u2", role="sales", is_admin=False, pages=("overview", "chat"), cores=("kg",), face_count=1)
     monkeypatch.setattr(rbac, "principal_from_token", lambda tok: with_chat)
     assert client.get("/api/chat/models").status_code == 200
     r = client.post("/api/chat", json={"question": "فروش"})
@@ -149,7 +149,7 @@ def test_llm_explicit_model_override_and_allowlist(monkeypatch, tmp_path):
 
 def test_chat_forwards_model_and_rejects_invalid_model(monkeypatch):
     client = TestClient(api.app, base_url="https://testserver")
-    mock_admin = rbac.Principal(user="admin", role="admin", is_admin=True, pages=("chat",), cores=("kg",))
+    mock_admin = rbac.Principal(user="admin", role="admin", is_admin=True, pages=("chat",), cores=("kg",), face_count=1)
     monkeypatch.setattr(rbac, "principal_from_token", lambda tok: mock_admin)
     monkeypatch.setattr(rbac, "allowed", lambda p, m, path: True)
     monkeypatch.setattr(config, "ENABLE_EXPERIMENTAL_AGENT", True)
@@ -218,12 +218,12 @@ def test_agent_config_crud_models_and_test_endpoint(tmp_path: Path, monkeypatch:
     client = TestClient(api.app, base_url="https://testserver")
     assert client.get("/api/admin/agent/config").status_code == 401
 
-    non_admin = rbac.Principal(user="user1", role="sales", is_admin=False, pages=("health", "chat"), cores=("kg",))
+    non_admin = rbac.Principal(user="user1", role="sales", is_admin=False, pages=("health", "chat"), cores=("kg",), face_count=1)
     monkeypatch.setattr(rbac, "principal_from_token", lambda tok: non_admin)
     monkeypatch.setattr(rbac, "allowed", lambda p, m, path: False)
     assert client.get("/api/admin/agent/config").status_code == 403
 
-    mock_admin = rbac.Principal(user="admin", role="admin", is_admin=True, pages=("health", "chat"), cores=("kg",))
+    mock_admin = rbac.Principal(user="admin", role="admin", is_admin=True, pages=("health", "chat"), cores=("kg",), face_count=1)
     monkeypatch.setattr(rbac, "principal_from_token", lambda tok: mock_admin)
     monkeypatch.setattr(rbac, "allowed", lambda p, m, path: True)
     monkeypatch.setattr(rbac, "audit", lambda *a, **kw: None)

@@ -701,10 +701,10 @@ def _migrate(con: sqlite3.Connection) -> None:
             existing_roles = con.execute("SELECT id FROM roles LIMIT 1").fetchall()
             if existing_roles and not con.execute("SELECT 1 FROM roles WHERE name=?", ("دستیار بیزینس",)).fetchone():
                 bm_row = con.execute("SELECT pages, cores, scope_mode, passkey_policy FROM roles WHERE name=?", ("مدیر بیزینس",)).fetchone()
-                bm_pages = bm_row["pages"] if bm_row else json.dumps(["business_managers"])
-                bm_cores = bm_row["cores"] if bm_row else json.dumps(list(CORES))
-                bm_scope = bm_row["scope_mode"] if bm_row else "all"
-                bm_policy = (bm_row["passkey_policy"] if bm_row and bm_row["passkey_policy"] else default_passkey_policy_for_role("دستیار بیزینس", is_admin=False))
+                bm_pages = bm_row[0] if bm_row else json.dumps(["business_managers"])
+                bm_cores = bm_row[1] if bm_row else json.dumps(list(CORES))
+                bm_scope = bm_row[2] if bm_row else "all"
+                bm_policy = (bm_row[3] if bm_row and bm_row[3] else default_passkey_policy_for_role("دستیار بیزینس", is_admin=False))
                 con.execute(
                     "INSERT INTO roles(name, description, pages, cores, scope_mode, is_admin, passkey_policy, created_at, updated_at) "
                     "VALUES (?,?,?,?,?,0,?,?,?)",
