@@ -7,15 +7,16 @@ database admin cannot be removed even though the superadmin could always repair 
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 from contextlib import closing
 from datetime import datetime, timedelta
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, Query, Request, Response
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
 
-from . import auth, diagnostics, login_alerts, network_security, rbac, widget_tokens
+from . import auth, diagnostics, login_alerts, network_security, passkey, password_policy, rbac, welcome_email, widget_tokens
 from .config import CORES, DB_PATH
 from .db import connect as connect_sales
 from .query_helpers import is_excluded_branch_office
@@ -45,7 +46,7 @@ class RolePatch(BaseModel):
 
 class UserBody(BaseModel):
     username: str = Field(max_length=64)
-    password: str = Field(max_length=256)
+    password: str = Field("", max_length=256)
     role_id: int
     display_name: str = Field("", max_length=100)
     email: str = Field("", max_length=160)
@@ -56,6 +57,7 @@ class UserBody(BaseModel):
     trade_supervisors: list[str] = Field(default_factory=list, max_length=100)
     business_managers: list[str] = Field(default_factory=list, max_length=100)
     ip_exempt: bool = False
+    must_change_password: bool | None = None
 
 
 class UserPatch(BaseModel):
@@ -72,7 +74,10 @@ class UserPatch(BaseModel):
 
 
 class PasswordBody(BaseModel):
-    password: str = Field(max_length=256)
+    password: str = Field("", max_length=256)
+    generate_random: bool = False
+    must_change_password: bool = True
+    send_email: bool = False
 
 
 class OwnPasswordBody(BaseModel):
@@ -306,6 +311,7 @@ def _user_dict(row: sqlite3.Row) -> dict:
             "passkey_count": int(row["passkey_count"] or 0) if "passkey_count" in keys else 0,
             "face_count": int(row["face_count"] or 0) if "face_count" in keys else 0,
             "passkey_bypass_until": row["passkey_bypass_until"] if "passkey_bypass_until" in keys else None,
+            "must_change_password": bool(row["must_change_password"]) if "must_change_password" in keys else False,
             "created_at": row["created_at"], "updated_at": row["updated_at"], "last_login_at": row["last_login_at"]}
 
 
@@ -501,14 +507,24 @@ def list_users():
     return [_user_dict(r) for r in _read(f"{_USER_SQL} ORDER BY u.id")]
 
 
+def _request_origin(request: Request) -> str:
+    origin = (request.headers.get("origin") or "").strip().rstrip("/")
+    if origin and origin in passkey.expected_origins():
+        return origin
+    return passkey.primary_origin()
+
+
 @router.post("/users", status_code=201)
-def create_user(body: UserBody, request: Request):
+def create_user(body: UserBody, request: Request, background_tasks: BackgroundTasks):
     username = body.username.strip()
     if not rbac.USERNAME_RE.fullmatch(username):
         raise HTTPException(400, "نام کاربری باید ۳ تا ۶۴ نویسهٔ انگلیسی، عدد، نقطه، خط تیره یا @ باشد")
     if username.lower() == auth.username().lower():
         raise HTTPException(409, "این نام کاربری برای مدیر ارشد رزرو است")
-    pw_hash = _password(body.password)
+    auto_generated = not bool(body.password)
+    raw_password = password_policy.generate_random_password() if auto_generated else body.password
+    must_change = (True if auto_generated else False) if body.must_change_password is None else bool(body.must_change_password)
+    pw_hash = _password(raw_password)
     email = _clean_email(body.email)
     now = rbac.now_iso()
 
@@ -524,18 +540,44 @@ def create_user(body: UserBody, request: Request):
             biz_mgrs = _clean(body.business_managers, tuple(known_bm) if known_bm else None, "مدیر بیزینس")
             cur = con.execute(
                 "INSERT INTO users(username, display_name, email, password_hash, role_id, is_active, branches, supervisors, "
-                "offices, trade_supervisors, business_managers, ip_exempt, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                "offices, trade_supervisors, business_managers, ip_exempt, must_change_password, created_at, updated_at) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (username, body.display_name.strip(), email, pw_hash, body.role_id, int(body.is_active),
                  json.dumps(branches, ensure_ascii=False), json.dumps(supervisors, ensure_ascii=False),
                  json.dumps(offices, ensure_ascii=False), json.dumps(trade_sups, ensure_ascii=False),
                  json.dumps(biz_mgrs, ensure_ascii=False),
-                 int(body.ip_exempt), now, now))
+                 int(body.ip_exempt), int(must_change), now, now))
             rbac.audit_row(con, _actor(), "user.create", "user", username,
                            {"user_id": cur.lastrowid, "role_id": body.role_id, "email": email, "is_active": body.is_active,
                             "branches": branches, "supervisors": supervisors, "offices": offices,
-                            "trade_supervisors": trade_sups, "business_managers": biz_mgrs, "ip_exempt": body.ip_exempt}, _ip(request))
+                            "trade_supervisors": trade_sups, "business_managers": biz_mgrs, "ip_exempt": body.ip_exempt,
+                            "must_change_password": must_change, "auto_generated_password": auto_generated}, _ip(request))
             return _user_dict(_get_user(con, cur.lastrowid))
-    return _unique(write)
+
+    created = _unique(write)
+    if auto_generated:
+        created["generated_password"] = raw_password
+    if email:
+        if welcome_email.is_mail_configured():
+            background_tasks.add_task(
+                welcome_email.send_welcome_email,
+                email=email,
+                username=username,
+                password=raw_password,
+                display_name=body.display_name.strip(),
+                role_name=str(created.get("role") or ""),
+                login_url=welcome_email.normalize_login_url(_request_origin(request)),
+                must_change_password=must_change,
+                actor=_actor(),
+                user_id=int(created["id"]),
+                ip=_ip(request),
+            )
+            created["welcome_email_status"] = "queued"
+        else:
+            created["welcome_email_status"] = "skipped_not_configured"
+    else:
+        created["welcome_email_status"] = "skipped_no_email"
+    return created
 
 
 @router.patch("/users/{user_id}")
@@ -626,24 +668,69 @@ def delete_user(user_id: int, request: Request):
 
 
 @router.post("/users/{user_id}/reset-password")
-def reset_password(user_id: int, body: PasswordBody, request: Request):
-    pw_hash = _password(body.password)
+def reset_password(user_id: int, body: PasswordBody, request: Request, background_tasks: BackgroundTasks):
+    auto_generated = bool(body.generate_random) or not bool(body.password)
+    raw_password = password_policy.generate_random_password() if auto_generated else body.password
+    pw_hash = _password(raw_password)
+    must_change = bool(body.must_change_password)
     with _Tx() as con:
         cur = _get_user(con, user_id)
         # Bumping token_version signs the user out everywhere; the password itself is never logged.
-        con.execute("UPDATE users SET password_hash=?, token_version=token_version+1, updated_at=? WHERE id=?",
-                    (pw_hash, rbac.now_iso(), user_id))
-        rbac.audit_row(con, _actor(), "user.reset_password", "user", cur["username"], {"user_id": user_id}, _ip(request))
-    return {"ok": True}
+        con.execute(
+            "UPDATE users SET password_hash=?, must_change_password=?, token_version=token_version+1, updated_at=? WHERE id=?",
+            (pw_hash, int(must_change), rbac.now_iso(), user_id),
+        )
+        con.execute("DELETE FROM sessions WHERE username=?", (cur["username"],))
+        rbac.audit_row(
+            con,
+            _actor(),
+            "user.reset_password",
+            "user",
+            cur["username"],
+            {"user_id": user_id, "must_change_password": must_change, "auto_generated_password": auto_generated},
+            _ip(request),
+        )
+        target_email = (cur["email"] or "").strip() if "email" in cur.keys() else ""
+        target_username = str(cur["username"])
+        target_display = str(cur["display_name"] or "")
+
+    email_status = "skipped_disabled"
+    if body.send_email:
+        if not target_email:
+            email_status = "skipped_no_email"
+        elif not welcome_email.is_mail_configured():
+            email_status = "skipped_not_configured"
+        else:
+            background_tasks.add_task(
+                welcome_email.send_admin_reset_email,
+                email=target_email,
+                username=target_username,
+                password=raw_password,
+                display_name=target_display,
+                login_url=welcome_email.normalize_login_url(_request_origin(request)),
+                must_change_password=must_change,
+                actor=_actor(),
+                user_id=user_id,
+                ip=_ip(request),
+            )
+            email_status = "queued"
+
+    out = {"ok": True, "must_change_password": must_change, "email_status": email_status}
+    if auto_generated:
+        out["generated_password"] = raw_password
+    return out
 
 
 @router.post("/me/password")
-def change_own_password(body: OwnPasswordBody, request: Request):
+def change_own_password(body: OwnPasswordBody, request: Request, response: Response):
     """The signed-in account changes its own password. Only accounts in the users table can; the built-in
     env login has no row and is changed in its config instead."""
     actor = rbac.require()
     if rbac._is_env_user(actor.user):
         raise HTTPException(403, "این حساب از تنظیمات ورود است؛ رمز آن در فایل تنظیمات تغییر می‌کند")
+    if body.new_password == body.current_password:
+        raise HTTPException(400, "رمز عبور جدید باید با رمز عبور فعلی متفاوت باشد")
+    password_policy.require_strong_password(body.new_password, username=actor.user)
     new_hash = _password(body.new_password)
     with _Tx() as con:
         cur = con.execute("SELECT * FROM users WHERE username=?", (actor.user,)).fetchone()
@@ -651,10 +738,28 @@ def change_own_password(body: OwnPasswordBody, request: Request):
             raise HTTPException(404, "کاربر پیدا نشد")
         if not auth.verify_password(body.current_password, cur["password_hash"]):
             raise HTTPException(400, "رمز فعلی درست نیست")
-        con.execute("UPDATE users SET password_hash=?, token_version=token_version+1, updated_at=? WHERE id=?",
-                    (new_hash, rbac.now_iso(), cur["id"]))
+        new_version = int(cur["token_version"] or 0) + 1
+        con.execute(
+            "UPDATE users SET password_hash=?, must_change_password=0, token_version=?, updated_at=? WHERE id=?",
+            (new_hash, new_version, rbac.now_iso(), cur["id"]),
+        )
         rbac.audit_row(con, actor.user, "user.change_own_password", "user", cur["username"], {"user_id": cur["id"]}, _ip(request))
-    return {"ok": True, "signed_out_elsewhere": True}
+
+    # Keep the current browser session seamlessly signed in while invalidating other sessions.
+    parsed = auth.verify_signed(request.cookies.get(auth.COOKIE))
+    sid = parsed[2] if parsed else ""
+    if sid:
+        secure_cookie = os.environ.get("SR_COOKIE_SECURE", "1") != "0"
+        response.set_cookie(
+            auth.COOKIE,
+            auth.make_token(actor.user, version=new_version, sid=sid),
+            max_age=auth.SESSION_SECONDS,
+            httponly=True,
+            samesite="strict",
+            secure=secure_cookie,
+            path="/",
+        )
+    return {"ok": True, "signed_out_elsewhere": True, "must_change_password": False}
 
 
 # ---------- sessions ----------

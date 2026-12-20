@@ -35,6 +35,7 @@ const ClubPage = lazyWithRetry(() => import('./club/ClubAdminPage').then((m) => 
 const MyClub = lazyWithRetry(() => import('./club/B2BClubPage').then((m) => ({ default: m.MyClub })))
 const MyVisitorClub = lazyWithRetry(() => import('./club/VisitorClubPage').then((m) => ({ default: m.MyVisitorClub })))
 const PasskeyOnboardingModal = lazyWithRetry(() => import('./passkey/PasskeyOnboardingModal'))
+const ForcePasswordChangeModal = lazyWithRetry(() => import('./components/ForcePasswordChangeModal'))
 const pageLoading = <div className="banner" dir="rtl" role="status">در حال بارگذاری صفحه…</div>
 
 const CORES = { kg: 'کوپا گستر', ch: 'زنجیره‌ای' }
@@ -180,19 +181,23 @@ export default function App({ initialPrincipal = null, onLogout }) {
   const rawPrincipal = initialPrincipal ?? me.data
   const [passkeyCountOverride, setPasskeyCountOverride] = useState(null)
   const [faceCountOverride, setFaceCountOverride] = useState(null)
+  const [passwordChangedOverride, setPasswordChangedOverride] = useState(false)
   useEffect(() => {
     setPasskeyCountOverride(null)
     setFaceCountOverride(null)
+    setPasswordChangedOverride(false)
   }, [rawPrincipal?.user])
   const principal = useMemo(() => {
     if (!rawPrincipal) return null
-    if (passkeyCountOverride === null && faceCountOverride === null) return rawPrincipal
+    if (passkeyCountOverride === null && faceCountOverride === null && !passwordChangedOverride) return rawPrincipal
     return {
       ...rawPrincipal,
       ...(passkeyCountOverride !== null ? { passkey_count: passkeyCountOverride } : {}),
       ...(faceCountOverride !== null ? { face_count: faceCountOverride } : {}),
+      ...(passwordChangedOverride ? { must_change_password: false } : {}),
     }
-  }, [rawPrincipal, passkeyCountOverride, faceCountOverride])
+  }, [rawPrincipal, passkeyCountOverride, faceCountOverride, passwordChangedOverride])
+  const mustChangePassword = Boolean(principal && !principal.superadmin && principal.must_change_password)
   const shouldShowPasskeyOnboarding = Boolean(
     principal &&
       !principal.superadmin &&
@@ -219,7 +224,7 @@ export default function App({ initialPrincipal = null, onLogout }) {
   const resolvedRoutePage = principal ? resolveWorkspaceRoute(route.page, canOpen) : null
   const page = principal ? (resolvedRoutePage || home) : null
   const arg = page === route.page ? route.arg : ''
-  const reports = Boolean(principal) && page !== 'admin' && allowedCores.includes(core)
+  const reports = Boolean(principal) && !mustChangePassword && page !== 'admin' && allowedCores.includes(core)
   // Filters and data requests only ever see the dims the active core supports (hash links can still carry kg-only keys).
   const coreDims = useMemo(() => dimsForCore(dims, core), [dims, core])
   const options = useApi('/filters', {
@@ -249,7 +254,7 @@ export default function App({ initialPrincipal = null, onLogout }) {
     document.addEventListener('visibilitychange', onVis)
     return () => document.removeEventListener('visibilitychange', onVis)
   }, [])
-  const biSync = useApi('/bi-sync/status', { core, t: tick }, Boolean(principal) && tabVisible)
+  const biSync = useApi('/bi-sync/status', { core, t: tick }, Boolean(principal) && !mustChangePassword && tabVisible)
   const biData = biSync.data
   const coreStats = biData?.core_stats
   const running = biData?.state === 'running' || biData?.state === 'staging'
@@ -431,6 +436,21 @@ export default function App({ initialPrincipal = null, onLogout }) {
     : page === 'returns'
       ? `دوره: ${month ? monthLabel(month) : 'همه ماه‌ها'} · حواله‌های پخش، مبالغ به ریال · جدا از ردیف‌های مرجوعی فروش (SR)`
       : `دوره: ${month ? monthLabel(month) : 'همه ماه‌ها'} · مبالغ به ریال و شامل مالیات و عوارض`
+
+  if (mustChangePassword) {
+    return (
+      <Suspense fallback={pageLoading}>
+        <ForcePasswordChangeModal
+          principal={principal}
+          onSuccess={() => {
+            setPasswordChangedOverride(true)
+            setVer((v) => v + 1)
+          }}
+          onLogout={onLogout}
+        />
+      </Suspense>
+    )
+  }
 
   return (
     <>

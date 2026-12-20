@@ -9,6 +9,7 @@ export const KNOWN_ACTIONS = [
   'login', 'login.failed', 'login.blocked', 'logout', 'session.revoke',
   'role.create', 'role.update', 'role.delete', 'role.defaults',
   'user.create', 'user.update', 'user.deactivate', 'user.reset_password', 'user.change_own_password',
+  'user.welcome_email.sent', 'user.welcome_email.failed', 'user.reset_email.sent', 'user.reset_email.failed',
   'widget_token.revoke', 'widget_token.block', 'widget_token.unblock',
   'ip_range.create', 'ip_range.update', 'ip_range.delete', 'security.block', 'security.unblock',
   'club.plan.create', 'club.plan.delete',

@@ -120,6 +120,7 @@ CREATE TABLE IF NOT EXISTS users(
     business_managers TEXT NOT NULL DEFAULT '[]',
     ip_exempt INTEGER NOT NULL DEFAULT 0,
     passkey_bypass_until TEXT,
+    must_change_password INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
     last_login_at TEXT);
@@ -685,6 +686,11 @@ def _migrate(con: sqlite3.Connection) -> None:
         if not con.execute("SELECT 1 FROM schema_migrations WHERE version=13").fetchone():
             now_v13 = now_iso()
             con.execute("INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (13, ?)", (now_v13,))
+        if not con.execute("SELECT 1 FROM schema_migrations WHERE version=14").fetchone():
+            now_v14 = now_iso()
+            if "must_change_password" not in _columns(con, "users"):
+                con.execute("ALTER TABLE users ADD COLUMN must_change_password INTEGER NOT NULL DEFAULT 0")
+            con.execute("INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (14, ?)", (now_v14,))
     except Exception:
         # a silent failure here leaves roles without new pages or skips scope backfill,
         # and ensure_store still marks the store ready — surface it, never swallow
@@ -828,6 +834,7 @@ class Principal:
     passkey_count: int = 0
     face_count: int = 0
     passkey_bypass_active: bool = False
+    must_change_password: bool = False
 
     def me(self) -> dict:
         return {"user": self.user, "display_name": self.display_name, "email": self.email, "role": self.role, "is_admin": self.is_admin,
@@ -838,6 +845,7 @@ class Principal:
                 "passkey_policy": self.passkey_policy, "passkey_count": self.passkey_count,
                 "face_count": self.face_count,
                 "passkey_bypass_active": self.passkey_bypass_active,
+                "must_change_password": self.must_change_password,
                 "all_branches": self.scope_mode == "all"}
 
 
@@ -867,7 +875,8 @@ def _principal(user: sqlite3.Row, role: sqlite3.Row, passkey_count: int = 0, fac
                      passkey_policy=r.get("passkey_policy", "off"),
                      passkey_count=passkey_count,
                      face_count=face_count,
-                     passkey_bypass_active=bypass_active)
+                     passkey_bypass_active=bypass_active,
+                     must_change_password=bool(user["must_change_password"]) if "must_change_password" in user.keys() else False)
 
 
 def _is_env_user(name: str) -> bool:

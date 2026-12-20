@@ -125,6 +125,13 @@ async def require_login(request: Request, call_next):
             if not net_ok:
                 return JSONResponse({"detail": net_reason}, status_code=403,
                                     headers={"Cache-Control": "no-store", "X-Request-ID": req_id})
+            if principal.must_change_password and not principal.superadmin:
+                if path not in ("/api/auth/me", "/api/auth/logout", "/api/admin/me/password", "/api/health"):
+                    return JSONResponse(
+                        {"detail": "برای ادامه استفاده از سامانه، ابتدا باید رمز عبور اولیه خود را تغییر دهید.", "code": "must_change_password"},
+                        status_code=403,
+                        headers={"Cache-Control": "no-store", "X-Request-ID": req_id},
+                    )
             if not rbac.allowed(principal, request.method, path):
                 return JSONResponse({"detail": "دسترسی به این بخش مجاز نیست"}, status_code=403,
                                     headers={"Cache-Control": "no-store", "X-Request-ID": req_id})

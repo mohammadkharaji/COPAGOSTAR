@@ -24,6 +24,7 @@ import {
   UserPasskeyModal,
   isBypassActive,
 } from './admin/AdminPasskeyTools'
+import ResetPasswordModal from './admin/ResetPasswordModal'
 import { lazyWithRetry } from './lib/lazyWithRetry'
 const ChainAccessTab = lazyWithRetry(() => import('./admin/ChainAccessTab'))
 const LoginAlertsTab = lazyWithRetry(() => import('./admin/LoginAlertsTab'))
@@ -50,6 +51,8 @@ function UsersTab({ options, roles, ver, bump }) {
   const tokenList = useApi('/admin/widget-tokens', { v: ver })
   const [form, setForm] = useState(null)
   const [passkeyUser, setPasskeyUser] = useState(null)
+  const [resetPwUser, setResetPwUser] = useState(null)
+  const [createdCreds, setCreatedCreds] = useState(null)
   const [q, setQ] = useState('')
   const act = useAction()
   const [isMobileView, setIsMobileView] = useState(() => (
@@ -110,14 +113,34 @@ function UsersTab({ options, roles, ver, bump }) {
       trade_supervisors: f.trade_supervisors ?? [],
       business_managers: f.business_managers ?? [],
     }
+    setCreatedCreds(null)
     const ok = await act.run(async () => {
       if (f.id == null) {
-        await send('POST', '/admin/users', { ...body, username: f.username.trim(), password: f.password })
+        const res = await send('POST', '/admin/users', {
+          ...body,
+          username: f.username.trim(),
+          password: '',
+          must_change_password: true,
+        })
+        if (res?.generated_password) {
+          setCreatedCreds({ username: res.username, password: res.generated_password, email: res.email || '' })
+        }
+        return res
       } else {
         await send('PATCH', `/admin/users/${f.id}`, body)
-        if (f.password) await send('POST', `/admin/users/${f.id}/reset-password`, { password: f.password })
+        if (f.password) await send('POST', `/admin/users/${f.id}/reset-password`, { password: f.password, must_change_password: true })
+        return null
       }
-    }, f.id == null ? 'کاربر ایجاد شد.' : f.password ? 'تغییرات ذخیره و رمز عبور بازنشانی شد.' : 'تغییرات ذخیره شد.')
+    }, (res) => {
+      if (f.id != null) return f.password ? 'تغییرات ذخیره و رمز عبور بازنشانی شد.' : 'تغییرات ذخیره شد.'
+      if (res?.welcome_email_status === 'queued') {
+        return `کاربر ایجاد شد؛ رمز تصادفی و ایمیل خوش‌آمدگویی (همراه با لینک سامانه و قوانین رمز عبور) به ${body.email} ارسال شد.`
+      }
+      if (res?.welcome_email_status === 'skipped_not_configured') {
+        return 'کاربر با رمز تصادفی ایجاد شد (سرور ایمیل پیکربندی نشده؛ رمز اولیه را از کادر زیر کپی کنید).'
+      }
+      return 'کاربر با رمز تصادفی ایجاد شد (ایمیلی ثبت نشده؛ رمز اولیه را از کادر زیر کپی کنید).'
+    })
     bump()
     if (ok) setForm(null)
   }
@@ -186,6 +209,34 @@ function UsersTab({ options, roles, ver, bump }) {
 
       {!kgRoles.length && <div className="text-xs text-amber-800 bg-amber-500/10 p-3 rounded-xl mb-4" role="status">برای ساخت کاربر ابتدا در زبانهٔ «نقش‌ها و دسترسی‌ها» یک نقش بسازید.</div>}
       <Msg msg={act.msg} />
+      {createdCreds && (
+        <div className={`mb-4 p-4 rounded-2xl border flex items-center justify-between flex-wrap gap-3 text-xs ${
+          isDark ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-200' : 'bg-emerald-50 border-emerald-200 text-emerald-900'
+        }`}>
+          <div className="space-y-1">
+            <div className="font-bold">رمز عبور اولیه (تصادفی) کاربر «{createdCreds.username}» — تغییر در ورود اول الزامی است:</div>
+            <div className="flex items-center gap-2">
+              <code dir="ltr" className={`px-2.5 py-1 rounded-lg border font-bold select-all ${isDark ? 'bg-black/30 border-white/10 text-emerald-300' : 'bg-white border-emerald-200 text-emerald-800'}`}>
+                {createdCreds.password}
+              </code>
+              <button
+                type="button"
+                onClick={() => navigator.clipboard?.writeText(createdCreds.password)}
+                className={`px-2.5 py-1 rounded-lg font-semibold cursor-pointer ${isDark ? 'bg-white/10 hover:bg-white/15 text-slate-100' : 'bg-white hover:bg-emerald-100 text-emerald-800 border border-emerald-200'}`}
+              >
+                کپی رمز
+              </button>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setCreatedCreds(null)}
+            className="px-3 py-1 rounded-lg font-semibold bg-black/10 hover:bg-black/15 cursor-pointer"
+          >
+            بستن
+          </button>
+        </div>
+      )}
 
       {form && (
         <form className={`mb-6 p-5 rounded-2xl border space-y-4 ${
@@ -218,7 +269,7 @@ function UsersTab({ options, roles, ver, bump }) {
               />
             </div>
             <div>
-              <label className={`block text-xs font-medium mb-1 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>ایمیل (جهت ارسال OTP)</label>
+              <label className={`block text-xs font-medium mb-1 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>ایمیل (ارسال اطلاعات ورود، خوش‌آمدگویی و OTP)</label>
               <input
                 type="email"
                 dir="ltr"
@@ -232,18 +283,27 @@ function UsersTab({ options, roles, ver, bump }) {
               />
             </div>
             <div>
-              <label className={`block text-xs font-medium mb-1 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>{form.id == null ? 'رمز عبور (حداقل ۸ نویسه)' : 'رمز عبور جدید (اختیاری)'}</label>
-              <input
-                type="password"
-                dir="ltr"
-                value={form.password}
-                onChange={(e) => set({ password: e.target.value })}
-                required={form.id == null}
-                minLength={8}
-                className={`w-full border rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/25 ${
-                  isDark ? 'bg-white/5 border-white/10 text-slate-100' : 'bg-white border-black/[0.08] text-[#1D1D1F]'
-                }`}
-              />
+              <label className={`block text-xs font-medium mb-1 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>
+                {form.id == null ? 'رمز عبور اولیه' : 'رمز عبور جدید (اختیاری)'}
+              </label>
+              {form.id == null ? (
+                <div className={`w-full border rounded-xl px-3 py-2 text-[11px] leading-relaxed ${
+                  isDark ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-200' : 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                }`}>
+                  تولید خودکار رمز تصادفی امن + ارسال به ایمیل + الزام تغییر رمز در ورود اول
+                </div>
+              ) : (
+                <input
+                  type="password"
+                  dir="ltr"
+                  value={form.password}
+                  onChange={(e) => set({ password: e.target.value })}
+                  minLength={8}
+                  className={`w-full border rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/25 ${
+                    isDark ? 'bg-white/5 border-white/10 text-slate-100' : 'bg-white border-black/[0.08] text-[#1D1D1F]'
+                  }`}
+                />
+              )}
             </div>
             <div>
               <label className={`block text-xs font-medium mb-1 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>نقش</label>
@@ -428,6 +488,13 @@ function UsersTab({ options, roles, ver, bump }) {
                   </button>
                   <button
                     type="button"
+                    className={`px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer ${isDark ? 'bg-amber-500/15 hover:bg-amber-500/25 text-amber-300' : 'bg-amber-50 hover:bg-amber-100 text-amber-800'}`}
+                    onClick={() => setResetPwUser(u)}
+                  >
+                    ریست رمز
+                  </button>
+                  <button
+                    type="button"
                     className={`px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer ${isDark ? 'bg-sky-500/15 hover:bg-sky-500/25 text-sky-300' : 'bg-sky-50 hover:bg-sky-100 text-sky-800'}`}
                     onClick={() => setPasskeyUser(u)}
                   >
@@ -605,6 +672,13 @@ function UsersTab({ options, roles, ver, bump }) {
                       </button>
                       <button
                         type="button"
+                        className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${isDark ? 'bg-amber-500/15 hover:bg-amber-500/25 text-amber-300' : 'bg-amber-50 hover:bg-amber-100 text-amber-800'}`}
+                        onClick={() => setResetPwUser(u)}
+                      >
+                        ریست رمز
+                      </button>
+                      <button
+                        type="button"
                         className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${isDark ? 'bg-sky-500/15 hover:bg-sky-500/25 text-sky-300' : 'bg-sky-50 hover:bg-sky-100 text-sky-800'}`}
                         onClick={() => setPasskeyUser(u)}
                       >
@@ -672,6 +746,13 @@ function UsersTab({ options, roles, ver, bump }) {
           user={passkeyUser}
           onClose={() => setPasskeyUser(null)}
           onChanged={bump}
+        />
+      )}
+      {resetPwUser && (
+        <ResetPasswordModal
+          user={resetPwUser}
+          onClose={() => setResetPwUser(null)}
+          onDone={bump}
         />
       )}
     </AppleCard>

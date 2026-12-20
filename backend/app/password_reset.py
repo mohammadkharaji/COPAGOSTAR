@@ -242,7 +242,7 @@ def confirm_password_reset(raw_token: str, new_password: str, *, ip: str = "") -
             username = str(row["username"])
             req_ip = str(row["req_ip"] or "")
             con.execute(
-                "UPDATE users SET password_hash=?, token_version=token_version+1, updated_at=? WHERE id=?",
+                "UPDATE users SET password_hash=?, must_change_password=0, token_version=token_version+1, updated_at=? WHERE id=?",
                 (pw_hash, now_s, user_id),
             )
             con.execute("DELETE FROM sessions WHERE username=?", (username,))
