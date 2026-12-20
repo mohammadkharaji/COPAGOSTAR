@@ -42,6 +42,7 @@ describe('Phase 1 Frontend Critical Fixes', () => {
         remaining_working_days: 7,
         sum_rial_vat: 2275800000000,
         net_rial: 1925400000000,
+        projected_sum_rial_vat: 3114200000000,
         projected_net_rial: 2634700000000,
         sum_qty: 2450000,
         sum_qty_net: 2376639,
@@ -57,6 +58,9 @@ describe('Phase 1 Frontend Critical Fixes', () => {
     )
     expect(container.querySelectorAll('.ag-liquid-wave')).toHaveLength(2)
     expect(container.querySelectorAll('.sr-surface-card')).toHaveLength(2)
+    expect(screen.getByText('پیش‌بینی پایان آذر ۱۴۰۵')).toBeInTheDocument()
+    expect(screen.getByText('ریال ناخالص برآوردی پایان ماه')).toBeInTheDocument()
+    expect(screen.getByText('خالص واقعی:')).toBeInTheDocument()
     expect(screen.getByText('پیش‌بینی تعدادی پایان آذر ۱۴۰۵')).toBeInTheDocument()
     expect(screen.getByText('قلم کالا خالص برآوردی پایان ماه')).toBeInTheDocument()
     expect(screen.getByText('قلم کالا خالص واقعی:')).toBeInTheDocument()

@@ -271,14 +271,14 @@ export function ForecastCard({ pace }) {
       tone="emerald"
       emptyText="داده‌ای برای برآورد وجود ندارد."
       renderTitle={(d) => `پیش‌بینی پایان ${monthLabel(d.year_month)}`}
-      projectedLabel="ریال خالص برآوردی پایان ماه"
+      projectedLabel="ریال ناخالص برآوردی پایان ماه"
       getProjectedValue={(d, done) => {
-        const projected = done ? d.net_rial : d.projected_net_rial
+        const projected = done ? d.sum_rial_vat : d.projected_sum_rial_vat
         return projected != null ? billions1(projected) : '—'
       }}
       projectedUnit="میلیارد ریال"
-      actualLabel="ناخالص واقعی:"
-      getActualValue={(d) => billions1(d.sum_rial_vat)}
+      actualLabel="خالص واقعی:"
+      getActualValue={(d) => billions1(d.net_rial)}
       actualUnit="م.ر"
       getFooterText={(d) => `${d.method}. این عدد پیش‌بینی است، نه فروش ثبت‌شده.`}
     />
