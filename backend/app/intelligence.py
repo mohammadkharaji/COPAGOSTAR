@@ -3,9 +3,12 @@
 Provides:
 - GET  /api/intelligence/anomalies  — Live branch sales drop & return-rate spike detector
 - GET  /api/intelligence/churn-nbo  — Customer churn cycle risk + Next-Best-Order peer SKU recommendations
-- GET  /api/admin/digest/config     — Scheduled executive email digest settings
-- PUT  /api/admin/digest/config     — Update scheduled executive email digest settings
-- POST /api/admin/digest/send-now   — Build live DuckDB executive digest & deliver via configured SMTP/EWS
+- GET  /api/admin/digest/config               — Scheduled executive email digest settings
+- PUT  /api/admin/digest/config               — Update scheduled executive email digest settings
+- POST /api/admin/digest/send-now             — Build live DuckDB executive digest & deliver via configured SMTP/EWS
+- GET  /api/admin/digest/tiers                — Multi-tier morning digest configs (branch_manager, supervisor)
+- PUT  /api/admin/digest/tiers/{tier}         — Update a tier's morning digest settings
+- POST /api/admin/digest/tiers/{tier}/send-now — Preview, test-send, or batch-send a tier's scoped morning digest
 """
 from __future__ import annotations
 
@@ -16,9 +19,9 @@ from zoneinfo import ZoneInfo
 import json
 import logging
 
-from fastapi import APIRouter, Body, Query, Request
+from fastapi import APIRouter, Body, HTTPException, Query, Request
 
-from . import digest_report, login_alerts, rbac
+from . import digest_report, digest_tiers, login_alerts, rbac
 from .config import CORES, DATA_DIR, DEFAULT_CORE
 from .jalali import jalali_to_gregorian
 from .query_helpers import SALES_ONLY, _core, api_con as _con
@@ -501,6 +504,65 @@ def send_digest_now(payload: dict[str, Any] | None = Body(default=None)):
         "delivery": delivery,
         "preview_html": html_body,
     }
+
+
+def _require_valid_tier(tier: str) -> str:
+    clean = str(tier or "").strip().lower()
+    if clean not in digest_tiers.VALID_TIERS:
+        raise HTTPException(status_code=400, detail=f"سطح گزارش نامعتبر است: {tier}")
+    return clean
+
+
+def _list_targets_safe(con, tier: str, core_code: str) -> list[str]:
+    if con is None:
+        return []
+    try:
+        return digest_tiers.list_tier_targets(con, tier, core_code=core_code)
+    except Exception:
+        logger.warning("Failed to list available targets for digest tier=%s", tier, exc_info=True)
+        return []
+
+
+@router.get("/api/admin/digest/tiers")
+def get_digest_tiers():
+    result: dict[str, Any] = {}
+    con = None
+    try:
+        con = _con()
+    except Exception:
+        logger.warning("Could not open DuckDB for digest tier targets", exc_info=True)
+    try:
+        for t in digest_tiers.VALID_TIERS:
+            cfg = digest_tiers.get_tier_config(t)
+            cfg["available_targets"] = _list_targets_safe(con, t, cfg.get("core") or DEFAULT_CORE)
+            result[t] = cfg
+    finally:
+        if con is not None:
+            con.close()
+    return result
+
+
+@router.put("/api/admin/digest/tiers/{tier}")
+def update_digest_tier(tier: str, payload: dict[str, Any] = Body(...)):
+    t = _require_valid_tier(tier)
+    updated = digest_tiers.update_tier_config(t, payload)
+    con = None
+    try:
+        con = _con()
+    except Exception:
+        logger.warning("Could not open DuckDB for digest tier targets", exc_info=True)
+    try:
+        updated["available_targets"] = _list_targets_safe(con, t, updated.get("core") or DEFAULT_CORE)
+    finally:
+        if con is not None:
+            con.close()
+    return updated
+
+
+@router.post("/api/admin/digest/tiers/{tier}/send-now")
+def send_digest_tier_now(tier: str, payload: dict[str, Any] | None = Body(default=None)):
+    t = _require_valid_tier(tier)
+    return digest_tiers.send_tier_digest(t, payload)
 
 
 def _tehran_now() -> datetime:

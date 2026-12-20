@@ -5,7 +5,7 @@ import os
 import time
 from datetime import datetime
 
-from . import bi_sync_service, intelligence
+from . import bi_sync_service, digest_tiers, intelligence
 
 logger = logging.getLogger(__name__)
 
@@ -36,6 +36,10 @@ async def run():
                     await asyncio.to_thread(intelligence.maybe_send_scheduled_digest)
                 except Exception:
                     logger.exception("Scheduled Executive Digest check failed")
+                try:
+                    await asyncio.to_thread(digest_tiers.maybe_send_scheduled_tier_digests)
+                except Exception:
+                    logger.exception("Scheduled Tiered Digest check failed")
             except Exception:
                 logger.exception("BI scheduler iteration failed")
                 await asyncio.sleep(60)
