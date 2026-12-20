@@ -106,7 +106,7 @@ export const CHAIN_SCOPE_HINT = {
   supervisor: 'هر کاربر فقط داده‌های سرپرست‌های زنجیره‌ای انتخاب‌شده را می‌بیند.',
 }
 
-export const SHARED_ROLE_NAMES = new Set(['مدیرعامل', 'مدیر عامل', 'معاونت فروش', 'مدیر بیزینس'])
+export const SHARED_ROLE_NAMES = new Set(['مدیرعامل', 'مدیر عامل', 'معاونت فروش', 'مدیر بیزینس', 'دستیار بیزینس'])
 
 export const isSharedRoleName = (name) => SHARED_ROLE_NAMES.has(String(name ?? '').trim().replace(/\s+/g, ' '))
 

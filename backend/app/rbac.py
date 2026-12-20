@@ -49,7 +49,7 @@ PAGES = ("overview", "trend", "monthly", "growth", "target", "branch", "product"
 USERNAME_RE = re.compile(r"^[A-Za-z0-9_.@-]{3,64}$")
 MIN_PASSWORD = 8
 SCOPE_MODES = ("all", "branch", "office", "supervisor")
-SHARED_CORE_ROLES = frozenset({"مدیرعامل", "مدیر عامل", "معاونت فروش", "مدیر بیزینس"})
+SHARED_CORE_ROLES = frozenset({"مدیرعامل", "مدیر عامل", "معاونت فروش", "مدیر بیزینس", "دستیار بیزینس"})
 KG_ONLY_PAGES = frozenset({"club_b2b", "club_visitor", "visitor", "vip_customers", "potential"})
 CHAIN_SCOPE_MODES = ("all", "branch", "supervisor")
 PASSKEY_POLICIES = ("off", "optional", "required")
@@ -61,7 +61,7 @@ PASSKEY_EXEMPT_ROLES = frozenset({
 })
 MANAGER_SUPERVISOR_ROLES = frozenset({
     "مدیرعامل", "مدیر عامل", "معاونت فروش", "مدیر ناحیه", "مدیر شعبه", "سرپرست شعبه",
-    "مدیر VIP", "دستیار VIP", "سرپرست VIP", "مدیر بیزینس",
+    "مدیر VIP", "دستیار VIP", "سرپرست VIP", "مدیر بیزینس", "دستیار بیزینس",
     "مدیر برنامه‌ریزی کوپا", "مدیر برنامه‌ریزی زنجیره‌ای",
     "مدیر فروش زنجیره‌ای", "مدیر واحد زنجیره‌ای", "سرپرست زنجیره‌ای",
 })
@@ -696,6 +696,30 @@ def _migrate(con: sqlite3.Connection) -> None:
                 (now_v15,),
             )
             con.execute("INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (15, ?)", (now_v15,))
+        if not con.execute("SELECT 1 FROM schema_migrations WHERE version=16").fetchone():
+            now_v16 = now_iso()
+            existing_roles = con.execute("SELECT id FROM roles LIMIT 1").fetchall()
+            if existing_roles and not con.execute("SELECT 1 FROM roles WHERE name=?", ("دستیار بیزینس",)).fetchone():
+                bm_row = con.execute("SELECT pages, cores, scope_mode, passkey_policy FROM roles WHERE name=?", ("مدیر بیزینس",)).fetchone()
+                bm_pages = bm_row["pages"] if bm_row else json.dumps(["business_managers"])
+                bm_cores = bm_row["cores"] if bm_row else json.dumps(list(CORES))
+                bm_scope = bm_row["scope_mode"] if bm_row else "all"
+                bm_policy = (bm_row["passkey_policy"] if bm_row and bm_row["passkey_policy"] else default_passkey_policy_for_role("دستیار بیزینس", is_admin=False))
+                con.execute(
+                    "INSERT INTO roles(name, description, pages, cores, scope_mode, is_admin, passkey_policy, created_at, updated_at) "
+                    "VALUES (?,?,?,?,?,0,?,?,?)",
+                    (
+                        "دستیار بیزینس",
+                        "دستیار مدیر بیزینس با دسترسی کامل به گزارش گروه‌های کالایی تحت مدیریت",
+                        bm_pages,
+                        bm_cores,
+                        bm_scope,
+                        bm_policy,
+                        now_v16,
+                        now_v16,
+                    ),
+                )
+            con.execute("INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (16, ?)", (now_v16,))
     except Exception:
         # a silent failure here leaves roles without new pages or skips scope backfill,
         # and ensure_store still marks the store ready — surface it, never swallow

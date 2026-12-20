@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
   AlertTriangle,
+  Briefcase,
   Building2,
   CheckCircle2,
+  Crown,
   Eye,
   Mail,
   Plus,
@@ -41,6 +43,28 @@ const TIER_META = {
     notePlaceholder: 'مثلاً: پیگیری ویزیتورهای با پوشش کمتر از میانگین در اولویت امروز است',
     icon: Users,
   },
+  vip: {
+    tabLabel: 'واحد VIP',
+    tabHint: 'مدیر، دستیار و سرپرست VIP',
+    title: 'گزارش صبحگاهی واحد VIP',
+    subtitle: 'ارسال ایمیل نموداری اختصاصی واحد مشتریان VIP برای مدیر VIP، دستیار VIP (در سطح مدیر) و سرپرستان ترید VIP',
+    targetLabel: 'محدوده VIP / سرپرست ترید',
+    targetPlural: 'محدوده‌های VIP',
+    autoLabel: 'دریافت خودکار گیرندگان از کاربران واحد VIP (مدیر VIP، دستیار VIP در سطح مدیر و سرپرست VIP)',
+    notePlaceholder: 'مثلاً: پیگیری مشتریان VIP بدون خرید ماه جاری در اولویت تیم است',
+    icon: Crown,
+  },
+  business_manager: {
+    tabLabel: 'مدیران بیزینس',
+    tabHint: 'مدیر و دستیار بیزینس',
+    title: 'گزارش صبحگاهی مدیران و دستیاران بیزینس',
+    subtitle: 'ارسال ایمیل نموداری اختصاصی گروه‌های کالایی تحت مدیریت برای مدیر بیزینس و دستیار بیزینس (در سطح مدیر)',
+    targetLabel: 'مدیر بیزینس',
+    targetPlural: 'مدیران بیزینس',
+    autoLabel: 'دریافت خودکار گیرندگان از کاربران مدیر بیزینس و دستیار بیزینس (در سطح مدیر)',
+    notePlaceholder: 'مثلاً: بررسی سهم گروه‌های کالایی و میانگین سطر فاکتور در جلسه هفتگی',
+    icon: Briefcase,
+  },
 }
 
 const FALLBACK_FIELDS = {
@@ -62,6 +86,27 @@ const FALLBACK_FIELDS = {
     { id: 'top_brands', label: 'نمودار میله‌ای برندهای برتر تیم', description: 'پرفروش‌ترین برندها و سهم هر برند در تیم سرپرستی', default: true },
     { id: 'returns_summary', label: 'خلاصه و نرخ مرجوعی تیم', description: 'مبلغ کل مرجوعی تیم و درصد آن نسبت به فروش ناخالص', default: true },
     { id: 'at_risk_customers', label: 'مشتریان در معرض ریزش تیم', description: 'مشتریان باارزشی که از چرخه خرید معمول عقب افتاده‌اند', default: true },
+  ],
+  vip: [
+    { id: 'kpi_summary', label: 'کارت‌های شاخص کلیدی واحد VIP (KPI)', description: 'فروش ناخالص و خالص VIP، کارتن، پوشش مشتریان VIP و تعداد فاکتور', default: true },
+    { id: 'monthly_comparison', label: 'مقایسه ماه جاری با ماه قبل واحد VIP', description: 'نمودار مقایسه‌ای فروش ماه جاری مشتریان VIP در برابر ماه قبل', default: true },
+    { id: 'daily_trend', label: 'نمودار ستونی روند فروش ۷ روز اخیر VIP', description: 'نمودار ستونی فروش روزانه واحد VIP به تفکیک تاریخ شمسی', default: true },
+    { id: 'trade_supervisors_performance', label: 'نمودار میله‌ای عملکرد سرپرستان ترید VIP', description: 'رتبه‌بندی سرپرستان ترید با مبلغ فروش و سهم درصدی', default: true },
+    { id: 'vip_branches', label: 'نمودار میله‌ای عملکرد شعب در فروش VIP', description: 'شعب برتر در فروش به مشتریان VIP و VIP+', default: true },
+    { id: 'top_vip_customers', label: 'جدول مشتریان VIP برتر', description: 'پرفروش‌ترین مشتریان VIP همراه با سطح، شعبه و مبلغ فروش', default: true },
+    { id: 'top_brands', label: 'نمودار میله‌ای برندهای برتر در سبد VIP', description: 'پرفروش‌ترین برندها بین مشتریان VIP', default: true },
+    { id: 'returns_summary', label: 'خلاصه و نرخ مرجوعی واحد VIP', description: 'مبلغ کل مرجوعی مشتریان VIP و نسبت آن به فروش ناخالص', default: true },
+    { id: 'at_risk_vip', label: 'مشتریان VIP راکد / نیازمند پیگیری', description: 'مشتریان VIP دارای سابقه خرید بدون فاکتور در ماه جاری', default: true },
+  ],
+  business_manager: [
+    { id: 'kpi_summary', label: 'کارت‌های شاخص کلیدی گروه‌های تحت مدیریت (KPI)', description: 'فروش ریالی، کارتن، سهم از کل سبد، میانگین سطر فاکتور و میانگین فاکتور روزانه ویزیتور', default: true },
+    { id: 'monthly_comparison', label: 'مقایسه ماه جاری با ماه قبل گروه‌های تحت مدیریت', description: 'مقایسه فروش ماه جاری گروه‌های کالایی تحت مدیریت در برابر ماه قبل', default: true },
+    { id: 'daily_trend', label: 'نمودار ستونی روند فروش ۷ روز اخیر', description: 'روند فروش روزانه گروه‌های کالایی تحت مدیریت به تفکیک تاریخ شمسی', default: true },
+    { id: 'product_groups_performance', label: 'نمودار میله‌ای عملکرد گروه‌های کالایی تحت مدیریت', description: 'فروش، کارتن و سهم هر گروه کالایی در سبد تحت مدیریت', default: true },
+    { id: 'top_branches', label: 'نمودار میله‌ای شعب برتر در گروه‌های تحت مدیریت', description: 'رتبه‌بندی شعب پرفروش برای گروه‌های کالایی مدیر بیزینس', default: true },
+    { id: 'top_brands', label: 'نمودار میله‌ای برندهای برتر', description: 'پرفروش‌ترین برندها در گروه‌های کالایی تحت مدیریت', default: true },
+    { id: 'top_products', label: 'نمودار میله‌ای کالاهای پرفروش', description: 'پرفروش‌ترین کالاها در گروه‌های کالایی تحت مدیریت', default: true },
+    { id: 'returns_summary', label: 'خلاصه و نرخ مرجوعی گروه‌های تحت مدیریت', description: 'مبلغ کل مرجوعی و نسبت آن به فروش ناخالص گروه‌های تحت مدیریت', default: true },
   ],
 }
 
@@ -1009,6 +1054,18 @@ export function DigestReportsSection({ executiveCard }) {
       icon: Users,
       badge: tiersData?.supervisor?.enabled ? 'فعال' : null,
     },
+    {
+      id: 'vip',
+      label: 'واحد VIP',
+      icon: Crown,
+      badge: tiersData?.vip?.enabled ? 'فعال' : null,
+    },
+    {
+      id: 'business_manager',
+      label: 'مدیران بیزینس',
+      icon: Briefcase,
+      badge: tiersData?.business_manager?.enabled ? 'فعال' : null,
+    },
   ]
 
   return (
@@ -1105,6 +1162,24 @@ export function DigestReportsSection({ executiveCard }) {
         <TierDigestPanel
           tier="supervisor"
           initialConfig={tiersData?.supervisor || null}
+          onConfigUpdated={handleConfigUpdated}
+          onRefreshTiers={handleRefreshTiers}
+        />
+      )}
+
+      {activeTab === 'vip' && (
+        <TierDigestPanel
+          tier="vip"
+          initialConfig={tiersData?.vip || null}
+          onConfigUpdated={handleConfigUpdated}
+          onRefreshTiers={handleRefreshTiers}
+        />
+      )}
+
+      {activeTab === 'business_manager' && (
+        <TierDigestPanel
+          tier="business_manager"
+          initialConfig={tiersData?.business_manager || null}
           onConfigUpdated={handleConfigUpdated}
           onRefreshTiers={handleRefreshTiers}
         />

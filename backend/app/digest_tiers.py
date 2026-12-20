@@ -36,17 +36,32 @@ from .digest_report import (
     format_jdate,
     format_ym,
 )
+from .digest_tiers_vip_bm import (
+    BM_ALL_TARGET,
+    BM_FIELDS,
+    VIP_ALL_TARGET,
+    VIP_FIELDS,
+    collect_business_manager_data,
+    collect_vip_data,
+    render_business_manager_email,
+    render_vip_email,
+)
 from .login_alerts import EMAIL_FONT_FAMILY
 from .query_helpers import CHAIN_REGIONS_SET, SALES_ONLY, api_con, branch_filter_sql
 
 logger = logging.getLogger("sr.digest_tiers")
 
-VALID_TIERS: tuple[str, str] = ("branch_manager", "supervisor")
+VALID_TIERS: tuple[str, ...] = ("branch_manager", "supervisor", "vip", "business_manager")
 
 TIER_LABELS: dict[str, str] = {
     "branch_manager": "مدیران شعب",
     "supervisor": "سرپرستان شعب",
+    "vip": "واحد VIP",
+    "business_manager": "مدیران بیزینس",
 }
+
+VIP_TIER_ROLES = frozenset({"مدیر VIP", "دستیار VIP", "سرپرست VIP"})
+BM_TIER_ROLES = frozenset({"مدیر بیزینس", "دستیار بیزینس"})
 
 CONFIG_FILE: Path | None = None
 
@@ -147,6 +162,8 @@ TIER_FIELDS: dict[str, list[dict[str, Any]]] = {
             "default": True,
         },
     ],
+    "vip": VIP_FIELDS,
+    "business_manager": BM_FIELDS,
 }
 
 
@@ -298,9 +315,13 @@ def resolve_tier_recipients(
                     email_sel = "u.email" if "email" in u_cols else "'' AS email"
                     sup_sel = "u.supervisors" if "supervisors" in u_cols else "'[]' AS supervisors"
                     br_sel = "u.branches" if "branches" in u_cols else "'[]' AS branches"
+                    ts_sel = "u.trade_supervisors" if "trade_supervisors" in u_cols else "'[]' AS trade_supervisors"
+                    bm_sel = "u.business_managers" if "business_managers" in u_cols else "'[]' AS business_managers"
                     disp_sel = "u.display_name" if "display_name" in u_cols else "'' AS display_name"
                     scope_sel = "r.scope_mode" if "scope_mode" in r_cols else "'all' AS scope_mode"
                     cores_sel = "r.cores" if "cores" in r_cols else "'[\"kg\"]' AS cores"
+                    pages_sel = "r.pages" if "pages" in r_cols else "'[]' AS pages"
+                    admin_sel = "r.is_admin" if "is_admin" in r_cols else "0 AS is_admin"
                     rows = con.execute(
                         f"""
                         SELECT
@@ -311,7 +332,11 @@ def resolve_tier_recipients(
                             {sup_sel},
                             r.name AS role_name,
                             {scope_sel},
-                            {cores_sel}
+                            {cores_sel},
+                            {ts_sel},
+                            {bm_sel},
+                            {pages_sel},
+                            {admin_sel}
                         FROM users u
                         JOIN roles r ON r.id = u.role_id
                         WHERE u.is_active = 1
@@ -328,6 +353,10 @@ def resolve_tier_recipients(
                         role_name = str(row[5] or "").strip()
                         scope_mode = str(row[6] or "").strip().lower()
                         role_cores = _parse_json_list(row[7])
+                        trade_supervisors = _parse_json_list(row[8])
+                        business_managers = _parse_json_list(row[9])
+                        role_pages = _parse_json_list(row[10])
+                        is_admin_role = bool(row[11])
 
                         if role_cores and core_code not in role_cores:
                             continue
@@ -337,11 +366,32 @@ def resolve_tier_recipients(
                                 continue
                             targets = branches
                             scoped_branches = branches
-                        else:
+                        elif t == "supervisor":
                             if scope_mode != "supervisor" or not supervisors:
                                 continue
                             targets = supervisors
                             scoped_branches = branches
+                        elif t == "vip":
+                            is_vip_role = role_name in VIP_TIER_ROLES or (
+                                "vip_customers" in role_pages
+                                and not is_admin_role
+                                and "overview" not in role_pages
+                            )
+                            if not is_vip_role:
+                                continue
+                            # Managers and assistants (مدیر VIP، دستیار VIP) receive full manager-level VIP report
+                            # unless explicitly restricted to specific trade_supervisors.
+                            targets = trade_supervisors if trade_supervisors else [VIP_ALL_TARGET]
+                            scoped_branches = branches
+                        else:  # business_manager
+                            is_bm_role = role_name in BM_TIER_ROLES or (
+                                bool(business_managers) and not is_admin_role
+                            )
+                            if not is_bm_role or not business_managers:
+                                continue
+                            # Both مدیر بیزینس and دستیار بیزینس receive the full manager-level report for their assigned managers.
+                            targets = business_managers
+                            scoped_branches = []
 
                         if not _is_valid_email(email):
                             missing.append(
@@ -444,8 +494,26 @@ def update_tier_config(tier: str, payload: dict[str, Any]) -> dict[str, Any]:
 
 
 def list_tier_targets(con, tier: str, core_code: str = DEFAULT_CORE) -> list[str]:
-    """Return available branch or supervisor names in `fact_sales` for preview dropdowns."""
+    """Return available target names for preview dropdowns across all digest tiers."""
     t = _validate_tier(tier)
+    if t == "vip":
+        out = [VIP_ALL_TARGET]
+        if _table_exists(con, "dim_vip_customer"):
+            rows = con.execute(
+                "SELECT DISTINCT trade_supervisor FROM dim_vip_customer "
+                "WHERE trade_supervisor IS NOT NULL AND TRIM(trade_supervisor) <> '' ORDER BY 1 ASC"
+            ).fetchall()
+            out.extend(str(r[0]).strip() for r in rows if str(r[0] or "").strip())
+        return out
+    if t == "business_manager":
+        if not _table_exists(con, "dim_business_manager"):
+            return []
+        rows = con.execute(
+            "SELECT DISTINCT manager_name FROM dim_business_manager "
+            "WHERE manager_name IS NOT NULL AND TRIM(manager_name) <> '' ORDER BY 1 ASC"
+        ).fetchall()
+        names = [str(r[0]).strip() for r in rows if str(r[0] or "").strip()]
+        return [*names, BM_ALL_TARGET] if names else []
     db_core = CORES.get(core_code, core_code)
     cols = _table_columns(con, "fact_sales")
     if not cols:
@@ -1784,6 +1852,38 @@ def _build_for_scope(
             top_n=top_n,
         )
         subject, plain_text, html_body = render_branch_manager_email(
+            summary,
+            sections=sections,
+            recipient_label=recipient_label,
+            custom_note=custom_note,
+        )
+        return summary, subject, plain_text, html_body
+
+    if tier == "vip":
+        summary = collect_vip_data(
+            con,
+            core_code=core_code,
+            targets=targets,
+            sections=sections,
+            top_n=top_n,
+        )
+        subject, plain_text, html_body = render_vip_email(
+            summary,
+            sections=sections,
+            recipient_label=recipient_label,
+            custom_note=custom_note,
+        )
+        return summary, subject, plain_text, html_body
+
+    if tier == "business_manager":
+        summary = collect_business_manager_data(
+            con,
+            core_code=core_code,
+            managers=targets,
+            sections=sections,
+            top_n=top_n,
+        )
+        subject, plain_text, html_body = render_business_manager_email(
             summary,
             sections=sections,
             recipient_label=recipient_label,

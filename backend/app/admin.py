@@ -119,7 +119,7 @@ def _role_fields(pages, cores, scope_mode, is_admin, name: str = "", passkey_pol
         if len(out["cores"]) > 1 and not rbac.is_shared_role_name(name):
             raise HTTPException(
                 400,
-                "دسترسی مشترک به هر دو هستهٔ مویرگی و زنجیره‌ای فقط برای نقش‌های مدیرعامل، معاونت فروش و مدیر بیزینس مجاز است",
+                "دسترسی مشترک به هر دو هستهٔ مویرگی و زنجیره‌ای فقط برای نقش‌های مدیرعامل، معاونت فروش، مدیر بیزینس و دستیار بیزینس مجاز است",
             )
         if out["cores"] == ["ch"]:
             if out["scope_mode"] not in rbac.CHAIN_SCOPE_MODES:
@@ -360,7 +360,7 @@ def options():
     ch_b, ch_p, _ = _scope_values("ch")
     return {"pages": list(rbac.PAGES), "admin_only_pages": sorted(rbac.ADMIN_ONLY_PAGES),
             "kg_only_pages": sorted(rbac.KG_ONLY_PAGES),
-            "shared_role_names": ["مدیرعامل", "معاونت فروش", "مدیر بیزینس"],
+            "shared_role_names": ["مدیرعامل", "معاونت فروش", "مدیر بیزینس", "دستیار بیزینس"],
             "cores": CORES, "scope_modes": list(rbac.SCOPE_MODES),
             "chain_scope_modes": list(rbac.CHAIN_SCOPE_MODES),
             "branches": branches,
@@ -446,6 +446,7 @@ DEFAULT_ROLES = (
     ("دستیار VIP", "پایش و پیگیری مشتریان VIP در پنل VIP", ["vip_customers"], "all", _KG_CORES),
     ("سرپرست VIP", "پایش مشتریان VIP زیرمجموعه در پنل VIP (با محدودیت سرپرست ترید)", ["vip_customers"], "all", _KG_CORES),
     ("مدیر بیزینس", "گزارش اختصاصی مدیران بیزینس و گروه‌های کالایی تحت مدیریت", ["business_managers"], "all", _SHARED_CORES),
+    ("دستیار بیزینس", "دستیار مدیر بیزینس با دسترسی کامل به گزارش گروه‌های کالایی تحت مدیریت", ["business_managers"], "all", _SHARED_CORES),
     ("مدیر برنامه‌ریزی کوپا", "مدیر برنامه‌ریزی هستهٔ کوپا گستر (مویرگی): دسترسی به همهٔ گزارش‌های کوپا گستر", _FULL_REPORT_PAGES, "all", _KG_CORES),
 )
 CHAIN_DEFAULT_ROLES = (

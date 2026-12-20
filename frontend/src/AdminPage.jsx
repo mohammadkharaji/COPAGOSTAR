@@ -387,7 +387,7 @@ function UsersTab({ options, roles, ver, bump }) {
             ) : (
               <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>فایل مدیران بیزینس هنوز در صفحه سلامت داده بارگزاری نشده است.</p>
             )}
-            {roleOf(form.role_id)?.name === 'مدیر بیزینس' && !(form.business_managers ?? []).length && (
+            {['مدیر بیزینس', 'دستیار بیزینس'].includes(roleOf(form.role_id)?.name) && !(form.business_managers ?? []).length && (
               <div className="text-xs text-amber-700 bg-amber-500/10 p-3 rounded-xl" role="status">
                 هیچ مدیر بیزینسی انتخاب نشده است؛ این کاربر به هیچ گروه کالایی دسترسی نخواهد داشت.
               </div>
