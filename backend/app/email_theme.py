@@ -1,13 +1,15 @@
 """Unified Executive HTML Email Design System for SR Sales Dashboard (نبض فروش کوپا گستر).
 
-Design principles:
-- 100% Outlook Desktop, Exchange OWA, Gmail, and Apple Mail compatible:
-  pure table-based layout, inline styles, solid color fallbacks for gradients,
-  zero <svg>, zero <canvas>, zero external blocked images.
-- Preserves B Koodak (`EMAIL_FONT_FAMILY`) across every element for consistent Persian typography.
-- Executive visual hierarchy: rich brand header with monogram & metadata strip,
-  elevated white cards on soft canvas, Gold/Silver/Bronze podium ranking badges,
-  summary-enriched 7-day column charts, MoM delta tiles, and polished RTL tables.
+Engineered specifically for Microsoft Outlook Desktop (Word HTML engine),
+Exchange OWA, Gmail, and Apple Mail:
+- Fixed 680px centered executive canvas via MSO conditional tables (`<!--[if mso]>`).
+- 100% solid 6-digit Hex colors + HTML `bgcolor` attributes on every surface
+  (zero `rgba(...)`, zero `linear-gradient(...)` that break Outlook backgrounds).
+- Every badge, rank medal, status pill, and CTA button is built with real nested
+  table cells (`<table><tr><td bgcolor="...">`) so padding and spacing never collapse
+  or glue text together in Outlook Desktop.
+- Zero `<svg>`, zero `<canvas>`, zero external blocked images.
+- Preserves `B Koodak` (`EMAIL_FONT_FAMILY`) across every element.
 """
 from __future__ import annotations
 
@@ -43,80 +45,98 @@ def _fa_pct(val: float) -> str:
     return f"{_fa_digits(f'{float(val or 0):.1f}')}٪"
 
 
-# ---------- Cohesive Executive Palettes ----------
+# ---------- Solid-Hex Outlook-Native Executive Palettes ----------
 
 EMAIL_THEMES: dict[str, dict[str, str]] = {
     "executive_kg": {
+        "top_strip": "#D97706",
+        "brand_bar": "#022C22",
         "header_bg": "#064E3B",
-        "header_grad": "linear-gradient(135deg,#022C22 0%,#064E3B 55%,#065F46 100%)",
-        "top_strip": "#F59E0B",
+        "meta_bg": "#0A5C46",
+        "meta_border": "#157359",
         "accent": "#059669",
         "accent_dark": "#047857",
-        "accent_soft": "#34D399",
+        "accent_soft": "#6EE7B7",
         "accent_tint": "#ECFDF5",
         "accent_border": "#A7F3D0",
-        "pill_bg": "#065F46",
-        "pill_text": "#A7F3D0",
+        "pill_bg": "#0F6B52",
+        "pill_text": "#D1FAE5",
+        "table_head_bg": "#064E3B",
     },
     "executive_ch": {
-        "header_bg": "#0C4A6E",
-        "header_grad": "linear-gradient(135deg,#082F49 0%,#0C4A6E 55%,#075985 100%)",
         "top_strip": "#38BDF8",
+        "brand_bar": "#082F49",
+        "header_bg": "#0C4A6E",
+        "meta_bg": "#0E5A84",
+        "meta_border": "#1D73A3",
         "accent": "#0284C7",
         "accent_dark": "#0369A1",
-        "accent_soft": "#38BDF8",
+        "accent_soft": "#7DD3FC",
         "accent_tint": "#F0F9FF",
         "accent_border": "#BAE6FD",
-        "pill_bg": "#075985",
-        "pill_text": "#BAE6FD",
+        "pill_bg": "#116694",
+        "pill_text": "#E0F2FE",
+        "table_head_bg": "#0C4A6E",
     },
     "branch_kg": {
-        "header_bg": "#064E3B",
-        "header_grad": "linear-gradient(135deg,#022C22 0%,#064E3B 55%,#047857 100%)",
         "top_strip": "#10B981",
+        "brand_bar": "#022C22",
+        "header_bg": "#064E3B",
+        "meta_bg": "#0A5C46",
+        "meta_border": "#157359",
         "accent": "#059669",
         "accent_dark": "#047857",
-        "accent_soft": "#34D399",
+        "accent_soft": "#6EE7B7",
         "accent_tint": "#ECFDF5",
         "accent_border": "#A7F3D0",
-        "pill_bg": "#065F46",
-        "pill_text": "#A7F3D0",
+        "pill_bg": "#0F6B52",
+        "pill_text": "#D1FAE5",
+        "table_head_bg": "#064E3B",
     },
     "supervisor_kg": {
-        "header_bg": "#1E3A8A",
-        "header_grad": "linear-gradient(135deg,#172554 0%,#1E3A8A 55%,#1D4ED8 100%)",
         "top_strip": "#60A5FA",
+        "brand_bar": "#172554",
+        "header_bg": "#1E3A8A",
+        "meta_bg": "#2346A6",
+        "meta_border": "#3359BF",
         "accent": "#2563EB",
         "accent_dark": "#1D4ED8",
-        "accent_soft": "#60A5FA",
+        "accent_soft": "#93C5FD",
         "accent_tint": "#EFF6FF",
         "accent_border": "#BFDBFE",
-        "pill_bg": "#1E40AF",
-        "pill_text": "#BFDBFE",
+        "pill_bg": "#274DB3",
+        "pill_text": "#DBEAFE",
+        "table_head_bg": "#1E3A8A",
     },
     "vip": {
-        "header_bg": "#312E81",
-        "header_grad": "linear-gradient(135deg,#1E1B4B 0%,#312E81 55%,#3730A3 100%)",
         "top_strip": "#F59E0B",
+        "brand_bar": "#1E1B4B",
+        "header_bg": "#312E81",
+        "meta_bg": "#3B3799",
+        "meta_border": "#4F4BB3",
         "accent": "#4F46E5",
         "accent_dark": "#4338CA",
         "accent_soft": "#A5B4FC",
         "accent_tint": "#EEF2FF",
         "accent_border": "#C7D2FE",
-        "pill_bg": "#3730A3",
-        "pill_text": "#FDE68A",
+        "pill_bg": "#433EA8",
+        "pill_text": "#FEF3C7",
+        "table_head_bg": "#312E81",
     },
     "business_manager": {
-        "header_bg": "#115E59",
-        "header_grad": "linear-gradient(135deg,#042F2E 0%,#115E59 55%,#0F766E 100%)",
         "top_strip": "#2DD4BF",
+        "brand_bar": "#042F2E",
+        "header_bg": "#115E59",
+        "meta_bg": "#14706A",
+        "meta_border": "#1F8A83",
         "accent": "#0D9488",
         "accent_dark": "#0F766E",
         "accent_soft": "#5EEAD4",
         "accent_tint": "#F0FDFA",
         "accent_border": "#99F6E4",
-        "pill_bg": "#0F766E",
-        "pill_text": "#99F6E4",
+        "pill_bg": "#177A74",
+        "pill_text": "#CCFBF1",
+        "table_head_bg": "#115E59",
     },
 }
 
@@ -125,7 +145,31 @@ def get_theme(key: str) -> dict[str, str]:
     return EMAIL_THEMES.get(key, EMAIL_THEMES["executive_kg"])
 
 
-# ---------- Shared Structural Helpers ----------
+# ---------- Bulletproof Outlook-Safe Primitives ----------
+
+
+def _pill_table(
+    text: str,
+    *,
+    bg: str,
+    fg: str,
+    border: str = "",
+    font_size: int = 11,
+    pad: str = "3px 10px",
+) -> str:
+    """Render a pill/badge as a real table cell so Outlook never strips padding or glues text."""
+    bd_css = f"border:1px solid {border};" if border else ""
+    return (
+        f'<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="display:inline-table;border-collapse:separate;">'
+        f"<tr>"
+        f'<td bgcolor="{bg}" align="center" valign="middle" '
+        f'style="background-color:{bg};{bd_css}border-radius:12px;padding:{pad};'
+        f'font-family:{EMAIL_FONT_FAMILY};font-size:{font_size}px;font-weight:bold;color:{fg};line-height:1.3;white-space:nowrap;">'
+        f"{html.escape(text)}"
+        f"</td>"
+        f"</tr>"
+        f"</table>"
+    )
 
 
 def _section_header_html(
@@ -135,36 +179,46 @@ def _section_header_html(
     accent: str = "#059669",
     right_badge_html: str = "",
 ) -> str:
-    sub_div = (
-        f'<div style="font-family:{EMAIL_FONT_FAMILY};font-size:11px;color:#64748B;margin-top:2px;line-height:1.6;">'
-        f"{html.escape(subtitle)}</div>"
+    sub_row = (
+        f'<tr><td style="padding-top:2px;font-family:{EMAIL_FONT_FAMILY};font-size:11px;color:#64748B;line-height:1.5;">'
+        f"{html.escape(subtitle)}</td></tr>"
         if subtitle
         else ""
     )
     badge_td = (
-        f'<td align="left" valign="middle" style="font-family:{EMAIL_FONT_FAMILY};white-space:nowrap;padding-right:8px;">'
-        f"{right_badge_html}</td>"
+        f'<td align="left" valign="middle" style="padding-right:10px;white-space:nowrap;">{right_badge_html}</td>'
         if right_badge_html
         else ""
     )
     return f"""
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;margin-bottom:14px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;border-bottom:1px solid #E2E8F0;margin-bottom:14px;">
       <tr>
-        <td width="4" valign="top" style="background:{accent};border-radius:4px;font-size:1px;line-height:1px;">&nbsp;</td>
-        <td valign="middle" style="padding-right:10px;font-family:{EMAIL_FONT_FAMILY};">
-          <div style="font-family:{EMAIL_FONT_FAMILY};font-size:15px;font-weight:bold;color:#0F172A;line-height:1.5;">{html.escape(title)}</div>
-          {sub_div}
+        <td style="padding-bottom:10px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">
+            <tr>
+              <td width="4" bgcolor="{accent}" style="background-color:{accent};font-size:1px;line-height:1px;">&nbsp;</td>
+              <td width="10" style="font-size:1px;line-height:1px;">&nbsp;</td>
+              <td valign="middle">
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">
+                  <tr>
+                    <td style="font-family:{EMAIL_FONT_FAMILY};font-size:15px;font-weight:bold;color:#0F172A;line-height:1.4;">{html.escape(title)}</td>
+                  </tr>
+                  {sub_row}
+                </table>
+              </td>
+              {badge_td}
+            </tr>
+          </table>
         </td>
-        {badge_td}
       </tr>
     </table>"""
 
 
-def _card_wrap_html(inner_html: str, *, border_color: str = "#E2E8F0", bg: str = "#FFFFFF") -> str:
+def _card_wrap_html(inner_html: str, *, border_color: str = "#CBD5E1", bg: str = "#FFFFFF") -> str:
     return f"""
     <tr>
       <td style="padding:0 22px 16px 22px;font-family:{EMAIL_FONT_FAMILY};">
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:{bg};border:1px solid {border_color};border-radius:16px;border-collapse:separate;box-shadow:0 2px 10px rgba(15,23,42,0.04);">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{bg}" style="background-color:{bg};border:1px solid {border_color};border-radius:10px;border-collapse:separate;">
           <tr>
             <td style="padding:18px 20px;font-family:{EMAIL_FONT_FAMILY};">
               {inner_html}
@@ -184,9 +238,10 @@ def render_greeting_html(recipient_label: str, body_html: str, *, accent: str = 
     return f"""
     <tr>
       <td style="padding:0 22px 14px 22px;font-family:{EMAIL_FONT_FAMILY};">
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#FFFFFF;border:1px solid #E2E8F0;border-right:4px solid {accent};border-radius:12px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#FFFFFF" style="background-color:#FFFFFF;border:1px solid #CBD5E1;border-collapse:collapse;">
           <tr>
-            <td style="padding:12px 16px;font-family:{EMAIL_FONT_FAMILY};font-size:13px;color:#334155;line-height:1.85;">
+            <td width="5" bgcolor="{accent}" style="background-color:{accent};font-size:1px;line-height:1px;">&nbsp;</td>
+            <td style="padding:12px 16px;font-family:{EMAIL_FONT_FAMILY};font-size:13px;color:#1E293B;line-height:1.85;">
               {body_html}
             </td>
           </tr>
@@ -199,16 +254,16 @@ def render_note_banner(custom_note: str) -> str:
     note_clean = str(custom_note or "").strip()
     if not note_clean:
         return ""
+    badge = _pill_table("یادداشت مدیریتی", bg="#FEF3C7", fg="#92400E", border="#F59E0B", font_size=11, pad="2px 10px")
     return f"""
     <tr>
       <td style="padding:0 22px 16px 22px;font-family:{EMAIL_FONT_FAMILY};">
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#FFFBEB;border:1px solid #FDE68A;border-right:4px solid #D97706;border-radius:14px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#FFFBEB" style="background-color:#FFFBEB;border:1px solid #FDE68A;border-collapse:collapse;">
           <tr>
+            <td width="5" bgcolor="#D97706" style="background-color:#D97706;font-size:1px;line-height:1px;">&nbsp;</td>
             <td style="padding:14px 18px;font-family:{EMAIL_FONT_FAMILY};">
-              <div style="margin-bottom:6px;">
-                <span style="display:inline-block;padding:2px 10px;border-radius:999px;background:#FEF3C7;color:#92400E;border:1px solid #FCD34D;font-family:{EMAIL_FONT_FAMILY};font-size:11px;font-weight:bold;">یادداشت مدیریتی</span>
-              </div>
-              <div style="font-family:{EMAIL_FONT_FAMILY};font-size:13px;color:#78350F;line-height:1.9;">
+              <div style="margin-bottom:8px;">{badge}</div>
+              <div style="font-family:{EMAIL_FONT_FAMILY};font-size:13px;color:#78350F;line-height:1.85;">
                 {html.escape(note_clean)}
               </div>
             </td>
@@ -219,7 +274,7 @@ def render_note_banner(custom_note: str) -> str:
 
 
 def render_kpi_grid(cards: list[tuple[str, str, str, str, str]]) -> str:
-    """Render a 2-column executive KPI grid.
+    """Render a 2-column executive KPI scorecard grid.
 
     Each tuple: (label, primary_value, subtitle, accent_color, soft_tint_bg).
     """
@@ -229,47 +284,36 @@ def render_kpi_grid(cards: list[tuple[str, str, str, str, str]]) -> str:
     for i in range(0, len(cards), 2):
         pair = cards[i : i + 2]
         tds = []
-        for label, val, sub, color, bg in pair:
+        for col_idx, (label, val, sub, color, bg) in enumerate(pair):
+            pad_cell = "padding:0 0 10px 6px;" if col_idx == 0 else "padding:0 6px 10px 0;"
             tds.append(
                 f"""
-                <td width="50%" valign="top" style="padding:5px;font-family:{EMAIL_FONT_FAMILY};">
-                  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#FFFFFF;border:1px solid #E2E8F0;border-radius:14px;overflow:hidden;border-collapse:separate;box-shadow:0 2px 8px rgba(15,23,42,0.03);">
+                <td width="50%" valign="top" style="{pad_cell}font-family:{EMAIL_FONT_FAMILY};">
+                  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#FFFFFF" style="background-color:#FFFFFF;border:1px solid #CBD5E1;border-collapse:collapse;">
                     <tr>
-                      <td style="height:4px;background:{color};font-size:1px;line-height:1px;">&nbsp;</td>
+                      <td height="4" bgcolor="{color}" style="background-color:{color};height:4px;font-size:1px;line-height:1px;">&nbsp;</td>
                     </tr>
                     <tr>
-                      <td style="padding:14px 15px 13px 15px;font-family:{EMAIL_FONT_FAMILY};">
-                        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-                          <tr>
-                            <td style="font-family:{EMAIL_FONT_FAMILY};font-size:12px;color:#475569;padding-bottom:6px;">
-                              <span style="display:inline-block;width:7px;height:7px;border-radius:999px;background:{color};margin-left:6px;vertical-align:middle;">&nbsp;</span>{html.escape(label)}
-                            </td>
-                          </tr>
-                          <tr>
-                            <td style="font-family:{EMAIL_FONT_FAMILY};font-size:20px;font-weight:bold;color:#0F172A;padding-bottom:7px;line-height:1.3;">
-                              {html.escape(val)}
-                            </td>
-                          </tr>
-                          <tr>
-                            <td style="font-family:{EMAIL_FONT_FAMILY};">
-                              <span style="display:inline-block;padding:2px 9px;border-radius:999px;background:{bg};color:{color};font-family:{EMAIL_FONT_FAMILY};font-size:11px;font-weight:bold;">
-                                {html.escape(sub)}
-                              </span>
-                            </td>
-                          </tr>
-                        </table>
+                      <td style="padding:14px 16px 10px 16px;font-family:{EMAIL_FONT_FAMILY};">
+                        <div style="font-family:{EMAIL_FONT_FAMILY};font-size:12px;color:#475569;margin-bottom:6px;">{html.escape(label)}</div>
+                        <div style="font-family:{EMAIL_FONT_FAMILY};font-size:21px;font-weight:bold;color:#0F172A;line-height:1.3;">{html.escape(val)}</div>
+                      </td>
+                    </tr>
+                    <tr>
+                      <td bgcolor="{bg}" style="background-color:{bg};border-top:1px solid #E2E8F0;padding:7px 16px;font-family:{EMAIL_FONT_FAMILY};font-size:11px;font-weight:bold;color:{color};">
+                        {html.escape(sub)}
                       </td>
                     </tr>
                   </table>
                 </td>"""
             )
         if len(pair) == 1:
-            tds.append('<td width="50%" style="padding:5px;">&nbsp;</td>')
+            tds.append('<td width="50%" style="padding:0 6px 10px 0;">&nbsp;</td>')
         rows_html.append(f"<tr>{''.join(tds)}</tr>")
 
     return f"""
     <tr>
-      <td style="padding:0 17px 14px 17px;font-family:{EMAIL_FONT_FAMILY};">
+      <td style="padding:0 22px 6px 22px;font-family:{EMAIL_FONT_FAMILY};">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">
           {''.join(rows_html)}
         </table>
@@ -297,14 +341,13 @@ def render_monthly_comparison(
     if g is not None:
         g_pos = g >= 0
         arrow = "▲" if g_pos else "▼"
-        g_bg = "#DCFCE7" if g_pos else "#FFE4E6"
-        g_fg = "#166534" if g_pos else "#9F1239"
-        g_bd = "#86EFAC" if g_pos else "#FECDD3"
-        g_badge = (
-            f'<span style="display:inline-block;padding:4px 11px;border-radius:999px;'
-            f"background:{g_bg};color:{g_fg};border:1px solid {g_bd};"
-            f'font-size:12px;font-weight:bold;font-family:{EMAIL_FONT_FAMILY};">'
-            f"{arrow} {'+' if g_pos else ''}{_fa_pct(g)} {'رشد' if g_pos else 'کاهش'}</span>"
+        g_badge = _pill_table(
+            f"{arrow} {'+' if g_pos else ''}{_fa_pct(g)} {'رشد' if g_pos else 'کاهش'}",
+            bg="#DCFCE7" if g_pos else "#FFE4E6",
+            fg="#166534" if g_pos else "#9F1239",
+            border="#86EFAC" if g_pos else "#FECDD3",
+            font_size=12,
+            pad="4px 12px",
         )
     else:
         g_badge = ""
@@ -313,24 +356,25 @@ def render_monthly_comparison(
     prev_label = str(mc.get("prev_label") or "")
 
     summary_tiles = f"""
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;margin-bottom:14px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;margin-bottom:14px;">
       <tr>
-        <td width="50%" valign="top" style="padding-left:6px;">
-          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:{accent_tint};border:1px solid {accent};border-radius:12px;">
+        <td width="49%" valign="top">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{accent_tint}" style="background-color:{accent_tint};border:1px solid {accent};border-collapse:collapse;">
             <tr>
-              <td style="padding:11px 13px;font-family:{EMAIL_FONT_FAMILY};">
-                <div style="font-family:{EMAIL_FONT_FAMILY};font-size:11px;color:#475569;margin-bottom:3px;">{html.escape(cur_label)} (ماه جاری)</div>
-                <div style="font-family:{EMAIL_FONT_FAMILY};font-size:17px;font-weight:bold;color:{accent};">{_fa_billions(cur_r)}</div>
+              <td style="padding:12px 14px;font-family:{EMAIL_FONT_FAMILY};">
+                <div style="font-family:{EMAIL_FONT_FAMILY};font-size:11px;color:#475569;margin-bottom:4px;">{html.escape(cur_label)} (ماه جاری)</div>
+                <div style="font-family:{EMAIL_FONT_FAMILY};font-size:18px;font-weight:bold;color:{accent};">{_fa_billions(cur_r)}</div>
               </td>
             </tr>
           </table>
         </td>
-        <td width="50%" valign="top" style="padding-right:6px;">
-          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:12px;">
+        <td width="2%" style="font-size:1px;line-height:1px;">&nbsp;</td>
+        <td width="49%" valign="top">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#F8FAFC" style="background-color:#F8FAFC;border:1px solid #CBD5E1;border-collapse:collapse;">
             <tr>
-              <td style="padding:11px 13px;font-family:{EMAIL_FONT_FAMILY};">
-                <div style="font-family:{EMAIL_FONT_FAMILY};font-size:11px;color:#64748B;margin-bottom:3px;">{html.escape(prev_label or 'ماه قبل')} (ماه قبل)</div>
-                <div style="font-family:{EMAIL_FONT_FAMILY};font-size:17px;font-weight:bold;color:#334155;">{_fa_billions(prev_r) if prev_label else '—'}</div>
+              <td style="padding:12px 14px;font-family:{EMAIL_FONT_FAMILY};">
+                <div style="font-family:{EMAIL_FONT_FAMILY};font-size:11px;color:#64748B;margin-bottom:4px;">{html.escape(prev_label or 'ماه قبل')} (ماه قبل)</div>
+                <div style="font-family:{EMAIL_FONT_FAMILY};font-size:18px;font-weight:bold;color:#334155;">{_fa_billions(prev_r) if prev_label else '—'}</div>
               </td>
             </tr>
           </table>
@@ -342,25 +386,33 @@ def render_monthly_comparison(
     if prev_label:
         diff_sign = "+" if diff_r >= 0 else "-"
         diff_color = "#15803D" if diff_r >= 0 else "#BE123C"
+        diff_bg = "#F0FDF4" if diff_r >= 0 else "#FFF1F2"
+        diff_bd = "#BBF7D0" if diff_r >= 0 else "#FECDD3"
         prev_bar_html = f"""
         <tr>
-          <td style="padding-top:10px;font-family:{EMAIL_FONT_FAMILY};font-size:12px;color:#64748B;">{html.escape(prev_label)}</td>
-          <td align="left" style="padding-top:10px;font-family:{EMAIL_FONT_FAMILY};font-size:12px;font-weight:bold;color:#475569;">{_fa_billions(prev_r)}</td>
+          <td style="padding-top:12px;font-family:{EMAIL_FONT_FAMILY};font-size:12px;color:#475569;">{html.escape(prev_label)}</td>
+          <td align="left" style="padding-top:12px;font-family:{EMAIL_FONT_FAMILY};font-size:12px;font-weight:bold;color:#475569;">{_fa_billions(prev_r)}</td>
         </tr>
         <tr>
           <td colspan="2" style="padding-top:5px;">
-            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#F1F5F9;border-radius:999px;height:10px;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#E2E8F0" style="background-color:#E2E8F0;border-collapse:collapse;">
               <tr>
-                <td width="{prev_w}%" style="background:#94A3B8;height:10px;border-radius:999px;font-size:1px;line-height:1px;">&nbsp;</td>
-                <td style="height:10px;font-size:1px;line-height:1px;">&nbsp;</td>
+                <td width="{prev_w}%" height="11" bgcolor="#64748B" style="background-color:#64748B;height:11px;font-size:1px;line-height:1px;">&nbsp;</td>
+                <td height="11" style="height:11px;font-size:1px;line-height:1px;">&nbsp;</td>
               </tr>
             </table>
           </td>
         </tr>
         <tr>
-          <td colspan="2" style="padding-top:10px;font-family:{EMAIL_FONT_FAMILY};font-size:11px;color:#64748B;">
-            تغییر خالص نسبت به ماه قبل:
-            <strong style="color:{diff_color};">{diff_sign}{_fa_billions(abs(diff_r))}</strong>
+          <td colspan="2" style="padding-top:12px;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{diff_bg}" style="background-color:{diff_bg};border:1px solid {diff_bd};border-collapse:collapse;">
+              <tr>
+                <td style="padding:8px 12px;font-family:{EMAIL_FONT_FAMILY};font-size:12px;color:#334155;">
+                  تغییر خالص نسبت به ماه قبل:
+                  <strong style="color:{diff_color};">&nbsp;{diff_sign}{_fa_billions(abs(diff_r))}</strong>
+                </td>
+              </tr>
+            </table>
           </td>
         </tr>"""
 
@@ -374,10 +426,10 @@ def render_monthly_comparison(
       </tr>
       <tr>
         <td colspan="2" style="padding-top:5px;">
-          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:{accent_tint};border-radius:999px;height:11px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{accent_tint}" style="background-color:{accent_tint};border-collapse:collapse;">
             <tr>
-              <td width="{cur_w}%" style="background:{accent};height:11px;border-radius:999px;font-size:1px;line-height:1px;">&nbsp;</td>
-              <td style="height:11px;font-size:1px;line-height:1px;">&nbsp;</td>
+              <td width="{cur_w}%" height="11" bgcolor="{accent}" style="background-color:{accent};height:11px;font-size:1px;line-height:1px;">&nbsp;</td>
+              <td height="11" style="height:11px;font-size:1px;line-height:1px;">&nbsp;</td>
             </tr>
           </table>
         </td>
@@ -405,56 +457,53 @@ def render_daily_trend(
     cols_html = []
     for idx, d in enumerate(days):
         rial = float(d.get("rial") or 0)
-        h_px = max(16, int(round((rial / max_rial) * 102)))
+        h_px = max(18, int(round((rial / max_rial) * 108)))
         is_peak = rial >= max_rial * 0.999
         is_last = idx == len(days) - 1
         bar_c = primary if (is_peak or is_last) else soft
         val_short = _fa_digits(f"{rial / 1_000_000_000.0:.1f}")
         top_tag = ""
         if is_peak:
-            top_tag = (
-                f'<div style="margin-bottom:3px;"><span style="display:inline-block;padding:1px 6px;border-radius:999px;'
-                f'background:#FEF3C7;color:#B45309;font-family:{EMAIL_FONT_FAMILY};font-size:9px;font-weight:bold;">اوج</span></div>'
-            )
+            top_tag = f'<div style="margin-bottom:4px;">{_pill_table("اوج", bg="#FEF3C7", fg="#B45309", border="#F59E0B", font_size=10, pad="1px 7px")}</div>'
         elif is_last:
-            top_tag = (
-                f'<div style="margin-bottom:3px;"><span style="display:inline-block;padding:1px 6px;border-radius:999px;'
-                f'background:#E0F2FE;color:#0369A1;font-family:{EMAIL_FONT_FAMILY};font-size:9px;font-weight:bold;">آخرین</span></div>'
-            )
+            top_tag = f'<div style="margin-bottom:4px;">{_pill_table("آخرین", bg="#E0F2FE", fg="#0369A1", border="#38BDF8", font_size=10, pad="1px 6px")}</div>'
 
         cols_html.append(
             f"""
             <td width="{col_w}%" valign="bottom" align="center" style="padding:0 4px;font-family:{EMAIL_FONT_FAMILY};">
               {top_tag}
-              <div style="font-family:{EMAIL_FONT_FAMILY};font-size:11px;font-weight:bold;color:{'#0F172A' if (is_peak or is_last) else '#475569'};margin-bottom:5px;">{val_short}</div>
-              <table role="presentation" width="68%" cellpadding="0" cellspacing="0" border="0" align="center" style="border-collapse:collapse;">
+              <div style="font-family:{EMAIL_FONT_FAMILY};font-size:12px;font-weight:bold;color:{'#0F172A' if (is_peak or is_last) else '#475569'};margin-bottom:5px;">{val_short}</div>
+              <table role="presentation" width="72%" cellpadding="0" cellspacing="0" border="0" align="center" style="border-collapse:collapse;">
                 <tr>
-                  <td height="{h_px}" style="background:{bar_c};height:{h_px}px;border-radius:7px 7px 2px 2px;font-size:1px;line-height:1px;">&nbsp;</td>
+                  <td height="{h_px}" bgcolor="{bar_c}" style="background-color:{bar_c};height:{h_px}px;font-size:1px;line-height:1px;">&nbsp;</td>
                 </tr>
               </table>
-              <div style="font-family:{EMAIL_FONT_FAMILY};font-size:10px;color:{'#0F172A' if is_last else '#64748B'};font-weight:{'bold' if is_last else 'normal'};margin-top:7px;white-space:nowrap;">{html.escape(str(d.get('label') or ''))}</div>
             </td>"""
         )
 
-    unit_badge = (
-        f'<span style="display:inline-block;padding:3px 10px;border-radius:999px;background:#F1F5F9;color:#475569;'
-        f'font-family:{EMAIL_FONT_FAMILY};font-size:11px;font-weight:bold;">میلیارد ریال (م.ر)</span>'
-    )
+    date_cells = []
+    for idx, d in enumerate(days):
+        is_last = idx == len(days) - 1
+        date_cells.append(
+            f'<td width="{col_w}%" align="center" style="padding:7px 2px 2px 2px;border-top:2px solid #CBD5E1;font-family:{EMAIL_FONT_FAMILY};font-size:11px;color:{"#0F172A" if is_last else "#475569"};font-weight:{"bold" if is_last else "normal"};white-space:nowrap;">{html.escape(str(d.get("label") or ""))}</td>'
+        )
+
+    unit_badge = _pill_table("میلیارد ریال (م.ر)", bg="#F1F5F9", fg="#334155", border="#CBD5E1", font_size=11, pad="3px 10px")
 
     stats_strip = f"""
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;margin-bottom:14px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#F8FAFC" style="background-color:#F8FAFC;border:1px solid #CBD5E1;border-collapse:collapse;margin-bottom:14px;">
       <tr>
-        <td width="33%" align="center" style="padding:9px 6px;border-left:1px solid #E2E8F0;font-family:{EMAIL_FONT_FAMILY};">
-          <div style="font-family:{EMAIL_FONT_FAMILY};font-size:10px;color:#64748B;margin-bottom:2px;">مجموع بازه</div>
-          <div style="font-family:{EMAIL_FONT_FAMILY};font-size:13px;font-weight:bold;color:#0F172A;">{_fa_billions(total_rial)}</div>
+        <td width="33%" align="center" style="padding:10px 6px;border-left:1px solid #CBD5E1;font-family:{EMAIL_FONT_FAMILY};">
+          <div style="font-family:{EMAIL_FONT_FAMILY};font-size:11px;color:#64748B;margin-bottom:3px;">مجموع بازه</div>
+          <div style="font-family:{EMAIL_FONT_FAMILY};font-size:14px;font-weight:bold;color:#0F172A;">{_fa_billions(total_rial)}</div>
         </td>
-        <td width="33%" align="center" style="padding:9px 6px;border-left:1px solid #E2E8F0;font-family:{EMAIL_FONT_FAMILY};">
-          <div style="font-family:{EMAIL_FONT_FAMILY};font-size:10px;color:#64748B;margin-bottom:2px;">میانگین روزانه</div>
-          <div style="font-family:{EMAIL_FONT_FAMILY};font-size:13px;font-weight:bold;color:{primary};">{_fa_billions(avg_rial)}</div>
+        <td width="33%" align="center" style="padding:10px 6px;border-left:1px solid #CBD5E1;font-family:{EMAIL_FONT_FAMILY};">
+          <div style="font-family:{EMAIL_FONT_FAMILY};font-size:11px;color:#64748B;margin-bottom:3px;">میانگین روزانه</div>
+          <div style="font-family:{EMAIL_FONT_FAMILY};font-size:14px;font-weight:bold;color:{primary};">{_fa_billions(avg_rial)}</div>
         </td>
-        <td width="34%" align="center" style="padding:9px 6px;font-family:{EMAIL_FONT_FAMILY};">
-          <div style="font-family:{EMAIL_FONT_FAMILY};font-size:10px;color:#64748B;margin-bottom:2px;">اوج فروش روزانه</div>
-          <div style="font-family:{EMAIL_FONT_FAMILY};font-size:13px;font-weight:bold;color:#B45309;">{_fa_billions(max_rial)}</div>
+        <td width="34%" align="center" style="padding:10px 6px;font-family:{EMAIL_FONT_FAMILY};">
+          <div style="font-family:{EMAIL_FONT_FAMILY};font-size:11px;color:#64748B;margin-bottom:3px;">اوج فروش روزانه</div>
+          <div style="font-family:{EMAIL_FONT_FAMILY};font-size:14px;font-weight:bold;color:#B45309;">{_fa_billions(max_rial)}</div>
         </td>
       </tr>
     </table>"""
@@ -462,12 +511,15 @@ def render_daily_trend(
     inner = f"""
     {_section_header_html(title, "ستون پررنگ نشان‌دهنده آخرین روز کاری یا اوج فروش دوره است", accent=primary, right_badge_html=unit_badge)}
     {stats_strip}
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#FAFBFD;border:1px solid #F1F5F9;border-radius:12px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#F8FAFC" style="background-color:#F8FAFC;border:1px solid #E2E8F0;border-collapse:collapse;">
       <tr>
-        <td style="padding:14px 8px 10px 8px;">
+        <td style="padding:16px 10px 10px 10px;">
           <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">
             <tr>
               {''.join(cols_html)}
+            </tr>
+            <tr>
+              {''.join(date_cells)}
             </tr>
           </table>
         </td>
@@ -478,11 +530,11 @@ def render_daily_trend(
 
 def _rank_badge_style(idx: int, default_bg: str, default_fg: str) -> tuple[str, str, str]:
     if idx == 1:
-        return "#FEF3C7", "#B45309", "#FCD34D"
+        return "#FEF3C7", "#92400E", "#F59E0B"
     if idx == 2:
-        return "#F1F5F9", "#334155", "#CBD5E1"
+        return "#E2E8F0", "#334155", "#94A3B8"
     if idx == 3:
-        return "#FFEDD5", "#C2410C", "#FDBA74"
+        return "#FFEDD5", "#9A3412", "#FB923C"
     return default_bg, default_fg, default_bg
 
 
@@ -511,34 +563,41 @@ def render_bar_ranking(
 
         r_bg, r_fg, r_bd = _rank_badge_style(idx, badge_bg, badge_color)
         sub_label = f' <span style="color:#64748B;font-size:11px;font-weight:normal;">({extra})</span>' if extra else ""
-        qty_pill = (
-            f'<span style="color:#64748B;font-size:11px;margin-left:6px;">{_fa_int(qty)} کارتن</span>'
-            if qty is not None and float(qty or 0) > 0
-            else ""
-        )
-        divider = "border-bottom:1px solid #F1F5F9;" if idx < len(items) else ""
+        qty_text = f"{_fa_int(qty)} کارتن" if qty is not None and float(qty or 0) > 0 else ""
+        share_pill = _pill_table(_fa_pct(share), bg=bar_bg, fg=badge_color, border=badge_bg, font_size=11, pad="2px 8px")
+        divider = "border-bottom:1px solid #E2E8F0;" if idx < len(items) else ""
 
         rows_html.append(
             f"""
             <tr>
-              <td style="padding:10px 0;{divider}font-family:{EMAIL_FONT_FAMILY};">
+              <td style="padding:11px 0;{divider}font-family:{EMAIL_FONT_FAMILY};">
                 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">
                   <tr>
-                    <td style="font-family:{EMAIL_FONT_FAMILY};font-size:13px;font-weight:bold;color:#0F172A;padding-bottom:6px;">
-                      <span style="display:inline-block;width:22px;height:22px;line-height:22px;text-align:center;border-radius:7px;background:{r_bg};color:{r_fg};border:1px solid {r_bd};font-size:11px;font-weight:bold;margin-left:8px;">{_fa_digits(idx)}</span>{name}{sub_label}
+                    <td width="28" valign="middle" align="center" bgcolor="{r_bg}" style="background-color:{r_bg};border:1px solid {r_bd};width:28px;height:26px;font-family:{EMAIL_FONT_FAMILY};font-size:12px;font-weight:bold;color:{r_fg};">
+                      {_fa_digits(idx)}
                     </td>
-                    <td align="left" style="font-family:{EMAIL_FONT_FAMILY};font-size:12px;color:#334155;white-space:nowrap;padding-bottom:6px;">
-                      {qty_pill}
-                      <strong style="color:#0F172A;font-size:13px;">{_fa_billions(rial)}</strong>
-                      <span style="display:inline-block;margin-right:6px;padding:2px 8px;border-radius:999px;background:{bar_bg};color:{badge_color};font-size:11px;font-weight:bold;">{_fa_pct(share)}</span>
+                    <td width="10" style="font-size:1px;line-height:1px;">&nbsp;</td>
+                    <td valign="middle" style="font-family:{EMAIL_FONT_FAMILY};font-size:13px;font-weight:bold;color:#0F172A;line-height:1.5;">
+                      {name}{sub_label}
+                    </td>
+                    <td align="left" valign="middle" style="padding-right:8px;white-space:nowrap;">
+                      <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="left" style="border-collapse:collapse;">
+                        <tr>
+                          {f'<td style="padding-left:10px;font-family:{EMAIL_FONT_FAMILY};font-size:11px;color:#64748B;white-space:nowrap;">{qty_text}</td>' if qty_text else ''}
+                          <td style="padding-left:8px;font-family:{EMAIL_FONT_FAMILY};font-size:13px;font-weight:bold;color:#0F172A;white-space:nowrap;">{_fa_billions(rial)}</td>
+                          <td>{share_pill}</td>
+                        </tr>
+                      </table>
                     </td>
                   </tr>
+                </table>
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;margin-top:7px;">
                   <tr>
-                    <td colspan="2" style="padding:0;">
-                      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:{bar_bg};border-radius:999px;overflow:hidden;height:9px;">
+                    <td bgcolor="{bar_bg}" style="background-color:{bar_bg};">
+                      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">
                         <tr>
-                          <td width="{width_pct}%" style="background:{bar_color};height:9px;border-radius:999px;font-size:1px;line-height:1px;">&nbsp;</td>
-                          <td style="height:9px;font-size:1px;line-height:1px;">&nbsp;</td>
+                          <td width="{width_pct}%" height="9" bgcolor="{bar_color}" style="background-color:{bar_color};height:9px;font-size:1px;line-height:1px;">&nbsp;</td>
+                          <td height="9" style="height:9px;font-size:1px;line-height:1px;">&nbsp;</td>
                         </tr>
                       </table>
                     </td>
@@ -548,10 +607,7 @@ def render_bar_ranking(
             </tr>"""
         )
 
-    count_badge = (
-        f'<span style="display:inline-block;padding:3px 10px;border-radius:999px;background:{bar_bg};color:{badge_color};'
-        f'font-family:{EMAIL_FONT_FAMILY};font-size:11px;font-weight:bold;">{_fa_digits(len(items))} مورد برتر</span>'
-    )
+    count_badge = _pill_table(f"{_fa_digits(len(items))} مورد برتر", bg=bar_bg, fg=badge_color, border=badge_bg, font_size=11, pad="3px 10px")
     inner = f"""
     {_section_header_html(title, subtitle, accent=bar_color, right_badge_html=count_badge)}
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">
@@ -591,40 +647,37 @@ def render_returns_card(
         badge_fg = "#166534"
 
     ret_w = max(5, min(100, int(round(rate * 8))))
-    status_badge = (
-        f'<span style="display:inline-block;padding:3px 11px;border-radius:999px;background:{badge_bg};color:{badge_fg};'
-        f'border:1px solid {border};font-family:{EMAIL_FONT_FAMILY};font-size:11px;font-weight:bold;">{status_label}</span>'
-    )
+    status_badge = _pill_table(status_label, bg=badge_bg, fg=badge_fg, border=border, font_size=11, pad="3px 11px")
 
     qty_cell = ""
     col_w = "50%"
     if qty_cartons is not None:
         col_w = "33%"
         qty_cell = f"""
-        <td width="34%" style="padding:10px 12px;border-right:1px solid {border};font-family:{EMAIL_FONT_FAMILY};">
-          <div style="font-family:{EMAIL_FONT_FAMILY};font-size:11px;color:#64748B;margin-bottom:2px;">حجم مرجوعی</div>
-          <div style="font-family:{EMAIL_FONT_FAMILY};font-size:15px;font-weight:bold;color:#0F172A;">{_fa_int(qty_cartons)} کارتن</div>
+        <td width="34%" style="padding:12px 14px;border-right:1px solid {border};font-family:{EMAIL_FONT_FAMILY};">
+          <div style="font-family:{EMAIL_FONT_FAMILY};font-size:11px;color:#64748B;margin-bottom:3px;">حجم مرجوعی</div>
+          <div style="font-family:{EMAIL_FONT_FAMILY};font-size:16px;font-weight:bold;color:#0F172A;">{_fa_int(qty_cartons)} کارتن</div>
         </td>"""
 
     inner = f"""
     {_section_header_html(title, "نسبت ریالی کالاهای برگشتی به کل فروش ناخالص دوره", accent=color, right_badge_html=status_badge)}
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:{bg};border:1px solid {border};border-radius:12px;margin-bottom:12px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{bg}" style="background-color:{bg};border:1px solid {border};border-collapse:collapse;margin-bottom:12px;">
       <tr>
-        <td width="{col_w}" style="padding:10px 12px;font-family:{EMAIL_FONT_FAMILY};">
-          <div style="font-family:{EMAIL_FONT_FAMILY};font-size:11px;color:#64748B;margin-bottom:2px;">مبلغ کل مرجوعی</div>
-          <div style="font-family:{EMAIL_FONT_FAMILY};font-size:15px;font-weight:bold;color:#0F172A;">{_fa_billions(returns_rial)}</div>
+        <td width="{col_w}" style="padding:12px 14px;font-family:{EMAIL_FONT_FAMILY};">
+          <div style="font-family:{EMAIL_FONT_FAMILY};font-size:11px;color:#64748B;margin-bottom:3px;">مبلغ کل مرجوعی</div>
+          <div style="font-family:{EMAIL_FONT_FAMILY};font-size:16px;font-weight:bold;color:#0F172A;">{_fa_billions(returns_rial)}</div>
         </td>
-        <td width="{col_w}" style="padding:10px 12px;border-right:1px solid {border};font-family:{EMAIL_FONT_FAMILY};">
-          <div style="font-family:{EMAIL_FONT_FAMILY};font-size:11px;color:#64748B;margin-bottom:2px;">نرخ مرجوعی</div>
-          <div style="font-family:{EMAIL_FONT_FAMILY};font-size:16px;font-weight:bold;color:{color};">{_fa_pct(rate)}</div>
+        <td width="{col_w}" style="padding:12px 14px;border-right:1px solid {border};font-family:{EMAIL_FONT_FAMILY};">
+          <div style="font-family:{EMAIL_FONT_FAMILY};font-size:11px;color:#64748B;margin-bottom:3px;">نرخ مرجوعی</div>
+          <div style="font-family:{EMAIL_FONT_FAMILY};font-size:17px;font-weight:bold;color:{color};">{_fa_pct(rate)}</div>
         </td>
         {qty_cell}
       </tr>
     </table>
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#F1F5F9;border-radius:999px;height:10px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#E2E8F0" style="background-color:#E2E8F0;border-collapse:collapse;">
       <tr>
-        <td width="{ret_w}%" style="background:{color};height:10px;border-radius:999px;font-size:1px;line-height:1px;">&nbsp;</td>
-        <td style="height:10px;font-size:1px;line-height:1px;">&nbsp;</td>
+        <td width="{ret_w}%" height="10" bgcolor="{color}" style="background-color:{color};height:10px;font-size:1px;line-height:1px;">&nbsp;</td>
+        <td height="10" style="height:10px;font-size:1px;line-height:1px;">&nbsp;</td>
       </tr>
     </table>"""
     return _card_wrap_html(inner)
@@ -639,11 +692,13 @@ def render_anomalies_card(
     if anomalies:
         high_cnt = sum(1 for a in anomalies if a.get("severity") == "high")
         accent = "#E11D48" if high_cnt > 0 else "#D97706"
-        badge_bg = "#FFE4E6" if high_cnt > 0 else "#FEF3C7"
-        badge_fg = "#9F1239" if high_cnt > 0 else "#92400E"
-        badge_html = (
-            f'<span style="display:inline-block;padding:3px 10px;border-radius:999px;background:{badge_bg};color:{badge_fg};'
-            f'font-family:{EMAIL_FONT_FAMILY};font-size:11px;font-weight:bold;">{_fa_digits(len(anomalies))} هشدار فعال</span>'
+        badge_html = _pill_table(
+            f"{_fa_digits(len(anomalies))} هشدار فعال",
+            bg="#FFE4E6" if high_cnt > 0 else "#FEF3C7",
+            fg="#9F1239" if high_cnt > 0 else "#92400E",
+            border="#FECDD3" if high_cnt > 0 else "#FDE68A",
+            font_size=11,
+            pad="3px 10px",
         )
         rows = []
         for a in anomalies:
@@ -657,26 +712,27 @@ def render_anomalies_card(
                 f"""
                 <tr>
                   <td style="padding-bottom:8px;font-family:{EMAIL_FONT_FAMILY};">
-                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:{bg_col};border:1px solid {bd_col};border-right:4px solid {b_col};border-radius:10px;">
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{bg_col}" style="background-color:{bg_col};border:1px solid {bd_col};border-collapse:collapse;">
                       <tr>
-                        <td style="padding:10px 13px;font-family:{EMAIL_FONT_FAMILY};font-size:13px;color:#0F172A;line-height:1.75;">
-                          <span style="display:inline-block;padding:1px 9px;border-radius:999px;background:{b_col};color:#FFFFFF;font-size:11px;font-weight:bold;margin-left:8px;">{tag}</span>{title_fa}
+                        <td width="4" bgcolor="{b_col}" style="background-color:{b_col};font-size:1px;line-height:1px;">&nbsp;</td>
+                        <td width="72" valign="middle" align="center" style="padding:10px 8px;">
+                          {_pill_table(tag, bg=b_col, fg="#FFFFFF", font_size=11, pad="3px 10px")}
+                        </td>
+                        <td valign="middle" style="padding:10px 4px 10px 14px;font-family:{EMAIL_FONT_FAMILY};font-size:13px;color:#0F172A;line-height:1.7;">
+                          {title_fa}
                         </td>
                       </tr>
                     </table>
                   </td>
                 </tr>"""
             )
-        body = f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">{"".join(rows)}</table>'
+        body = f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">{"".join(rows)}</table>'
     else:
         accent = "#059669"
-        badge_html = (
-            f'<span style="display:inline-block;padding:3px 10px;border-radius:999px;background:#DCFCE7;color:#166534;'
-            f'font-family:{EMAIL_FONT_FAMILY};font-size:11px;font-weight:bold;">وضعیت پایدار</span>'
-        )
+        badge_html = _pill_table("وضعیت پایدار", bg="#DCFCE7", fg="#166534", border="#86EFAC", font_size=11, pad="3px 10px")
         body = (
-            f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#ECFDF5;border:1px solid #A7F3D0;border-radius:10px;">'
-            f'<tr><td style="padding:11px 14px;font-family:{EMAIL_FONT_FAMILY};font-size:13px;color:#065F46;font-weight:bold;">'
+            f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#ECFDF5" style="background-color:#ECFDF5;border:1px solid #A7F3D0;border-collapse:collapse;">'
+            f'<tr><td style="padding:12px 16px;font-family:{EMAIL_FONT_FAMILY};font-size:13px;color:#065F46;font-weight:bold;">'
             f"✓ {html.escape(empty_message)}</td></tr></table>"
         )
 
@@ -693,27 +749,26 @@ def render_data_table(
     headers: list[str],
     rows_html: list[str],
     accent: str = "#059669",
-    header_bg: str = "#F1F5F9",
-    header_fg: str = "#334155",
-    border_color: str = "#E2E8F0",
+    header_bg: str = "#1E293B",
+    header_fg: str = "#FFFFFF",
+    border_color: str = "#CBD5E1",
     count_label: str = "",
 ) -> str:
     if not rows_html:
         return ""
+    # Use crisp executive dark slate header when light tint was passed, for high contrast in Outlook
+    dark_head_bg = "#1E293B" if header_bg.upper() in {"#F1F5F9", "#F8FAFC", "#FFF1F2", "#FFF7ED", "#EFF6FF", "#EEF2FF"} else header_bg
+    dark_head_fg = "#FFFFFF" if dark_head_bg == "#1E293B" else header_fg
+
     th_cells = "".join(
-        f'<th align="right" style="padding:9px 10px;font-family:{EMAIL_FONT_FAMILY};font-size:11px;font-weight:bold;color:{header_fg};border-bottom:2px solid {border_color};white-space:nowrap;">{html.escape(h)}</th>'
+        f'<th align="right" bgcolor="{dark_head_bg}" style="background-color:{dark_head_bg};padding:10px 10px;font-family:{EMAIL_FONT_FAMILY};font-size:12px;font-weight:bold;color:{dark_head_fg};white-space:nowrap;">{html.escape(h)}</th>'
         for h in headers
     )
-    badge = (
-        f'<span style="display:inline-block;padding:3px 10px;border-radius:999px;background:{header_bg};color:{header_fg};'
-        f'font-family:{EMAIL_FONT_FAMILY};font-size:11px;font-weight:bold;">{html.escape(count_label)}</span>'
-        if count_label
-        else ""
-    )
+    badge = _pill_table(count_label, bg="#F1F5F9", fg="#334155", border="#CBD5E1", font_size=11, pad="3px 10px") if count_label else ""
     inner = f"""
     {_section_header_html(title, subtitle, accent=accent, right_badge_html=badge)}
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;border:1px solid {border_color};border-radius:10px;overflow:hidden;">
-      <tr style="background:{header_bg};">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;border:1px solid {border_color};">
+      <tr>
         {th_cells}
       </tr>
       {''.join(rows_html)}
@@ -721,7 +776,7 @@ def render_data_table(
     return _card_wrap_html(inner, border_color=border_color)
 
 
-# ---------- Unified Luxury Email Shell ----------
+# ---------- Unified Outlook-Native Executive Email Shell ----------
 
 
 def wrap_report_email(
@@ -737,111 +792,151 @@ def wrap_report_email(
     preheader: str = "",
     footer_note: str = "ارسال خودکار از سامانه هوش تجاری نبض فروش شرکت کوپا گستر (هلدینگ آماده لذیذ)",
 ) -> str:
-    """Wrap report blocks in the unified executive HTML email shell."""
+    """Wrap report blocks in the Outlook-native 680px executive HTML email shell."""
     th = get_theme(theme_key)
     body_rows = "\n".join(b for b in blocks if b)
     safe_cta = html.escape(cta_url, quote=True)
 
+    # Preheader hidden in both modern clients and Outlook Desktop
     preheader_html = ""
     if preheader:
         preheader_html = (
-            f'<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;font-size:1px;line-height:1px;">'
-            f"{html.escape(preheader)}&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>"
+            "<!--[if !mso]><!-->"
+            f'<div style="display:none;max-height:0;max-width:0;overflow:hidden;opacity:0;mso-hide:all;font-size:0;line-height:0;color:transparent;">'
+            f"{html.escape(preheader)}&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>"
+            "<!--<![endif]-->"
         )
 
-    # Metadata bar inside hero header
+    # Structured 3-column metadata strip with solid hex colors (no rgba!)
     meta_tds = []
     m_len = max(1, len(meta_items))
     m_w = int(100 / m_len)
     for idx, (m_label, m_val) in enumerate(meta_items):
-        b_right = "border-right:1px solid rgba(255,255,255,0.16);" if idx > 0 else ""
+        b_right = f"border-right:1px solid {th['meta_border']};" if idx > 0 else ""
         meta_tds.append(
             f"""
-            <td width="{m_w}%" valign="top" style="padding:8px 12px;{b_right}font-family:{EMAIL_FONT_FAMILY};">
-              <div style="font-family:{EMAIL_FONT_FAMILY};font-size:10px;color:{th['pill_text']};margin-bottom:2px;">{html.escape(m_label)}</div>
-              <div style="font-family:{EMAIL_FONT_FAMILY};font-size:12px;font-weight:bold;color:#FFFFFF;">{html.escape(m_val)}</div>
+            <td width="{m_w}%" valign="top" bgcolor="{th['meta_bg']}" style="background-color:{th['meta_bg']};padding:10px 14px;{b_right}font-family:{EMAIL_FONT_FAMILY};">
+              <div style="font-family:{EMAIL_FONT_FAMILY};font-size:10px;color:{th['pill_text']};margin-bottom:3px;">{html.escape(m_label)}</div>
+              <div style="font-family:{EMAIL_FONT_FAMILY};font-size:13px;font-weight:bold;color:#FFFFFF;">{html.escape(m_val)}</div>
             </td>"""
         )
 
     meta_strip = ""
     if meta_tds:
         meta_strip = f"""
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:16px;background:rgba(255,255,255,0.09);border:1px solid rgba(255,255,255,0.16);border-radius:12px;border-collapse:separate;">
-          <tr>{''.join(meta_tds)}</tr>
-        </table>"""
+        <tr>
+          <td bgcolor="{th['meta_bg']}" style="background-color:{th['meta_bg']};border-top:1px solid {th['meta_border']};padding:0;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">
+              <tr>{''.join(meta_tds)}</tr>
+            </table>
+          </td>
+        </tr>"""
+
+    edition_pill = _pill_table(edition_badge, bg=th["pill_bg"], fg=th["pill_text"], border=th["meta_border"], font_size=11, pad="3px 12px")
 
     return f"""<!doctype html>
-<html lang="fa" dir="rtl">
+<html lang="fa" dir="rtl" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1.0" />
+  <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+  <!--[if gte mso 9]>
+  <xml>
+    <o:OfficeDocumentSettings>
+      <o:AllowPNG/>
+      <o:PixelsPerInch>96</o:PixelsPerInch>
+    </o:OfficeDocumentSettings>
+  </xml>
+  <![endif]-->
   <style>
     body, table, tr, td, th, div, p, span, h1, h2, h3, a, strong {{
       font-family: {EMAIL_FONT_FAMILY} !important;
     }}
   </style>
 </head>
-<body dir="rtl" style="margin:0;padding:26px 12px;background:#EEF2F6;font-family:{EMAIL_FONT_FAMILY};color:#0F172A;direction:rtl;text-align:right;">
+<body dir="rtl" bgcolor="#E2E8F0" style="margin:0;padding:0;background-color:#E2E8F0;font-family:{EMAIL_FONT_FAMILY};color:#0F172A;direction:rtl;text-align:right;">
   {preheader_html}
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:700px;margin:0 auto;background:#F6F8FB;border:1px solid #CBD5E1;border-radius:20px;overflow:hidden;border-collapse:separate;box-shadow:0 12px 32px rgba(15,23,42,0.10);font-family:{EMAIL_FONT_FAMILY};">
-    <!-- Top Luxury Accent Hairline -->
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#E2E8F0" style="background-color:#E2E8F0;border-collapse:collapse;">
     <tr>
-      <td style="height:4px;background:{th['top_strip']};font-size:1px;line-height:1px;">&nbsp;</td>
-    </tr>
-    <!-- Executive Hero Header -->
-    <tr>
-      <td bgcolor="{th['header_bg']}" style="background-color:{th['header_bg']};background:{th['header_grad']};padding:24px 26px 22px 26px;font-family:{EMAIL_FONT_FAMILY};">
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:14px;">
+      <td align="center" style="padding:24px 12px;">
+        <!--[if mso]>
+        <table role="presentation" align="center" width="680" cellpadding="0" cellspacing="0" border="0" style="width:680px;border-collapse:collapse;">
+          <tr><td>
+        <![endif]-->
+        <table role="presentation" width="680" cellpadding="0" cellspacing="0" border="0" bgcolor="#F1F5F9" style="width:100%;max-width:680px;margin:0 auto;background-color:#F1F5F9;border:1px solid #CBD5E1;border-collapse:collapse;font-family:{EMAIL_FONT_FAMILY};">
+          <!-- Top Accent Bar -->
           <tr>
-            <td valign="middle" style="font-family:{EMAIL_FONT_FAMILY};">
-              <span style="display:inline-block;padding:4px 12px;border-radius:999px;background:{th['pill_bg']};border:1px solid rgba(255,255,255,0.22);color:{th['pill_text']};font-family:{EMAIL_FONT_FAMILY};font-size:11px;font-weight:bold;">
-                ◆ نبض فروش کوپا گستر
-              </span>
-            </td>
-            <td align="left" valign="middle" style="font-family:{EMAIL_FONT_FAMILY};">
-              <span style="display:inline-block;padding:4px 11px;border-radius:999px;background:rgba(255,255,255,0.12);color:#FFFFFF;font-family:{EMAIL_FONT_FAMILY};font-size:11px;font-weight:bold;">
-                {html.escape(edition_badge)}
-              </span>
+            <td height="5" bgcolor="{th['top_strip']}" style="background-color:{th['top_strip']};height:5px;font-size:1px;line-height:1px;">&nbsp;</td>
+          </tr>
+          <!-- Tier 1: Brand Top Bar -->
+          <tr>
+            <td bgcolor="{th['brand_bar']}" style="background-color:{th['brand_bar']};padding:12px 24px;font-family:{EMAIL_FONT_FAMILY};">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">
+                <tr>
+                  <td valign="middle" style="font-family:{EMAIL_FONT_FAMILY};font-size:13px;font-weight:bold;color:#FFFFFF;">
+                    ◆ &nbsp;نبض فروش کوپا گستر
+                  </td>
+                  <td align="left" valign="middle">
+                    {edition_pill}
+                  </td>
+                </tr>
+              </table>
             </td>
           </tr>
-        </table>
-        <h1 style="margin:0 0 6px 0;font-family:{EMAIL_FONT_FAMILY};font-size:21px;font-weight:bold;color:#FFFFFF;line-height:1.45;">
-          {html.escape(title)}
-        </h1>
-        <div style="font-family:{EMAIL_FONT_FAMILY};font-size:12px;color:#CBD5E1;line-height:1.7;">
-          {html.escape(subtitle)}
-        </div>
-        {meta_strip}
-      </td>
-    </tr>
-    <tr><td style="height:18px;font-size:1px;line-height:1px;">&nbsp;</td></tr>
-    {body_rows}
-    <!-- Elevated CTA Card -->
-    <tr>
-      <td style="padding:4px 22px 20px 22px;font-family:{EMAIL_FONT_FAMILY};">
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#FFFFFF;border:1px solid #E2E8F0;border-radius:16px;">
+          <!-- Tier 2: Executive Title Masthead -->
           <tr>
-            <td align="center" style="padding:20px 20px 18px 20px;font-family:{EMAIL_FONT_FAMILY};">
-              <div style="font-family:{EMAIL_FONT_FAMILY};font-size:13px;color:#475569;margin-bottom:12px;">
-                برای تحلیل تعاملی، فیلترهای پیشرفته و مشاهده جزئیات لحظه‌ای وارد داشبورد شوید
+            <td bgcolor="{th['header_bg']}" style="background-color:{th['header_bg']};padding:22px 24px 20px 24px;font-family:{EMAIL_FONT_FAMILY};">
+              <h1 style="margin:0 0 6px 0;font-family:{EMAIL_FONT_FAMILY};font-size:21px;font-weight:bold;color:#FFFFFF;line-height:1.45;">
+                {html.escape(title)}
+              </h1>
+              <div style="font-family:{EMAIL_FONT_FAMILY};font-size:12px;color:{th['pill_text']};line-height:1.7;">
+                {html.escape(subtitle)}
               </div>
-              <a href="{safe_cta}" style="display:inline-block;padding:12px 30px;background-color:{th['accent']};background:linear-gradient(135deg,{th['accent']} 0%,{th['accent_dark']} 100%);color:#FFFFFF;text-decoration:none;border-radius:12px;font-family:{EMAIL_FONT_FAMILY};font-size:14px;font-weight:bold;box-shadow:0 4px 12px rgba(15,23,42,0.14);">
-                {html.escape(cta_label)} ←
-              </a>
+            </td>
+          </tr>
+          <!-- Tier 3: Structured Metadata Strip -->
+          {meta_strip}
+          <tr><td height="18" style="height:18px;font-size:1px;line-height:1px;">&nbsp;</td></tr>
+          {body_rows}
+          <!-- Bulletproof CTA Card -->
+          <tr>
+            <td style="padding:2px 22px 20px 22px;font-family:{EMAIL_FONT_FAMILY};">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#FFFFFF" style="background-color:#FFFFFF;border:1px solid #CBD5E1;border-collapse:collapse;">
+                <tr>
+                  <td align="center" style="padding:20px 20px 22px 20px;font-family:{EMAIL_FONT_FAMILY};">
+                    <div style="font-family:{EMAIL_FONT_FAMILY};font-size:13px;color:#475569;margin-bottom:14px;">
+                      برای تحلیل تعاملی، فیلترهای پیشرفته و مشاهده جزئیات لحظه‌ای وارد داشبورد شوید
+                    </div>
+                    <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="border-collapse:collapse;">
+                      <tr>
+                        <td align="center" bgcolor="{th['accent']}" style="background-color:{th['accent']};border:1px solid {th['accent_dark']};border-radius:8px;">
+                          <a href="{safe_cta}" target="_blank" style="display:inline-block;padding:12px 30px;font-family:{EMAIL_FONT_FAMILY};font-size:14px;font-weight:bold;color:#FFFFFF;text-decoration:none;">
+                            {html.escape(cta_label)} &nbsp;←
+                          </a>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <!-- Corporate Footer -->
+          <tr>
+            <td bgcolor="#E2E8F0" style="background-color:#E2E8F0;border-top:1px solid #CBD5E1;padding:14px 24px 18px 24px;text-align:center;font-family:{EMAIL_FONT_FAMILY};">
+              <div style="font-family:{EMAIL_FONT_FAMILY};font-size:11px;font-weight:bold;color:#334155;margin-bottom:4px;">
+                {html.escape(footer_note)}
+              </div>
+              <div style="font-family:{EMAIL_FONT_FAMILY};font-size:10px;color:#64748B;">
+                copadash.amadehlaziz.com • محرمانه و اختصاصی مدیران
+              </div>
             </td>
           </tr>
         </table>
-      </td>
-    </tr>
-    <!-- Corporate Footer -->
-    <tr>
-      <td style="padding:14px 24px 18px 24px;background:#EEF2F6;border-top:1px solid #E2E8F0;text-align:center;font-family:{EMAIL_FONT_FAMILY};">
-        <div style="font-family:{EMAIL_FONT_FAMILY};font-size:11px;font-weight:bold;color:#475569;margin-bottom:3px;">
-          {html.escape(footer_note)}
-        </div>
-        <div style="font-family:{EMAIL_FONT_FAMILY};font-size:10px;color:#64748B;">
-          copadash.amadehlaziz.com • محرمانه و اختصاصی مدیران
-        </div>
+        <!--[if mso]>
+          </td></tr>
+        </table>
+        <![endif]-->
       </td>
     </tr>
   </table>

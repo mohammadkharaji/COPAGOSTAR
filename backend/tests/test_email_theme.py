@@ -71,9 +71,11 @@ def _assert_outlook_safe_and_styled(html_body: str) -> None:
     assert 'dir="rtl"' in html_body
     assert "نبض فروش کوپا گستر" in html_body
     assert "copadash.amadehlaziz.com" in html_body
-    # Solid fallback bgcolor for Outlook Desktop + gradient for modern clients
+    # Outlook-native bulletproof guarantees: fixed MSO width, solid bgcolor, no broken linear-gradient/rgba
     assert "bgcolor=" in low
-    assert "linear-gradient(" in low
+    assert "<!--[if mso]>" in low
+    assert "linear-gradient(" not in low
+    assert "rgba(" not in low
 
 
 def test_executive_digest_luxury_theme_and_xss_escaping():
