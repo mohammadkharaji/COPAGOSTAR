@@ -12,7 +12,7 @@ from collections import defaultdict, namedtuple
 
 from fastapi import APIRouter, HTTPException, Query, Request
 
-from . import rbac, target_chain, target_sales
+from . import rbac, target_chain, target_drilldown, target_sales
 from .config import CORES, DB_PATH, HOLIDAYS
 from .db import connect
 from .jalali import days_in_jalali_month, format_jdate, is_working_day
@@ -84,6 +84,25 @@ def target_report(request: Request, core: str = "kg", month: str | None = Query(
     if (cached := cache_get(ck)) is not None:
         return cached
     res = build_report(core, month, by, flt)
+    cache_set(ck, res)
+    return res
+
+
+@router.get("/drilldown")
+def target_drilldown_report(
+    request: Request,
+    core: str = "kg",
+    month: str | None = Query(None),
+    level: str = "office",
+):
+    rbac.check_core(core) if core in CORES else None
+    keys = target_drilldown.CH_FILTER_KEYS if core == "ch" else target_drilldown.KG_FILTER_KEYS
+    flt = {k: request.query_params.get(k, "").strip() for k in keys if request.query_params.get(k, "").strip()}
+    extra = (month or "", level, tuple(sorted(flt.items())), tuple(HOLIDAYS))
+    ck = cache_key("target_drilldown", request, core, extra=extra)
+    if (cached := cache_get(ck)) is not None:
+        return cached
+    res = target_drilldown.build_drilldown(core=core, month=month, level=level, filters=flt)
     cache_set(ck, res)
     return res
 

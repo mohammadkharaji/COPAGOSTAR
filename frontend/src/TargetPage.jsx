@@ -18,6 +18,7 @@ import {
   AlertTriangle,
   ArrowUpRight,
   ArrowUpDown,
+  ChevronLeft,
   Sparkles,
   Search,
   RotateCcw,
@@ -33,9 +34,7 @@ import { pct } from './ui'
 import {
   BY,
   FILTERS,
-  DRILL_NEXT,
   CHAIN_BY,
-  CHAIN_DRILL_NEXT,
   STATUS,
   STATUS_CAPSULES,
   TrajectoryTooltip,
@@ -45,6 +44,7 @@ import {
   optLabel,
   optValue,
 } from './target/targetPrimitives'
+import TargetDrilldownPanel, { INITIAL_DRILL_LEVEL } from './target/TargetDrilldownPanel'
 import { TargetSimulatorCard } from './components/Phase2SpatialBI'
 import {
   DashboardStatsSkeleton,
@@ -70,6 +70,8 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
   const [searchQuery, setSearchQuery] = useState('')
   const [sortBy, setSortBy] = useState({ key: null, dir: 'desc' })
   const [simOpen, setSimOpen] = useState(false)
+  const [drillTrail, setDrillTrail] = useState([])
+  const [drillLevel, setDrillLevel] = useState('office')
 
   useEffect(() => {
     if (!simOpen) return undefined
@@ -87,6 +89,8 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
     setSearchQuery('')
     setSortBy({ key: null, dir: 'desc' })
     setHasFallback(false)
+    setDrillTrail([])
+    setDrillLevel(core === 'ch' ? 'csp' : 'office')
   }, [core])
 
   // Sync if selectedMonth prop changes externally (including external reset to '')
@@ -161,17 +165,13 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
   const isQty = isChain && metricMode === 'qty'
   const activeByList = isChain ? (d?.dimensions?.map((x) => [x.key, x.label]) ?? CHAIN_BY) : BY
   const activeFiltersList = isChain ? (d?.dimensions?.map((x) => [x.key, x.label]) ?? CHAIN_BY) : FILTERS
-  const activeDrillNext = isChain ? CHAIN_DRILL_NEXT : DRILL_NEXT
 
   const handleDrillDown = (row) => {
-    if (row.synthetic || !activeDrillNext[by]) return
-    const filterKey = by
+    if (row.synthetic || !INITIAL_DRILL_LEVEL[by]) return
     const filterVal = row.key
     if (!filterVal) return
-    setFilter(filterKey, filterVal)
-    setBy(activeDrillNext[by])
-    setStatusFilter(null)
-    setSearchQuery('')
+    setDrillTrail([{ level: by, key: filterVal, label: row.label || filterVal }])
+    setDrillLevel(INITIAL_DRILL_LEVEL[by])
   }
 
   const filteredRows = useMemo(() => {
@@ -294,7 +294,7 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
   const cardSurface = isDark
     ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] text-slate-100 shadow-[0_4px_20px_rgba(0,0,0,0.25)]'
     : 'bg-white border-slate-200/90 text-slate-900 shadow-sm'
-  const canDrill = Boolean(activeDrillNext[by])
+  const canDrill = Boolean(INITIAL_DRILL_LEVEL[by])
   const currentByLabel = activeByList.find(([k]) => k === by)?.[1] || ''
 
   return (
@@ -337,6 +337,7 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
                 onChange={(e) => {
                   setMonth(e.target.value)
                   setSel({})
+                  setDrillTrail([])
                 }}
                 className={`rounded-xl px-3 py-1.5 text-xs font-bold sr-focus-ring border transition-colors cursor-pointer ${
                   isDark
@@ -362,7 +363,10 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
               </span>
               <select
                 value={by}
-                onChange={(e) => setBy(e.target.value)}
+                onChange={(e) => {
+                  setBy(e.target.value)
+                  setDrillTrail([])
+                }}
                 className={`rounded-xl px-3 py-1.5 text-xs font-bold sr-focus-ring border transition-colors cursor-pointer ${
                   isDark
                     ? 'bg-emerald-500/10 border-emerald-500/40 text-emerald-300'
@@ -945,6 +949,38 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
         </div>
       </div>
 
+      {/* ── 3.5 Interactive Drill-Down Explorer (Branch -> Office -> Brand -> Product -> ...) ── */}
+      {drillTrail.length > 0 && (
+        <TargetDrilldownPanel
+          core={core}
+          month={d.month}
+          isChain={isChain}
+          baseFilters={scopedSel}
+          trail={drillTrail}
+          level={drillLevel}
+          onSelectLevel={setDrillLevel}
+          onDrillRow={(row, nextLvl) => {
+            setDrillTrail((prev) => [...prev, { level: drillLevel, key: row.key, label: row.label || row.key }])
+            setDrillLevel(nextLvl)
+          }}
+          onJumpTo={(idx) => {
+            const targetStep = drillTrail[idx]
+            setDrillTrail((prev) => prev.slice(0, idx + 1))
+            setDrillLevel(INITIAL_DRILL_LEVEL[targetStep.level] || (isChain ? 'brand' : 'office'))
+          }}
+          onBack={() => {
+            if (drillTrail.length <= 1) {
+              setDrillTrail([])
+              return
+            }
+            const lastStep = drillTrail[drillTrail.length - 1]
+            setDrillTrail((prev) => prev.slice(0, -1))
+            setDrillLevel(lastStep.level)
+          }}
+          onClose={() => setDrillTrail([])}
+        />
+      )}
+
       {/* ── 4. Main Target Ledger Table ── */}
       <div
         data-tour="target-table"
@@ -961,7 +997,7 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
             </h3>
             <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
               خط عمودی داخل نوار پیشرفت، سهم مورد انتظار تا امروز را نشان می‌دهد
-              {canDrill ? ' · برای ریز شدن در هر ردیف کلیک کنید' : ''}
+              {canDrill ? ' · با کلیک روی هر ردیف، دریل‌داون تفصیلی (دفتر ← برند ← کالا و...) باز می‌شود' : ''}
             </p>
           </div>
 
@@ -1127,7 +1163,12 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
                       }`}
                     >
                       <td className="py-3 px-3 font-bold">
-                        <div>{x.label}</div>
+                        <div className="flex items-center gap-1.5">
+                          <span>{x.label}</span>
+                          {rowClickable && (
+                            <ChevronLeft size={13} className="text-emerald-500 shrink-0 opacity-75" />
+                          )}
+                        </div>
                         {by === 'visitor' && (x.branch || x.supervisor) && (
                           <div className={`text-xs font-normal mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                             {[x.branch, x.supervisor].filter(Boolean).join(' · ')}
