@@ -471,7 +471,7 @@ def _build_email_message(event: dict[str, Any], sender: str, recipients: list[st
     msg = EmailMessage()
     msg["Subject"] = subject
     msg["From"] = sender
-    msg["To"] = ", ".join(recipients)
+    msg["Bcc"] = ", ".join(recipients)
     msg.set_content(plain_text, charset="utf-8")
     msg.add_alternative(html_body, subtype="html", charset="utf-8")
     return msg
@@ -491,7 +491,7 @@ def _ews_url(host: str) -> str:
 
 
 def _build_ews_soap(subject: str, html_body: str, recipients: list[str]) -> bytes:
-    to_xml = "".join(
+    bcc_xml = "".join(
         f"<t:Mailbox><t:EmailAddress>{xml_escape(r)}</t:EmailAddress></t:Mailbox>"
         for r in recipients
     )
@@ -510,7 +510,7 @@ def _build_ews_soap(subject: str, html_body: str, recipients: list[str]) -> byte
         "<t:Message>"
         f"<t:Subject>{xml_escape(subject)}</t:Subject>"
         f'<t:Body BodyType="HTML">{xml_escape(html_body)}</t:Body>'
-        f"<t:ToRecipients>{to_xml}</t:ToRecipients>"
+        f"<t:BccRecipients>{bcc_xml}</t:BccRecipients>"
         "</t:Message>"
         "</m:Items>"
         "</m:CreateItem>"
@@ -640,7 +640,7 @@ def send_custom_email(recipients: list[str], subject: str, plain_text: str, html
     msg = EmailMessage()
     msg["Subject"] = subject
     msg["From"] = sender
-    msg["To"] = ", ".join(clean_recipients)
+    msg["Bcc"] = ", ".join(clean_recipients)
     msg.set_content(plain_text, charset="utf-8")
     msg.add_alternative(html_body, subtype="html", charset="utf-8")
     _deliver_smtp(cfg, clean_recipients, msg)

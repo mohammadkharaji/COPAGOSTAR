@@ -247,6 +247,8 @@ def test_ews_url_and_exchange_transport(client, monkeypatch):
     assert "--ntlm" in captured["cmd"]
     assert "https://mail.amadehlaziz.com/EWS/Exchange.asmx" in captured["cmd"]
     assert "m.kharaji@amadehlaziz.com" in captured["input"]
+    assert "<t:BccRecipients>" in captured["input"]
+    assert "<t:ToRecipients>" not in captured["input"]
 
     # Simulate 401 auth failure
     def fake_401(cmd, input=None, capture_output=True, timeout=20):
@@ -257,3 +259,44 @@ def test_ews_url_and_exchange_transport(client, monkeypatch):
     assert fail_resp.status_code == 200
     assert fail_resp.json()["ok"] is False
     assert "401" in fail_resp.json()["message"]
+
+
+def test_all_emails_use_bcc_only_never_to(client, monkeypatch):
+    # 1. Login alert EmailMessage (SMTP)
+    msg = login_alerts._build_email_message(
+        {"actor": "admin", "action": "login", "severity": "info", "ip": "1.2.3.4"},
+        sender="noreply@amadehlaziz.com",
+        recipients=["a@amadehlaziz.com", "b@amadehlaziz.com"],
+    )
+    assert msg["To"] is None
+    assert "a@amadehlaziz.com" in (msg["Bcc"] or "")
+    assert "b@amadehlaziz.com" in (msg["Bcc"] or "")
+
+    # 2. Exchange EWS SOAP payload
+    soap = login_alerts._build_ews_soap("تست", "<p>سلام</p>", ["a@amadehlaziz.com", "b@amadehlaziz.com"]).decode("utf-8")
+    assert "<t:BccRecipients>" in soap
+    assert "<t:ToRecipients>" not in soap
+    assert "a@amadehlaziz.com" in soap
+    assert "b@amadehlaziz.com" in soap
+
+    # 3. send_custom_email over SMTP
+    captured_smtp: dict = {}
+
+    def fake_deliver_smtp(cfg, recipients, email_msg):
+        captured_smtp["recipients"] = recipients
+        captured_smtp["msg"] = email_msg
+
+    monkeypatch.setenv("SR_SMTP_HOST", "mail.amadehlaziz.com")
+    monkeypatch.setenv("SR_EMAIL_TRANSPORT", "smtp")
+    monkeypatch.setattr(login_alerts, "_deliver_smtp", fake_deliver_smtp)
+
+    login_alerts.send_custom_email(
+        ["user1@amadehlaziz.com", "user2@amadehlaziz.com"],
+        "موضوع تست",
+        "متن ساده",
+        "<p>متن HTML</p>",
+    )
+    assert captured_smtp["recipients"] == ["user1@amadehlaziz.com", "user2@amadehlaziz.com"]
+    assert captured_smtp["msg"]["To"] is None
+    assert "user1@amadehlaziz.com" in (captured_smtp["msg"]["Bcc"] or "")
+    assert "user2@amadehlaziz.com" in (captured_smtp["msg"]["Bcc"] or "")
