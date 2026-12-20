@@ -17,6 +17,7 @@ import { get, postJson, send, useApi } from '../api'
 import { useAppearance } from '../AppearanceContext'
 import { billions1, fa, fa1 } from '../format'
 import { dispatchPinTicket } from './QuickTicketModal'
+import SearchableEmailSelect from './SearchableEmailSelect'
 
 /* ==========================================================================
    1. Live Anomaly Radar Strip (SalesOverview)
@@ -357,7 +358,7 @@ const FALLBACK_DIGEST_FIELDS = [
   { id: 'at_risk_customers', label: 'مشتریان در معرض ریزش', description: 'مشتریان باارزشی که از چرخه خرید معمول عقب افتاده‌اند', default: false },
 ]
 
-export function DigestSchedulerCard() {
+export function DigestSchedulerCard({ systemUsers = [], systemRoles = [] } = {}) {
   const { isDark } = useAppearance()
   const [cfg, setCfg] = useState(null)
   const [recText, setRecText] = useState('')
@@ -367,6 +368,11 @@ export function DigestSchedulerCard() {
   const [previewHtml, setPreviewHtml] = useState('')
   const [msg, setMsg] = useState('')
   const [msgIsError, setMsgIsError] = useState(false)
+
+  const recipientsList = recText
+    .split(/[,;\s]+/)
+    .map((s) => s.trim())
+    .filter(Boolean)
 
   useEffect(() => {
     get('/admin/digest/config')
@@ -604,17 +610,19 @@ export function DigestSchedulerCard() {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-        <label className="block space-y-1">
-          <span className="font-bold">گیرندگان ایمیل (با ویرگول جدا کنید)</span>
-          <input
-            type="text"
-            dir="ltr"
-            value={recText}
-            onChange={(e) => setRecText(e.target.value)}
-            placeholder="ceo@amadehlaziz.com, sales@amadehlaziz.com"
-            className={`w-full rounded-xl border px-3 py-2 text-left ${inputCls}`}
+        <div className="block space-y-1">
+          <span className="font-bold block">گیرندگان ایمیل (انتخاب از کاربران بر اساس نقش)</span>
+          <SearchableEmailSelect
+            multiple
+            users={systemUsers}
+            roles={systemRoles}
+            tier="executive"
+            values={recipientsList}
+            onChange={(nextList) => setRecText((nextList || []).join(', '))}
+            placeholder="انتخاب یا جستجوی ایمیل مدیران…"
+            ariaLabel="گیرندگان ایمیل خلاصه مدیریتی"
           />
-        </label>
+        </div>
         <label className="block space-y-1">
           <span className="font-bold">یادداشت مدیریتی بالای ایمیل (اختیاری)</span>
           <input

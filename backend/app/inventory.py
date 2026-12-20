@@ -36,6 +36,16 @@ def _inv_scope_clause(alias: str = "") -> Tuple[str, List[Any]]:
         if brs:
             return f" AND {prefix}branch IN ({','.join('?' * len(brs))})", brs
         return " AND 1=0", []
+    if p.scope_mode == "supervisor":
+        if p.supervisors:
+            ph = ",".join("?" * len(p.supervisors))
+            return (
+                f" AND {prefix}branch IN ("
+                f"SELECT DISTINCT branch FROM fact_sales WHERE supervisor IN ({ph}) AND branch IS NOT NULL"
+                f")",
+                list(p.supervisors),
+            )
+        return " AND 1=0", []
     return " AND 1=0", []
 
 

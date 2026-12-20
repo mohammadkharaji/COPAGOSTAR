@@ -92,6 +92,6 @@ describe('LoginAlertsTab', () => {
 
     expect(screen.getByText('تنظیمات اعلان‌های ورود و ارسال ایمیل')).toBeInTheDocument()
     expect(screen.getByDisplayValue('smtp.amadehlaziz.com')).toBeInTheDocument()
-    expect(screen.getByDisplayValue('sec@amadehlaziz.com')).toBeInTheDocument()
+    expect(screen.getByText('sec@amadehlaziz.com')).toBeInTheDocument()
   })
 })

@@ -17,6 +17,16 @@ from .digest_report import (
     format_jdate,
     format_ym,
 )
+from .email_theme import (
+    get_theme,
+    render_data_table,
+    render_greeting_html,
+    render_kpi_grid,
+    render_monthly_comparison,
+    render_note_banner,
+    render_returns_card,
+    wrap_report_email,
+)
 from .login_alerts import EMAIL_FONT_FAMILY
 from .query_helpers import SALES_ONLY
 
@@ -177,140 +187,42 @@ def _latest_and_prev_ym(con, core_val: str) -> tuple[str | None, str | None, str
     return latest_ym, prev_ym, latest_jd
 
 
+_KPI_TINTS: dict[str, str] = {
+    "#047857": "#ECFDF5",
+    "#059669": "#ECFDF5",
+    "#0284c7": "#F0F9FF",
+    "#0284C7": "#F0F9FF",
+    "#7c3aed": "#F5F3FF",
+    "#7C3AED": "#F5F3FF",
+    "#d97706": "#FFFBEB",
+    "#D97706": "#FFFBEB",
+    "#4f46e5": "#EEF2FF",
+    "#0d9488": "#F0FDFA",
+}
+
+
 def _kpi_grid_html(cards: list[tuple[str, str, str, str]]) -> str:
-    rows_html = ""
-    for i in range(0, len(cards), 2):
-        pair = cards[i : i + 2]
-        cells = ""
-        for label, val, sub, color in pair:
-            cells += f"""
-            <td width="50%" valign="top" style="padding:5px;font-family:{EMAIL_FONT_FAMILY};">
-              <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f8fafc;border:1px solid #e2e8f0;border-top:3px solid {color};border-radius:10px;">
-                <tr>
-                  <td style="padding:13px 14px;font-family:{EMAIL_FONT_FAMILY};">
-                    <div style="font-family:{EMAIL_FONT_FAMILY};font-size:12px;color:#475569;margin-bottom:4px;">{html.escape(label)}</div>
-                    <div style="font-family:{EMAIL_FONT_FAMILY};font-size:18px;font-weight:bold;color:#0f172a;margin-bottom:3px;">{html.escape(val)}</div>
-                    <div style="font-family:{EMAIL_FONT_FAMILY};font-size:11px;color:{color};">{html.escape(sub)}</div>
-                  </td>
-                </tr>
-              </table>
-            </td>"""
-        if len(pair) == 1:
-            cells += '<td width="50%" style="padding:5px;">&nbsp;</td>'
-        rows_html += f"<tr>{cells}</tr>"
-    return f"""
-    <tr>
-      <td style="padding:0 19px 14px 19px;font-family:{EMAIL_FONT_FAMILY};">
-        <table width="100%" cellpadding="0" cellspacing="0" border="0">{rows_html}</table>
-      </td>
-    </tr>"""
+    enriched = [(label, val, sub, color, _KPI_TINTS.get(color, "#F8FAFC")) for label, val, sub, color in cards]
+    return render_kpi_grid(enriched)
 
 
-def _monthly_comparison_html(mc: dict[str, Any] | None) -> str:
-    if not mc:
-        return ""
-    cur_r = float(mc.get("current_rial") or 0)
-    prev_r = float(mc.get("prev_rial") or 0)
-    top_v = max(cur_r, prev_r, 1.0)
-    cur_w = max(4, int(round((cur_r / top_v) * 100)))
-    prev_w = max(4, int(round((prev_r / top_v) * 100)))
-    g_pct = mc.get("growth_pct")
-    if g_pct is None:
-        g_badge = '<span style="color:#64748b;">—</span>'
-    elif g_pct >= 0:
-        g_badge = f'<span style="background:#dcfce7;color:#166534;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:bold;font-family:{EMAIL_FONT_FAMILY};">+{fa_pct(g_pct)} رشد</span>'
-    else:
-        g_badge = f'<span style="background:#ffe4e6;color:#9f1239;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:bold;font-family:{EMAIL_FONT_FAMILY};">{fa_pct(g_pct)} افت</span>'
-    return f"""
-    <tr>
-      <td style="padding:0 24px 18px 24px;font-family:{EMAIL_FONT_FAMILY};">
-        <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;">
-          <tr>
-            <td style="padding:16px 18px;font-family:{EMAIL_FONT_FAMILY};">
-              <table width="100%" cellpadding="0" cellspacing="0" border="0">
-                <tr>
-                  <td style="font-family:{EMAIL_FONT_FAMILY};font-size:15px;font-weight:bold;color:#0f172a;">مقایسه ماه جاری با ماه قبل</td>
-                  <td align="left" style="font-family:{EMAIL_FONT_FAMILY};">{g_badge}</td>
-                </tr>
-              </table>
-              <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:12px;">
-                <tr>
-                  <td style="font-family:{EMAIL_FONT_FAMILY};font-size:13px;font-weight:bold;color:#0f172a;">{html.escape(mc.get('current_label') or 'ماه جاری')} (جاری)</td>
-                  <td align="left" style="font-family:{EMAIL_FONT_FAMILY};font-size:13px;font-weight:bold;color:#047857;">{fa_billions(cur_r)}</td>
-                </tr>
-                <tr>
-                  <td colspan="2" style="padding:5px 0 10px 0;">
-                    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f1f5f9;border-radius:6px;">
-                      <tr><td width="{cur_w}%" style="background:#047857;height:10px;border-radius:6px;font-size:1px;line-height:1px;">&nbsp;</td><td style="font-size:1px;">&nbsp;</td></tr>
-                    </table>
-                  </td>
-                </tr>
-                <tr>
-                  <td style="font-family:{EMAIL_FONT_FAMILY};font-size:13px;color:#475569;">{html.escape(mc.get('prev_label') or 'ماه قبل')} (قبل)</td>
-                  <td align="left" style="font-family:{EMAIL_FONT_FAMILY};font-size:13px;color:#475569;">{fa_billions(prev_r)}</td>
-                </tr>
-                <tr>
-                  <td colspan="2" style="padding:5px 0 0 0;">
-                    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f1f5f9;border-radius:6px;">
-                      <tr><td width="{prev_w}%" style="background:#94a3b8;height:10px;border-radius:6px;font-size:1px;line-height:1px;">&nbsp;</td><td style="font-size:1px;">&nbsp;</td></tr>
-                    </table>
-                  </td>
-                </tr>
-              </table>
-            </td>
-          </tr>
-        </table>
-      </td>
-    </tr>"""
+def _monthly_comparison_html(mc: dict[str, Any] | None, *, accent: str = "#047857", accent_tint: str = "#ECFDF5") -> str:
+    return render_monthly_comparison(mc, accent=accent, accent_tint=accent_tint, title="مقایسه ماه جاری با ماه قبل")
 
 
 def _returns_card_html(ret: dict[str, Any] | None, title: str) -> str:
     if not ret:
         return ""
-    rate = float(ret.get("rate_pct") or 0)
-    badge_bg = "#ffe4e6" if rate >= 5 else ("#fef3c7" if rate >= 2 else "#dcfce7")
-    badge_fg = "#9f1239" if rate >= 5 else ("#92400e" if rate >= 2 else "#166534")
-    return f"""
-    <tr>
-      <td style="padding:0 24px 18px 24px;font-family:{EMAIL_FONT_FAMILY};">
-        <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#fff1f2;border:1px solid #fecdd3;border-radius:12px;">
-          <tr>
-            <td style="padding:14px 18px;font-family:{EMAIL_FONT_FAMILY};">
-              <table width="100%" cellpadding="0" cellspacing="0" border="0">
-                <tr>
-                  <td style="font-family:{EMAIL_FONT_FAMILY};font-size:14px;font-weight:bold;color:#881337;">{html.escape(title)}</td>
-                  <td align="left">
-                    <span style="background:{badge_bg};color:{badge_fg};padding:3px 10px;border-radius:999px;font-size:12px;font-weight:bold;font-family:{EMAIL_FONT_FAMILY};">نرخ مرجوعی: {fa_pct(rate)}</span>
-                  </td>
-                </tr>
-                <tr>
-                  <td colspan="2" style="padding-top:8px;font-family:{EMAIL_FONT_FAMILY};font-size:13px;color:#4c0519;">
-                    مبلغ مرجوعی: <strong>{fa_billions(ret.get('rial') or 0)}</strong> &nbsp;|&nbsp; حجم: <strong>{fa_int(ret.get('qty') or 0)} کارتن</strong>
-                  </td>
-                </tr>
-              </table>
-            </td>
-          </tr>
-        </table>
-      </td>
-    </tr>"""
+    return render_returns_card(
+        float(ret.get("rial") or 0),
+        float(ret.get("rate_pct") or 0),
+        title=title,
+        qty_cartons=float(ret.get("qty") or 0),
+    )
 
 
 def _note_banner_html(custom_note: str) -> str:
-    if not custom_note:
-        return ""
-    return f"""
-    <tr>
-      <td style="padding:0 24px 16px 24px;font-family:{EMAIL_FONT_FAMILY};">
-        <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#fffbeb;border:1px solid #fde68a;border-right:4px solid #f59e0b;border-radius:10px;">
-          <tr>
-            <td style="padding:12px 16px;font-family:{EMAIL_FONT_FAMILY};font-size:13px;color:#92400e;line-height:1.8;">
-              <strong>یادداشت مدیریتی:</strong> {html.escape(custom_note)}
-            </td>
-          </tr>
-        </table>
-      </td>
-    </tr>"""
+    return render_note_banner(custom_note)
 
 
 # =====================================================================
@@ -634,7 +546,18 @@ def render_vip_email(
     if custom_note:
         plain_lines.insert(2, f"یادداشت مدیریتی: {custom_note}")
 
-    blocks: list[str] = [_note_banner_html(custom_note)]
+    th = get_theme("vip")
+    blocks: list[str] = []
+    if recipient_label:
+        blocks.append(
+            render_greeting_html(
+                recipient_label,
+                f"سلام و صبح بخیر <strong style=\"color:#0F172A;\">{html.escape(recipient_label)}</strong> گرامی؛ خلاصه عملکرد اختصاصی <strong style=\"color:{th['accent_dark']};\">{html.escape(scope)}</strong> برای دوره {html.escape(ym_label)} آماده شده است:",
+                accent=th["accent"],
+                accent_tint=th["accent_tint"],
+            )
+        )
+    blocks.append(_note_banner_html(custom_note))
     if "kpi_summary" in sec_set:
         blocks.append(
             _kpi_grid_html([
@@ -645,9 +568,9 @@ def render_vip_email(
             ])
         )
     if "monthly_comparison" in sec_set:
-        blocks.append(_monthly_comparison_html(summary.get("monthly_comparison")))
+        blocks.append(_monthly_comparison_html(summary.get("monthly_comparison"), accent=th["accent"], accent_tint=th["accent_tint"]))
     if "daily_trend" in sec_set and summary.get("daily_trend"):
-        blocks.append(_daily_trend_chart_html(summary["daily_trend"], "#4f46e5", "#c7d2fe"))
+        blocks.append(_daily_trend_chart_html(summary["daily_trend"], "#4f46e5", "#a5b4fc"))
     if "trade_supervisors_performance" in sec_set and summary.get("trade_supervisors"):
         blocks.append(
             _bar_section_html(
@@ -675,34 +598,35 @@ def render_vip_email(
             )
         )
     if "top_vip_customers" in sec_set and summary.get("top_vip_customers"):
-        rows_html = "".join(
-            f"""<tr>
-              <td style="padding:8px 10px;font-family:{EMAIL_FONT_FAMILY};font-size:12px;color:#0f172a;border-bottom:1px solid #f1f5f9;">{html.escape(c['name'])}</td>
-              <td style="padding:8px 10px;font-family:{EMAIL_FONT_FAMILY};font-size:11px;color:#4f46e5;font-weight:bold;border-bottom:1px solid #f1f5f9;">{html.escape(c['tier'])}</td>
-              <td style="padding:8px 10px;font-family:{EMAIL_FONT_FAMILY};font-size:12px;color:#475569;border-bottom:1px solid #f1f5f9;">{html.escape(c['branch'])}</td>
-              <td style="padding:8px 10px;font-family:{EMAIL_FONT_FAMILY};font-size:12px;font-weight:bold;color:#047857;border-bottom:1px solid #f1f5f9;">{fa_billions(c['rial'])}</td>
-            </tr>"""
-            for c in summary["top_vip_customers"]
+        rows_html = []
+        for idx, c in enumerate(summary["top_vip_customers"]):
+            row_bg = "#F8FAFC" if idx % 2 == 1 else "#FFFFFF"
+            is_plus = "+" in str(c.get("tier") or "")
+            t_bg = "#FEF3C7" if is_plus else "#EEF2FF"
+            t_fg = "#B45309" if is_plus else "#4338CA"
+            rows_html.append(
+                f"""<tr style="background:{row_bg};">
+                  <td style="padding:9px 10px;font-family:{EMAIL_FONT_FAMILY};font-size:12px;font-weight:bold;color:#0F172A;border-bottom:1px solid #F1F5F9;">{html.escape(c['name'])}</td>
+                  <td style="padding:9px 10px;font-family:{EMAIL_FONT_FAMILY};font-size:11px;border-bottom:1px solid #F1F5F9;white-space:nowrap;">
+                    <span style="display:inline-block;padding:2px 8px;border-radius:999px;background:{t_bg};color:{t_fg};font-weight:bold;">{html.escape(c['tier'])}</span>
+                  </td>
+                  <td style="padding:9px 10px;font-family:{EMAIL_FONT_FAMILY};font-size:12px;color:#475569;border-bottom:1px solid #F1F5F9;">{html.escape(c['branch'])}</td>
+                  <td style="padding:9px 10px;font-family:{EMAIL_FONT_FAMILY};font-size:12px;font-weight:bold;color:#047857;border-bottom:1px solid #F1F5F9;white-space:nowrap;">{fa_billions(c['rial'])}</td>
+                </tr>"""
+            )
+        blocks.append(
+            render_data_table(
+                title="مشتریان VIP برتر ماه جاری",
+                subtitle="پرفروش‌ترین مشتریان کلیدی واحد VIP به تفکیک سطح و شعبه",
+                headers=["نام مشتری", "سطح", "شعبه", "فروش"],
+                rows_html=rows_html,
+                accent="#4F46E5",
+                header_bg="#EEF2FF",
+                header_fg="#3730A3",
+                border_color="#C7D2FE",
+                count_label=f"{fa_digits(len(rows_html))} مشتری",
+            )
         )
-        blocks.append(f"""
-        <tr>
-          <td style="padding:0 24px 18px 24px;font-family:{EMAIL_FONT_FAMILY};">
-            <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;">
-              <tr><td style="padding:16px 18px;font-family:{EMAIL_FONT_FAMILY};">
-                <div style="font-family:{EMAIL_FONT_FAMILY};font-size:15px;font-weight:bold;color:#0f172a;margin-bottom:10px;">مشتریان VIP برتر ماه جاری</div>
-                <table width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">
-                  <tr style="background:#f8fafc;">
-                    <th align="right" style="padding:8px 10px;font-family:{EMAIL_FONT_FAMILY};font-size:11px;color:#475569;">نام مشتری</th>
-                    <th align="right" style="padding:8px 10px;font-family:{EMAIL_FONT_FAMILY};font-size:11px;color:#475569;">سطح</th>
-                    <th align="right" style="padding:8px 10px;font-family:{EMAIL_FONT_FAMILY};font-size:11px;color:#475569;">شعبه</th>
-                    <th align="right" style="padding:8px 10px;font-family:{EMAIL_FONT_FAMILY};font-size:11px;color:#475569;">فروش</th>
-                  </tr>
-                  {rows_html}
-                </table>
-              </td></tr>
-            </table>
-          </td>
-        </tr>""")
     if "top_brands" in sec_set and summary.get("top_brands"):
         blocks.append(
             _bar_section_html(
@@ -719,43 +643,49 @@ def render_vip_email(
     if "returns_summary" in sec_set:
         blocks.append(_returns_card_html(summary.get("returns"), "خلاصه مرجوعی واحد VIP"))
     if "at_risk_vip" in sec_set and summary.get("at_risk_vip"):
-        r_html = "".join(
-            f"""<tr>
-              <td style="padding:8px 10px;font-family:{EMAIL_FONT_FAMILY};font-size:12px;color:#0f172a;border-bottom:1px solid #f1f5f9;">{html.escape(c['name'])}</td>
-              <td style="padding:8px 10px;font-family:{EMAIL_FONT_FAMILY};font-size:12px;color:#475569;border-bottom:1px solid #f1f5f9;">{html.escape(c['trade_supervisor'])}</td>
-              <td style="padding:8px 10px;font-family:{EMAIL_FONT_FAMILY};font-size:12px;color:#0f172a;border-bottom:1px solid #f1f5f9;">{fa_billions(c['hist_rial'])}</td>
-              <td style="padding:8px 10px;font-family:{EMAIL_FONT_FAMILY};font-size:12px;color:#be123c;border-bottom:1px solid #f1f5f9;">{html.escape(c['last_jdate'])}</td>
-            </tr>"""
-            for c in summary["at_risk_vip"]
+        r_html = []
+        for idx, c in enumerate(summary["at_risk_vip"]):
+            row_bg = "#F8FAFC" if idx % 2 == 1 else "#FFFFFF"
+            r_html.append(
+                f"""<tr style="background:{row_bg};">
+                  <td style="padding:9px 10px;font-family:{EMAIL_FONT_FAMILY};font-size:12px;font-weight:bold;color:#0F172A;border-bottom:1px solid #F1F5F9;">{html.escape(c['name'])}</td>
+                  <td style="padding:9px 10px;font-family:{EMAIL_FONT_FAMILY};font-size:12px;color:#475569;border-bottom:1px solid #F1F5F9;">{html.escape(c['trade_supervisor'])}</td>
+                  <td style="padding:9px 10px;font-family:{EMAIL_FONT_FAMILY};font-size:12px;font-weight:bold;color:#0F172A;border-bottom:1px solid #F1F5F9;white-space:nowrap;">{fa_billions(c['hist_rial'])}</td>
+                  <td style="padding:9px 10px;font-family:{EMAIL_FONT_FAMILY};font-size:11px;border-bottom:1px solid #F1F5F9;white-space:nowrap;">
+                    <span style="display:inline-block;padding:2px 8px;border-radius:999px;background:#FFE4E6;color:#BE123C;font-weight:bold;">{html.escape(c['last_jdate'])}</span>
+                  </td>
+                </tr>"""
+            )
+        blocks.append(
+            render_data_table(
+                title="مشتریان VIP بدون خرید در ماه جاری (نیازمند پیگیری)",
+                subtitle="مشتریان VIP دارای سابقه خرید که در ماه جاری هنوز فاکتور نداشته‌اند",
+                headers=["نام مشتری", "سرپرست ترید", "سابقه خرید", "آخرین فاکتور"],
+                rows_html=r_html,
+                accent="#E11D48",
+                header_bg="#FFF1F2",
+                header_fg="#9F1239",
+                border_color="#FECDD3",
+                count_label=f"{fa_digits(len(r_html))} مشتری",
+            )
         )
-        blocks.append(f"""
-        <tr>
-          <td style="padding:0 24px 18px 24px;font-family:{EMAIL_FONT_FAMILY};">
-            <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;">
-              <tr><td style="padding:16px 18px;font-family:{EMAIL_FONT_FAMILY};">
-                <div style="font-family:{EMAIL_FONT_FAMILY};font-size:15px;font-weight:bold;color:#0f172a;margin-bottom:10px;">مشتریان VIP بدون خرید در ماه جاری (نیازمند پیگیری)</div>
-                <table width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">
-                  <tr style="background:#f8fafc;">
-                    <th align="right" style="padding:8px 10px;font-family:{EMAIL_FONT_FAMILY};font-size:11px;color:#475569;">نام مشتری</th>
-                    <th align="right" style="padding:8px 10px;font-family:{EMAIL_FONT_FAMILY};font-size:11px;color:#475569;">سرپرست ترید</th>
-                    <th align="right" style="padding:8px 10px;font-family:{EMAIL_FONT_FAMILY};font-size:11px;color:#475569;">سابقه خرید</th>
-                    <th align="right" style="padding:8px 10px;font-family:{EMAIL_FONT_FAMILY};font-size:11px;color:#475569;">آخرین فاکتور</th>
-                  </tr>
-                  {r_html}
-                </table>
-              </td></tr>
-            </table>
-          </td>
-        </tr>""")
 
-    html_body = _wrap_email_shell(
-        badge="گزارش صبحگاهی واحد VIP",
+    preheader = f"واحد VIP ({scope}) • فروش ناخالص {fa_billions(k['gross_rial'])} • پوشش {fa_pct(k['coverage_pct'])}"
+    html_body = wrap_report_email(
+        theme_key="vip",
+        edition_badge="گزارش واحد VIP",
         title=f"خلاصه عملکرد واحد VIP — {scope}",
-        subtitle=f"دوره: {ym_label} | آخرین تاریخ داده: {summary['latest_jdate_label']}",
-        accent="#4f46e5",
+        subtitle="گزارش اختصاصی صبحگاهی مدیریت مشتریان کلیدی (VIP) • سامانه نبض فروش",
+        meta_items=[
+            ("محدوده گزارش", scope),
+            ("دوره مالی", ym_label),
+            ("آخرین تاریخ داده", str(summary["latest_jdate_label"])),
+        ],
         blocks=blocks,
         cta_url="https://copadash.amadehlaziz.com/#vip_customers",
         cta_label="مشاهده پنل مشتریان VIP در داشبورد",
+        preheader=preheader,
+        footer_note="ارسال خودکار صبحگاهی سامانه نبض فروش شرکت کوپا گستر (هلدینگ آماده لذیذ)",
     )
     return subject, "\n".join(plain_lines), html_body
 
@@ -805,6 +735,7 @@ def collect_business_manager_data(
         },
         "monthly_comparison": None,
         "daily_trend": [],
+        "managed_product_groups": [],
         "product_groups": [],
         "top_branches": [],
         "top_brands": [],
@@ -815,19 +746,22 @@ def collect_business_manager_data(
         return out
 
     if is_all:
-        bm_rows = con.execute("SELECT DISTINCT product_group, main_group FROM dim_business_manager").fetchall()
+        bm_rows = con.execute(
+            "SELECT DISTINCT TRIM(product_group), TRIM(main_group) FROM dim_business_manager"
+        ).fetchall()
     else:
         ph = ",".join("?" * len(clean_mgrs))
         bm_rows = con.execute(
-            f"SELECT DISTINCT product_group, main_group FROM dim_business_manager WHERE manager_name IN ({ph})",
+            f"SELECT DISTINCT TRIM(product_group), TRIM(main_group) FROM dim_business_manager WHERE TRIM(manager_name) IN ({ph})",
             clean_mgrs,
         ).fetchall()
 
     mg_to_pg: dict[str, str] = {}
     for pg, mg in bm_rows:
         if mg:
-            mg_to_pg[str(mg)] = str(pg or mg)
+            mg_to_pg[str(mg).strip()] = str(pg or mg).strip()
     main_groups = sorted(mg_to_pg.keys())
+    out["managed_product_groups"] = sorted({mg_to_pg[m] for m in main_groups})
     if not main_groups:
         return out
 
@@ -1050,7 +984,18 @@ def render_business_manager_email(
     if custom_note:
         plain_lines.insert(2, f"یادداشت مدیریتی: {custom_note}")
 
-    blocks: list[str] = [_note_banner_html(custom_note)]
+    th = get_theme("business_manager")
+    blocks: list[str] = []
+    if recipient_label:
+        blocks.append(
+            render_greeting_html(
+                recipient_label,
+                f"سلام و صبح بخیر <strong style=\"color:#0F172A;\">{html.escape(recipient_label)}</strong> گرامی؛ خلاصه عملکرد گروه‌های کالایی تحت مدیریت <strong style=\"color:{th['accent_dark']};\">{html.escape(scope)}</strong> در دوره {html.escape(ym_label)} به شرح زیر است:",
+                accent=th["accent"],
+                accent_tint=th["accent_tint"],
+            )
+        )
+    blocks.append(_note_banner_html(custom_note))
     if "kpi_summary" in sec_set:
         blocks.append(
             _kpi_grid_html([
@@ -1061,9 +1006,9 @@ def render_business_manager_email(
             ])
         )
     if "monthly_comparison" in sec_set:
-        blocks.append(_monthly_comparison_html(summary.get("monthly_comparison")))
+        blocks.append(_monthly_comparison_html(summary.get("monthly_comparison"), accent=th["accent"], accent_tint=th["accent_tint"]))
     if "daily_trend" in sec_set and summary.get("daily_trend"):
-        blocks.append(_daily_trend_chart_html(summary["daily_trend"], "#4f46e5", "#c7d2fe"))
+        blocks.append(_daily_trend_chart_html(summary["daily_trend"], "#0d9488", "#5eead4"))
     if "product_groups_performance" in sec_set and summary.get("product_groups"):
         blocks.append(
             _bar_section_html(
@@ -1119,73 +1064,23 @@ def render_business_manager_email(
     if "returns_summary" in sec_set:
         blocks.append(_returns_card_html(summary.get("returns"), "خلاصه مرجوعی گروه‌های کالایی تحت مدیریت"))
 
-    html_body = _wrap_email_shell(
-        badge="گزارش صبحگاهی مدیران بیزینس",
+    pg_list = summary.get("managed_product_groups") or []
+    pg_subtitle = f" • گروه‌های کالایی: {'، '.join(pg_list)}" if pg_list else ""
+    preheader = f"مدیر بیزینس ({scope}) • فروش {fa_billions(k['gross_rial'])} • سهم از سبد {fa_pct(k['portfolio_share_pct'])}"
+    html_body = wrap_report_email(
+        theme_key="business_manager",
+        edition_badge="گزارش مدیران بیزینس",
         title=f"خلاصه عملکرد مدیر بیزینس — {scope}",
-        subtitle=f"هسته: {summary['core_label']} | دوره: {ym_label} | آخرین تاریخ داده: {summary['latest_jdate_label']}",
-        accent="#0d9488",
+        subtitle=f"گزارش اختصاصی صبحگاهی مدیران و دستیاران بیزینس{pg_subtitle}",
+        meta_items=[
+            ("مدیر بیزینس", scope),
+            ("دوره مالی", ym_label),
+            ("آخرین تاریخ داده", str(summary["latest_jdate_label"])),
+        ],
         blocks=blocks,
         cta_url="https://copadash.amadehlaziz.com/#business_managers",
         cta_label="مشاهده پنل مدیران بیزینس در داشبورد",
+        preheader=preheader,
+        footer_note="ارسال خودکار صبحگاهی سامانه نبض فروش شرکت کوپا گستر (هلدینگ آماده لذیذ)",
     )
     return subject, "\n".join(plain_lines), html_body
-
-
-def _wrap_email_shell(
-    *,
-    badge: str,
-    title: str,
-    subtitle: str,
-    accent: str,
-    blocks: list[str],
-    cta_url: str,
-    cta_label: str,
-) -> str:
-    body_rows = "\n".join(b for b in blocks if b)
-    safe_cta = html.escape(cta_url, quote=True)
-    return f"""<!DOCTYPE html>
-<html lang="fa" dir="rtl">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<style>
-  body, table, tr, td, th, div, h1, h2, p, a, span, strong {{
-    font-family: {EMAIL_FONT_FAMILY} !important;
-  }}
-</style>
-</head>
-<body style="margin:0;padding:24px 12px;background:#f4f7f6;font-family:{EMAIL_FONT_FAMILY};direction:rtl;text-align:right;color:#0f172a;">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:640px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;overflow:hidden;font-family:{EMAIL_FONT_FAMILY};">
-    <tr>
-      <td style="height:6px;background:{accent};font-size:0;line-height:0;">&nbsp;</td>
-    </tr>
-    <tr>
-      <td style="padding:24px 24px 18px 24px;background:#f8fafc;border-bottom:1px solid #e2e8f0;font-family:{EMAIL_FONT_FAMILY};">
-        <div style="font-family:{EMAIL_FONT_FAMILY};font-size:12px;font-weight:bold;color:{accent};margin-bottom:6px;">
-          {html.escape(badge)} — سامانه نبض فروش کوپا گستر
-        </div>
-        <h1 style="margin:0 0 6px 0;font-family:{EMAIL_FONT_FAMILY};font-size:19px;color:#0f172a;">
-          {html.escape(title)}
-        </h1>
-        <div style="font-family:{EMAIL_FONT_FAMILY};font-size:12px;color:#64748b;">
-          {html.escape(subtitle)}
-        </div>
-      </td>
-    </tr>
-    <tr><td style="height:16px;font-size:0;line-height:0;">&nbsp;</td></tr>
-    {body_rows}
-    <tr>
-      <td align="center" style="padding:8px 24px 26px 24px;font-family:{EMAIL_FONT_FAMILY};">
-        <a href="{safe_cta}" style="display:inline-block;padding:11px 26px;background:{accent};color:#ffffff;text-decoration:none;border-radius:12px;font-family:{EMAIL_FONT_FAMILY};font-size:14px;font-weight:bold;">
-          {html.escape(cta_label)}
-        </a>
-      </td>
-    </tr>
-    <tr>
-      <td style="padding:14px 24px;background:#f8fafc;border-top:1px solid #e2e8f0;font-family:{EMAIL_FONT_FAMILY};font-size:11px;color:#64748b;text-align:center;">
-        ارسال خودکار از سامانه مدیریت فروش کوپا گستر (هلدینگ آماده لذیذ)
-      </td>
-    </tr>
-  </table>
-</body>
-</html>"""

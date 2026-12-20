@@ -56,6 +56,7 @@ class UserBody(BaseModel):
     offices: list[str] = Field(default_factory=list, max_length=500)
     trade_supervisors: list[str] = Field(default_factory=list, max_length=100)
     business_managers: list[str] = Field(default_factory=list, max_length=100)
+    regional_manager: str | None = Field(None, max_length=120)
     ip_exempt: bool = False
     must_change_password: bool | None = None
 
@@ -70,6 +71,7 @@ class UserPatch(BaseModel):
     offices: list[str] | None = Field(None, max_length=500)
     trade_supervisors: list[str] | None = Field(None, max_length=100)
     business_managers: list[str] | None = Field(None, max_length=100)
+    regional_manager: str | None = Field(None, max_length=120)
     ip_exempt: bool | None = None
 
 
@@ -187,6 +189,41 @@ def _vip_trade_supervisors() -> list[str]:
         return [r[0] for r in con.execute("SELECT DISTINCT trade_supervisor FROM dim_vip_customer WHERE trade_supervisor <> '' ORDER BY 1").fetchall()]
     finally:
         con.close()
+
+
+def _regional_managers_options() -> list[dict]:
+    """Return [{name, branches: [...]}] from dim_personnel so selecting a Regional Manager auto-selects their branches."""
+    if not DB_PATH.exists():
+        return []
+    con = connect_sales(read_only=True)
+    try:
+        has = con.execute("SELECT 1 FROM information_schema.tables WHERE table_name='dim_personnel'").fetchone()
+        if not has:
+            return []
+        rows = con.execute(
+            "SELECT DISTINCT TRIM(regional_manager), TRIM(branch) "
+            "FROM dim_personnel "
+            "WHERE regional_manager IS NOT NULL AND TRIM(regional_manager) <> '' "
+            "AND branch IS NOT NULL AND TRIM(branch) <> '' "
+            "ORDER BY 1, 2"
+        ).fetchall()
+        grouped: dict[str, list[str]] = {}
+        for rm, br in rows:
+            if rm and br:
+                grouped.setdefault(str(rm), []).append(str(br))
+        return [{"name": rm, "branches": brs} for rm, brs in grouped.items()]
+    finally:
+        con.close()
+
+
+def _resolve_regional_manager_branches(regional_manager: str | None) -> list[str]:
+    rm = (regional_manager or "").strip()
+    if not rm:
+        return []
+    for item in _regional_managers_options():
+        if item["name"] == rm:
+            return list(item["branches"])
+    return []
 
 
 def _business_managers_options() -> list[dict]:
@@ -370,7 +407,8 @@ def options():
                 "ch": {"branches": ch_b, "supervisors": [{"name": s, "branch": b} for b, s in ch_p], "offices": []},
             },
             "trade_supervisors": _vip_trade_supervisors(),
-            "business_managers": _business_managers_options()}
+            "business_managers": _business_managers_options(),
+            "regional_managers": _regional_managers_options()}
 
 
 # ---------- roles ----------
@@ -535,7 +573,12 @@ def create_user(body: UserBody, request: Request, background_tasks: BackgroundTa
             role_row = _get_role(con, body.role_id)
             mode = role_row["scope_mode"]
             role_cores = list(CORES) if role_row["is_admin"] else json.loads(role_row["cores"])
-            branches, supervisors, offices = _scope_lists(mode, body.branches, body.supervisors, body.offices, cores=role_cores)
+            req_branches = body.branches
+            if mode == "branch" and body.regional_manager:
+                auto_branches = _resolve_regional_manager_branches(body.regional_manager)
+                if auto_branches:
+                    req_branches = auto_branches
+            branches, supervisors, offices = _scope_lists(mode, req_branches, body.supervisors, body.offices, cores=role_cores)
             known_ts = _vip_trade_supervisors()
             trade_sups = _clean(body.trade_supervisors, tuple(known_ts) if known_ts else None, "سرپرست ترید")
             known_bm = [x["name"] for x in _business_managers_options()]
@@ -599,13 +642,18 @@ def update_user(user_id: int, body: UserPatch, request: Request):
         old_ts = json.loads(cur["trade_supervisors"]) if "trade_supervisors" in cur.keys() else []
         old_bm = json.loads(cur["business_managers"]) if "business_managers" in cur.keys() else []
         # Assignments sent now are checked against the data; untouched ones are kept, but only the list the role's mode uses.
-        if body.branches is None and body.supervisors is None and body.offices is None:
+        if body.branches is None and body.supervisors is None and body.offices is None and not body.regional_manager:
             branches = old_b if mode == "branch" else []
             supervisors = old_s if mode == "supervisor" else []
             offices = old_o if mode == "office" else []
         else:
+            req_branches = old_b if body.branches is None else body.branches
+            if mode == "branch" and body.regional_manager:
+                auto_branches = _resolve_regional_manager_branches(body.regional_manager)
+                if auto_branches:
+                    req_branches = auto_branches
             branches, supervisors, offices = _scope_lists(
-                mode, old_b if body.branches is None else body.branches,
+                mode, req_branches,
                 old_s if body.supervisors is None else body.supervisors,
                 old_o if body.offices is None else body.offices,
                 cores=role_cores)

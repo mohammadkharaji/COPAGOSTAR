@@ -4,6 +4,7 @@ import { send, useApi } from '../api'
 import { useAppearance } from '../AppearanceContext'
 import { AppleCard } from '../ui'
 import { DigestSchedulerCard } from '../components/Phase3Intelligence'
+import SearchableEmailSelect from '../components/SearchableEmailSelect'
 import { DigestReportsSection } from '../components/TierDigestCards'
 import { Msg, useAction, when } from './AdminActivityTabs'
 
@@ -35,6 +36,10 @@ export default function LoginAlertsTab() {
   const { isDark } = useAppearance()
   const [tick, setTick] = useState(0)
   const cfg = useApi('/admin/login-alerts/config', { t: tick })
+  const usersApi = useApi('/admin/users')
+  const rolesApi = useApi('/admin/roles')
+  const systemUsers = Array.isArray(usersApi.data) ? usersApi.data : []
+  const systemRoles = Array.isArray(rolesApi.data) ? rolesApi.data : []
   const act = useAction()
   const [form, setForm] = useState(DEFAULT_FORM)
   const [browserNotif, setBrowserNotif] = useState(() => {
@@ -314,15 +319,16 @@ export default function LoginAlertsTab() {
             </div>
             <div className="md:col-span-2">
               <label className={`block text-[11px] mb-1 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
-                ایمیل گیرندگان (با کاما یا فاصله جدا کنید، حداکثر ۱۰ مورد)
+                ایمیل گیرندگان (انتخاب از کاربران بر اساس نقش، حداکثر ۱۰ مورد)
               </label>
-              <input
-                type="text"
-                dir="ltr"
-                value={form.recipientsText}
-                onChange={(e) => set({ recipientsText: e.target.value })}
-                placeholder="admin@amadehlaziz.com, security@amadehlaziz.com"
-                className={inputCls}
+              <SearchableEmailSelect
+                multiple
+                users={systemUsers}
+                roles={systemRoles}
+                values={form.recipientsText.split(/[,;\s]+/).map((s) => s.trim()).filter(Boolean)}
+                onChange={(nextList) => set({ recipientsText: (nextList || []).slice(0, 10).join(', ') })}
+                placeholder="انتخاب یا جستجوی ایمیل کاربران…"
+                ariaLabel="ایمیل گیرندگان اعلان ورود"
               />
             </div>
           </div>
@@ -475,7 +481,11 @@ export default function LoginAlertsTab() {
       </form>
     </AppleCard>
     <div className="mt-5">
-      <DigestReportsSection executiveCard={<DigestSchedulerCard />} />
+      <DigestReportsSection
+        systemUsers={systemUsers}
+        systemRoles={systemRoles}
+        executiveCard={<DigestSchedulerCard systemUsers={systemUsers} systemRoles={systemRoles} />}
+      />
     </div>
     </>
   )

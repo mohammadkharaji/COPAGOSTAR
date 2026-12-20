@@ -949,6 +949,13 @@ def filters(request: Request, core: str = DEFAULT_CORE):
                     if principal.scope_mode == "branch" and principal.branches:
                         p_where += f" AND dp.branch IN ({','.join('?' * len(principal.branches))})"
                         p_args += list(principal.branches)
+                    elif principal.scope_mode == "office" and principal.offices:
+                        off_brs = sorted({o.split("|", 1)[0] for o in principal.offices if "|" in o})
+                        if off_brs:
+                            p_where += f" AND dp.branch IN ({','.join('?' * len(off_brs))})"
+                            p_args += off_brs
+                        else:
+                            p_where += " AND 1=0"
                     elif principal.scope_mode == "supervisor" and principal.supervisors:
                         p_where += f" AND dp.supervisor IN ({','.join('?' * len(principal.supervisors))})"
                         p_args += list(principal.supervisors)

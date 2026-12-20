@@ -46,6 +46,17 @@ from .digest_tiers_vip_bm import (
     render_business_manager_email,
     render_vip_email,
 )
+from .email_theme import (
+    get_theme,
+    render_anomalies_card,
+    render_data_table,
+    render_greeting_html,
+    render_kpi_grid,
+    render_monthly_comparison,
+    render_note_banner,
+    render_returns_card,
+    wrap_report_email,
+)
 from .login_alerts import EMAIL_FONT_FAMILY
 from .query_helpers import CHAIN_REGIONS_SET, SALES_ONLY, api_con, branch_filter_sql
 
@@ -208,6 +219,7 @@ def _default_tier_config(tier: str) -> dict[str, Any]:
         "top_n": 8,
         "custom_note": "",
         "auto_from_rbac": True,
+        "excluded_rbac_users": [],
         "extra_recipients": [],
         "last_sent_at": None,
         "last_scheduled_date": None,
@@ -215,6 +227,22 @@ def _default_tier_config(tier: str) -> dict[str, Any]:
         "last_error": "",
         "last_sent_count": 0,
     }
+
+
+def _normalize_excluded_rbac_users(raw: Any) -> list[str]:
+    if not isinstance(raw, list):
+        return []
+    out: list[str] = []
+    seen: set[str] = set()
+    for item in raw:
+        val = str(item or "").strip().casefold()[:254]
+        if not val or val in seen:
+            continue
+        seen.add(val)
+        out.append(val)
+        if len(out) >= 500:
+            break
+    return out
 
 
 def _normalize_extra_recipients(raw: Any) -> list[dict[str, str]]:
@@ -254,6 +282,7 @@ def load_tiers_config() -> dict[str, dict[str, Any]]:
                     merged = _default_tier_config(t)
                     merged.update(sub)
                     merged["sections"] = normalize_tier_sections(t, merged.get("sections"))
+                    merged["excluded_rbac_users"] = _normalize_excluded_rbac_users(merged.get("excluded_rbac_users"))
                     merged["extra_recipients"] = _normalize_extra_recipients(merged.get("extra_recipients"))
                     base[t] = merged
     except Exception:
@@ -284,18 +313,50 @@ def _parse_json_list(raw: Any) -> list[str]:
     return []
 
 
-def resolve_tier_recipients(
+def _bm_product_groups_map() -> dict[str, list[str]]:
+    """Return {manager_name: [product_group, ...]} from dim_business_manager (best-effort)."""
+    try:
+        con = _con()
+    except Exception:
+        return {}
+    try:
+        if not _table_exists(con, "dim_business_manager"):
+            return {}
+        rows = con.execute(
+            "SELECT DISTINCT TRIM(manager_name), TRIM(product_group) "
+            "FROM dim_business_manager "
+            "WHERE manager_name IS NOT NULL AND TRIM(manager_name) <> '' "
+            "AND product_group IS NOT NULL AND TRIM(product_group) <> '' "
+            "ORDER BY 1, 2"
+        ).fetchall()
+        out: dict[str, list[str]] = {}
+        for mgr, pg in rows:
+            out.setdefault(str(mgr), []).append(str(pg))
+        return out
+    except Exception:
+        return {}
+    finally:
+        try:
+            con.close()
+        except Exception:
+            pass
+
+
+def _resolve_tier_recipients_with_excluded(
     tier: str,
     tier_cfg: dict[str, Any] | None = None,
-) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    """Resolve (resolved_recipients, missing_email_users) from RBAC + extra_recipients."""
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
+    """Resolve (resolved_recipients, missing_email_users, excluded_recipients) from RBAC + extra_recipients."""
     t = _validate_tier(tier)
     cfg = tier_cfg if tier_cfg is not None else load_tiers_config()[t]
     core_code = cfg.get("core") if cfg.get("core") in CORES else DEFAULT_CORE
     auto_from_rbac = bool(cfg.get("auto_from_rbac", True))
+    excluded_set = set(_normalize_excluded_rbac_users(cfg.get("excluded_rbac_users")))
+    bm_pg_map = _bm_product_groups_map() if t == "business_manager" else {}
 
     resolved: list[dict[str, Any]] = []
     missing: list[dict[str, Any]] = []
+    excluded: list[dict[str, Any]] = []
     seen_keys: set[tuple[str, tuple[str, ...]]] = set()
 
     if auto_from_rbac:
@@ -393,6 +454,30 @@ def resolve_tier_recipients(
                             targets = business_managers
                             scoped_branches = []
 
+                        is_excluded = bool(
+                            (username and username.casefold() in excluded_set)
+                            or (email and email.casefold() in excluded_set)
+                        )
+                        if is_excluded:
+                            rec_pgs: list[str] = []
+                            if t == "business_manager":
+                                for m in targets:
+                                    for pg in bm_pg_map.get(m, []):
+                                        if pg not in rec_pgs:
+                                            rec_pgs.append(pg)
+                            excluded.append(
+                                {
+                                    "source": "rbac",
+                                    "username": username,
+                                    "display_name": display_name or username,
+                                    "role": role_name,
+                                    "email": email,
+                                    "targets": targets,
+                                    "product_groups": rec_pgs,
+                                }
+                            )
+                            continue
+
                         if not _is_valid_email(email):
                             missing.append(
                                 {
@@ -408,6 +493,12 @@ def resolve_tier_recipients(
                         if dedupe_key in seen_keys:
                             continue
                         seen_keys.add(dedupe_key)
+                        rec_pgs = []
+                        if t == "business_manager":
+                            for m in targets:
+                                for pg in bm_pg_map.get(m, []):
+                                    if pg not in rec_pgs:
+                                        rec_pgs.append(pg)
                         resolved.append(
                             {
                                 "source": "rbac",
@@ -418,6 +509,7 @@ def resolve_tier_recipients(
                                 "targets": targets,
                                 "branches": scoped_branches,
                                 "label": display_name or "، ".join(targets),
+                                **({"product_groups": rec_pgs} if t == "business_manager" else {}),
                             }
                         )
 
@@ -427,6 +519,12 @@ def resolve_tier_recipients(
         if dedupe_key in seen_keys:
             continue
         seen_keys.add(dedupe_key)
+        rec_pgs = []
+        if t == "business_manager":
+            for m in targets:
+                for pg in bm_pg_map.get(m, []):
+                    if pg not in rec_pgs:
+                        rec_pgs.append(pg)
         resolved.append(
             {
                 "source": "extra",
@@ -437,23 +535,35 @@ def resolve_tier_recipients(
                 "targets": targets,
                 "branches": targets if t == "branch_manager" else [],
                 "label": extra["label"],
+                **({"product_groups": rec_pgs} if t == "business_manager" else {}),
             }
         )
 
+    return resolved, missing, excluded
+
+
+def resolve_tier_recipients(
+    tier: str,
+    tier_cfg: dict[str, Any] | None = None,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Resolve (resolved_recipients, missing_email_users) from RBAC + extra_recipients."""
+    resolved, missing, _excluded = _resolve_tier_recipients_with_excluded(tier, tier_cfg)
     return resolved, missing
 
 
 def get_tier_config(tier: str) -> dict[str, Any]:
     t = _validate_tier(tier)
     cfg = load_tiers_config()[t]
-    resolved, missing = resolve_tier_recipients(t, cfg)
+    resolved, missing, excluded = _resolve_tier_recipients_with_excluded(t, cfg)
     return {
         **cfg,
         "tier": t,
         "tier_label": TIER_LABELS[t],
         "sections": normalize_tier_sections(t, cfg.get("sections")),
+        "excluded_rbac_users": _normalize_excluded_rbac_users(cfg.get("excluded_rbac_users")),
         "available_fields": TIER_FIELDS[t],
         "resolved_recipients": resolved,
+        "excluded_recipients": excluded,
         "missing_email_users": missing,
     }
 
@@ -485,6 +595,8 @@ def update_tier_config(tier: str, payload: dict[str, Any]) -> dict[str, Any]:
         cfg["custom_note"] = str(payload["custom_note"] or "").strip()[:300]
     if "auto_from_rbac" in payload:
         cfg["auto_from_rbac"] = bool(payload["auto_from_rbac"])
+    if "excluded_rbac_users" in payload:
+        cfg["excluded_rbac_users"] = _normalize_excluded_rbac_users(payload["excluded_rbac_users"])
     if "extra_recipients" in payload:
         cfg["extra_recipients"] = _normalize_extra_recipients(payload["extra_recipients"])
 
@@ -1136,167 +1248,19 @@ def collect_supervisor_data(
 
 
 def _note_block_html(custom_note: str) -> str:
-    note_clean = str(custom_note or "").strip()
-    if not note_clean:
-        return ""
-    return f"""
-    <tr>
-      <td style="padding:0 24px 16px 24px;font-family:{EMAIL_FONT_FAMILY};">
-        <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#FFFBEB;border:1px solid #FDE68A;border-right:4px solid #D97706;border-radius:10px;">
-          <tr>
-            <td style="padding:12px 16px;font-family:{EMAIL_FONT_FAMILY};font-size:13px;color:#92400E;line-height:1.8;">
-              <strong style="font-family:{EMAIL_FONT_FAMILY};">یادداشت مدیریتی:</strong> {html.escape(note_clean)}
-            </td>
-          </tr>
-        </table>
-      </td>
-    </tr>
-    """
+    return render_note_banner(custom_note)
 
 
 def _kpi_strip_html(kpi_cards: list[tuple[str, str, str, str, str]]) -> str:
-    def _kpi_row(pair):
-        tds = []
-        for label, val, sub, color, bg in pair:
-            tds.append(
-                f"""
-                <td width="50%" valign="top" style="padding:5px;font-family:{EMAIL_FONT_FAMILY};">
-                  <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:{bg};border:1px solid #e2e8f0;border-top:3px solid {color};border-radius:12px;">
-                    <tr>
-                      <td style="padding:13px 14px;font-family:{EMAIL_FONT_FAMILY};">
-                        <div style="font-family:{EMAIL_FONT_FAMILY};font-size:12px;color:#475569;margin-bottom:4px;">{label}</div>
-                        <div style="font-family:{EMAIL_FONT_FAMILY};font-size:19px;font-weight:bold;color:#0f172a;margin-bottom:3px;">{val}</div>
-                        <div style="font-family:{EMAIL_FONT_FAMILY};font-size:11px;color:{color};">{sub}</div>
-                      </td>
-                    </tr>
-                  </table>
-                </td>
-                """
-            )
-        return f"<tr>{''.join(tds)}</tr>"
-
-    return f"""
-    <tr>
-      <td style="padding:0 19px 14px 19px;font-family:{EMAIL_FONT_FAMILY};">
-        <table width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;font-family:{EMAIL_FONT_FAMILY};">
-          {_kpi_row(kpi_cards[:2])}
-          {_kpi_row(kpi_cards[2:4])}
-        </table>
-      </td>
-    </tr>
-    """
+    return render_kpi_grid(kpi_cards)
 
 
 def _monthly_comparison_html(mc: dict[str, Any] | None, accent: str, accent_tint: str, title: str) -> str:
-    if not mc:
-        return ""
-    cur_r = float(mc.get("current_rial") or 0)
-    prev_r = float(mc.get("prev_rial") or 0)
-    max_m = max(cur_r, prev_r, 1.0)
-    cur_w = max(8, int(round((cur_r / max_m) * 100)))
-    prev_w = max(8, int(round((prev_r / max_m) * 100))) if prev_r > 0 else 0
-    g = mc.get("growth_pct")
-    if g is not None:
-        g_pos = g >= 0
-        g_badge = (
-            f'<span style="display:inline-block;padding:3px 10px;border-radius:999px;'
-            f'background:{"#DCFCE7" if g_pos else "#FFE4E6"};color:{"#15803D" if g_pos else "#BE123C"};'
-            f'font-size:12px;font-weight:bold;font-family:{EMAIL_FONT_FAMILY};">'
-            f'{"+" if g_pos else ""}{fa_pct(g)} {"رشد" if g_pos else "کاهش"} نسبت به ماه قبل</span>'
-        )
-    else:
-        g_badge = ""
-
-    prev_block = ""
-    if mc.get("prev_label"):
-        prev_block = f"""
-          <tr>
-            <td style="padding-top:10px;font-family:{EMAIL_FONT_FAMILY};font-size:13px;color:#475569;">
-              {html.escape(mc['prev_label'])}
-            </td>
-            <td align="left" style="padding-top:10px;font-family:{EMAIL_FONT_FAMILY};font-size:13px;font-weight:bold;color:#475569;">
-              {fa_billions(prev_r)}
-            </td>
-          </tr>
-          <tr>
-            <td colspan="2" style="padding-top:4px;">
-              <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#F1F5F9;border-radius:6px;height:10px;">
-                <tr>
-                  <td width="{prev_w}%" style="background:#94A3B8;height:10px;border-radius:6px;font-size:1px;">&nbsp;</td>
-                  <td style="height:10px;font-size:1px;">&nbsp;</td>
-                </tr>
-              </table>
-            </td>
-          </tr>
-        """
-
-    return f"""
-    <tr>
-      <td style="padding:0 24px 18px 24px;font-family:{EMAIL_FONT_FAMILY};">
-        <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#ffffff;border:1px solid #e2e8f0;border-radius:14px;">
-          <tr>
-            <td style="padding:16px 18px;font-family:{EMAIL_FONT_FAMILY};">
-              <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:10px;">
-                <tr>
-                  <td style="font-family:{EMAIL_FONT_FAMILY};font-size:15px;font-weight:bold;color:#0f172a;">{html.escape(title)}</td>
-                  <td align="left">{g_badge}</td>
-                </tr>
-              </table>
-              <table width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">
-                <tr>
-                  <td style="font-family:{EMAIL_FONT_FAMILY};font-size:13px;font-weight:bold;color:#0f172a;">{html.escape(mc['current_label'])} (جاری)</td>
-                  <td align="left" style="font-family:{EMAIL_FONT_FAMILY};font-size:13px;font-weight:bold;color:{accent};">{fa_billions(cur_r)}</td>
-                </tr>
-                <tr>
-                  <td colspan="2" style="padding-top:4px;">
-                    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:{accent_tint};border-radius:6px;height:10px;">
-                      <tr>
-                        <td width="{cur_w}%" style="background:{accent};height:10px;border-radius:6px;font-size:1px;">&nbsp;</td>
-                        <td style="height:10px;font-size:1px;">&nbsp;</td>
-                      </tr>
-                    </table>
-                  </td>
-                </tr>
-                {prev_block}
-              </table>
-            </td>
-          </tr>
-        </table>
-      </td>
-    </tr>
-    """
+    return render_monthly_comparison(mc, accent=accent, accent_tint=accent_tint, title=title)
 
 
 def _returns_block_html(returns_rial: float, rate: float, title: str) -> str:
-    ret_color = "#E11D48" if rate >= 5.0 else ("#D97706" if rate >= 2.0 else "#059669")
-    ret_bg = "#FFF1F2" if rate >= 5.0 else ("#FFFBEB" if rate >= 2.0 else "#ECFDF5")
-    ret_w = max(4, min(100, int(round(rate * 8))))
-    return f"""
-    <tr>
-      <td style="padding:0 24px 18px 24px;font-family:{EMAIL_FONT_FAMILY};">
-        <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#ffffff;border:1px solid #e2e8f0;border-radius:14px;">
-          <tr>
-            <td style="padding:16px 18px;font-family:{EMAIL_FONT_FAMILY};">
-              <table width="100%" cellpadding="0" cellspacing="0" border="0">
-                <tr>
-                  <td style="font-family:{EMAIL_FONT_FAMILY};font-size:15px;font-weight:bold;color:#0f172a;">{html.escape(title)}</td>
-                  <td align="left" style="font-family:{EMAIL_FONT_FAMILY};font-size:13px;font-weight:bold;color:{ret_color};">
-                    {fa_billions(returns_rial)} ({fa_pct(rate)})
-                  </td>
-                </tr>
-              </table>
-              <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:10px;background:{ret_bg};border-radius:6px;height:10px;">
-                <tr>
-                  <td width="{ret_w}%" style="background:{ret_color};height:10px;border-radius:6px;font-size:1px;">&nbsp;</td>
-                  <td style="height:10px;font-size:1px;">&nbsp;</td>
-                </tr>
-              </table>
-            </td>
-          </tr>
-        </table>
-      </td>
-    </tr>
-    """
+    return render_returns_card(returns_rial, rate, title=title)
 
 
 def _low_visitors_table_html(items: list[dict[str, Any]]) -> str:
@@ -1304,43 +1268,34 @@ def _low_visitors_table_html(items: list[dict[str, Any]]) -> str:
         return ""
     rows_html = []
     for idx, v in enumerate(items):
-        row_bg = "#FFF7ED" if idx % 2 == 0 else "#FFFFFF"
+        row_bg = "#FFFBF5" if idx % 2 == 0 else "#FFFFFF"
         days_s = v.get("days_since_last")
         days_label = f"{fa_digits(days_s)} روز" if days_s is not None else "—"
-        status_color = "#BE123C" if (v["rial"] <= 0 or (days_s is not None and days_s >= 7)) else "#B45309"
+        is_crit = v["rial"] <= 0 or (days_s is not None and days_s >= 7)
+        p_bg = "#FFE4E6" if is_crit else "#FEF3C7"
+        p_fg = "#BE123C" if is_crit else "#B45309"
         rows_html.append(
             f"""
             <tr style="background:{row_bg};">
-              <td style="padding:8px 10px;font-family:{EMAIL_FONT_FAMILY};font-size:12px;font-weight:bold;color:#0f172a;border-bottom:1px solid #f1f5f9;">{html.escape(v['visitor'])}</td>
-              <td style="padding:8px 10px;font-family:{EMAIL_FONT_FAMILY};font-size:12px;color:#475569;border-bottom:1px solid #f1f5f9;">{html.escape(v.get('supervisor') or '—')}</td>
-              <td style="padding:8px 10px;font-family:{EMAIL_FONT_FAMILY};font-size:12px;color:#0f172a;border-bottom:1px solid #f1f5f9;">{fa_billions(v['rial'])}</td>
-              <td style="padding:8px 10px;font-family:{EMAIL_FONT_FAMILY};font-size:12px;font-weight:bold;color:{status_color};border-bottom:1px solid #f1f5f9;">{days_label}</td>
-            </tr>
-            """
+              <td style="padding:9px 10px;font-family:{EMAIL_FONT_FAMILY};font-size:12px;font-weight:bold;color:#0F172A;border-bottom:1px solid #F1F5F9;">{html.escape(v['visitor'])}</td>
+              <td style="padding:9px 10px;font-family:{EMAIL_FONT_FAMILY};font-size:12px;color:#475569;border-bottom:1px solid #F1F5F9;">{html.escape(v.get('supervisor') or '—')}</td>
+              <td style="padding:9px 10px;font-family:{EMAIL_FONT_FAMILY};font-size:12px;font-weight:bold;color:#0F172A;border-bottom:1px solid #F1F5F9;white-space:nowrap;">{fa_billions(v['rial'])}</td>
+              <td style="padding:9px 10px;font-family:{EMAIL_FONT_FAMILY};font-size:11px;border-bottom:1px solid #F1F5F9;white-space:nowrap;">
+                <span style="display:inline-block;padding:2px 8px;border-radius:999px;background:{p_bg};color:{p_fg};font-weight:bold;">{days_label}</span>
+              </td>
+            </tr>"""
         )
-    return f"""
-    <tr>
-      <td style="padding:0 24px 18px 24px;font-family:{EMAIL_FONT_FAMILY};">
-        <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#ffffff;border:1px solid #FED7AA;border-radius:14px;">
-          <tr>
-            <td style="padding:16px 18px;font-family:{EMAIL_FONT_FAMILY};">
-              <div style="font-family:{EMAIL_FONT_FAMILY};font-size:15px;font-weight:bold;color:#9A3412;margin-bottom:2px;">ویزیتورهای کم‌فروش یا نیازمند پیگیری</div>
-              <div style="font-family:{EMAIL_FONT_FAMILY};font-size:11px;color:#64748b;margin-bottom:10px;">پایش ویزیتورها با کمترین فروش یا وقفه طولانی از آخرین فاکتور</div>
-              <table width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">
-                <tr style="background:#FFF7ED;">
-                  <th align="right" style="padding:8px 10px;font-family:{EMAIL_FONT_FAMILY};font-size:11px;color:#9A3412;">ویزیتور</th>
-                  <th align="right" style="padding:8px 10px;font-family:{EMAIL_FONT_FAMILY};font-size:11px;color:#9A3412;">سرپرست</th>
-                  <th align="right" style="padding:8px 10px;font-family:{EMAIL_FONT_FAMILY};font-size:11px;color:#9A3412;">فروش (م.ر)</th>
-                  <th align="right" style="padding:8px 10px;font-family:{EMAIL_FONT_FAMILY};font-size:11px;color:#9A3412;">فاصله از آخرین فروش</th>
-                </tr>
-                {''.join(rows_html)}
-              </table>
-            </td>
-          </tr>
-        </table>
-      </td>
-    </tr>
-    """
+    return render_data_table(
+        title="ویزیتورهای کم‌فروش یا نیازمند پیگیری",
+        subtitle="پایش ویزیتورها با کمترین فروش یا وقفه طولانی از آخرین فاکتور",
+        headers=["ویزیتور", "سرپرست", "فروش (م.ر)", "فاصله از آخرین فروش"],
+        rows_html=rows_html,
+        accent="#D97706",
+        header_bg="#FFF7ED",
+        header_fg="#9A3412",
+        border_color="#FED7AA",
+        count_label=f"{fa_digits(len(rows_html))} نفر",
+    )
 
 
 def _supervisor_visitors_table_html(items: list[dict[str, Any]]) -> str:
@@ -1352,96 +1307,28 @@ def _supervisor_visitors_table_html(items: list[dict[str, Any]]) -> str:
         rows_html.append(
             f"""
             <tr style="background:{row_bg};">
-              <td style="padding:8px 8px;font-family:{EMAIL_FONT_FAMILY};font-size:12px;font-weight:bold;color:#0f172a;border-bottom:1px solid #f1f5f9;">{fa_digits(idx)}. {html.escape(v['visitor'])}</td>
-              <td style="padding:8px 8px;font-family:{EMAIL_FONT_FAMILY};font-size:12px;font-weight:bold;color:#1D4ED8;border-bottom:1px solid #f1f5f9;white-space:nowrap;">{fa_billions(v['rial'])}</td>
-              <td style="padding:8px 8px;font-family:{EMAIL_FONT_FAMILY};font-size:12px;color:#334155;border-bottom:1px solid #f1f5f9;">{fa_int(v['qty'])}</td>
-              <td style="padding:8px 8px;font-family:{EMAIL_FONT_FAMILY};font-size:12px;color:#334155;border-bottom:1px solid #f1f5f9;">{fa_int(v['customers'])}</td>
-              <td style="padding:8px 8px;font-family:{EMAIL_FONT_FAMILY};font-size:12px;color:#334155;border-bottom:1px solid #f1f5f9;">{fa_int(v['invoices'])}</td>
-              <td style="padding:8px 8px;font-family:{EMAIL_FONT_FAMILY};font-size:12px;color:#047857;font-weight:bold;border-bottom:1px solid #f1f5f9;">{fa_digits(f"{float(v.get('avg_daily_invoices') or 0):.1f}")}</td>
-              <td style="padding:8px 8px;font-family:{EMAIL_FONT_FAMILY};font-size:12px;color:#475569;border-bottom:1px solid #f1f5f9;">{fa_pct(v['share_pct'])}</td>
-            </tr>
-            """
+              <td style="padding:9px 8px;font-family:{EMAIL_FONT_FAMILY};font-size:12px;font-weight:bold;color:#0F172A;border-bottom:1px solid #F1F5F9;">{fa_digits(idx)}. {html.escape(v['visitor'])}</td>
+              <td style="padding:9px 8px;font-family:{EMAIL_FONT_FAMILY};font-size:12px;font-weight:bold;color:#1D4ED8;border-bottom:1px solid #F1F5F9;white-space:nowrap;">{fa_billions(v['rial'])}</td>
+              <td style="padding:9px 8px;font-family:{EMAIL_FONT_FAMILY};font-size:12px;color:#334155;border-bottom:1px solid #F1F5F9;">{fa_int(v['qty'])}</td>
+              <td style="padding:9px 8px;font-family:{EMAIL_FONT_FAMILY};font-size:12px;color:#334155;border-bottom:1px solid #F1F5F9;">{fa_int(v['customers'])}</td>
+              <td style="padding:9px 8px;font-family:{EMAIL_FONT_FAMILY};font-size:12px;color:#334155;border-bottom:1px solid #F1F5F9;">{fa_int(v['invoices'])}</td>
+              <td style="padding:9px 8px;font-family:{EMAIL_FONT_FAMILY};font-size:12px;color:#047857;font-weight:bold;border-bottom:1px solid #F1F5F9;">{fa_digits(f"{float(v.get('avg_daily_invoices') or 0):.1f}")}</td>
+              <td style="padding:9px 8px;font-family:{EMAIL_FONT_FAMILY};font-size:11px;border-bottom:1px solid #F1F5F9;">
+                <span style="display:inline-block;padding:2px 7px;border-radius:999px;background:#EFF6FF;color:#1E40AF;font-weight:bold;">{fa_pct(v['share_pct'])}</span>
+              </td>
+            </tr>"""
         )
-    return f"""
-    <tr>
-      <td style="padding:0 24px 18px 24px;font-family:{EMAIL_FONT_FAMILY};">
-        <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#ffffff;border:1px solid #e2e8f0;border-radius:14px;">
-          <tr>
-            <td style="padding:16px 18px;font-family:{EMAIL_FONT_FAMILY};">
-              <div style="font-family:{EMAIL_FONT_FAMILY};font-size:15px;font-weight:bold;color:#0f172a;margin-bottom:2px;">جدول جامع عملکرد ویزیتورهای تیم</div>
-              <div style="font-family:{EMAIL_FONT_FAMILY};font-size:11px;color:#64748b;margin-bottom:10px;">جزئیات فروش، کارتن، مشتریان فعال، فاکتور و میانگین فاکتور روزانه</div>
-              <table width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">
-                <tr style="background:#EFF6FF;">
-                  <th align="right" style="padding:8px 8px;font-family:{EMAIL_FONT_FAMILY};font-size:11px;color:#1E40AF;">ویزیتور</th>
-                  <th align="right" style="padding:8px 8px;font-family:{EMAIL_FONT_FAMILY};font-size:11px;color:#1E40AF;">فروش</th>
-                  <th align="right" style="padding:8px 8px;font-family:{EMAIL_FONT_FAMILY};font-size:11px;color:#1E40AF;">کارتن</th>
-                  <th align="right" style="padding:8px 8px;font-family:{EMAIL_FONT_FAMILY};font-size:11px;color:#1E40AF;">مشتری</th>
-                  <th align="right" style="padding:8px 8px;font-family:{EMAIL_FONT_FAMILY};font-size:11px;color:#1E40AF;">فاکتور</th>
-                  <th align="right" style="padding:8px 8px;font-family:{EMAIL_FONT_FAMILY};font-size:11px;color:#1E40AF;">میانگین/روز</th>
-                  <th align="right" style="padding:8px 8px;font-family:{EMAIL_FONT_FAMILY};font-size:11px;color:#1E40AF;">سهم</th>
-                </tr>
-                {''.join(rows_html)}
-              </table>
-            </td>
-          </tr>
-        </table>
-      </td>
-    </tr>
-    """
-
-
-def _wrap_email_shell(
-    subject: str,
-    subtitle: str,
-    scope_badge: str,
-    last_date_fa: str,
-    core_label: str,
-    header_bg: str,
-    accent: str,
-    accent_soft: str,
-    blocks: list[str],
-    cta_hash: str = "",
-) -> str:
-    cta_url = f"https://copadash.amadehlaziz.com/{cta_hash}"
-    return f"""<!doctype html>
-<html lang="fa" dir="rtl">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <style>
-    body, table, td, th, div, p, span, h1, h2, h3, a {{
-      font-family: {EMAIL_FONT_FAMILY} !important;
-    }}
-  </style>
-</head>
-<body dir="rtl" style="margin:0;padding:24px 12px;background:#F1F5F9;font-family:{EMAIL_FONT_FAMILY};color:#0f172a;direction:rtl;">
-  <table width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:700px;margin:0 auto;background:#F8FAFC;border:1px solid #CBD5E1;border-radius:18px;overflow:hidden;border-collapse:separate;font-family:{EMAIL_FONT_FAMILY};">
-    <tr>
-      <td style="background:{header_bg};padding:22px 24px;border-bottom:4px solid {accent_soft};font-family:{EMAIL_FONT_FAMILY};">
-        <div style="font-family:{EMAIL_FONT_FAMILY};font-size:12px;color:{accent_soft};margin-bottom:4px;">{html.escape(subtitle)}</div>
-        <h1 style="margin:0 0 8px 0;font-family:{EMAIL_FONT_FAMILY};font-size:20px;font-weight:bold;color:#ffffff;">{html.escape(subject)}</h1>
-        <div style="font-family:{EMAIL_FONT_FAMILY};font-size:12px;color:#E2E8F0;line-height:1.8;">
-          محدوده گزارش: <strong style="color:#ffffff;">{html.escape(scope_badge)}</strong>
-          &nbsp;|&nbsp;
-          آخرین تاریخ داده: <strong style="color:#ffffff;">{last_date_fa}</strong>
-          &nbsp;|&nbsp;
-          هسته: <strong style="color:#ffffff;">{html.escape(core_label)}</strong>
-        </div>
-      </td>
-    </tr>
-    <tr><td style="height:18px;font-size:1px;">&nbsp;</td></tr>
-    {''.join(blocks)}
-    <tr>
-      <td align="center" style="padding:4px 24px 22px 24px;font-family:{EMAIL_FONT_FAMILY};">
-        <a href="{cta_url}" style="display:inline-block;padding:11px 26px;background:{accent};color:#ffffff;text-decoration:none;border-radius:10px;font-family:{EMAIL_FONT_FAMILY};font-size:14px;font-weight:bold;">مشاهده جزئیات زنده در داشبورد نبض فروش</a>
-        <div style="margin-top:14px;font-family:{EMAIL_FONT_FAMILY};font-size:11px;color:#64748b;">
-          ارسال خودکار صبحگاهی سامانه نبض فروش شرکت کوپا گستر — copadash.amadehlaziz.com
-        </div>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>"""
+    return render_data_table(
+        title="جدول جامع عملکرد ویزیتورهای تیم",
+        subtitle="جزئیات فروش، کارتن، مشتریان فعال، فاکتور و میانگین فاکتور روزانه",
+        headers=["ویزیتور", "فروش", "کارتن", "مشتری", "فاکتور", "میانگین/روز", "سهم"],
+        rows_html=rows_html,
+        accent="#2563EB",
+        header_bg="#EFF6FF",
+        header_fg="#1E40AF",
+        border_color="#BFDBFE",
+        count_label=f"{fa_digits(len(rows_html))} ویزیتور",
+    )
 
 
 def render_branch_manager_email(
@@ -1457,25 +1344,20 @@ def render_branch_manager_email(
     scope_label = str(summary.get("scope_label") or "شعبه")
     subject = f"گزارش صبحگاهی مدیریت {scope_label} — نبض فروش کوپا گستر"
 
-    header_bg = "#0C4A6E" if is_chain else "#064E3B"
-    accent = "#0284C7" if is_chain else "#059669"
-    accent_soft = "#38BDF8" if is_chain else "#34D399"
-    accent_tint = "#E0F2FE" if is_chain else "#D1FAE5"
+    theme_key = "executive_ch" if is_chain else "branch_kg"
+    th = get_theme(theme_key)
 
     last_date_fa = format_jdate(summary.get("last_date_key"))
     blocks: list[str] = []
 
     if recipient_label:
         blocks.append(
-            f"""
-            <tr>
-              <td style="padding:0 24px 12px 24px;font-family:{EMAIL_FONT_FAMILY};">
-                <div style="font-family:{EMAIL_FONT_FAMILY};font-size:13px;color:#334155;">
-                  سلام و صبح بخیر <strong style="color:#0f172a;">{html.escape(recipient_label)}</strong> گرامی؛ خلاصه عملکرد اختصاصی <strong>{html.escape(scope_label)}</strong> به شرح زیر است:
-                </div>
-              </td>
-            </tr>
-            """
+            render_greeting_html(
+                recipient_label,
+                f"سلام و صبح بخیر <strong style=\"color:#0F172A;\">{html.escape(recipient_label)}</strong> گرامی؛ خلاصه عملکرد اختصاصی <strong style=\"color:{th['accent_dark']};\">{html.escape(scope_label)}</strong> به شرح زیر آماده شده است:",
+                accent=th["accent"],
+                accent_tint=th["accent_tint"],
+            )
         )
 
     note_html = _note_block_html(custom_note)
@@ -1507,14 +1389,14 @@ def render_branch_manager_email(
         blocks.append(
             _monthly_comparison_html(
                 summary["monthly_comparison"],
-                accent=accent,
-                accent_tint=accent_tint,
+                accent=th["accent"],
+                accent_tint=th["accent_tint"],
                 title="مقایسه فروش ماه جاری شعبه با ماه قبل",
             )
         )
 
     if "daily_trend" in sec_set and summary.get("daily_trend"):
-        blocks.append(_daily_trend_chart_html(summary["daily_trend"], primary=accent, soft=accent_soft))
+        blocks.append(_daily_trend_chart_html(summary["daily_trend"], primary=th["accent"], soft=th["accent_soft"]))
 
     if "supervisors_performance" in sec_set and summary.get("supervisors_performance"):
         blocks.append(
@@ -1573,62 +1455,30 @@ def render_branch_manager_email(
         )
 
     if "anomalies" in sec_set:
-        anoms = summary.get("anomalies") or []
-        if anoms:
-            anom_rows = []
-            for a in anoms:
-                is_high = a.get("severity") == "high"
-                b_col = "#E11D48" if is_high else "#D97706"
-                bg_col = "#FFF1F2" if is_high else "#FFFBEB"
-                tag = "بحرانی" if is_high else "متوسط"
-                title_fa = fa_digits(html.escape(str(a.get("title") or "")))
-                anom_rows.append(
-                    f"""
-                    <tr>
-                      <td style="padding-bottom:8px;font-family:{EMAIL_FONT_FAMILY};">
-                        <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:{bg_col};border-right:4px solid {b_col};border-radius:8px;">
-                          <tr>
-                            <td style="padding:9px 12px;font-family:{EMAIL_FONT_FAMILY};font-size:13px;color:#0f172a;line-height:1.7;">
-                              <span style="display:inline-block;padding:1px 8px;border-radius:999px;background:{b_col};color:#ffffff;font-size:11px;font-weight:bold;margin-left:8px;">{tag}</span>{title_fa}
-                            </td>
-                          </tr>
-                        </table>
-                      </td>
-                    </tr>
-                    """
-                )
-            anoms_inner = f'<table width="100%" cellpadding="0" cellspacing="0" border="0">{"".join(anom_rows)}</table>'
-        else:
-            anoms_inner = f'<div style="font-family:{EMAIL_FONT_FAMILY};font-size:13px;color:#047857;background:#ECFDF5;padding:10px 14px;border-radius:8px;">ناهنجاری بحرانی در این شعبه گزارش نشده است.</div>'
-
         blocks.append(
-            f"""
-            <tr>
-              <td style="padding:0 24px 18px 24px;font-family:{EMAIL_FONT_FAMILY};">
-                <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#ffffff;border:1px solid #e2e8f0;border-radius:14px;">
-                  <tr>
-                    <td style="padding:16px 18px;font-family:{EMAIL_FONT_FAMILY};">
-                      <div style="font-family:{EMAIL_FONT_FAMILY};font-size:15px;font-weight:bold;color:#0f172a;margin-bottom:10px;">رادار هشدارهای ناهنجاری شعبه</div>
-                      {anoms_inner}
-                    </td>
-                  </tr>
-                </table>
-              </td>
-            </tr>
-            """
+            render_anomalies_card(
+                summary.get("anomalies") or [],
+                title="رادار هشدارهای ناهنجاری شعبه",
+                empty_message="ناهنجاری بحرانی در این شعبه گزارش نشده است.",
+            )
         )
 
-    html_body = _wrap_email_shell(
-        subject=subject,
-        subtitle="گزارش اختصاصی مدیران شعب • سامانه هوش تجاری نبض فروش",
-        scope_badge=scope_label,
-        last_date_fa=last_date_fa,
-        core_label=summary["core_label"],
-        header_bg=header_bg,
-        accent=accent,
-        accent_soft=accent_soft,
+    preheader = f"{scope_label} • فروش ناخالص {fa_billions(summary['gross_rial'])} • تا {last_date_fa}"
+    html_body = wrap_report_email(
+        theme_key=theme_key,
+        edition_badge="گزارش مدیران شعب",
+        title=subject,
+        subtitle="گزارش اختصاصی صبحگاهی مدیران شعب • سامانه هوش تجاری نبض فروش",
+        meta_items=[
+            ("محدوده گزارش", scope_label),
+            ("آخرین تاریخ داده", last_date_fa),
+            ("هسته فروش", str(summary["core_label"])),
+        ],
         blocks=blocks,
-        cta_hash="#branch",
+        cta_url="https://copadash.amadehlaziz.com/#branch",
+        cta_label="مشاهده جزئیات زنده در داشبورد نبض فروش",
+        preheader=preheader,
+        footer_note="ارسال خودکار صبحگاهی سامانه نبض فروش شرکت کوپا گستر (هلدینگ آماده لذیذ)",
     )
 
     plain_lines = [
@@ -1657,25 +1507,20 @@ def render_supervisor_email(
     scope_label = str(summary.get("scope_label") or "تیم سرپرستی")
     subject = f"گزارش صبحگاهی تیم سرپرستی {scope_label} — نبض فروش کوپا گستر"
 
-    header_bg = "#0C4A6E" if is_chain else "#1E3A8A"
-    accent = "#0284C7" if is_chain else "#2563EB"
-    accent_soft = "#38BDF8" if is_chain else "#60A5FA"
-    accent_tint = "#E0F2FE" if is_chain else "#DBEAFE"
+    theme_key = "executive_ch" if is_chain else "supervisor_kg"
+    th = get_theme(theme_key)
 
     last_date_fa = format_jdate(summary.get("last_date_key"))
     blocks: list[str] = []
 
     if recipient_label:
         blocks.append(
-            f"""
-            <tr>
-              <td style="padding:0 24px 12px 24px;font-family:{EMAIL_FONT_FAMILY};">
-                <div style="font-family:{EMAIL_FONT_FAMILY};font-size:13px;color:#334155;">
-                  سلام و صبح بخیر <strong style="color:#0f172a;">{html.escape(recipient_label)}</strong> گرامی؛ گزارش عملکرد تیم سرپرستی <strong>{html.escape(scope_label)}</strong> به شرح زیر است:
-                </div>
-              </td>
-            </tr>
-            """
+            render_greeting_html(
+                recipient_label,
+                f"سلام و صبح بخیر <strong style=\"color:#0F172A;\">{html.escape(recipient_label)}</strong> گرامی؛ گزارش عملکرد تیم سرپرستی <strong style=\"color:{th['accent_dark']};\">{html.escape(scope_label)}</strong> به شرح زیر آماده شده است:",
+                accent=th["accent"],
+                accent_tint=th["accent_tint"],
+            )
         )
 
     note_html = _note_block_html(custom_note)
@@ -1714,14 +1559,14 @@ def render_supervisor_email(
         blocks.append(
             _monthly_comparison_html(
                 summary["monthly_comparison"],
-                accent=accent,
-                accent_tint=accent_tint,
+                accent=th["accent"],
+                accent_tint=th["accent_tint"],
                 title="مقایسه فروش ماه جاری تیم با ماه قبل",
             )
         )
 
     if "daily_trend" in sec_set and summary.get("daily_trend"):
-        blocks.append(_daily_trend_chart_html(summary["daily_trend"], primary=accent, soft=accent_soft))
+        blocks.append(_daily_trend_chart_html(summary["daily_trend"], primary=th["accent"], soft=th["accent_soft"]))
 
     if "visitors_performance" in sec_set and summary.get("visitors_performance"):
         vis_list = summary["visitors_performance"]
@@ -1766,53 +1611,50 @@ def render_supervisor_email(
         c_rows_html = []
         for idx, c in enumerate(summary["at_risk_customers"]):
             row_bg = "#F8FAFC" if idx % 2 == 1 else "#FFFFFF"
-            r_col = "#BE123C" if c.get("churn_risk") == "high" else "#B45309"
+            is_hi = c.get("churn_risk") == "high"
+            p_bg = "#FFE4E6" if is_hi else "#FEF3C7"
+            p_fg = "#BE123C" if is_hi else "#B45309"
             c_rows_html.append(
                 f"""
                 <tr style="background:{row_bg};">
-                  <td style="padding:8px 10px;font-family:{EMAIL_FONT_FAMILY};font-size:12px;font-weight:bold;color:#0f172a;border-bottom:1px solid #f1f5f9;">{html.escape(c['customer_name'])}</td>
-                  <td style="padding:8px 10px;font-family:{EMAIL_FONT_FAMILY};font-size:12px;color:#475569;border-bottom:1px solid #f1f5f9;">{html.escape(c.get('visitor') or '—')}</td>
-                  <td style="padding:8px 10px;font-family:{EMAIL_FONT_FAMILY};font-size:12px;color:#0f172a;border-bottom:1px solid #f1f5f9;">{fa_billions(c['total_rial'])}</td>
-                  <td style="padding:8px 10px;font-family:{EMAIL_FONT_FAMILY};font-size:12px;font-weight:bold;color:{r_col};border-bottom:1px solid #f1f5f9;">{fa_digits(c['days_since_last'])} روز</td>
-                </tr>
-                """
+                  <td style="padding:9px 10px;font-family:{EMAIL_FONT_FAMILY};font-size:12px;font-weight:bold;color:#0F172A;border-bottom:1px solid #F1F5F9;">{html.escape(c['customer_name'])}</td>
+                  <td style="padding:9px 10px;font-family:{EMAIL_FONT_FAMILY};font-size:12px;color:#475569;border-bottom:1px solid #F1F5F9;">{html.escape(c.get('visitor') or '—')}</td>
+                  <td style="padding:9px 10px;font-family:{EMAIL_FONT_FAMILY};font-size:12px;font-weight:bold;color:#0F172A;border-bottom:1px solid #F1F5F9;white-space:nowrap;">{fa_billions(c['total_rial'])}</td>
+                  <td style="padding:9px 10px;font-family:{EMAIL_FONT_FAMILY};font-size:11px;border-bottom:1px solid #F1F5F9;white-space:nowrap;">
+                    <span style="display:inline-block;padding:2px 8px;border-radius:999px;background:{p_bg};color:{p_fg};font-weight:bold;">{fa_digits(c['days_since_last'])} روز</span>
+                  </td>
+                </tr>"""
             )
         blocks.append(
-            f"""
-            <tr>
-              <td style="padding:0 24px 18px 24px;font-family:{EMAIL_FONT_FAMILY};">
-                <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#ffffff;border:1px solid #e2e8f0;border-radius:14px;">
-                  <tr>
-                    <td style="padding:16px 18px;font-family:{EMAIL_FONT_FAMILY};">
-                      <div style="font-family:{EMAIL_FONT_FAMILY};font-size:15px;font-weight:bold;color:#0f172a;margin-bottom:10px;">مشتریان کلیدی در معرض ریزش تیم</div>
-                      <table width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">
-                        <tr style="background:#F1F5F9;">
-                          <th align="right" style="padding:8px 10px;font-family:{EMAIL_FONT_FAMILY};font-size:11px;color:#475569;">نام مشتری</th>
-                          <th align="right" style="padding:8px 10px;font-family:{EMAIL_FONT_FAMILY};font-size:11px;color:#475569;">ویزیتور</th>
-                          <th align="right" style="padding:8px 10px;font-family:{EMAIL_FONT_FAMILY};font-size:11px;color:#475569;">ارزش خرید</th>
-                          <th align="right" style="padding:8px 10px;font-family:{EMAIL_FONT_FAMILY};font-size:11px;color:#475569;">تأخیر خرید</th>
-                        </tr>
-                        {''.join(c_rows_html)}
-                      </table>
-                    </td>
-                  </tr>
-                </table>
-              </td>
-            </tr>
-            """
+            render_data_table(
+                title="مشتریان کلیدی در معرض ریزش تیم",
+                subtitle="مشتریان باارزش تیم که از چرخه خرید معمول خود عقب افتاده‌اند",
+                headers=["نام مشتری", "ویزیتور", "ارزش خرید", "تأخیر خرید"],
+                rows_html=c_rows_html,
+                accent="#E11D48",
+                header_bg="#FFF1F2",
+                header_fg="#9F1239",
+                border_color="#FECDD3",
+                count_label=f"{fa_digits(len(c_rows_html))} مشتری",
+            )
         )
 
-    html_body = _wrap_email_shell(
-        subject=subject,
-        subtitle="گزارش اختصاصی سرپرستان شعب • سامانه هوش تجاری نبض فروش",
-        scope_badge=scope_label,
-        last_date_fa=last_date_fa,
-        core_label=summary["core_label"],
-        header_bg=header_bg,
-        accent=accent,
-        accent_soft=accent_soft,
+    preheader = f"تیم {scope_label} • فروش ناخالص {fa_billions(summary['gross_rial'])} • تا {last_date_fa}"
+    html_body = wrap_report_email(
+        theme_key=theme_key,
+        edition_badge="گزارش سرپرستان فروش",
+        title=subject,
+        subtitle="گزارش اختصاصی صبحگاهی سرپرستان شعب • سامانه هوش تجاری نبض فروش",
+        meta_items=[
+            ("تیم سرپرستی", scope_label),
+            ("آخرین تاریخ داده", last_date_fa),
+            ("هسته فروش", str(summary["core_label"])),
+        ],
         blocks=blocks,
-        cta_hash="#supervisor",
+        cta_url="https://copadash.amadehlaziz.com/#supervisor",
+        cta_label="مشاهده جزئیات زنده در داشبورد نبض فروش",
+        preheader=preheader,
+        footer_note="ارسال خودکار صبحگاهی سامانه نبض فروش شرکت کوپا گستر (هلدینگ آماده لذیذ)",
     )
 
     plain_lines = [
@@ -1956,6 +1798,8 @@ def send_tier_digest(tier: str, payload: dict[str, Any] | None = None) -> dict[s
     effective_cfg = {**cfg, "core": core_code}
     if "auto_from_rbac" in body and body["auto_from_rbac"] is not None:
         effective_cfg["auto_from_rbac"] = bool(body["auto_from_rbac"])
+    if "excluded_rbac_users" in body and body["excluded_rbac_users"] is not None:
+        effective_cfg["excluded_rbac_users"] = _normalize_excluded_rbac_users(body["excluded_rbac_users"])
     if "extra_recipients" in body and body["extra_recipients"] is not None:
         effective_cfg["extra_recipients"] = _normalize_extra_recipients(body["extra_recipients"])
     resolved_recipients, _missing = resolve_tier_recipients(t, effective_cfg)

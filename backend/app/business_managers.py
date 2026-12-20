@@ -66,7 +66,7 @@ def _resolve_bm_scope(
         or (
             not principal.business_managers
             and principal.role not in ("مدیر بیزینس", "دستیار بیزینس")
-            and principal.scope_mode == "all"
+            and principal.scope_mode in ("all", "branch", "office", "supervisor")
             and "overview" in principal.pages
         )
     )

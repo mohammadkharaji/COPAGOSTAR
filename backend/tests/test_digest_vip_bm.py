@@ -185,3 +185,101 @@ def test_vip_and_business_manager_digest_tiers_include_assistants_at_manager_lev
     assert r_bm_send.status_code == 200, r_bm_send.text
     assert r_bm_send.json()["delivery"]["sent_count"] == 2
     assert len(sent) == 4
+
+    # Exclude one auto-discovered RBAC recipient from business_manager tier
+    r_ex = client.put(
+        "/api/admin/digest/tiers/business_manager",
+        json={"excluded_rbac_users": ["bm.asst"]},
+    )
+    assert r_ex.status_code == 200, r_ex.text
+    ex_body = r_ex.json()
+    assert [x["username"] for x in ex_body["resolved_recipients"]] == ["bm.mgr"]
+    assert [x["username"] for x in ex_body["excluded_recipients"]] == ["bm.asst"]
+    assert ex_body["resolved_recipients"][0]["product_groups"] == ["گروه الف"]
+
+    # Batch send after exclusion only emails bm.mgr (1 recipient)
+    sent.clear()
+    r_bm_send2 = client.post("/api/admin/digest/tiers/business_manager/send-now", json={})
+    assert r_bm_send2.status_code == 200, r_bm_send2.text
+    assert r_bm_send2.json()["delivery"]["sent_count"] == 1
+    assert len(sent) == 1
+    assert sent[0]["recipients"] == ["bm.mgr@amadehlaziz.com"]
+
+
+def test_regional_manager_auto_branches_and_subordinate_access(client):
+    # Seed dim_personnel with regional_manager -> 2 subordinate branches
+    con = db.connect(read_only=False)
+    try:
+        con.execute(
+            """
+            CREATE TABLE IF NOT EXISTS dim_personnel (
+                branch VARCHAR,
+                sales_line VARCHAR,
+                visitor_code VARCHAR,
+                visitor_name VARCHAR,
+                supervisor VARCHAR,
+                sales_chief VARCHAR,
+                branch_manager VARCHAR,
+                regional_manager VARCHAR
+            )
+            """
+        )
+        con.execute("DELETE FROM dim_personnel")
+        con.execute(
+            "INSERT INTO dim_personnel VALUES ('شعبه تهران', 'لاین ۱', '11', 'علی رضایی', 'سرپرست ۱', 'رئیس ۱', 'مدیر شعبه ۱', 'مدیر ناحیه شمال')"
+        )
+        con.execute(
+            "INSERT INTO dim_personnel VALUES ('شعبه اصفهان', 'لاین ۲', '12', 'حسین کریمی', 'سرپرست ۲', 'رئیس ۲', 'مدیر شعبه ۲', 'مدیر ناحیه جنوب')"
+        )
+    finally:
+        con.close()
+
+    # /api/admin/options exposes regional_managers with their subordinate branches
+    r_opt = client.get("/api/admin/options")
+    assert r_opt.status_code == 200, r_opt.text
+    rms = {x["name"]: x["branches"] for x in r_opt.json()["regional_managers"]}
+    assert rms == {
+        "مدیر ناحیه شمال": ["شعبه تهران"],
+        "مدیر ناحیه جنوب": ["شعبه اصفهان"],
+    }
+
+    # Create a مدیر ناحیه user passing regional_manager without manually passing branches
+    client.post("/api/admin/roles/defaults")
+    roles = {r["name"]: r["id"] for r in client.get("/api/admin/roles").json()}
+    r_u = client.post(
+        "/api/admin/users",
+        json={
+            "username": "rm.north",
+            "password": TEST_PASSWORD,
+            "display_name": "مدیر ناحیه شمال",
+            "email": "rm.north@amadehlaziz.com",
+            "role_id": roles["مدیر ناحیه"],
+            "regional_manager": "مدیر ناحیه شمال",
+            "branches": [],
+        },
+    )
+    assert r_u.status_code == 201, r_u.text
+    assert r_u.json()["branches"] == ["شعبه تهران"]
+
+    # Login as مدیر ناحیه شمال and verify subordinate-only access
+    client.post(f"/api/admin/passkeys/user/{r_u.json()['id']}/bypass", json={"hours": 1})
+    rm_client = TestClient(api.app, base_url="https://testserver")
+    assert rm_client.post("/api/auth/login", json={"username": "rm.north", "password": TEST_PASSWORD}).status_code == 200
+
+    # Sees only subordinate supervisor سرپرست ۱ (شعبه تهران), NOT سرپرست ۲ (شعبه اصفهان)
+    r_sups = rm_client.get("/api/supervisor/list", params={"core": "kg"})
+    assert r_sups.status_code == 200, r_sups.text
+    sup_names = [x["name"] for x in r_sups.json()["supervisors"]]
+    assert sup_names == ["سرپرست ۱"]
+
+    # Sees only subordinate visitor 11 (علی رضایی), NOT 12 (حسین کریمی)
+    r_vis = rm_client.get("/api/visitors", params={"core": "kg"})
+    assert r_vis.status_code == 200, r_vis.text
+    vis_codes = [x["code"] for x in r_vis.json()["visitors"]]
+    assert vis_codes == ["11"]
+
+    # Can access business-managers report scoped to own subordinate branch (not unassigned!)
+    r_bm = rm_client.get("/api/business-managers/report", params={"core": "kg"})
+    assert r_bm.status_code == 200, r_bm.text
+    assert r_bm.json()["unassigned"] is False
+

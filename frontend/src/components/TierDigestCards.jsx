@@ -9,6 +9,7 @@ import {
   Mail,
   Plus,
   RefreshCw,
+  RotateCcw,
   Send,
   ShieldCheck,
   SlidersHorizontal,
@@ -19,6 +20,7 @@ import {
 import { get, postJson, send } from '../api'
 import { useAppearance } from '../AppearanceContext'
 import { fa } from '../format'
+import SearchableEmailSelect from './SearchableEmailSelect'
 
 const TIER_META = {
   branch_manager: {
@@ -124,7 +126,14 @@ function formatSentTime(iso) {
   }
 }
 
-export function TierDigestPanel({ tier, initialConfig, onConfigUpdated, onRefreshTiers }) {
+export function TierDigestPanel({
+  tier,
+  initialConfig,
+  onConfigUpdated,
+  onRefreshTiers,
+  systemUsers = [],
+  systemRoles = [],
+}) {
   const { isDark } = useAppearance()
   const meta = TIER_META[tier] || TIER_META.branch_manager
   const Icon = meta.icon
@@ -187,6 +196,8 @@ export function TierDigestPanel({ tier, initialConfig, onConfigUpdated, onRefres
       : availableFields.filter((f) => f.default).map((f) => f.id)
 
   const resolvedRecipients = Array.isArray(cfg.resolved_recipients) ? cfg.resolved_recipients : []
+  const excludedRecipients = Array.isArray(cfg.excluded_recipients) ? cfg.excluded_recipients : []
+  const excludedRbacUsers = Array.isArray(cfg.excluded_rbac_users) ? cfg.excluded_rbac_users : []
   const missingEmailUsers = Array.isArray(cfg.missing_email_users) ? cfg.missing_email_users : []
   const availableTargets = Array.isArray(cfg.available_targets) ? cfg.available_targets : []
   const extraRecipients = Array.isArray(cfg.extra_recipients) ? cfg.extra_recipients : []
@@ -235,8 +246,71 @@ export function TierDigestPanel({ tier, initialConfig, onConfigUpdated, onRefres
   }
 
   const removeExtraRecipient = (idx) => {
+    const targetItem = extraRecipients[idx]
     const nextExtras = extraRecipients.filter((_, i) => i !== idx)
-    setCfg({ ...cfg, extra_recipients: nextExtras })
+    const nextResolved = targetItem
+      ? resolvedRecipients.filter(
+          (r) =>
+            !(
+              r.source === 'extra' &&
+              String(r.email || '').trim().toLowerCase() === String(targetItem.email || '').trim().toLowerCase() &&
+              Array.isArray(r.targets) &&
+              r.targets.length === 1 &&
+              r.targets[0] === targetItem.target
+            )
+        )
+      : resolvedRecipients
+    setCfg({ ...cfg, extra_recipients: nextExtras, resolved_recipients: nextResolved })
+  }
+
+  const removeResolvedRecipient = (rec) => {
+    if (!rec) return
+    if (rec.source === 'extra') {
+      const targetStr = Array.isArray(rec.targets) ? rec.targets[0] : ''
+      const emailLow = String(rec.email || '').trim().toLowerCase()
+      const nextExtras = extraRecipients.filter(
+        (item) =>
+          !(
+            String(item.target || '').trim() === String(targetStr || '').trim() &&
+            String(item.email || '').trim().toLowerCase() === emailLow
+          )
+      )
+      const nextResolved = resolvedRecipients.filter((r) => r !== rec)
+      setCfg({ ...cfg, extra_recipients: nextExtras, resolved_recipients: nextResolved })
+      return
+    }
+    const key = String(rec.username || rec.email || '').trim().toLowerCase()
+    if (!key) return
+    const nextExcludedKeys = excludedRbacUsers.includes(key) ? excludedRbacUsers : [...excludedRbacUsers, key]
+    const nextResolved = resolvedRecipients.filter((r) => r !== rec)
+    const alreadyInExcluded = excludedRecipients.some(
+      (ex) => String(ex.username || ex.email || '').trim().toLowerCase() === key
+    )
+    const nextExcludedList = alreadyInExcluded ? excludedRecipients : [...excludedRecipients, rec]
+    setCfg({
+      ...cfg,
+      excluded_rbac_users: nextExcludedKeys,
+      resolved_recipients: nextResolved,
+      excluded_recipients: nextExcludedList,
+    })
+  }
+
+  const restoreExcludedRecipient = (ex) => {
+    if (!ex) return
+    const uKey = String(ex.username || '').trim().toLowerCase()
+    const eKey = String(ex.email || '').trim().toLowerCase()
+    const nextExcludedKeys = excludedRbacUsers.filter((k) => k !== uKey && k !== eKey)
+    const nextExcludedList = excludedRecipients.filter((item) => item !== ex)
+    const nextResolved =
+      ex.email && String(ex.email).includes('@')
+        ? [...resolvedRecipients, { ...ex, source: 'rbac' }]
+        : resolvedRecipients
+    setCfg({
+      ...cfg,
+      excluded_rbac_users: nextExcludedKeys,
+      excluded_recipients: nextExcludedList,
+      resolved_recipients: nextResolved,
+    })
   }
 
   const buildPayload = () => ({
@@ -248,6 +322,7 @@ export function TierDigestPanel({ tier, initialConfig, onConfigUpdated, onRefres
     top_n: Number(cfg.top_n || 8),
     custom_note: cfg.custom_note || '',
     auto_from_rbac: Boolean(cfg.auto_from_rbac),
+    excluded_rbac_users: excludedRbacUsers,
     extra_recipients: extraRecipients,
   })
 
@@ -516,6 +591,7 @@ export function TierDigestPanel({ tier, initialConfig, onConfigUpdated, onRefres
                   <th className="py-1.5 px-2 font-bold">ایمیل</th>
                   <th className="py-1.5 px-2 font-bold">محدوده {meta.targetPlural}</th>
                   <th className="py-1.5 px-2 font-bold">منبع</th>
+                  <th className="py-1.5 px-2 font-bold text-center">عملیات</th>
                 </tr>
               </thead>
               <tbody>
@@ -552,6 +628,11 @@ export function TierDigestPanel({ tier, initialConfig, onConfigUpdated, onRefres
                           </span>
                         ))}
                       </div>
+                      {tier === 'business_manager' && Array.isArray(r.product_groups) && r.product_groups.length > 0 && (
+                        <div className={`text-[10px] mt-1 ${isDark ? 'text-emerald-300/80' : 'text-emerald-700'}`}>
+                          گروه‌های کالایی: {r.product_groups.join('، ')}
+                        </div>
+                      )}
                     </td>
                     <td className="py-2 px-2 text-[11px]">
                       <span
@@ -568,6 +649,22 @@ export function TierDigestPanel({ tier, initialConfig, onConfigUpdated, onRefres
                         {r.source === 'extra' ? 'دستی' : 'خودکار RBAC'}
                       </span>
                     </td>
+                    <td className="py-2 px-2 text-center">
+                      <button
+                        type="button"
+                        onClick={() => removeResolvedRecipient(r)}
+                        aria-label={`حذف گیرنده ${r.display_name || r.email}`}
+                        title="حذف از فهرست ارسال این گزارش"
+                        className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold border cursor-pointer transition-colors ${
+                          isDark
+                            ? 'bg-rose-500/10 hover:bg-rose-500/20 border-rose-500/25 text-rose-300'
+                            : 'bg-rose-50 hover:bg-rose-100 border-rose-200 text-rose-700'
+                        }`}
+                      >
+                        <Trash2 size={12} />
+                        <span>حذف</span>
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -577,6 +674,49 @@ export function TierDigestPanel({ tier, initialConfig, onConfigUpdated, onRefres
           <p className={`text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
             هنوز گیرنده‌ای با ایمیل معتبر شناسایی نشده است. می‌توانید ایمیل کاربران را در تب «کاربران» ثبت کنید یا از بخش گیرندگان دستی زیر اضافه نمایید.
           </p>
+        )}
+
+        {/* Excluded Auto-Discovered RBAC Recipients (with Restore) */}
+        {excludedRecipients.length > 0 && (
+          <div
+            className={`rounded-xl border px-3 py-2.5 text-[11px] space-y-1.5 ${
+              isDark
+                ? 'bg-slate-900/50 border-white/10 text-slate-300'
+                : 'bg-slate-100/80 border-slate-200 text-slate-700'
+            }`}
+          >
+            <div className="font-bold">
+              حذف‌شده از ارسال خودکار ({fa(excludedRecipients.length)} کاربر — پس از کلیک «ذخیره تنظیمات» نهایی می‌شود):
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {excludedRecipients.map((ex, idx) => (
+                <span
+                  key={`${ex.username || ex.email}-${idx}`}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] ${
+                    isDark ? 'bg-white/[0.04] border-white/10 text-slate-300' : 'bg-white border-slate-200 text-slate-700'
+                  }`}
+                >
+                  <span className="font-bold">{ex.display_name || ex.username}</span>
+                  {ex.email && (
+                    <span dir="ltr" className="font-mono text-[10px] opacity-75">
+                      {ex.email}
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => restoreExcludedRecipient(ex)}
+                    aria-label={`بازگردانی ${ex.display_name || ex.username}`}
+                    className={`inline-flex items-center gap-0.5 font-bold cursor-pointer transition-colors ${
+                      isDark ? 'text-emerald-400 hover:text-emerald-300' : 'text-emerald-700 hover:text-emerald-800'
+                    }`}
+                  >
+                    <RotateCcw size={11} />
+                    <span>بازگردانی</span>
+                  </button>
+                </span>
+              ))}
+            </div>
+          </div>
         )}
 
         {/* Missing Email Users Amber Callout */}
@@ -653,13 +793,19 @@ export function TierDigestPanel({ tier, initialConfig, onConfigUpdated, onRefres
             )}
           </div>
           <div className="sm:col-span-4">
-            <input
-              type="email"
-              dir="ltr"
+            <SearchableEmailSelect
+              users={systemUsers}
+              roles={systemRoles}
+              tier={tier}
               value={extraEmail}
-              onChange={(e) => setExtraEmail(e.target.value)}
-              placeholder="manager@amadehlaziz.com"
-              className={`w-full rounded-xl border px-3 py-2 text-left ${inputCls}`}
+              onChange={(em, pickedUser) => {
+                setExtraEmail(em)
+                if (pickedUser?.display_name && !extraLabel) {
+                  setExtraLabel(pickedUser.display_name)
+                }
+              }}
+              placeholder="انتخاب یا جستجوی ایمیل کاربر…"
+              ariaLabel="انتخاب ایمیل گیرنده دستی"
             />
           </div>
           <div className="sm:col-span-2">
@@ -818,17 +964,18 @@ export function TierDigestPanel({ tier, initialConfig, onConfigUpdated, onRefres
               ))}
             </select>
           </label>
-          <label className="space-y-1">
-            <span className="font-bold">ایمیل آزمایشی برای دریافت نمونه</span>
-            <input
-              type="email"
-              dir="ltr"
+          <div className="space-y-1">
+            <span className="font-bold block">ایمیل آزمایشی برای دریافت نمونه</span>
+            <SearchableEmailSelect
+              users={systemUsers}
+              roles={systemRoles}
+              tier={tier}
               value={testEmail}
-              onChange={(e) => setTestEmail(e.target.value)}
-              placeholder="your-email@amadehlaziz.com"
-              className={`w-full rounded-xl border px-3 py-2 text-left ${inputCls}`}
+              onChange={(em) => setTestEmail(em)}
+              placeholder="انتخاب یا جستجوی ایمیل آزمایشی…"
+              ariaLabel="ایمیل آزمایشی برای دریافت نمونه"
             />
-          </label>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -978,12 +1125,33 @@ export function TierDigestPanel({ tier, initialConfig, onConfigUpdated, onRefres
   )
 }
 
-export function DigestReportsSection({ executiveCard }) {
+export function DigestReportsSection({ executiveCard, systemUsers: propUsers, systemRoles: propRoles }) {
   const { isDark } = useAppearance()
   const [activeTab, setActiveTab] = useState('executive')
   const [tiersData, setTiersData] = useState(null)
   const [loadingTiers, setLoadingTiers] = useState(false)
   const [tiersError, setTiersError] = useState('')
+  const [fetchedUsers, setFetchedUsers] = useState([])
+  const [fetchedRoles, setFetchedRoles] = useState([])
+
+  const systemUsers = propUsers ?? fetchedUsers
+  const systemRoles = propRoles ?? fetchedRoles
+
+  useEffect(() => {
+    if (propUsers && propRoles) return undefined
+    let alive = true
+    Promise.all([
+      propUsers ? Promise.resolve(propUsers) : get('/admin/users').catch(() => []),
+      propRoles ? Promise.resolve(propRoles) : get('/admin/roles').catch(() => []),
+    ]).then(([uList, rList]) => {
+      if (!alive) return
+      if (!propUsers && Array.isArray(uList)) setFetchedUsers(uList)
+      if (!propRoles && Array.isArray(rList)) setFetchedRoles(rList)
+    })
+    return () => {
+      alive = false
+    }
+  }, [propUsers, propRoles])
 
   const loadTiers = useCallback(async ({ silent = false } = {}) => {
     if (!silent) {
@@ -1155,6 +1323,8 @@ export function DigestReportsSection({ executiveCard }) {
           initialConfig={tiersData?.branch_manager || null}
           onConfigUpdated={handleConfigUpdated}
           onRefreshTiers={handleRefreshTiers}
+          systemUsers={systemUsers}
+          systemRoles={systemRoles}
         />
       )}
 
@@ -1164,6 +1334,8 @@ export function DigestReportsSection({ executiveCard }) {
           initialConfig={tiersData?.supervisor || null}
           onConfigUpdated={handleConfigUpdated}
           onRefreshTiers={handleRefreshTiers}
+          systemUsers={systemUsers}
+          systemRoles={systemRoles}
         />
       )}
 
@@ -1173,6 +1345,8 @@ export function DigestReportsSection({ executiveCard }) {
           initialConfig={tiersData?.vip || null}
           onConfigUpdated={handleConfigUpdated}
           onRefreshTiers={handleRefreshTiers}
+          systemUsers={systemUsers}
+          systemRoles={systemRoles}
         />
       )}
 
@@ -1182,6 +1356,8 @@ export function DigestReportsSection({ executiveCard }) {
           initialConfig={tiersData?.business_manager || null}
           onConfigUpdated={handleConfigUpdated}
           onRefreshTiers={handleRefreshTiers}
+          systemUsers={systemUsers}
+          systemRoles={systemRoles}
         />
       )}
     </div>

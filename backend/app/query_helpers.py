@@ -288,7 +288,21 @@ def _dims(request: Request, skip: tuple[str, ...] = ()) -> tuple[str, list]:
         )
         args += mgr_vals + mgr_vals
     scope, sargs = rbac.scope_clause()  # the user's branch scope, applied even when `branch` is skipped
-    return sql + scope, args + sargs
+    p = rbac.require()
+    bm_sql, bm_args = "", []
+    if not (p.is_admin or p.superadmin):
+        role_norm = " ".join((p.role or "").strip().split())
+        if p.business_managers:
+            ph = ",".join("?" * len(p.business_managers))
+            bm_sql = (
+                f" AND main_group IN ("
+                f"SELECT DISTINCT main_group FROM dim_business_manager WHERE TRIM(manager_name) IN ({ph})"
+                f")"
+            )
+            bm_args = [str(m).strip() for m in p.business_managers]
+        elif role_norm in ("مدیر بیزینس", "دستیار بیزینس"):
+            bm_sql = " AND 1=0"
+    return sql + scope + bm_sql, args + sargs + bm_args
 
 
 def _range(start: str | None, end: str | None) -> tuple[str, list]:

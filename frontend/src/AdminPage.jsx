@@ -43,7 +43,7 @@ import {
 } from './admin/rbacUi'
 
 /* ---------- کاربران (مویرگی و مشترک) ---------- */
-const NEW_USER = { id: null, username: '', display_name: '', email: '', password: '', role_id: '', is_active: true, ip_exempt: false, branches: [], supervisors: [], offices: [], trade_supervisors: [], business_managers: [] }
+const NEW_USER = { id: null, username: '', display_name: '', email: '', password: '', role_id: '', is_active: true, ip_exempt: false, branches: [], supervisors: [], offices: [], regional_manager: '', trade_supervisors: [], business_managers: [] }
 
 function UsersTab({ options, roles, ver, bump }) {
   const { isDark } = useAppearance()
@@ -82,8 +82,15 @@ function UsersTab({ options, roles, ver, bump }) {
   const mode = roleOf(form?.role_id)?.scope_mode ?? ''
   const set = (patch) => setForm((f) => ({ ...f, ...patch }))
   const changeRole = (id) => {
-    const next = roleOf(id)?.scope_mode ?? ''
-    setForm((f) => ({ ...f, role_id: id, ...(next !== mode ? { branches: [], supervisors: [], offices: [] } : {}) }))
+    const nextRole = roleOf(id)
+    const next = nextRole?.scope_mode ?? ''
+    const nextIsRm = String(nextRole?.name || '').trim().replace(/\s+/g, ' ') === 'مدیر ناحیه'
+    setForm((f) => ({
+      ...f,
+      role_id: id,
+      ...(next !== mode ? { branches: [], supervisors: [], offices: [], regional_manager: '' } : {}),
+      ...(!nextIsRm ? { regional_manager: '' } : {}),
+    }))
   }
   // Tokens grouped by owner, so the users table can show who has a widget and let the admin revoke it right there.
   const tokensByUser = useMemo(() => {
@@ -101,7 +108,33 @@ function UsersTab({ options, roles, ver, bump }) {
   }
   const open = (u) => {
     act.setMsg(null)
-    setForm(u ? { id: u.id, username: u.username, display_name: u.display_name ?? '', email: u.email ?? '', password: '', role_id: String(u.role_id), is_active: u.is_active, ip_exempt: Boolean(u.ip_exempt), branches: u.branches ?? [], supervisors: u.supervisors ?? [], offices: u.offices ?? [], trade_supervisors: u.trade_supervisors ?? [], business_managers: u.business_managers ?? [] } : { ...NEW_USER })
+    if (!u) {
+      setForm({ ...NEW_USER })
+      return
+    }
+    const uBranches = u.branches ?? []
+    const matchedRm = (options.regional_managers ?? []).find(
+      (rm) =>
+        rm.branches.length > 0 &&
+        rm.branches.length === uBranches.length &&
+        rm.branches.every((b) => uBranches.includes(b)),
+    )
+    setForm({
+      id: u.id,
+      username: u.username,
+      display_name: u.display_name ?? '',
+      email: u.email ?? '',
+      password: '',
+      role_id: String(u.role_id),
+      is_active: u.is_active,
+      ip_exempt: Boolean(u.ip_exempt),
+      branches: uBranches,
+      supervisors: u.supervisors ?? [],
+      offices: u.offices ?? [],
+      regional_manager: matchedRm?.name ?? '',
+      trade_supervisors: u.trade_supervisors ?? [],
+      business_managers: u.business_managers ?? [],
+    })
   }
   const submit = async (e) => {
     e.preventDefault()
@@ -110,6 +143,7 @@ function UsersTab({ options, roles, ver, bump }) {
       display_name: f.display_name.trim(), email: (f.email ?? '').trim().toLowerCase(), role_id: Number(f.role_id), is_active: f.is_active, ip_exempt: Boolean(f.ip_exempt),
       branches: mode === 'branch' ? f.branches : [], supervisors: mode === 'supervisor' ? f.supervisors : [],
       offices: mode === 'office' ? f.offices : [],
+      regional_manager: mode === 'branch' && f.regional_manager ? f.regional_manager : null,
       trade_supervisors: f.trade_supervisors ?? [],
       business_managers: f.business_managers ?? [],
     }
@@ -351,9 +385,18 @@ function UsersTab({ options, roles, ver, bump }) {
           }`}>
             <span className={`text-xs font-bold block ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`}>دامنهٔ داده{mode ? ` · ${SCOPE_LABEL[mode] ?? mode}` : ''}</span>
             <ScopePicker
-              key={mode} mode={mode} options={kgOptions} branches={form.branches} supervisors={form.supervisors} offices={form.offices}
-              onBranches={(v) => set({ branches: v })} onSupervisors={(v) => set({ supervisors: v })}
+              key={`${mode}-${roleOf(form.role_id)?.name ?? ''}`}
+              mode={mode}
+              roleName={roleOf(form.role_id)?.name ?? ''}
+              options={kgOptions}
+              branches={form.branches}
+              supervisors={form.supervisors}
+              offices={form.offices}
+              regionalManager={form.regional_manager ?? ''}
+              onBranches={(v) => set({ branches: v })}
+              onSupervisors={(v) => set({ supervisors: v })}
               onOffices={(v) => set({ offices: v })}
+              onRegionalManager={(rm, brs) => set({ regional_manager: rm, branches: brs })}
             />
           </div>
 

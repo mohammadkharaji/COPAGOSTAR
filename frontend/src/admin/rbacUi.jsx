@@ -159,13 +159,16 @@ export function Checks({ items, value, onChange, label }) {
 
 export function ScopePicker({
   mode,
+  roleName = '',
   options,
   branches,
   supervisors,
   offices,
+  regionalManager = '',
   onBranches,
   onSupervisors,
   onOffices,
+  onRegionalManager,
   scopeHints = SCOPE_HINT,
   branchNoun = 'شعبه',
 }) {
@@ -173,6 +176,8 @@ export function ScopePicker({
   const [q, setQ] = useState('')
   const [branchFilter, setBranchFilter] = useState('')
   const [officeBranch, setOfficeBranch] = useState('')
+  const isRegionalManagerRole = String(roleName || '').trim().replace(/\s+/g, ' ') === 'مدیر ناحیه'
+  const regionalManagers = useMemo(() => options.regional_managers ?? [], [options.regional_managers])
   const people = useMemo(() => {
     const byName = new Map()
     ;(options.supervisors ?? []).forEach(({ name, branch }) => {
@@ -185,6 +190,94 @@ export function ScopePicker({
   if (!mode) return <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>برای تعیین دامنهٔ داده، ابتدا نقش را انتخاب کنید.</p>
   if (mode === 'all') return <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>{scopeHints.all}</p>
   if (mode === 'branch') {
+    if (isRegionalManagerRole) {
+      const selectedRm = regionalManagers.find((r) => r.name === regionalManager)
+      return (
+        <div className="space-y-3">
+          <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>
+            با انتخاب نام مدیر ناحیه، تمام شعبه‌های زیرمجموعهٔ او به‌صورت خودکار انتخاب می‌شوند و دسترسی کاربر محدود به همان ناحیه خواهد بود.
+          </p>
+          {regionalManagers.length > 0 ? (
+            <>
+              <select
+                aria-label="انتخاب مدیر ناحیه"
+                value={regionalManager}
+                onChange={(e) => {
+                  const rmName = e.target.value
+                  const match = regionalManagers.find((r) => r.name === rmName)
+                  const autoBranches = match ? match.branches : []
+                  if (onRegionalManager) {
+                    onRegionalManager(rmName, autoBranches)
+                  } else {
+                    onBranches(autoBranches)
+                  }
+                }}
+                className={`w-full sm:w-80 rounded-xl px-3 py-2 text-xs border focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/30 ${
+                  isDark
+                    ? 'bg-[var(--sr-bg-surface)] border-white/10 text-slate-100'
+                    : 'bg-white border-black/[0.08] text-[#1D1D1F]'
+                }`}
+              >
+                <option value="">انتخاب مدیر ناحیه…</option>
+                {regionalManagers.map((rm) => (
+                  <option key={rm.name} value={rm.name}>
+                    {rm.name} ({fa(rm.branches.length)} شعبه)
+                  </option>
+                ))}
+              </select>
+              {branches.length > 0 ? (
+                <div className="space-y-1.5">
+                  <p className="text-xs text-emerald-400 font-semibold">
+                    {selectedRm ? `ناحیهٔ «${selectedRm.name}» — ` : ''}
+                    {fa(branches.length)} شعبه زیرمجموعه به‌صورت خودکار انتخاب شد:
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {branches.map((b) => (
+                      <span
+                        key={b}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border ${
+                          isDark
+                            ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-300'
+                            : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                        }`}
+                      >
+                        {b}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <div className="text-xs text-amber-700 bg-amber-500/10 p-3 rounded-xl" role="status">
+                  لطفاً یک مدیر ناحیه انتخاب کنید تا شعبه‌های زیرمجموعه به‌صورت خودکار تخصیص داده شوند.
+                </div>
+              )}
+            </>
+          ) : (
+            <div className="space-y-2">
+              <div className="text-xs text-amber-700 bg-amber-500/10 p-3 rounded-xl" role="status">
+                فایل پرسنل (اطلاعات مدیران ناحیه) هنوز در صفحه سلامت داده بارگزاری نشده است؛ برای تخصیص خودکار شعب، ابتدا فایل پرسنل را بارگزاری کنید.
+              </div>
+              {branches.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {branches.map((b) => (
+                    <span
+                      key={b}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border ${
+                        isDark
+                          ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-300'
+                          : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                      }`}
+                    >
+                      {b}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )
+    }
     const list = options.branches ?? []
     return (
       <div className="space-y-3">

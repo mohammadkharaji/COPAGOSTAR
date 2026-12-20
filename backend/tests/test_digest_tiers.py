@@ -351,7 +351,7 @@ def test_scheduled_tier_digests_daily_and_weekly_saturday(tmp_path, monkeypatch)
 
     # Both disabled -> nothing sent
     out0 = digest_tiers.maybe_send_scheduled_tier_digests(datetime(2026, 12, 20, 8, 0))
-    assert out0 == {"branch_manager": None, "supervisor": None}
+    assert all(v is None for v in out0.values())
     assert len(sent) == 0
 
     # Enable branch_manager daily at 08:00, supervisor weekly (Saturday) at 08:00
@@ -366,7 +366,7 @@ def test_scheduled_tier_digests_daily_and_weekly_saturday(tmp_path, monkeypatch)
 
     # Wrong hour (07:59) -> neither sends
     out_wrong = digest_tiers.maybe_send_scheduled_tier_digests(datetime(2026, 12, 20, 7, 59))
-    assert out_wrong == {"branch_manager": None, "supervisor": None}
+    assert all(v is None for v in out_wrong.values())
     assert len(sent) == 0
 
     # Sunday 2026-12-20 08:00 (weekday=6): daily branch_manager sends, weekly supervisor skipped
@@ -379,7 +379,7 @@ def test_scheduled_tier_digests_daily_and_weekly_saturday(tmp_path, monkeypatch)
 
     # Same day 5 minutes later -> must NOT double-send
     out_dup = digest_tiers.maybe_send_scheduled_tier_digests(datetime(2026, 12, 20, 8, 5))
-    assert out_dup == {"branch_manager": None, "supervisor": None}
+    assert all(v is None for v in out_dup.values())
     assert len(sent) == 1
 
     # Saturday 2026-12-26 08:00 (weekday=5): BOTH daily branch_manager AND weekly supervisor send
@@ -409,7 +409,7 @@ def test_fastapi_tier_endpoints_and_admin_rbac(tmp_path, monkeypatch):
     resp = client.get("/api/admin/digest/tiers")
     assert resp.status_code == 200
     data = resp.json()
-    assert set(data.keys()) == {"branch_manager", "supervisor"}
+    assert set(data.keys()) == {"branch_manager", "supervisor", "vip", "business_manager"}
     assert "available_fields" in data["branch_manager"]
     assert "resolved_recipients" in data["branch_manager"]
     assert "missing_email_users" in data["branch_manager"]
