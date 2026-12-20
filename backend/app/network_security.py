@@ -22,7 +22,11 @@ _RDNS_POOL = ThreadPoolExecutor(max_workers=2, thread_name_prefix="sr-rdns")
 
 
 def client_ip(request: Request) -> str:
-    """Extract the real client IP, honoring X-Real-IP / X-Forwarded-For when behind a local reverse proxy."""
+    """Extract the real client IP, honoring X-Real-IP (or the rightmost X-Forwarded-For hop) only behind a local proxy.
+
+    Never trust the leftmost X-Forwarded-For entry: Nginx appends `$remote_addr` to the end via
+    `$proxy_add_x_forwarded_for`, so the leftmost entry is client-controlled and spoofable.
+    """
     host = request.client.host if request.client else ""
     if host in ("127.0.0.1", "::1", "localhost", "testclient", ""):
         x_real = (request.headers.get("x-real-ip") or "").strip()
@@ -30,9 +34,9 @@ def client_ip(request: Request) -> str:
             return x_real
         xff = (request.headers.get("x-forwarded-for") or "").strip()
         if xff:
-            first = xff.split(",")[0].strip()
-            if _is_valid_ip(first):
-                return first
+            last = xff.split(",")[-1].strip()
+            if _is_valid_ip(last):
+                return last
     return host or "unknown"
 
 

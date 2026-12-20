@@ -167,3 +167,70 @@ def test_block_ip_and_device_and_session_mac_domain(tmp_path, monkeypatch):
         other.cookies.clear()
         assert _login(other, username="device_user", headers={"X-Forwarded-For": "172.16.0.20", "X-Device-Id": other_cookie}).status_code == 200
         assert other.cookies.get(network_security.DEVICE_COOKIE) != other_cookie
+
+
+def test_client_ip_ignores_spoofed_leftmost_xff_and_untrusted_peer(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from app import network_security
+
+    def _fake_req(peer: str, headers: dict[str, str]):
+        lowered = {k.lower(): v for k, v in headers.items()}
+        return SimpleNamespace(client=SimpleNamespace(host=peer), headers=lowered)
+
+    # Behind local reverse proxy: Nginx appends real remote_addr to the END of X-Forwarded-For.
+    # A spoofed leftmost IP must never override the rightmost proxy-appended IP.
+    req_spoofed_xff = _fake_req("127.0.0.1", {"X-Forwarded-For": "10.10.1.5, 203.0.113.99"})
+    assert network_security.client_ip(req_spoofed_xff) == "203.0.113.99"
+
+    # X-Real-IP (set unconditionally by Nginx to $remote_addr) takes precedence over X-Forwarded-For.
+    req_x_real = _fake_req("127.0.0.1", {"X-Real-IP": "203.0.113.99", "X-Forwarded-For": "10.10.1.5"})
+    assert network_security.client_ip(req_x_real) == "203.0.113.99"
+
+    # Direct connection from an untrusted peer: proxy headers must be ignored completely.
+    req_direct = _fake_req("198.51.100.7", {"X-Real-IP": "10.10.1.5", "X-Forwarded-For": "10.10.1.5"})
+    assert network_security.client_ip(req_direct) == "198.51.100.7"
+
+    # End-to-end check: spoofed leftmost XFF cannot bypass an active IP allowlist.
+    monkeypatch.setenv("SR_DISABLE_RDNS", "1")
+    with build_client(tmp_path, monkeypatch, {}) as client:
+        role_id = client.post(
+            "/api/admin/roles",
+            json={"name": "کاربر عادی", "pages": ["overview"], "cores": ["kg"], "scope_mode": "all", "is_admin": False, "passkey_policy": "off"},
+        ).json()["id"]
+        assert client.post(
+            "/api/admin/users",
+            json={"username": "xff_user", "password": TEST_PASSWORD, "role_id": role_id, "ip_exempt": False},
+        ).status_code == 201
+        assert client.post(
+            "/api/admin/allowed-ips",
+            json={"cidr": "10.10.1.0/24", "label": "دفتر مرکزی", "is_active": True},
+            headers={"X-Real-IP": "10.10.1.5"},
+        ).status_code == 201
+        client.post("/api/auth/logout")
+
+        # Spoofed allowed IP on the left + real outside IP on the right -> must be blocked (403)
+        res = _login(client, username="xff_user", headers={"X-Forwarded-For": "10.10.1.99, 192.168.50.10"})
+        assert res.status_code == 403
+
+
+def test_network_checks_fail_closed_on_db_error(monkeypatch):
+    import sqlite3
+    from app import rbac
+
+    def _boom(*args, **kwargs):
+        raise sqlite3.OperationalError("database is locked")
+
+    monkeypatch.setattr(rbac, "connect", _boom)
+
+    blk_ok, blk_reason = rbac.check_blocklist_only("10.10.1.5")
+    assert blk_ok is False
+    assert blk_reason
+
+    net_ok, net_reason = rbac.check_network_access("10.10.1.5", bypass_allowlist=False)
+    assert net_ok is False
+    assert net_reason
+
+    # Even allowlist-exempt users must fail closed when blocklist cannot be checked
+    exempt_ok, exempt_reason = rbac.check_network_access("10.10.1.5", bypass_allowlist=True)
+    assert exempt_ok is False
+    assert exempt_reason

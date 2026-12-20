@@ -1,0 +1,15 @@
+# Defense-in-depth IP allowlist for copadash.amadehlaziz.com (Nginx layer).
+# Copy to /etc/nginx/snippets/sr-ip-allowlist.conf on the production server,
+# replace the placeholder CIDRs below with your real corporate/VPN static IPs,
+# then uncomment `include /etc/nginx/snippets/sr-ip-allowlist.conf;` inside
+# copadash.amadehlaziz.com-ssl.conf and run: `nginx -t && systemctl reload nginx`.
+#
+# Always keep loopback allowed so local health probes continue to work.
+allow 127.0.0.1;
+allow ::1;
+
+# Example corporate office & VPN IP ranges (replace with actual CIDRs):
+# allow 192.0.2.10/32;       # دفتر مرکزی
+# allow 198.51.100.0/24;     # VPN سازمانی
+
+deny all;
