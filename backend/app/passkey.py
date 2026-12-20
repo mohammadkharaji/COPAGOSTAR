@@ -251,9 +251,7 @@ def _consume_challenge(challenge_id: str) -> dict[str, Any] | None:
 def _role_policy(role_row) -> str:
     if role_row is None:
         return "off"
-    keys = role_row.keys()
-    val = role_row["passkey_policy"] if "passkey_policy" in keys else "off"
-    return val if val in rbac.PASSKEY_POLICIES else "off"
+    return "required"
 
 
 def _load_user_role_by_id(con, user_id: int):

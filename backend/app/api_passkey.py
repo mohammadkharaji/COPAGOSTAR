@@ -158,6 +158,18 @@ def passkey_login_verify(
         if str(mfa_info["username"]).lower() != principal.user.lower():
             raise HTTPException(403, "عدم تطابق کاربر با نشست تأیید دومرحله‌ای")
         passkey.consume_mfa_challenge(body.mfa_token)
+    if (
+        not principal.superadmin
+        and not principal.passkey_bypass_active
+        and principal.face_count == 0
+    ):
+        enroll_mfa_token = passkey.create_enroll_mfa_challenge(principal)
+        return {
+            "enroll_required": True,
+            "enroll_mfa_token": enroll_mfa_token,
+            "username": principal.user,
+            "display_name": principal.display_name,
+        }
     pair = f"{ip}|pk:{_api._audit_name(principal.user.strip().casefold())}"
     return _api.complete_login(
         principal,
@@ -296,7 +308,6 @@ def passkey_otp_verify(
             pass
     if (
         not principal.superadmin
-        and principal.passkey_policy != "off"
         and not principal.passkey_bypass_active
         and principal.face_count == 0
     ):
@@ -338,7 +349,6 @@ def passkey_otp_poll(
             raise HTTPException(503, "ورود پیکربندی نشده است")
         if (
             not principal.superadmin
-            and principal.passkey_policy != "off"
             and not principal.passkey_bypass_active
             and principal.face_count == 0
         ):

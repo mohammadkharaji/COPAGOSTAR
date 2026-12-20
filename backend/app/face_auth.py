@@ -128,9 +128,7 @@ def _sha256_hex(raw: str) -> str:
 def _role_policy(role_row) -> str:
     if role_row is None:
         return "off"
-    keys = role_row.keys()
-    val = role_row["passkey_policy"] if "passkey_policy" in keys else "off"
-    return val if val in rbac.PASSKEY_POLICIES else "off"
+    return "required"
 
 
 def _load_user_role_by_id(con, user_id: int):
@@ -1036,6 +1034,11 @@ def delete_user_face(user_id: int, face_id: int, actor: str = "", ip: str = "") 
         ).fetchone()
         if row is None:
             raise HTTPException(404, "چهره ثبت‌شده یافت نشد")
+        if rbac._face_count_for_user(con, user_id) <= 1:
+            raise HTTPException(
+                400,
+                "ثبت چهره اجباری است؛ نمی‌توانید آخرین چهره ثبت‌شده خود را حذف کنید. ابتدا چهره جدید ثبت کنید یا از مدیر سامانه بخواهید.",
+            )
         user, _ = _load_user_role_by_id(con, user_id)
         con.execute("DELETE FROM user_faces WHERE id=? AND user_id=?", (face_id, user_id))
         rbac.audit_row(

@@ -198,14 +198,13 @@ export default function App({ initialPrincipal = null, onLogout }) {
     }
   }, [rawPrincipal, passkeyCountOverride, faceCountOverride, passwordChangedOverride])
   const mustChangePassword = Boolean(principal && !principal.superadmin && principal.must_change_password)
-  const shouldShowPasskeyOnboarding = Boolean(
+  const mustEnrollFace = Boolean(
     principal &&
       !principal.superadmin &&
-      principal.passkey_policy &&
-      principal.passkey_policy !== 'off' &&
-      Number(principal.face_count || 0) === 0 &&
-      Number(principal.passkey_count || 0) === 0,
+      !principal.passkey_bypass_active &&
+      Number(principal.face_count || 0) === 0,
   )
+  const shouldShowPasskeyOnboarding = mustEnrollFace
   // `tickets` and `chat` are ordinary pages now: rbac.EXACT lists them, so /auth/me already carries them
   // for every role whose `pages` include them. No client-side exception is needed.
   const allowedPages = useMemo(() => pagesForCore(principal?.pages ?? [], core), [principal, core])
@@ -224,7 +223,7 @@ export default function App({ initialPrincipal = null, onLogout }) {
   const resolvedRoutePage = principal ? resolveWorkspaceRoute(route.page, canOpen) : null
   const page = principal ? (resolvedRoutePage || home) : null
   const arg = page === route.page ? route.arg : ''
-  const reports = Boolean(principal) && !mustChangePassword && page !== 'admin' && allowedCores.includes(core)
+  const reports = Boolean(principal) && !mustChangePassword && !mustEnrollFace && page !== 'admin' && allowedCores.includes(core)
   // Filters and data requests only ever see the dims the active core supports (hash links can still carry kg-only keys).
   const coreDims = useMemo(() => dimsForCore(dims, core), [dims, core])
   const options = useApi('/filters', {

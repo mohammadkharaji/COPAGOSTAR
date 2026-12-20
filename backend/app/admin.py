@@ -98,13 +98,14 @@ def _clean(values: list[str], allowed: tuple | None, what: str) -> list[str]:
     return out
 
 
-def _role_fields(pages, cores, scope_mode, is_admin, name: str = "", passkey_policy: str = "off") -> dict:
+def _role_fields(pages, cores, scope_mode, is_admin, name: str = "", passkey_policy: str = "required") -> dict:
     if scope_mode not in rbac.SCOPE_MODES:
         raise HTTPException(400, "حوزهٔ دسترسی نامعتبر است")
     if passkey_policy not in rbac.PASSKEY_POLICIES:
         raise HTTPException(400, "سیاست ورود با چهره نامعتبر است")
+    # Face registration & authentication is strictly mandatory for every database role (only env superadmin is exempt).
     out = {"pages": _clean(pages, rbac.PAGES, "صفحه"), "cores": _clean(cores, tuple(CORES), "هسته"),
-           "scope_mode": scope_mode, "is_admin": bool(is_admin), "passkey_policy": passkey_policy}
+           "scope_mode": scope_mode, "is_admin": bool(is_admin), "passkey_policy": "required"}
     if out["is_admin"]:
         out["pages"] = list(rbac.PAGES)
         out["cores"] = list(CORES)
@@ -471,7 +472,7 @@ def create_default_roles(request: Request, core: Literal["kg", "ch"] | None = Qu
         if core != "ch" and not con.execute("SELECT 1 FROM roles WHERE LOWER(name)=LOWER(?)", ("ادمین 2",)).fetchone():
             con.execute(
                 "INSERT INTO roles(name, description, pages, cores, scope_mode, is_admin, passkey_policy, created_at, updated_at) "
-                "VALUES (?,?,?,?,?,1,'optional',?,?)",
+                "VALUES (?,?,?,?,?,1,'required',?,?)",
                 (
                     "ادمین 2",
                     "مدیر سامانه با دسترسی کامل و پشتیبانی ورود با چهره (Passkey)",

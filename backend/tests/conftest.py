@@ -8,9 +8,13 @@ product metrics tests do) then queries the previous test's temp directory — or
 Restoring the three attributes is enough, and it does not matter whether it runs before or after `monkeypatch`
 teardown: this fixture writes the values back directly rather than relying on the environment.
 """
-import pytest
+from contextlib import closing
+from datetime import datetime, timedelta
 
-from app import config
+import pytest
+from fastapi.testclient import TestClient
+
+from app import config, rbac
 
 
 @pytest.fixture(autouse=True)
@@ -18,6 +22,43 @@ def restore_backend_config():
     original = (config.DATA_DIR, config.RAW_DIR, config.DB_PATH)
     yield
     config.DATA_DIR, config.RAW_DIR, config.DB_PATH = original
+
+
+@pytest.fixture(autouse=True)
+def non_2fa_tests_password_login_helper(request, monkeypatch):
+    """Non-2FA test suites create DB users and log in with password-only to test RBAC, caching, club, etc.
+
+    Face registration & 2FA is strictly mandatory in production for all DB users (only env superadmin is exempt).
+    For test files OTHER than test_face_auth.py and test_passkey.py, automatically grant a temporary bypass on
+    test-created users right before POST /api/auth/login so those suites test their own domains without duplicating
+    face-enrollment boilerplate, while keeping production code 100% free of test backdoors.
+    """
+    fname = getattr(request.node.fspath, "basename", "")
+    if fname in ("test_face_auth.py", "test_passkey.py"):
+        return
+
+    orig_post = TestClient.post
+
+    def _wrapped_post(self, url, *args, **kwargs):
+        if isinstance(url, str) and url.rstrip("/") == "/api/auth/login":
+            payload = kwargs.get("json")
+            uname = (payload.get("username") or "").strip() if isinstance(payload, dict) else ""
+            if uname:
+                try:
+                    con = rbac.connect()
+                    if con is not None:
+                        with closing(con):
+                            future = (datetime.now() + timedelta(hours=2)).isoformat(timespec="seconds")
+                            con.execute(
+                                "UPDATE users SET passkey_bypass_until=? WHERE LOWER(username)=LOWER(?) AND (passkey_bypass_until IS NULL OR passkey_bypass_until='')",
+                                (future, uname),
+                            )
+                            con.commit()
+                except Exception:
+                    pass
+        return orig_post(self, url, *args, **kwargs)
+
+    monkeypatch.setattr(TestClient, "post", _wrapped_post)
 
 
 @pytest.fixture

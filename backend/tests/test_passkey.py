@@ -201,12 +201,13 @@ def test_migration_v7_schema_serial_tables_and_pg_translation(tmp_path, monkeypa
         assert {"user_passkeys", "passkey_enroll_tokens", "passkey_otp_requests"}.issubset(tables)
         migs = {r[0] for r in con.execute("SELECT version FROM schema_migrations").fetchall()}
         assert 7 in migs
+        assert 15 in migs
         user_cols = {r[1] for r in con.execute("PRAGMA table_info(users)").fetchall()}
         assert "passkey_bypass_until" in user_cols
         role_rows = {r["name"]: r["passkey_policy"] for r in con.execute("SELECT name, passkey_policy FROM roles").fetchall()}
-        assert role_rows["مدیر شعبه"] == "optional"
-        assert role_rows["مدیر سامانه"] == "optional"
-        assert role_rows["CustomerClub"] == "off"
+        assert role_rows["مدیر شعبه"] == "required"
+        assert role_rows["مدیر سامانه"] == "required"
+        assert role_rows["CustomerClub"] == "required"
 
     # PG SQL translation: zero BLOB in schema DDL and SERIAL PRIMARY KEY translated
     pg_ddl = rbac._translate_sql(rbac.SCHEMA)
@@ -220,39 +221,41 @@ def test_migration_v7_schema_serial_tables_and_pg_translation(tmp_path, monkeypa
         assert tbl in inspect.getsource(rbac.migrate_sqlite_to_pg)
 
 
-# ---------- 2. Default Role Policies & 'off' Policy Enforcement ----------
+# ---------- 2. Default Role Policies & Mandatory Face Auth Enforcement ----------
 
-def test_default_roles_passkey_policies_and_off_blocks_all_flows(client):
+def test_default_roles_all_require_mandatory_face_auth(client):
     r = client.post("/api/admin/roles/defaults")
     assert r.status_code == 200
     roles = {row["name"]: row for row in client.get("/api/admin/roles").json()}
-    assert roles["CustomerClub"]["passkey_policy"] == "off"
-    assert roles["Sales Power Club"]["passkey_policy"] == "off"
-    assert roles["دستیار VIP"]["passkey_policy"] == "optional"
-    assert roles["مدیرعامل"]["passkey_policy"] == "optional"
-    assert roles["مدیر شعبه"]["passkey_policy"] == "optional"
-    assert roles["سرپرست شعبه"]["passkey_policy"] == "optional"
+    for name in ("CustomerClub", "Sales Power Club", "دستیار VIP", "مدیرعامل", "مدیر شعبه", "سرپرست شعبه"):
+        assert roles[name]["passkey_policy"] == "required", f"role {name} must require face auth"
 
-    # User with 'off' role cannot enroll, register, login via passkey, or create real OTP row
-    off_user = _mkuser(client, "club.member", roles["CustomerClub"]["id"])
-    c_off = _login(client.app, "club.member")
-
-    assert c_off.post("/api/auth/passkey/enroll-token").status_code == 403
-    assert c_off.post("/api/profile/passkeys/register/options").status_code == 403
-    assert client.post(f"/api/admin/passkeys/users/{off_user['id']}/enroll-token").status_code == 403
-
-    # Passkey login returns uniform 400 error
-    r_opt = TestClient(client.app, base_url="https://testserver").post(
-        "/api/auth/passkey/login/options", json={"username": "club.member"}
+    # Attempting to create or downgrade a role to 'off' or 'optional' still enforces 'required'
+    r_try = client.post(
+        "/api/admin/roles",
+        json={
+            "name": "نقش تست اجباری",
+            "pages": ["overview"],
+            "cores": ["kg"],
+            "scope_mode": "all",
+            "is_admin": False,
+            "passkey_policy": "off",
+        },
     )
-    assert r_opt.status_code == 400
-    assert r_opt.json()["detail"] == passkey.UNIFORM_LOGIN_ERROR
+    assert r_try.status_code == 201, r_try.text
+    assert r_try.json()["passkey_policy"] == "required"
 
-    # OTP request returns uniform ok response but creates ZERO rows in DB
+    # Even a CustomerClub user is gated by 2FA on password login (no session cookie without face auth)
+    club_user = _mkuser(client, "club.member", roles["CustomerClub"]["id"])
     anon = TestClient(client.app, base_url="https://testserver")
-    r_otp = anon.post("/api/auth/passkey/otp/request", json={"username": "club.member", "reason": "test"})
-    assert r_otp.status_code == 200
-    assert r_otp.json()["ok"] is True
+    r_login = anon.post("/api/auth/login", json={"username": "club.member", "password": TEST_PASSWORD})
+    assert r_login.status_code == 200, r_login.text
+    body = r_login.json()
+    assert body["mfa_required"] is True
+    assert body["first_time_enrollment"] is True
+    assert body["passkey_policy"] == "required"
+    assert not anon.cookies.get("sr_session")
+    assert club_user["id"] > 0
     assert client.get("/api/admin/passkeys/otp-requests").json()["requests"] == []
 
 
@@ -261,6 +264,9 @@ def test_default_roles_passkey_policies_and_off_blocks_all_flows(client):
 def test_webauthn_register_login_replay_sign_count_and_audit(client, monkeypatch):
     role_id = _mkrole(client, "مدیر فروش تست", pages=("overview",), passkey_policy="optional")
     user = _mkuser(client, "mgr.face", role_id, display_name="مدیر چهره")
+    with closing(rbac.connect()) as con:
+        con.execute("INSERT INTO user_faces(user_id, embedding_b64, label, created_at) VALUES (?,?,?,?)", (user["id"], "AAAA", "seed-face", rbac.now_iso()))
+        con.commit()
     c_mgr = _login(client.app, "mgr.face", admin_client=client, user_id=user["id"])
 
     cred_b64, pk = _register_passkey_via_self_api(monkeypatch, c_mgr, cred_id=b"cred-mgr-001", sign_count=0, label="آیفون ۱۵")
@@ -355,6 +361,9 @@ def test_webauthn_register_login_replay_sign_count_and_audit(client, monkeypatch
 def test_inactive_user_blocked_on_begin_and_mid_flow_finish(client, monkeypatch):
     role_id = _mkrole(client, "مدیر تست غیرفعال", passkey_policy="optional")
     user = _mkuser(client, "mgr.deact", role_id)
+    with closing(rbac.connect()) as con:
+        con.execute("INSERT INTO user_faces(user_id, embedding_b64, label, created_at) VALUES (?,?,?,?)", (user["id"], "AAAA", "seed-deact", rbac.now_iso()))
+        con.commit()
     c_mgr = _login(client.app, "mgr.deact", admin_client=client, user_id=user["id"])
     cred_b64, _ = _register_passkey_via_self_api(monkeypatch, c_mgr, cred_id=b"cred-deact-1")
 
@@ -690,7 +699,20 @@ def test_profile_passkeys_shell_access_admin_isolation_and_rate_limit(client, mo
     c_a = _login(client.app, "mgr.a", admin_client=client, user_id=u_a["id"])
     c_b = _login(client.app, "mgr.b", admin_client=client, user_id=u_b["id"])
 
-    # /api/profile/passkeys works without 'profile' page
+    # Without face registered (and no active bypass), middleware enforces face enrollment (403) on non-face APIs
+    blocked = c_a.get("/api/profile/passkeys")
+    assert blocked.status_code == 403
+    assert blocked.json()["code"] == "face_enrollment_required"
+    assert c_a.get("/api/profile/face").status_code == 200
+
+    # Once a face is registered for u_a and u_b, /api/profile/passkeys works without 'profile' page
+    con = rbac.connect()
+    with closing(con):
+        now = rbac.now_iso()
+        con.execute("INSERT INTO user_faces(user_id, embedding_b64, label, created_at) VALUES (?,?,?,?)", (u_a["id"], "AAAA", "seed-a", now))
+        con.execute("INSERT INTO user_faces(user_id, embedding_b64, label, created_at) VALUES (?,?,?,?)", (u_b["id"], "AAAA", "seed-b", now))
+        con.commit()
+
     assert c_a.get("/api/profile/passkeys").status_code == 200
     _, pk_a = _register_passkey_via_self_api(monkeypatch, c_a, cred_id=b"cred-iso-a")
 
@@ -720,8 +742,8 @@ def test_profile_passkeys_shell_access_admin_isolation_and_rate_limit(client, mo
 
 # ---------- 8. DB Admin Default Optional Policy & /api/auth/me passkey_bypass_active ----------
 
-def test_db_admin_role_default_optional_policy_and_me_bypass_active(client):
-    # Creating a DB admin role (is_admin=True) without passkey_policy defaults to 'optional'
+def test_db_admin_role_default_required_policy_and_me_bypass_active(client):
+    # Creating a DB admin role (is_admin=True) without passkey_policy defaults to 'required'
     r_adm = client.post(
         "/api/admin/roles",
         json={
@@ -733,7 +755,7 @@ def test_db_admin_role_default_optional_policy_and_me_bypass_active(client):
         },
     )
     assert r_adm.status_code == 201, r_adm.text
-    assert r_adm.json()["passkey_policy"] == "optional"
+    assert r_adm.json()["passkey_policy"] == "required"
 
     # Env superadmin stays immune and reports passkey_bypass_active == False
     me_super = client.get("/api/auth/me").json()

@@ -269,10 +269,10 @@ describe('PasskeyEnrollPage QR enrollment flow', () => {
 })
 
 describe('PasskeyOnboardingModal', () => {
-  it('does NOT render when passkey_policy is off, superadmin is true, or passkey_count > 0', () => {
+  it('does NOT render for superadmin, users with face_count > 0, or active admin bypass', () => {
     const { rerender } = render(
       <PasskeyOnboardingModal
-        me={{ user: 'u1', superadmin: false, passkey_policy: 'off', passkey_count: 0, passkey_bypass_active: false }}
+        me={{ user: 'admin', superadmin: true, passkey_policy: 'off', face_count: 0, passkey_count: 0, passkey_bypass_active: false }}
         onEnrolled={vi.fn()}
         onLogout={vi.fn()}
       />,
@@ -281,7 +281,7 @@ describe('PasskeyOnboardingModal', () => {
 
     rerender(
       <PasskeyOnboardingModal
-        me={{ user: 'admin', superadmin: true, passkey_policy: 'required', passkey_count: 0, passkey_bypass_active: false }}
+        me={{ user: 'u3', superadmin: false, passkey_policy: 'required', face_count: 1, passkey_count: 0, passkey_bypass_active: false }}
         onEnrolled={vi.fn()}
         onLogout={vi.fn()}
       />,
@@ -290,7 +290,7 @@ describe('PasskeyOnboardingModal', () => {
 
     rerender(
       <PasskeyOnboardingModal
-        me={{ user: 'u2', superadmin: false, passkey_policy: 'required', passkey_count: 1, passkey_bypass_active: false }}
+        me={{ user: 'u4', superadmin: false, passkey_policy: 'required', face_count: 0, passkey_count: 0, passkey_bypass_active: true }}
         onEnrolled={vi.fn()}
         onLogout={vi.fn()}
       />,
@@ -298,33 +298,18 @@ describe('PasskeyOnboardingModal', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
-  it('renders with dismiss button in optional mode and persists dismissal to sessionStorage', () => {
-    render(
-      <PasskeyOnboardingModal
-        me={{ user: 'mgr.opt', superadmin: false, passkey_policy: 'optional', passkey_count: 0, passkey_bypass_active: false }}
-        onEnrolled={vi.fn()}
-        onLogout={vi.fn()}
-      />,
-    )
-    expect(screen.getByRole('dialog')).toBeInTheDocument()
-    const dismissBtn = screen.getByRole('button', { name: /فعلاً بعداً یادآوری کن/ })
-    fireEvent.click(dismissBtn)
-
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(sessionStorage.getItem('sr_passkey_onboard_dismissed_mgr.opt')).toBe('1')
-  })
-
-  it('enforces mandatory mode when required and no bypass, and allows dismiss when passkey_bypass_active is true', () => {
+  it('enforces mandatory non-dismissible face registration for EVERY non-superadmin with face_count === 0 (even if passkey_count > 0 or policy was optional)', () => {
     const onLogout = vi.fn()
     const { rerender } = render(
       <PasskeyOnboardingModal
-        me={{ user: 'mgr.req', superadmin: false, passkey_policy: 'required', passkey_count: 0, passkey_bypass_active: false }}
+        me={{ user: 'mgr.opt', superadmin: false, passkey_policy: 'optional', face_count: 0, passkey_count: 1, passkey_bypass_active: false }}
         onEnrolled={vi.fn()}
         onLogout={onLogout}
       />,
     )
     expect(screen.getByRole('dialog')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /فعلاً بعداً یادآوری کن/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /بستن/ })).not.toBeInTheDocument()
 
     // Escape and backdrop click do not dismiss mandatory modal
     fireEvent.keyDown(window, { key: 'Escape' })
@@ -334,108 +319,58 @@ describe('PasskeyOnboardingModal', () => {
     fireEvent.click(screen.getByRole('button', { name: /خروج از حساب/ }))
     expect(onLogout).toHaveBeenCalledTimes(1)
 
-    // With passkey_bypass_active=true, dismiss button is shown and works
+    // Even if passkey_policy is missing/off on a non-superadmin, face registration remains mandatory
     rerender(
       <PasskeyOnboardingModal
-        me={{ user: 'mgr.req', superadmin: false, passkey_policy: 'required', passkey_count: 0, passkey_bypass_active: true }}
+        me={{ user: 'club.u1', superadmin: false, passkey_policy: 'off', face_count: 0, passkey_count: 0, passkey_bypass_active: false }}
         onEnrolled={vi.fn()}
         onLogout={onLogout}
       />,
     )
-    const dismissBtn = screen.getByRole('button', { name: /فعلاً بعداً یادآوری کن/ })
-    expect(dismissBtn).toBeInTheDocument()
-    fireEvent.click(dismissBtn)
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 
-  it('completes direct device registration and invokes onEnrolled', async () => {
-    const beginSpy = vi.spyOn(apiMod, 'beginMyPasskeyRegistration').mockResolvedValue({
-      challenge_id: 'reg-onboard-1',
-      options: { challenge: 'abc', rp: { id: 'copadash.amadehlaziz.com' } },
-    })
-    const fakeCred = { id: 'cred-onboard-1', rawId: 'cred-onboard-1', type: 'public-key', response: {} }
-    startRegistration.mockResolvedValue(fakeCred)
-    const finishSpy = vi.spyOn(apiMod, 'finishMyPasskeyRegistration').mockResolvedValue({
-      ok: true,
-      passkey: { id: 10, label: 'لپ‌تاپ مدیر' },
-    })
-    const onEnrolled = vi.fn()
-
-    render(
-      <PasskeyOnboardingModal
-        me={{ user: 'mgr.dev', superadmin: false, passkey_policy: 'optional', passkey_count: 0, passkey_bypass_active: false }}
-        onEnrolled={onEnrolled}
-        onLogout={vi.fn()}
-      />,
-    )
-
-    fireEvent.change(screen.getByLabelText(/نام دستگاه/), { target: { value: 'لپ‌تاپ مدیر' } })
-    fireEvent.click(screen.getByRole('button', { name: /ثبت روی همین دستگاه/ }))
-
-    await waitFor(() => expect(onEnrolled).toHaveBeenCalledWith(1))
-    expect(beginSpy).toHaveBeenCalledTimes(1)
-    expect(startRegistration).toHaveBeenCalledWith({
-      optionsJSON: { challenge: 'abc', rp: { id: 'copadash.amadehlaziz.com' } },
-    })
-    expect(finishSpy).toHaveBeenCalledWith({
-      challenge_id: 'reg-onboard-1',
-      credential: fakeCred,
-      label: 'لپ‌تاپ مدیر',
-    })
-  })
-
-  it('generates QR code and auto-completes via 3s polling when phone finishes enrollment', async () => {
+  it('generates Face QR code and auto-completes via 2s polling when phone finishes face enrollment', async () => {
     vi.useFakeTimers()
-    const tokenSpy = vi.spyOn(apiMod, 'passkeyEnrollToken').mockResolvedValue({
-      token: 'qr-tok-1',
-      enroll_url: 'https://copadash.amadehlaziz.com/?passkey_enroll=qr-tok-1',
-      expires_at: '2026-12-15T15:05:00',
-      expires_in_seconds: 300,
+    const qrSpy = vi.spyOn(apiMod, 'createFaceEnrollQr').mockResolvedValue({
+      qr_token: 'qr-face-onboard-1',
+      qr_url: 'https://copadash.amadehlaziz.com/?face_auth=qr-face-onboard-1',
+      poll_token: 'poll-face-onboard-1',
+      expires_in: 300,
     })
-    const listSpy = vi
-      .spyOn(apiMod, 'listMyPasskeys')
-      .mockResolvedValueOnce({ policy: 'optional', passkeys: [] })
-      .mockResolvedValueOnce({ policy: 'optional', passkeys: [{ id: 21, label: 'آیفون' }] })
+    const pollSpy = vi
+      .spyOn(apiMod, 'pollFaceEnroll')
+      .mockResolvedValueOnce({ status: 'pending', face_count: 0 })
+      .mockResolvedValueOnce({ status: 'verified', face_count: 1 })
     const onEnrolled = vi.fn()
 
     render(
       <PasskeyOnboardingModal
-        me={{ user: 'mgr.qr', superadmin: false, passkey_policy: 'optional', passkey_count: 0, passkey_bypass_active: false }}
+        me={{ user: 'mgr.qr', superadmin: false, passkey_policy: 'required', face_count: 0, passkey_count: 0, passkey_bypass_active: false }}
         onEnrolled={onEnrolled}
         onLogout={vi.fn()}
       />,
     )
 
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: /ثبت Passkey با QR گوشی/ }))
+      fireEvent.click(screen.getByRole('button', { name: /ثبت چهره با دوربین \(اسکن QR با گوشی/ }))
     })
-    expect(tokenSpy).toHaveBeenCalledWith(null, 300)
-    expect(screen.getByAltText(/کد QR ثبت کلید عبور/)).toBeInTheDocument()
+    expect(qrSpy).toHaveBeenCalledWith(300)
+    expect(screen.getByAltText(/کد QR ثبت چهره با دوربین گوشی/)).toBeInTheDocument()
 
-    // First 3s poll: still 0 passkeys
+    // First 2s poll: still pending
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(3100)
+      await vi.advanceTimersByTimeAsync(2100)
     })
-    expect(listSpy).toHaveBeenCalledTimes(1)
+    expect(pollSpy).toHaveBeenCalledTimes(1)
     expect(onEnrolled).not.toHaveBeenCalled()
 
-    // Second 3s poll: 1 passkey found -> invokes onEnrolled(1) and closes
+    // Second 2s poll: verified -> invokes onEnrolled(1, 'face') and closes
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(3100)
+      await vi.advanceTimersByTimeAsync(2100)
     })
-    expect(listSpy).toHaveBeenCalledTimes(2)
-    expect(onEnrolled).toHaveBeenCalledWith(1)
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-  })
-
-  it('does NOT render when face_count > 0', () => {
-    render(
-      <PasskeyOnboardingModal
-        me={{ user: 'u3', superadmin: false, passkey_policy: 'required', passkey_count: 0, face_count: 1, passkey_bypass_active: false }}
-        onEnrolled={vi.fn()}
-        onLogout={vi.fn()}
-      />,
-    )
+    expect(pollSpy).toHaveBeenCalledTimes(2)
+    expect(onEnrolled).toHaveBeenCalledWith(1, 'face')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 })

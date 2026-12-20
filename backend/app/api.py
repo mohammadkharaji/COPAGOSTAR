@@ -132,6 +132,21 @@ async def require_login(request: Request, call_next):
                         status_code=403,
                         headers={"Cache-Control": "no-store", "X-Request-ID": req_id},
                     )
+            if (
+                not principal.superadmin
+                and principal.face_count == 0
+                and not principal.passkey_bypass_active
+            ):
+                if (
+                    path not in ("/api/auth/me", "/api/auth/logout", "/api/admin/me/password", "/api/health")
+                    and not path.startswith("/api/profile/face")
+                    and not path.startswith("/api/auth/face/")
+                ):
+                    return JSONResponse(
+                        {"detail": "ثبت چهره برای همه کاربران اجباری است؛ ابتدا چهره خود را ثبت کنید.", "code": "face_enrollment_required"},
+                        status_code=403,
+                        headers={"Cache-Control": "no-store", "X-Request-ID": req_id},
+                    )
             if not rbac.allowed(principal, request.method, path):
                 return JSONResponse({"detail": "دسترسی به این بخش مجاز نیست"}, status_code=403,
                                     headers={"Cache-Control": "no-store", "X-Request-ID": req_id})
@@ -393,7 +408,6 @@ def login(body: LoginBody, request: Request, response: Response, background_task
         raise HTTPException(401, "نام کاربری یا رمز عبور درست نیست")
     if (
         not principal.superadmin
-        and principal.passkey_policy != "off"
         and not principal.passkey_bypass_active
     ):
         limiter.ok(pair)

@@ -29,7 +29,7 @@ const NEW_CHAIN_ROLE = {
   description: '',
   pages: [],
   scope_mode: 'all',
-  passkey_policy: 'off',
+  passkey_policy: 'required',
   user_count: 0,
   original_mode: 'all',
 }
@@ -94,7 +94,7 @@ export default function ChainAccessTab({ options, roles, ver, bump }) {
             description: r.description ?? '',
             pages: r.pages ?? [],
             scope_mode: chainScopeModes.includes(r.scope_mode) ? r.scope_mode : 'all',
-            passkey_policy: r.passkey_policy || 'off',
+            passkey_policy: 'required',
             user_count: r.user_count ?? 0,
             original_mode: r.scope_mode,
           }
@@ -111,7 +111,7 @@ export default function ChainAccessTab({ options, roles, ver, bump }) {
       pages: f.pages,
       cores: ['ch'],
       is_admin: false,
-      passkey_policy: f.passkey_policy || 'off',
+      passkey_policy: 'required',
     }
     if (f.id == null || f.scope_mode !== f.original_mode) body.scope_mode = f.scope_mode
     const ok = await roleAct.run(
@@ -383,20 +383,16 @@ export default function ChainAccessTab({ options, roles, ver, bump }) {
                 </select>
               </div>
               <div>
-                <label className={`block text-xs font-medium mb-1 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>سیاست ورود با چهره (Passkey)</label>
-                <select
-                  value={roleForm.passkey_policy || 'off'}
-                  onChange={(e) => setRole({ passkey_policy: e.target.value })}
-                  className={`w-full border rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/25 ${
-                    isDark ? 'bg-[var(--sr-bg-surface)] border-white/10 text-slate-100' : 'bg-white border-black/[0.08] text-[#1D1D1F]'
+                <label className={`block text-xs font-medium mb-1 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>سیاست ثبت و ورود با چهره</label>
+                <div
+                  className={`w-full border rounded-xl px-3 py-2 text-xs font-bold ${
+                    isDark
+                      ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                      : 'bg-emerald-50 border-emerald-200 text-emerald-800'
                   }`}
                 >
-                  {Object.entries(PASSKEY_POLICY_LABELS).map(([k, label]) => (
-                    <option key={k} value={k}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
+                  الزامی (اجباری برای همهٔ نقش‌ها — به‌جز ادمین اصلی)
+                </div>
               </div>
             </div>
 

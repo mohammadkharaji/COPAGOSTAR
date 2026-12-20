@@ -248,7 +248,7 @@ def test_default_roles_are_created_once(client):
     roles = {r["name"]: r for r in client.get("/api/admin/roles").json()}
     assert roles["ادمین 2"]["is_admin"] is True
     assert roles["ادمین 2"]["scope_mode"] == "all"
-    assert roles["ادمین 2"]["passkey_policy"] == "optional"
+    assert roles["ادمین 2"]["passkey_policy"] == "required"
     assert roles["مدیر VIP"]["pages"] == ["vip_customers"]
     assert roles["دستیار VIP"]["pages"] == ["vip_customers"]
     assert roles["سرپرست VIP"]["pages"] == ["vip_customers"]

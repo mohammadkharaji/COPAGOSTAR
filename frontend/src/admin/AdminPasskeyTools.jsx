@@ -39,8 +39,8 @@ export const PASSKEY_POLICY_LABELS = {
   required: 'الزامی',
 }
 
-export function PasskeyPolicyBadge({ policy = 'off', isDark }) {
-  const p = policy || 'off'
+export function PasskeyPolicyBadge({ policy = 'required', isDark }) {
+  const p = policy || 'required'
   const cls =
     p === 'required'
       ? isDark

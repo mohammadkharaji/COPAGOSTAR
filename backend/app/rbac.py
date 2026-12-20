@@ -86,10 +86,8 @@ def is_manager_supervisor_role(name: str) -> bool:
 
 
 def default_passkey_policy_for_role(name: str, *, is_admin: bool = False) -> str:
-    """All roles except Customer Club & Sales Power Club default to 'optional' 2FA."""
-    if not is_admin and is_passkey_exempt_role(name):
-        return "off"
-    return "optional"
+    """Face registration & 2FA is mandatory for all database roles (only env superadmin is exempt)."""
+    return "required"
 
 # roles.branches is the legacy role-level branch list: kept only so old files migrate, never read for access any more.
 SCHEMA = """
@@ -102,7 +100,7 @@ CREATE TABLE IF NOT EXISTS roles(
     branches TEXT NOT NULL DEFAULT '[]',
     is_admin INTEGER NOT NULL DEFAULT 0,
     scope_mode TEXT NOT NULL DEFAULT 'all',
-    passkey_policy TEXT NOT NULL DEFAULT 'off',
+    passkey_policy TEXT NOT NULL DEFAULT 'required',
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS users(
@@ -691,6 +689,13 @@ def _migrate(con: sqlite3.Connection) -> None:
             if "must_change_password" not in _columns(con, "users"):
                 con.execute("ALTER TABLE users ADD COLUMN must_change_password INTEGER NOT NULL DEFAULT 0")
             con.execute("INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (14, ?)", (now_v14,))
+        if not con.execute("SELECT 1 FROM schema_migrations WHERE version=15").fetchone():
+            now_v15 = now_iso()
+            con.execute(
+                "UPDATE roles SET passkey_policy='required', updated_at=? WHERE passkey_policy IS NULL OR passkey_policy != 'required'",
+                (now_v15,),
+            )
+            con.execute("INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (15, ?)", (now_v15,))
     except Exception:
         # a silent failure here leaves roles without new pages or skips scope backfill,
         # and ensure_store still marks the store ready — surface it, never swallow
@@ -872,7 +877,7 @@ def _principal(user: sqlite3.Row, role: sqlite3.Row, passkey_count: int = 0, fac
                      trade_supervisors=tuple(json.loads(user["trade_supervisors"])) if "trade_supervisors" in user.keys() else (),
                      business_managers=tuple(json.loads(user["business_managers"])) if "business_managers" in user.keys() else (),
                      ip_exempt=bool(user["ip_exempt"]) if "ip_exempt" in user.keys() else False,
-                     passkey_policy=r.get("passkey_policy", "off"),
+                     passkey_policy="required",
                      passkey_count=passkey_count,
                      face_count=face_count,
                      passkey_bypass_active=bypass_active,
@@ -1013,12 +1018,15 @@ def start_session(
 
 
 def check_blocklist_only(ip_str: str, device_id: str = "", mac: str = "", sid: str = "") -> tuple[bool, str]:
-    """Check only explicit IP/device blocklist (used pre-auth so the login page stays open)."""
+    """Check only explicit IP/device blocklist (used pre-auth so the login page stays open).
+    Fails closed on database/OS errors so an outage cannot disable IP/device blocks."""
     from . import network_security
 
     try:
         con = connect()
         if con is None:
+            if pg_dsn():
+                return False, "خطا در بررسی محدوده دسترسی شبکه"
             return True, ""
         with closing(con):
             sess_dev, sess_mac = device_id, mac
@@ -1029,7 +1037,7 @@ def check_blocklist_only(ip_str: str, device_id: str = "", mac: str = "", sid: s
                     sess_mac = sess_mac or row["mac"]
             return network_security.check_blocklist(con, ip_str, sess_dev, sess_mac)
     except DB_AND_OS_ERRORS:
-        return True, ""
+        return False, "خطا در بررسی محدوده دسترسی شبکه"
 
 
 def check_network_access(
@@ -1039,12 +1047,15 @@ def check_network_access(
     sid: str = "",
     bypass_allowlist: bool = False,
 ) -> tuple[bool, str]:
-    """Check IP/device blocklist and (unless `bypass_allowlist`) active IP allowlist."""
+    """Check IP/device blocklist and (unless `bypass_allowlist`) active IP allowlist.
+    Fails closed on database/OS errors so an outage cannot bypass IP restrictions."""
     from . import network_security
 
     try:
         con = connect()
         if con is None:
+            if pg_dsn():
+                return False, "خطا در بررسی محدوده دسترسی شبکه"
             return True, ""
         with closing(con):
             sess_dev, sess_mac = device_id, mac
@@ -1055,7 +1066,7 @@ def check_network_access(
                     sess_mac = sess_mac or row["mac"]
             return network_security.check_access(con, ip_str, sess_dev, sess_mac, bypass_allowlist=bypass_allowlist)
     except DB_AND_OS_ERRORS:
-        return True, ""
+        return False, "خطا در بررسی محدوده دسترسی شبکه"
 
 
 def touch_session(sid: str) -> bool:

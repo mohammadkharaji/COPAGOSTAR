@@ -337,10 +337,14 @@ def test_admin_revoke_all_user_faces_and_delete_user_cleanup(client, monkeypatch
     monkeypatch.setattr(face_auth, "verify_liveness_and_extract", lambda f1, f2, action: emb.copy())
 
     uc = _login_client(client.app, "face.admin.del", admin_client=client, user_id=user_id)
-    assert uc.post(
+    enr1 = uc.post(
         "/api/profile/face/enroll/direct",
         json={"frame1": DUMMY_FRAME_1, "frame2": DUMMY_FRAME_2, "label": "چهره ۱"},
-    ).status_code == 200
+    )
+    assert enr1.status_code == 200
+    face1_id = enr1.json()["face"]["id"]
+    # Self-deleting the last remaining face is forbidden (mandatory face policy)
+    assert uc.delete(f"/api/profile/face/{face1_id}").status_code == 400
     assert uc.post("/api/profile/face/enroll/qr", json={"ttl_seconds": 300}).status_code == 200
 
     # Admin revokes all faces

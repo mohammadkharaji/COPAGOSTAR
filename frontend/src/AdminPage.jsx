@@ -760,7 +760,7 @@ function UsersTab({ options, roles, ver, bump }) {
 }
 
 /* ---------- نقش‌ها (مویرگی و مشترک) ---------- */
-const NEW_ROLE = { id: null, name: '', description: '', pages: [], cores: ['kg'], scope_mode: 'all', is_admin: false, passkey_policy: 'off', user_count: 0, original_mode: 'all' }
+const NEW_ROLE = { id: null, name: '', description: '', pages: [], cores: ['kg'], scope_mode: 'all', is_admin: false, passkey_policy: 'required', user_count: 0, original_mode: 'all' }
 
 function RolesTab({ options, roles, bump }) {
   const { isDark } = useAppearance()
@@ -805,7 +805,7 @@ function RolesTab({ options, roles, bump }) {
   }
   const open = (r) => {
     act.setMsg(null)
-    setForm(r ? { ...r, description: r.description ?? '', passkey_policy: r.passkey_policy || 'off', original_mode: r.scope_mode } : { ...NEW_ROLE })
+    setForm(r ? { ...r, description: r.description ?? '', passkey_policy: 'required', original_mode: r.scope_mode } : { ...NEW_ROLE })
   }
   const submit = async (e) => {
     e.preventDefault()
@@ -816,7 +816,7 @@ function RolesTab({ options, roles, bump }) {
       : isSharedRoleName(name)
       ? (f.cores.length ? f.cores : ['kg', 'ch'])
       : ['kg']
-    const body = { name, description: f.description.trim(), pages: f.pages, cores: coresToSave, is_admin: f.is_admin, passkey_policy: f.passkey_policy || 'off' }
+    const body = { name, description: f.description.trim(), pages: f.pages, cores: coresToSave, is_admin: f.is_admin, passkey_policy: 'required' }
     if (f.id == null || f.scope_mode !== f.original_mode) body.scope_mode = f.scope_mode
     const ok = await act.run(
       () => (f.id == null ? send('POST', '/admin/roles', body) : send('PATCH', `/admin/roles/${f.id}`, body)),
@@ -919,18 +919,16 @@ function RolesTab({ options, roles, bump }) {
               </select>
             </div>
             <div>
-              <label className={`block text-xs font-medium mb-1 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>سیاست ورود با چهره (Passkey)</label>
-              <select
-                value={form.passkey_policy || 'off'}
-                onChange={(e) => set({ passkey_policy: e.target.value })}
-                className={`w-full border rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/25 ${
-                  isDark ? 'bg-[var(--sr-bg-surface)] border-white/10 text-slate-100' : 'bg-white border-black/[0.08] text-[#1D1D1F]'
+              <label className={`block text-xs font-medium mb-1 ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>سیاست ثبت و ورود با چهره</label>
+              <div
+                className={`w-full border rounded-xl px-3 py-2 text-xs font-bold ${
+                  isDark
+                    ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                    : 'bg-emerald-50 border-emerald-200 text-emerald-800'
                 }`}
               >
-                {Object.entries(PASSKEY_POLICY_LABELS).map(([k, label]) => (
-                  <option key={k} value={k}>{label}</option>
-                ))}
-              </select>
+                الزامی (اجباری برای همهٔ نقش‌ها — به‌جز ادمین اصلی)
+              </div>
             </div>
           </div>
           {locked && <p className="text-xs text-amber-700">دامنهٔ داده تا وقتی نقش به کاربری داده شده تغییر نمی‌کند ({fa(form.user_count)} کاربر).</p>}

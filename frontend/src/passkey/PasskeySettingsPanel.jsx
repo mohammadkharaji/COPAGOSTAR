@@ -297,7 +297,7 @@ export default function PasskeySettingsPanel({ initialData = null }) {
   if (policy === 'off') {
     return (
       <div className="p-4 rounded-2xl bg-[var(--sr-bg-surface-2)] border border-[var(--sr-border-subtle)] text-xs text-[var(--sr-text-secondary)] leading-relaxed">
-        ورود دو مرحله‌ای با تشخیص چهره / کلید عبور (Passkey) برای نقش شما فعال نشده است.
+        ادمین اصلی از ثبت چهره و احراز هویت دو مرحله‌ای با چهره معاف است.
       </div>
     )
   }
@@ -456,10 +456,11 @@ export default function PasskeySettingsPanel({ initialData = null }) {
                 </div>
                 <button
                   type="button"
-                  disabled={busy}
+                  disabled={busy || faces.length <= 1}
                   onClick={() => handleDeleteFace(f)}
+                  title={faces.length <= 1 ? 'ثبت چهره اجباری است؛ برای حذف آخرین چهره ابتدا چهره جدید ثبت کنید.' : 'حذف چهره'}
                   aria-label={`حذف چهره ${f.label || ''}`}
-                  className="sr-focus-ring p-1.5 rounded-lg text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer shrink-0"
+                  className="sr-focus-ring p-1.5 rounded-lg text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
                 >
                   <Trash2 size={15} />
                 </button>

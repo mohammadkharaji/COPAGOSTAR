@@ -523,7 +523,7 @@ export default function LoginPage({ onSuccess }) {
         has_passkey: Boolean(result.has_passkey),
         has_email: Boolean(result.has_email),
         masked_email: result.masked_email || '',
-        passkey_policy: result.passkey_policy || 'optional',
+        passkey_policy: result.passkey_policy || 'required',
       })
       if (isFirstTime) {
         setOtpOpen(true)
@@ -635,12 +635,16 @@ export default function LoginPage({ onSuccess }) {
       const optRes = await passkeyLoginOptions(cleanUser, mfaState.mfa_token)
       const credential = await startAuthentication({ optionsJSON: optRes.options })
       const domain = typeof window !== 'undefined' ? window.location.host : ''
-      await passkeyLoginVerify({
+      const verifyRes = await passkeyLoginVerify({
         challenge_id: optRes.challenge_id,
         credential,
         domain,
         mfa_token: mfaState.mfa_token,
       })
+      if (verifyRes?.enroll_required && verifyRes?.enroll_mfa_token) {
+        enterEnrollStep(verifyRes)
+        return
+      }
       persistRememberedUser(cleanUser)
       onSuccess()
     } catch (err) {
