@@ -7,6 +7,13 @@ from contextlib import closing
 from typing import Any
 
 from . import login_alerts, passkey, password_policy, rbac
+from .email_theme import (
+    _card_wrap_html,
+    _pill_table,
+    _section_header_html,
+    render_greeting_html,
+    wrap_report_email,
+)
 
 logger = logging.getLogger("sr.welcome_email")
 
@@ -25,21 +32,130 @@ def is_mail_configured() -> bool:
     return bool(str(cfg.get("smtp_host") or "").strip())
 
 
-def _password_rules_html(font: str) -> str:
-    items = "".join(
-        f'<li style="margin-bottom:4px;font-family:{font};">{html.escape(rule)}</li>'
-        for rule in password_policy.PASSWORD_RULES_FA
-    )
+def _ltr_credential_box(text: str, font: str, *, bg: str = "#F8FAFC", border: str = "#CBD5E1", fg: str = "#0F172A") -> str:
     return (
-        f'<div style="margin:20px 0;padding:14px 16px;background:#f0f9ff;border:1px solid #bae6fd;border-radius:12px;font-family:{font};">'
-        f'<div style="font-size:13px;font-weight:bold;color:#0369a1;margin-bottom:6px;font-family:{font};">'
-        f'قوانین انتخاب رمز عبور جدید (الزامی در اولین ورود)'
-        f'</div>'
-        f'<ul style="margin:0;padding:0 18px 0 0;font-size:13px;line-height:1.95;color:#0c4a6e;font-family:{font};">'
-        f'{items}'
-        f'</ul>'
-        f'</div>'
+        f'<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="display:inline-table;border-collapse:collapse;">'
+        f"<tr>"
+        f'<td dir="ltr" bgcolor="{bg}" style="background-color:{bg};border:1px solid {border};padding:5px 14px;'
+        f'font-family:{font};font-size:14px;font-weight:bold;color:{fg};white-space:nowrap;">'
+        f"{text}"
+        f"</td>"
+        f"</tr>"
+        f"</table>"
     )
+
+
+def _credentials_card_html(
+    *,
+    safe_user: str,
+    safe_pass: str,
+    safe_url: str,
+    pass_label: str,
+    font: str,
+    safe_role: str = "",
+) -> str:
+    role_row = ""
+    if safe_role:
+        role_badge = _pill_table(safe_role, bg="#ECFDF5", fg="#065F46", border="#A7F3D0", font_size=12, pad="3px 12px")
+        role_row = f"""
+        <tr>
+          <td bgcolor="#F8FAFC" style="background-color:#F8FAFC;padding:11px 14px;color:#475569;font-size:13px;font-weight:bold;border-top:1px solid #E2E8F0;border-left:1px solid #E2E8F0;width:165px;font-family:{font};">نقش کاربری</td>
+          <td bgcolor="#FFFFFF" style="background-color:#FFFFFF;padding:11px 14px;border-top:1px solid #E2E8F0;font-family:{font};">{role_badge}</td>
+        </tr>"""
+
+    inner = f"""
+    {_section_header_html("اطلاعات ورود به حساب کاربری شما", "برای ورود اولیه به سامانه نبض فروش از مشخصات زیر استفاده کنید", accent="#059669", right_badge_html=_pill_table("محرمانه", bg="#FEF3C7", fg="#92400E", border="#F59E0B", font_size=11, pad="2px 10px"))}
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="border-collapse:collapse;border:1px solid #CBD5E1;font-family:{font};">
+      <tr>
+        <td bgcolor="#F8FAFC" style="background-color:#F8FAFC;padding:11px 14px;color:#475569;font-size:13px;font-weight:bold;border-left:1px solid #E2E8F0;width:165px;font-family:{font};">نام کاربری</td>
+        <td bgcolor="#FFFFFF" style="background-color:#FFFFFF;padding:11px 14px;font-family:{font};">
+          {_ltr_credential_box(safe_user, font)}
+        </td>
+      </tr>
+      <tr>
+        <td bgcolor="#F8FAFC" style="background-color:#F8FAFC;padding:11px 14px;color:#475569;font-size:13px;font-weight:bold;border-top:1px solid #E2E8F0;border-left:1px solid #E2E8F0;font-family:{font};">{html.escape(pass_label)}</td>
+        <td bgcolor="#FFFFFF" style="background-color:#FFFFFF;padding:11px 14px;border-top:1px solid #E2E8F0;font-family:{font};">
+          {_ltr_credential_box(safe_pass, font, bg="#ECFDF5", border="#A7F3D0", fg="#065F46")}
+        </td>
+      </tr>
+      {role_row}
+      <tr>
+        <td bgcolor="#F8FAFC" style="background-color:#F8FAFC;padding:11px 14px;color:#475569;font-size:13px;font-weight:bold;border-top:1px solid #E2E8F0;border-left:1px solid #E2E8F0;font-family:{font};">لینک ورود به سایت</td>
+        <td bgcolor="#FFFFFF" style="background-color:#FFFFFF;padding:11px 14px;border-top:1px solid #E2E8F0;font-family:{font};">
+          <a href="{safe_url}" dir="ltr" style="color:#047857;font-size:13px;font-weight:bold;text-decoration:none;word-break:break-all;font-family:{font};">{safe_url}</a>
+        </td>
+      </tr>
+    </table>"""
+    return _card_wrap_html(inner)
+
+
+def _password_rules_html(font: str) -> str:
+    rows = []
+    for idx, rule in enumerate(password_policy.PASSWORD_RULES_FA):
+        divider = "border-bottom:1px solid #E0F2FE;" if idx < len(password_policy.PASSWORD_RULES_FA) - 1 else ""
+        rows.append(
+            f"""
+            <tr>
+              <td width="24" valign="top" align="center" style="padding:6px 0 6px 8px;{divider}font-family:{font};font-size:13px;font-weight:bold;color:#0284C7;">✓</td>
+              <td valign="top" style="padding:6px 0;{divider}font-family:{font};font-size:13px;color:#0C4A6E;line-height:1.7;">{html.escape(rule)}</td>
+            </tr>"""
+        )
+    inner = f"""
+    {_section_header_html("قوانین انتخاب رمز عبور جدید (الزامی در اولین ورود)", "رعایت این موارد برای امنیت حساب مدیریتی شما ضروری است", accent="#0284C7", right_badge_html=_pill_table("استاندارد امنیتی", bg="#E0F2FE", fg="#0369A1", border="#7DD3FC", font_size=11, pad="2px 10px"))}
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#F0F9FF" style="background-color:#F0F9FF;border:1px solid #BAE6FD;border-collapse:collapse;">
+      <tr>
+        <td style="padding:10px 14px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">
+            {''.join(rows)}
+          </table>
+        </td>
+      </tr>
+    </table>"""
+    return _card_wrap_html(inner, border_color="#BAE6FD")
+
+
+def _security_notes_card_html(font: str, *, must_change_password: bool, safe_url: str) -> str:
+    first_line = (
+        "<strong>تغییر اجباری رمز عبور در ورود اول:</strong> رمز عبور ارسال‌شده به‌صورت تصادفی و موقت ساخته شده است؛ به محض اولین ورود به سامانه، سیستم از شما می‌خواهد رمز عبور شخصی و جدید خود را ثبت کنید."
+        if must_change_password
+        else "توصیه می‌شود پس از اولین ورود، از بخش <strong>تنظیمات حساب کاربری</strong> رمز عبور اولیه خود را به یک رمز شخصی و امن تغییر دهید."
+    )
+    notes = [
+        first_line,
+        "لطفاً نام کاربری و رمز عبور خود را محرمانه نگه دارید و در اختیار دیگران قرار ندهید.",
+        "در صورت نیاز به راهنمایی یا بروز هرگونه مشکل در ورود، می‌توانید با مدیر سامانه یا بخش پشتیبانی در ارتباط باشید.",
+    ]
+    rows = []
+    for idx, note_html in enumerate(notes):
+        divider = "border-bottom:1px solid #FDE68A;" if idx < len(notes) - 1 else ""
+        rows.append(
+            f"""
+            <tr>
+              <td width="22" valign="top" align="center" style="padding:6px 0 6px 8px;{divider}font-family:{font};font-size:13px;font-weight:bold;color:#D97706;">◆</td>
+              <td valign="top" style="padding:6px 0;{divider}font-family:{font};font-size:13px;color:#78350F;line-height:1.8;">{note_html}</td>
+            </tr>"""
+        )
+
+    inner = f"""
+    {_section_header_html("نکات امنیتی و راهنمای شروع", "لطفاً پیش از اولین ورود به نکات زیر توجه فرمایید", accent="#D97706")}
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#FFFBEB" style="background-color:#FFFBEB;border:1px solid #FDE68A;border-collapse:collapse;margin-bottom:14px;">
+      <tr>
+        <td style="padding:10px 14px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">
+            {''.join(rows)}
+          </table>
+        </td>
+      </tr>
+    </table>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#F8FAFC" style="background-color:#F8FAFC;border:1px solid #E2E8F0;border-collapse:collapse;">
+      <tr>
+        <td style="padding:10px 14px;font-family:{font};">
+          <div style="font-size:11px;color:#64748B;margin-bottom:4px;font-family:{font};">اگر دکمه ورود عمل نکرد، نشانی زیر را در مرورگر خود کپی و باز کنید:</div>
+          <div dir="ltr" style="font-size:12px;font-weight:bold;color:#0F172A;word-break:break-all;font-family:{font};">{safe_url}</div>
+        </td>
+      </tr>
+    </table>"""
+    return _card_wrap_html(inner, border_color="#FDE68A")
 
 
 def render_welcome_email(
@@ -100,120 +216,45 @@ def render_welcome_email(
     safe_url = html.escape(url, quote=True)
     font = login_alerts.EMAIL_FONT_FAMILY
 
-    role_row = (
-        f'<tr>'
-        f'<td style="padding:10px 12px;color:#475569;font-size:13px;border-top:1px solid #e2e8f0;width:155px;font-family:{font};">نقش کاربری:</td>'
-        f'<td style="padding:10px 12px;color:#0f172a;font-size:14px;font-weight:bold;border-top:1px solid #e2e8f0;font-family:{font};">{safe_role}</td>'
-        f'</tr>'
-        if safe_role
-        else ""
+    blocks: list[str] = [
+        render_greeting_html(
+            who,
+            f"سلام و وقت‌به‌خیر <strong style=\"color:#0F172A;\">{safe_who}</strong>،<br/>"
+            f"به <strong style=\"color:#047857;\">سامانه هوشمند مدیریت و تحلیل فروش (نبض فروش) کوپا گستر</strong> خوش آمدید. "
+            f"حساب کاربری شما با موفقیت ایجاد و فعال شد؛ از این پس می‌توانید به گزارش‌های تحلیلی فروش، روند عملکرد، اهداف ماهانه و شاخص‌های کلیدی مدیریتی به‌صورت یکپارچه و لحظه‌ای دسترسی داشته باشید.",
+            accent="#059669",
+            accent_tint="#ECFDF5",
+        ),
+        _credentials_card_html(
+            safe_user=safe_user,
+            safe_pass=safe_pass,
+            safe_url=safe_url,
+            pass_label="رمز عبور اولیه (موقت)",
+            font=font,
+            safe_role=role_clean,
+        ),
+        _password_rules_html(font),
+        _security_notes_card_html(font, must_change_password=must_change_password, safe_url=safe_url),
+    ]
+
+    meta_items: list[tuple[str, str]] = [
+        ("نام کاربری", username),
+        ("نقش کاربری", role_clean or "کاربر سامانه"),
+        ("وضعیت حساب", "فعال و آماده ورود"),
+    ]
+
+    html_body = wrap_report_email(
+        theme_key="executive_kg",
+        edition_badge="خوش‌آمدگویی عضو جدید",
+        title="خوش آمدید به سامانه نبض فروش کوپا گستر",
+        subtitle="شرکت کوپا گستر (هلدینگ آماده لذیذ) • اطلاعات فعال‌سازی حساب کاربری شما",
+        meta_items=meta_items,
+        blocks=blocks,
+        cta_url=url,
+        cta_label="ورود به سامانه نبض فروش",
+        preheader=f"حساب کاربری شما ({username}) در سامانه نبض فروش کوپا گستر فعال شد.",
+        footer_note="تیم فناوری اطلاعات و مدیریت فروش شرکت کوپا گستر (هلدینگ آماده لذیذ)",
     )
-
-    first_login_notice = (
-        f'<li style="margin-bottom:4px;font-family:{font};"><strong>تغییر اجباری رمز عبور در ورود اول:</strong> رمز عبور ارسال‌شده به‌صورت تصادفی و موقت ساخته شده است؛ به محض اولین ورود به سامانه، سیستم از شما می‌خواهد رمز عبور شخصی و جدید خود را ثبت کنید.</li>'
-        if must_change_password
-        else f'<li style="margin-bottom:4px;font-family:{font};">توصیه می‌شود پس از اولین ورود، از بخش <strong>تنظیمات حساب کاربری</strong> رمز عبور اولیه خود را به یک رمز شخصی و امن تغییر دهید.</li>'
-    )
-
-    html_body = f"""<!DOCTYPE html>
-<html lang="fa" dir="rtl">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<style>
-  body, table, tr, td, th, div, h1, h2, h3, p, a, span, strong, li, ul, code {{
-    font-family: {font} !important;
-  }}
-</style>
-</head>
-<body style="margin:0;padding:24px 12px;background:#f4f7f6;font-family:{font};direction:rtl;text-align:right;color:#0f172a;">
-  <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;overflow:hidden;font-family:{font};">
-    <tr>
-      <td style="height:6px;background:linear-gradient(90deg,#047857,#10b981,#f59e0b);font-size:0;line-height:0;">&nbsp;</td>
-    </tr>
-    <tr>
-      <td style="padding:26px 28px 18px 28px;background:#f8fafc;border-bottom:1px solid #e2e8f0;font-family:{font};">
-        <div style="font-size:12px;color:#047857;font-weight:bold;margin-bottom:6px;font-family:{font};">
-          شرکت کوپا گستر (هلدینگ آماده لذیذ)
-        </div>
-        <h1 style="margin:0;font-size:20px;line-height:1.6;color:#0f172a;font-family:{font};">
-          خوش آمدید به سامانه نبض فروش
-        </h1>
-      </td>
-    </tr>
-    <tr>
-      <td style="padding:26px 28px;font-family:{font};">
-        <p style="margin:0 0 14px 0;font-size:15px;line-height:2;color:#0f172a;font-family:{font};">
-          سلام و وقت‌به‌خیر <strong>{safe_who}</strong>،
-        </p>
-        <p style="margin:0 0 18px 0;font-size:14px;line-height:2;color:#334155;font-family:{font};">
-          به <strong>سامانه هوشمند مدیریت و تحلیل فروش (نبض فروش) کوپا گستر</strong> خوش آمدید.
-          حساب کاربری شما با موفقیت در پنل ایجاد و فعال شده است. از این پس می‌توانید به گزارش‌های تحلیلی فروش،
-          روند عملکرد، اهداف ماهانه و شاخص‌های کلیدی مدیریتی به‌صورت یکپارچه و لحظه‌ای دسترسی داشته باشید.
-        </p>
-
-        <div style="margin:20px 0;background:#f8fafc;border:1px solid #cbd5e1;border-radius:12px;overflow:hidden;font-family:{font};">
-          <div style="padding:10px 14px;background:#ecfdf5;border-bottom:1px solid #a7f3d0;font-size:13px;font-weight:bold;color:#065f46;font-family:{font};">
-            اطلاعات ورود به حساب کاربری شما
-          </div>
-          <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="border-collapse:collapse;font-family:{font};">
-            <tr>
-              <td style="padding:10px 12px;color:#475569;font-size:13px;width:155px;font-family:{font};">نام کاربری:</td>
-              <td style="padding:10px 12px;color:#0f172a;font-size:14px;font-weight:bold;font-family:{font};">
-                <span dir="ltr" style="display:inline-block;background:#ffffff;border:1px solid #e2e8f0;border-radius:6px;padding:3px 10px;font-family:{font};">{safe_user}</span>
-              </td>
-            </tr>
-            <tr>
-              <td style="padding:10px 12px;color:#475569;font-size:13px;border-top:1px solid #e2e8f0;font-family:{font};">رمز عبور اولیه (موقت):</td>
-              <td style="padding:10px 12px;color:#0f172a;font-size:14px;font-weight:bold;border-top:1px solid #e2e8f0;font-family:{font};">
-                <span dir="ltr" style="display:inline-block;background:#ffffff;border:1px solid #e2e8f0;border-radius:6px;padding:3px 10px;font-family:{font};">{safe_pass}</span>
-              </td>
-            </tr>
-            {role_row}
-            <tr>
-              <td style="padding:10px 12px;color:#475569;font-size:13px;border-top:1px solid #e2e8f0;font-family:{font};">لینک ورود به سایت:</td>
-              <td style="padding:10px 12px;color:#047857;font-size:13px;font-weight:bold;border-top:1px solid #e2e8f0;font-family:{font};">
-                <a href="{safe_url}" dir="ltr" style="color:#047857;text-decoration:none;word-break:break-all;font-family:{font};">{safe_url}</a>
-              </td>
-            </tr>
-          </table>
-        </div>
-
-        <div style="text-align:center;margin:24px 0 20px 0;font-family:{font};">
-          <a href="{safe_url}" style="display:inline-block;padding:12px 30px;background:#047857;color:#ffffff;text-decoration:none;border-radius:12px;font-weight:bold;font-size:15px;font-family:{font};">
-            ورود به سامانه نبض فروش
-          </a>
-        </div>
-
-        {_password_rules_html(font)}
-
-        <div style="margin:20px 0;padding:14px 16px;background:#fffbeb;border:1px solid #fde68a;border-radius:12px;font-family:{font};">
-          <div style="font-size:13px;font-weight:bold;color:#92400e;margin-bottom:6px;font-family:{font};">
-            نکات امنیتی و راهنمای شروع
-          </div>
-          <ul style="margin:0;padding:0 18px 0 0;font-size:13px;line-height:1.95;color:#78350f;font-family:{font};">
-            {first_login_notice}
-            <li style="margin-bottom:4px;font-family:{font};">لطفاً نام کاربری و رمز عبور خود را محرمانه نگه دارید و در اختیار دیگران قرار ندهید.</li>
-            <li style="font-family:{font};">در صورت نیاز به راهنمایی یا بروز هرگونه مشکل در ورود، می‌توانید با مدیر سامانه یا بخش پشتیبانی در ارتباط باشید.</li>
-          </ul>
-        </div>
-
-        <p style="margin:18px 0 6px 0;font-size:12px;color:#64748b;font-family:{font};">
-          اگر دکمه ورود بالا عمل نکرد، نشانی زیر را در مرورگر خود کپی و باز کنید:
-        </p>
-        <p dir="ltr" style="margin:0 0 18px 0;font-size:12px;word-break:break-all;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px;color:#0f172a;font-family:{font};">
-          {safe_url}
-        </p>
-
-        <p style="margin:0;padding-top:16px;border-top:1px solid #e2e8f0;font-size:13px;line-height:1.9;color:#475569;font-family:{font};">
-          با آرزوی موفقیت و همراهی پربار،<br/>
-          <strong style="color:#0f172a;font-family:{font};">تیم فناوری اطلاعات و مدیریت فروش شرکت کوپا گستر (هلدینگ آماده لذیذ)</strong>
-        </p>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>"""
     return subject, plain_text, html_body
 
 
@@ -258,82 +299,41 @@ def render_admin_reset_email(
     safe_url = html.escape(url, quote=True)
     font = login_alerts.EMAIL_FONT_FAMILY
 
-    html_body = f"""<!DOCTYPE html>
-<html lang="fa" dir="rtl">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<style>
-  body, table, tr, td, th, div, h1, h2, h3, p, a, span, strong, li, ul, code {{
-    font-family: {font} !important;
-  }}
-</style>
-</head>
-<body style="margin:0;padding:24px 12px;background:#f4f7f6;font-family:{font};direction:rtl;text-align:right;color:#0f172a;">
-  <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;overflow:hidden;font-family:{font};">
-    <tr>
-      <td style="height:6px;background:linear-gradient(90deg,#047857,#10b981,#f59e0b);font-size:0;line-height:0;">&nbsp;</td>
-    </tr>
-    <tr>
-      <td style="padding:24px 28px 16px 28px;background:#f8fafc;border-bottom:1px solid #e2e8f0;font-family:{font};">
-        <div style="font-size:12px;color:#047857;font-weight:bold;margin-bottom:6px;font-family:{font};">
-          شرکت کوپا گستر (هلدینگ آماده لذیذ)
-        </div>
-        <h1 style="margin:0;font-size:19px;line-height:1.6;color:#0f172a;font-family:{font};">
-          بازنشانی رمز عبور حساب کاربری
-        </h1>
-      </td>
-    </tr>
-    <tr>
-      <td style="padding:24px 28px;font-family:{font};">
-        <p style="margin:0 0 14px 0;font-size:15px;line-height:2;color:#0f172a;font-family:{font};">
-          سلام و وقت‌به‌خیر <strong>{safe_who}</strong>،
-        </p>
-        <p style="margin:0 0 18px 0;font-size:14px;line-height:2;color:#334155;font-family:{font};">
-          رمز عبور حساب کاربری شما در <strong>سامانه نبض فروش کوپا گستر</strong> توسط مدیر سامانه بازنشانی شد.
-          می‌توانید با اطلاعات زیر وارد پنل شوید:
-        </p>
+    blocks: list[str] = [
+        render_greeting_html(
+            who,
+            f"سلام و وقت‌به‌خیر <strong style=\"color:#0F172A;\">{safe_who}</strong>،<br/>"
+            f"رمز عبور حساب کاربری شما در <strong style=\"color:#047857;\">سامانه نبض فروش کوپا گستر</strong> توسط مدیر سامانه بازنشانی شد. می‌توانید با اطلاعات جدید زیر وارد پنل شوید.",
+            accent="#059669",
+            accent_tint="#ECFDF5",
+        ),
+        _credentials_card_html(
+            safe_user=safe_user,
+            safe_pass=safe_pass,
+            safe_url=safe_url,
+            pass_label="رمز عبور جدید",
+            font=font,
+        ),
+        _password_rules_html(font),
+        _security_notes_card_html(font, must_change_password=must_change_password, safe_url=safe_url),
+    ]
 
-        <div style="margin:18px 0;background:#f8fafc;border:1px solid #cbd5e1;border-radius:12px;overflow:hidden;font-family:{font};">
-          <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="border-collapse:collapse;font-family:{font};">
-            <tr>
-              <td style="padding:10px 12px;color:#475569;font-size:13px;width:150px;font-family:{font};">نام کاربری:</td>
-              <td style="padding:10px 12px;color:#0f172a;font-size:14px;font-weight:bold;font-family:{font};">
-                <span dir="ltr" style="display:inline-block;background:#ffffff;border:1px solid #e2e8f0;border-radius:6px;padding:3px 10px;font-family:{font};">{safe_user}</span>
-              </td>
-            </tr>
-            <tr>
-              <td style="padding:10px 12px;color:#475569;font-size:13px;border-top:1px solid #e2e8f0;font-family:{font};">رمز عبور جدید:</td>
-              <td style="padding:10px 12px;color:#0f172a;font-size:14px;font-weight:bold;border-top:1px solid #e2e8f0;font-family:{font};">
-                <span dir="ltr" style="display:inline-block;background:#ffffff;border:1px solid #e2e8f0;border-radius:6px;padding:3px 10px;font-family:{font};">{safe_pass}</span>
-              </td>
-            </tr>
-            <tr>
-              <td style="padding:10px 12px;color:#475569;font-size:13px;border-top:1px solid #e2e8f0;font-family:{font};">لینک ورود به سایت:</td>
-              <td style="padding:10px 12px;color:#047857;font-size:13px;font-weight:bold;border-top:1px solid #e2e8f0;font-family:{font};">
-                <a href="{safe_url}" dir="ltr" style="color:#047857;text-decoration:none;word-break:break-all;font-family:{font};">{safe_url}</a>
-              </td>
-            </tr>
-          </table>
-        </div>
-
-        <div style="text-align:center;margin:22px 0 18px 0;font-family:{font};">
-          <a href="{safe_url}" style="display:inline-block;padding:12px 28px;background:#047857;color:#ffffff;text-decoration:none;border-radius:12px;font-weight:bold;font-size:15px;font-family:{font};">
-            ورود به سامانه نبض فروش
-          </a>
-        </div>
-
-        {_password_rules_html(font)}
-
-        <p style="margin:0;padding-top:14px;border-top:1px solid #e2e8f0;font-size:13px;line-height:1.9;color:#475569;font-family:{font};">
-          با احترام،<br/>
-          <strong style="color:#0f172a;font-family:{font};">تیم فناوری اطلاعات و مدیریت فروش شرکت کوپا گستر</strong>
-        </p>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>"""
+    html_body = wrap_report_email(
+        theme_key="executive_kg",
+        edition_badge="بازنشانی رمز عبور",
+        title="بازنشانی رمز عبور حساب کاربری",
+        subtitle="شرکت کوپا گستر (هلدینگ آماده لذیذ) • اطلاع‌رسانی امنیتی حساب کاربری",
+        meta_items=[
+            ("نام کاربری", username),
+            ("نوع عملیات", "بازنشانی توسط مدیر سامانه"),
+            ("تغییر در ورود بعدی", "الزامی" if must_change_password else "توصیه‌شده"),
+        ],
+        blocks=blocks,
+        cta_url=url,
+        cta_label="ورود به سامانه نبض فروش",
+        preheader=f"رمز عبور حساب کاربری {username} در سامانه نبض فروش بازنشانی شد.",
+        footer_note="تیم فناوری اطلاعات و مدیریت فروش شرکت کوپا گستر (هلدینگ آماده لذیذ)",
+    )
     return subject, plain_text, html_body
 
 
