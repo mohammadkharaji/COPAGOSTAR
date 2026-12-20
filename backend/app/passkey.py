@@ -899,7 +899,7 @@ def _build_otp_email(display_name: str, username: str, otp: str, minutes: int = 
     who = display_name or username
     subject = f"[نبض فروش کوپا گستر] کد تأیید ورود: {otp}"
     plain_text = (
-        f"سلام {who} عزیز،\n\n"
+        f"سلام {who}،\n\n"
         f"کد یک‌بارمصرف تأیید ورود دو مرحله‌ای شما به سامانه نبض فروش کوپا گستر:\n\n"
         f"    {otp}\n\n"
         f"اعتبار این کد {minutes} دقیقه است و فقط یک بار قابل استفاده می‌باشد.\n"

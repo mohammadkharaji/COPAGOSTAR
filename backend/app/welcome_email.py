@@ -65,7 +65,7 @@ def render_welcome_email(
     )
 
     plain_lines = [
-        f"سلام و وقت‌به‌خیر {who} عزیز،",
+        f"سلام و وقت‌به‌خیر {who}،",
         "",
         "به سامانه هوشمند مدیریت و تحلیل فروش (نبض فروش) شرکت کوپا گستر (هلدینگ آماده لذیذ) خوش آمدید.",
         "حساب کاربری شما با موفقیت در سامانه ایجاد و فعال شد. از طریق این پنل می‌توانید به گزارش‌های تحلیلی فروش، روند عملکرد، اهداف و شاخص‌های کلیدی دسترسی داشته باشید.",
@@ -144,7 +144,7 @@ def render_welcome_email(
     <tr>
       <td style="padding:26px 28px;font-family:{font};">
         <p style="margin:0 0 14px 0;font-size:15px;line-height:2;color:#0f172a;font-family:{font};">
-          سلام و وقت‌به‌خیر <strong>{safe_who}</strong> عزیز،
+          سلام و وقت‌به‌خیر <strong>{safe_who}</strong>،
         </p>
         <p style="margin:0 0 18px 0;font-size:14px;line-height:2;color:#334155;font-family:{font};">
           به <strong>سامانه هوشمند مدیریت و تحلیل فروش (نبض فروش) کوپا گستر</strong> خوش آمدید.
@@ -231,7 +231,7 @@ def render_admin_reset_email(
     subject = "بازنشانی رمز عبور حساب کاربری — سامانه نبض فروش کوپا گستر"
 
     plain_lines = [
-        f"سلام و وقت‌به‌خیر {who} عزیز،",
+        f"سلام و وقت‌به‌خیر {who}،",
         "",
         "رمز عبور حساب کاربری شما در سامانه نبض فروش کوپا گستر توسط مدیر سامانه بازنشانی شد.",
         "",
@@ -287,7 +287,7 @@ def render_admin_reset_email(
     <tr>
       <td style="padding:24px 28px;font-family:{font};">
         <p style="margin:0 0 14px 0;font-size:15px;line-height:2;color:#0f172a;font-family:{font};">
-          سلام و وقت‌به‌خیر <strong>{safe_who}</strong> عزیز،
+          سلام و وقت‌به‌خیر <strong>{safe_who}</strong>،
         </p>
         <p style="margin:0 0 18px 0;font-size:14px;line-height:2;color:#334155;font-family:{font};">
           رمز عبور حساب کاربری شما در <strong>سامانه نبض فروش کوپا گستر</strong> توسط مدیر سامانه بازنشانی شد.

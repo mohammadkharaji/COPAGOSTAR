@@ -87,6 +87,8 @@ def test_render_welcome_email_uses_b_koodak_password_rules_and_escapes_html():
     assert 'href="https://copadash.amadehlaziz.com/"' in html_body
     assert "ورود به سامانه نبض فروش" in html_body
     assert "قوانین انتخاب رمز عبور جدید" in html_body
+    assert "عزیز" not in plain_text
+    assert "عزیز" not in html_body
 
 
 def test_auto_generated_password_welcome_email_and_forced_first_login_change(client, monkeypatch):
