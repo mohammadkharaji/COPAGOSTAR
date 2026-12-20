@@ -4,6 +4,7 @@ import { send, useApi } from '../api'
 import { useAppearance } from '../AppearanceContext'
 import { AppleCard } from '../ui'
 import { DigestSchedulerCard } from '../components/Phase3Intelligence'
+import { DigestReportsSection } from '../components/TierDigestCards'
 import { Msg, useAction, when } from './AdminActivityTabs'
 
 const BROWSER_NOTIF_KEY = 'sr_admin_browser_notif'
@@ -474,7 +475,7 @@ export default function LoginAlertsTab() {
       </form>
     </AppleCard>
     <div className="mt-5">
-      <DigestSchedulerCard />
+      <DigestReportsSection executiveCard={<DigestSchedulerCard />} />
     </div>
     </>
   )
