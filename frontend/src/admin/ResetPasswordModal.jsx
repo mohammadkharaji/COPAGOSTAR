@@ -8,7 +8,7 @@ export default function ResetPasswordModal({ user, onClose, onDone }) {
   const [mode, setMode] = useState('random') // 'random' | 'manual'
   const [manualPassword, setManualPassword] = useState('')
   const [showPass, setShowPass] = useState(false)
-  const [mustChange, setMustChange] = useState(true)
+  const [mustChange, setMustChange] = useState(false)
   const [sendEmail, setSendEmail] = useState(Boolean(user?.email))
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')

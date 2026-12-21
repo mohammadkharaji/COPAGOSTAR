@@ -720,6 +720,10 @@ def _migrate(con: sqlite3.Connection) -> None:
                     ),
                 )
             con.execute("INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (16, ?)", (now_v16,))
+        if not con.execute("SELECT 1 FROM schema_migrations WHERE version=17").fetchone():
+            now_v17 = now_iso()
+            con.execute("UPDATE users SET must_change_password=0 WHERE must_change_password != 0")
+            con.execute("INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (17, ?)", (now_v17,))
     except Exception:
         # a silent failure here leaves roles without new pages or skips scope backfill,
         # and ensure_store still marks the store ready — surface it, never swallow

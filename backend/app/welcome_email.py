@@ -165,7 +165,7 @@ def render_welcome_email(
     display_name: str = "",
     role_name: str = "",
     login_url: str = DEFAULT_LOGIN_URL,
-    must_change_password: bool = True,
+    must_change_password: bool = False,
 ) -> tuple[str, str, str]:
     """Build (subject, plain_text, html_body) for a new-user welcome email using B Koodak font."""
     who = (display_name or "").strip() or username
@@ -177,7 +177,7 @@ def render_welcome_email(
     first_login_plain = (
         "توجه: رمز عبور زیر یک رمز تصادفی موقت است و به محض اولین ورود به سامانه، سیستم شما را ملزم به تغییر آن و انتخاب رمز شخصی می‌کند."
         if must_change_password
-        else "توصیه می‌شود پس از اولین ورود به پنل، از بخش تنظیمات حساب کاربری، رمز عبور اولیه خود را به یک رمز شخصی و امن تغییر دهید."
+        else "توصیه می‌شود در صورت تمایل، از بخش تنظیمات حساب کاربری رمز عبور خود را به یک رمز شخصی و امن تغییر دهید."
     )
 
     plain_lines = [
@@ -189,16 +189,21 @@ def render_welcome_email(
         "اطلاعات ورود به سامانه:",
         f"• نشانی ورود به سایت: {url}",
         f"• نام کاربری: {username}",
-        f"• رمز عبور اولیه (تصادفی): {password}",
+        f"• رمز عبور اولیه: {password}",
     ]
     if role_clean:
         plain_lines.append(f"• نقش کاربری: {role_clean}")
     plain_lines.extend([
         "",
         first_login_plain,
-        "",
-        "قوانین انتخاب رمز عبور جدید:",
-        *[f"• {rule}" for rule in password_policy.PASSWORD_RULES_FA],
+    ])
+    if must_change_password:
+        plain_lines.extend([
+            "",
+            "قوانین انتخاب رمز عبور جدید:",
+            *[f"• {rule}" for rule in password_policy.PASSWORD_RULES_FA],
+        ])
+    plain_lines.extend([
         "",
         "نکات امنیتی:",
         "• لطفاً اطلاعات ورود خود را محرمانه نگه دارید و در اختیار دیگران قرار ندهید.",
@@ -229,13 +234,14 @@ def render_welcome_email(
             safe_user=safe_user,
             safe_pass=safe_pass,
             safe_url=safe_url,
-            pass_label="رمز عبور اولیه (موقت)",
+            pass_label="رمز عبور اولیه (موقت)" if must_change_password else "رمز عبور اولیه",
             font=font,
             safe_role=role_clean,
         ),
-        _password_rules_html(font),
-        _security_notes_card_html(font, must_change_password=must_change_password, safe_url=safe_url),
     ]
+    if must_change_password:
+        blocks.append(_password_rules_html(font))
+    blocks.append(_security_notes_card_html(font, must_change_password=must_change_password, safe_url=safe_url))
 
     meta_items: list[tuple[str, str]] = [
         ("نام کاربری", username),
@@ -264,7 +270,7 @@ def render_admin_reset_email(
     password: str,
     display_name: str = "",
     login_url: str = DEFAULT_LOGIN_URL,
-    must_change_password: bool = True,
+    must_change_password: bool = False,
 ) -> tuple[str, str, str]:
     """Build (subject, plain_text, html_body) when an admin resets a user's password."""
     who = (display_name or "").strip() or username
@@ -283,14 +289,19 @@ def render_admin_reset_email(
         "",
         "به محض ورود بعدی به سامانه، سیستم از شما می‌خواهد رمز عبور شخصی خود را تنظیم کنید."
         if must_change_password
-        else "توصیه می‌شود پس از ورود، رمز عبور خود را از بخش تنظیمات حساب کاربری تغییر دهید.",
-        "",
-        "قوانین انتخاب رمز عبور جدید:",
-        *[f"• {rule}" for rule in password_policy.PASSWORD_RULES_FA],
+        else "در صورت تمایل می‌توانید پس از ورود، رمز عبور خود را از بخش تنظیمات حساب کاربری تغییر دهید.",
+    ]
+    if must_change_password:
+        plain_lines.extend([
+            "",
+            "قوانین انتخاب رمز عبور جدید:",
+            *[f"• {rule}" for rule in password_policy.PASSWORD_RULES_FA],
+        ])
+    plain_lines.extend([
         "",
         "با احترام،",
         "تیم فناوری اطلاعات و مدیریت فروش شرکت کوپا گستر",
-    ]
+    ])
     plain_text = "\n".join(plain_lines)
 
     safe_who = html.escape(who)
@@ -314,9 +325,10 @@ def render_admin_reset_email(
             pass_label="رمز عبور جدید",
             font=font,
         ),
-        _password_rules_html(font),
-        _security_notes_card_html(font, must_change_password=must_change_password, safe_url=safe_url),
     ]
+    if must_change_password:
+        blocks.append(_password_rules_html(font))
+    blocks.append(_security_notes_card_html(font, must_change_password=must_change_password, safe_url=safe_url))
 
     html_body = wrap_report_email(
         theme_key="executive_kg",
@@ -384,7 +396,7 @@ def send_welcome_email(
     display_name: str = "",
     role_name: str = "",
     login_url: str = DEFAULT_LOGIN_URL,
-    must_change_password: bool = True,
+    must_change_password: bool = False,
     actor: str = "admin",
     user_id: int = 0,
     ip: str = "",
@@ -419,7 +431,7 @@ def send_admin_reset_email(
     password: str,
     display_name: str = "",
     login_url: str = DEFAULT_LOGIN_URL,
-    must_change_password: bool = True,
+    must_change_password: bool = False,
     actor: str = "admin",
     user_id: int = 0,
     ip: str = "",

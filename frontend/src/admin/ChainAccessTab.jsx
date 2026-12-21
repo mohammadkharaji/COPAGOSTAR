@@ -186,7 +186,7 @@ export default function ChainAccessTab({ options, roles, ver, bump }) {
           ...body,
           username: f.username.trim(),
           password: '',
-          must_change_password: true,
+          must_change_password: false,
         })
         if (res?.generated_password) {
           setCreatedCreds({ username: res.username, password: res.generated_password, email: res.email || '' })
@@ -194,13 +194,13 @@ export default function ChainAccessTab({ options, roles, ver, bump }) {
         return res
       } else {
         await send('PATCH', `/admin/users/${f.id}`, body)
-        if (f.password) await send('POST', `/admin/users/${f.id}/reset-password`, { password: f.password, must_change_password: true })
+        if (f.password) await send('POST', `/admin/users/${f.id}/reset-password`, { password: f.password, must_change_password: false })
         return null
       }
     }, (res) => {
       if (f.id != null) return f.password ? 'تغییرات ذخیره و رمز عبور بازنشانی شد.' : 'تغییرات ذخیره شد.'
       if (res?.welcome_email_status === 'queued') {
-        return `کاربر زنجیره‌ای ایجاد شد؛ رمز تصادفی و ایمیل خوش‌آمدگویی (همراه با لینک سامانه و قوانین رمز عبور) به ${body.email} ارسال شد.`
+        return `کاربر زنجیره‌ای ایجاد شد؛ رمز تصادفی و ایمیل خوش‌آمدگویی (همراه با لینک سامانه) به ${body.email} ارسال شد.`
       }
       if (res?.welcome_email_status === 'skipped_not_configured') {
         return 'کاربر زنجیره‌ای با رمز تصادفی ایجاد شد (سرور ایمیل پیکربندی نشده؛ رمز اولیه را از کادر زیر کپی کنید).'
@@ -612,7 +612,7 @@ export default function ChainAccessTab({ options, roles, ver, bump }) {
                   <div className={`w-full border rounded-xl px-3 py-2 text-[11px] leading-relaxed ${
                     isDark ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-200' : 'bg-emerald-50 border-emerald-200 text-emerald-900'
                   }`}>
-                    تولید خودکار رمز تصادفی امن + ارسال به ایمیل + الزام تغییر رمز در ورود اول
+                    تولید خودکار رمز تصادفی امن + ارسال به ایمیل
                   </div>
                 ) : (
                   <input

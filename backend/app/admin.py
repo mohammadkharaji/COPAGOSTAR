@@ -58,7 +58,7 @@ class UserBody(BaseModel):
     business_managers: list[str] = Field(default_factory=list, max_length=100)
     regional_manager: str | None = Field(None, max_length=120)
     ip_exempt: bool = False
-    must_change_password: bool | None = None
+    must_change_password: bool = False
 
 
 class UserPatch(BaseModel):
@@ -78,7 +78,7 @@ class UserPatch(BaseModel):
 class PasswordBody(BaseModel):
     password: str = Field("", max_length=256)
     generate_random: bool = False
-    must_change_password: bool = True
+    must_change_password: bool = False
     send_email: bool = False
 
 
@@ -563,7 +563,7 @@ def create_user(body: UserBody, request: Request, background_tasks: BackgroundTa
         raise HTTPException(409, "این نام کاربری برای مدیر ارشد رزرو است")
     auto_generated = not bool(body.password)
     raw_password = password_policy.generate_random_password() if auto_generated else body.password
-    must_change = (True if auto_generated else False) if body.must_change_password is None else bool(body.must_change_password)
+    must_change = bool(body.must_change_password)
     pw_hash = _password(raw_password)
     email = _clean_email(body.email)
     now = rbac.now_iso()

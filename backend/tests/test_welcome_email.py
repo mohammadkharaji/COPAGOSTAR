@@ -91,7 +91,7 @@ def test_render_welcome_email_uses_b_koodak_password_rules_and_escapes_html():
     assert "عزیز" not in html_body
 
 
-def test_auto_generated_password_welcome_email_and_forced_first_login_change(client, monkeypatch):
+def test_auto_generated_password_welcome_email_allows_direct_first_login(client, monkeypatch):
     monkeypatch.setenv("SR_SMTP_HOST", "mail.amadehlaziz.com")
     sent: list[dict] = []
 
@@ -121,7 +121,7 @@ def test_auto_generated_password_welcome_email_and_forced_first_login_change(cli
     assert r.status_code == 201, r.text
     body = r.json()
     assert body["welcome_email_status"] == "queued"
-    assert body["must_change_password"] is True
+    assert body["must_change_password"] is False
     gen_pw = body["generated_password"]
     assert password_policy.validate_password_strength(gen_pw) == []
 
@@ -132,7 +132,8 @@ def test_auto_generated_password_welcome_email_and_forced_first_login_change(cli
     assert "خوش آمدید" in msg["subject"]
     assert "new.manager" in msg["plain_text"]
     assert gen_pw in msg["plain_text"]
-    assert "قوانین انتخاب رمز عبور جدید" in msg["plain_text"]
+    assert "تغییر اجباری رمز عبور" not in msg["html_body"]
+    assert "الزامی در اولین ورود" not in msg["html_body"]
     assert "https://copadash.amadehlaziz.com/" in msg["plain_text"]
     assert "evil.example.com" not in msg["html_body"]
     assert "'B Koodak'" in msg["html_body"]
@@ -148,27 +149,25 @@ def test_auto_generated_password_welcome_email_and_forced_first_login_change(cli
     for row in rows:
         assert gen_pw not in (row["detail"] or "")
 
-    # First login with generated password -> must_change_password blocks /api/overview until changed.
+    # First login with generated password -> no forced password change; /api/overview is accessible immediately.
     user_client = TestClient(api.app, base_url="https://testserver")
     r_login = user_client.post("/api/auth/login", json={"username": "new.manager", "password": gen_pw})
     assert r_login.status_code == 200, r_login.text
 
     r_me = user_client.get("/api/auth/me")
     assert r_me.status_code == 200
-    assert r_me.json()["must_change_password"] is True
+    assert r_me.json()["must_change_password"] is False
 
-    r_blocked = user_client.get("/api/overview")
-    assert r_blocked.status_code == 403
-    assert r_blocked.json()["code"] == "must_change_password"
+    r_ok = user_client.get("/api/overview")
+    assert r_ok.status_code == 200, r_ok.text
 
-    # Weak password rejected by policy.
+    # Voluntary password change still enforces password strength policy.
     r_weak = user_client.post(
         "/api/admin/me/password",
         json={"current_password": gen_pw, "new_password": "weakpassword"},
     )
     assert r_weak.status_code == 400
 
-    # Strong password accepted, clears must_change_password, and keeps current session valid.
     strong_pw = "MyNewStrong#2026"
     r_change = user_client.post(
         "/api/admin/me/password",
@@ -177,12 +176,8 @@ def test_auto_generated_password_welcome_email_and_forced_first_login_change(cli
     assert r_change.status_code == 200, r_change.text
     assert r_change.json()["must_change_password"] is False
 
-    r_me2 = user_client.get("/api/auth/me")
-    assert r_me2.status_code == 200
-    assert r_me2.json()["must_change_password"] is False
-
-    r_ok = user_client.get("/api/overview")
-    assert r_ok.status_code == 200, r_ok.text
+    r_ok2 = user_client.get("/api/overview")
+    assert r_ok2.status_code == 200, r_ok2.text
 
 
 def test_admin_manual_and_random_password_reset(client, monkeypatch):
@@ -261,7 +256,7 @@ def test_create_user_skips_welcome_email_when_no_email_or_not_configured(client,
     )
     assert r1.status_code == 201, r1.text
     assert r1.json()["welcome_email_status"] == "skipped_no_email"
-    assert r1.json()["must_change_password"] is True
+    assert r1.json()["must_change_password"] is False
     assert len(r1.json()["generated_password"]) >= 12
 
     r2 = client.post(
