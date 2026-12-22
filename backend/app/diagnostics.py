@@ -243,29 +243,53 @@ def get_data_health_service_alert(manual_uploads: list[dict[str, Any]] | None = 
     return detect_service_restart_alert(sync_status, manual_uploads=manual_uploads)
 
 
-def restart_services(target: str = "all") -> dict[str, Any]:
-    """Restart sr-sync (and optionally sr-api) via scoped sudo systemctl."""
-    if target not in ("sync", "all"):
-        raise ValueError("target must be 'sync' or 'all'")
-    if os.name == "nt":
-        raise RuntimeError("ریستارت سرویس‌های systemd فقط روی سرور لینوکسی پشتیبانی می‌شود.")
-
-    proc = subprocess.run(
-        ["sudo", "-n", "/usr/bin/systemctl", "restart", "sr-sync"],
+def _restart_unit(unit: str) -> None:
+    """Restart a systemd unit via polkit-authorized systemctl (compatible with NoNewPrivileges=true),
+    falling back to scoped sudo -n only if polkit is unavailable."""
+    direct = subprocess.run(
+        ["/usr/bin/systemctl", "--no-ask-password", "restart", unit],
         capture_output=True,
         text=True,
         timeout=20,
         check=False,
     )
-    if proc.returncode != 0:
-        err = (proc.stderr or proc.stdout or "").strip()
-        raise RuntimeError(f"خطا در ریستارت سرویس sr-sync: {err or f'exit {proc.returncode}'}")
+    if direct.returncode == 0:
+        return
+
+    fallback = subprocess.run(
+        ["sudo", "-n", "/usr/bin/systemctl", "restart", unit],
+        capture_output=True,
+        text=True,
+        timeout=20,
+        check=False,
+    )
+    if fallback.returncode == 0:
+        return
+
+    direct_err = (direct.stderr or direct.stdout or "").strip()
+    fb_err = (fallback.stderr or fallback.stdout or "").strip()
+    err = direct_err or fb_err or f"exit {direct.returncode}"
+    raise RuntimeError(f"خطا در ریستارت سرویس {unit}: {err}")
+
+
+def restart_services(target: str = "all") -> dict[str, Any]:
+    """Restart sr-sync (and optionally sr-api) via polkit-authorized systemctl (with sudo fallback)."""
+    if target not in ("sync", "all"):
+        raise ValueError("target must be 'sync' or 'all'")
+    if os.name == "nt":
+        raise RuntimeError("ریستارت سرویس‌های systemd فقط روی سرور لینوکسی پشتیبانی می‌شود.")
+
+    _restart_unit("sr-sync")
 
     restarted = ["sr-sync"]
     if target == "all":
         # Delay sr-api restart slightly so this HTTP response reaches the browser cleanly.
         subprocess.Popen(
-            ["/bin/sh", "-c", "sleep 0.6 && sudo -n /usr/bin/systemctl restart sr-api"],
+            [
+                "/bin/sh",
+                "-c",
+                "sleep 0.6 && (/usr/bin/systemctl --no-ask-password restart sr-api || sudo -n /usr/bin/systemctl restart sr-api)",
+            ],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
             start_new_session=True,

@@ -1,10 +1,23 @@
 """Manual upload status (customer/product/salesunit/returns/targets/VIP files) for the data-health page."""
 from __future__ import annotations
 
+import hashlib
 import json
 from datetime import datetime, timezone
+from pathlib import Path
 
 from . import config
+
+
+def _file_sha256(path: Path) -> str | None:
+    try:
+        h = hashlib.sha256()
+        with path.open("rb") as f:
+            for chunk in iter(lambda: f.read(65536), b""):
+                h.update(chunk)
+        return h.hexdigest()
+    except OSError:
+        return None
 
 
 def _classify_manual_file(name: str) -> tuple[str, str]:
@@ -50,11 +63,11 @@ def _manual_uploads_status(con) -> list[dict]:
     ).fetchone()
     if has_manifest:
         manifest_rows = con.execute(
-            "SELECT file_name, row_count, loaded_at FROM ingest_manifest ORDER BY loaded_at DESC"
+            "SELECT file_name, row_count, loaded_at, sha256 FROM ingest_manifest ORDER BY loaded_at DESC"
         ).fetchall()
 
     items: dict[str, dict] = {}
-    for file_name, row_count, loaded_at in manifest_rows:
+    for file_name, row_count, loaded_at, manifest_sha in manifest_rows:
         if file_name.startswith("sr_") and file_name.endswith(".tsv"):
             continue
         cat, label = _classify_manual_file(file_name)
@@ -69,7 +82,9 @@ def _manual_uploads_status(con) -> list[dict]:
             file_size = st.st_size
             file_mtime = datetime.fromtimestamp(st.st_mtime, tz=timezone.utc).isoformat()
             if loaded_epoch is not None and st.st_mtime > loaded_epoch + 2:
-                status = "pending"
+                disk_sha = _file_sha256(disk_path) if manifest_sha else None
+                if not manifest_sha or disk_sha != manifest_sha:
+                    status = "pending"
         items[file_name] = {
             "file_name": file_name,
             "category": cat,

@@ -101,6 +101,9 @@ chmod 640 "$AUTH_ENV"
 echo "==> systemd services (port $PORT)"
 install -m 644 "$APP_DIR/deploy/sr-api.service" /etc/systemd/system/sr-api.service
 install -m 644 "$APP_DIR/deploy/sr-sync.service" /etc/systemd/system/sr-sync.service
+if [ -d /etc/polkit-1/rules.d ] && [ -f "$APP_DIR/deploy/polkit/50-sr-restart.rules" ]; then
+  install -m 644 "$APP_DIR/deploy/polkit/50-sr-restart.rules" /etc/polkit-1/rules.d/50-sr-restart.rules
+fi
 sed -i "s/--port 8000/--port $PORT/" /etc/systemd/system/sr-api.service
 systemctl daemon-reload
 systemctl enable sr-api sr-sync >/dev/null

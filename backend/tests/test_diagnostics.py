@@ -92,3 +92,71 @@ def test_restart_services_endpoint_requires_admin_and_delegates(tmp_path, monkey
     assert res.status_code == 200
     assert res.json()["ok"] is True
     assert res.json()["restarted"] == ["sr-sync", "sr-api"]
+
+
+def test_restart_services_prefers_polkit_systemctl_over_sudo(monkeypatch):
+    calls = []
+    popens = []
+
+    class _Proc:
+        def __init__(self, rc, stderr=""):
+            self.returncode = rc
+            self.stdout = ""
+            self.stderr = stderr
+
+    def fake_run(cmd, **kwargs):
+        calls.append(cmd)
+        return _Proc(0)
+
+    def fake_popen(cmd, **kwargs):
+        popens.append(cmd)
+        return None
+
+    monkeypatch.setattr(diagnostics.os, "name", "posix")
+    monkeypatch.setattr(diagnostics.subprocess, "run", fake_run)
+    monkeypatch.setattr(diagnostics.subprocess, "Popen", fake_popen)
+
+    res = diagnostics.restart_services("all")
+    assert res["ok"] is True
+    assert calls == [["/usr/bin/systemctl", "--no-ask-password", "restart", "sr-sync"]]
+    assert len(popens) == 1
+    assert "--no-ask-password restart sr-api" in popens[0][2]
+
+
+def test_manual_uploads_not_pending_when_sha_matches_despite_newer_mtime(tmp_path, monkeypatch):
+    import hashlib
+    import os
+    import time
+
+    import duckdb
+    from app import config, manual_uploads
+
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    su = raw / "salesunit.tsv"
+    content = b"SalesUnit[SalesUnit]\x1fSalesUnit[SalesUnitCode]\x1ebox\x1f1\x1e"
+    su.write_bytes(content)
+    sha = hashlib.sha256(content).hexdigest()
+    future_mtime = time.time() + 3600
+    os.utime(su, (future_mtime, future_mtime))
+
+    monkeypatch.setattr(config, "RAW_DIR", raw)
+    monkeypatch.setattr(config, "DATA_DIR", tmp_path)
+
+    con = duckdb.connect(":memory:")
+    try:
+        con.execute("CREATE TABLE ingest_manifest (file_name VARCHAR, sha256 VARCHAR, row_count BIGINT, loaded_at VARCHAR)")
+        con.execute("INSERT INTO ingest_manifest VALUES (?, ?, ?, ?)", ["salesunit.tsv", sha, 1, "2026-12-09 13:24:04"])
+
+        items = manual_uploads._manual_uploads_status(con)
+        assert len(items) == 1
+        assert items[0]["file_name"] == "salesunit.tsv"
+        assert items[0]["status"] == "loaded"
+
+        # Now change file content so SHA differs -> must become pending
+        su.write_bytes(content + b"pack\x1f2\x1e")
+        os.utime(su, (future_mtime, future_mtime))
+        items2 = manual_uploads._manual_uploads_status(con)
+        assert items2[0]["status"] == "pending"
+    finally:
+        con.close()
