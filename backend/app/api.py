@@ -611,12 +611,18 @@ def bi_sync_status(core: str | None = Query(None, max_length=8)):
         rbac.check_core(core)
         block = (status.get("cores") or {}).get(core, {})
         configured = bi_sync_service.chain_configured() if core == "ch" else True
+        attempted = status.get("attempted_cores")
+        if attempted and core not in attempted:
+            status = {**status, "state": "failed" if block.get("last_attempt_failed") else "idle",
+                      "message": "", "error": None, "progress": None, "step": None, "total_steps": None}
         status = {**status, "core": core, "core_stats": block, "configured": configured,
                   "last_successful_sync": block.get("last_successful_sync"),
                   "max_invoice_date": block.get("max_invoice_date")}
     if not rbac.require().is_admin:   # company-wide totals, history and raw errors are admin-only
         keep = ("state", "progress", "step", "total_steps", "message", "last_successful_sync", "max_invoice_date",
                 "core", "core_stats", "configured")
+        if status.get("state") == "failed":
+            status["message"] = "همگام‌سازی ناموفق بود."
         return {k: status.get(k) for k in keep if k in status}
     logs = bi_sync_service.get_sync_history(limit=5)
     return {**status, "recent_logs": logs}

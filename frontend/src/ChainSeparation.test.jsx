@@ -30,6 +30,18 @@ function renderHeader(core, onRefresh = vi.fn()) {
 }
 
 describe('BI health card per core', () => {
+  it.each(['kg', 'ch'])('keeps the failed %s sync visible despite older data', (core) => {
+    mockApi()
+    render(
+      <AppearanceProvider>
+        <DynamicIslandHeader core={core} cores={CORES} setCore={vi.fn()} lastDataDate="1405/09/10" syncState="failed" syncMessage="private details" />
+      </AppearanceProvider>,
+    )
+    expect(screen.getByText('همگام‌سازی ناموفق')).toBeTruthy()
+    expect(screen.queryByText('private details')).toBeNull()
+    fireEvent.click(screen.getByLabelText('باز کردن دیده‌بان'))
+    expect(screen.getByText(/آخرین داده/)).toBeTruthy()
+  })
   it('shows only the kg card for the kg core', () => {
     renderHeader('kg')
     expect(screen.getByText(KG_TITLE)).toBeInTheDocument()
@@ -161,11 +173,14 @@ describe('health page core switch', () => {
     expect(onChange).toHaveBeenCalledWith('kg')
   })
 
-  it('does not show the chain report for kg', async () => {
+  it('shows a failed pipeline for kg without exposing diagnostic details or the chain report', async () => {
     const getSpy = vi.spyOn(apiMod, 'get').mockResolvedValue({})
-    render(<AppearanceProvider><HealthPage health={{ status: 'ready' }} quality={quality} isAdmin healthCore="kg" healthCores={CORES} onHealthCoreChange={vi.fn()} /></AppearanceProvider>)
+    const biSync = { data: { state: 'failed', message: 'private details', ...quality.bi_core } }
+    render(<AppearanceProvider><HealthPage health={{ status: 'ready' }} biSync={biSync} quality={quality} isAdmin healthCore="kg" healthCores={CORES} onHealthCoreChange={vi.fn()} /></AppearanceProvider>)
     await waitFor(() => expect(getSpy).toHaveBeenCalled())
     expect(screen.queryByText('گزارش سلامت داده زنجیره‌ای')).not.toBeInTheDocument()
+    expect(screen.getByText('آخرین همگام‌سازی ناموفق بود')).toBeInTheDocument()
+    expect(screen.queryByText(/متصل و فعال|private details/)).not.toBeInTheDocument()
   })
 })
 

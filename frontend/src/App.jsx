@@ -254,7 +254,7 @@ export default function App({ initialPrincipal = null, onLogout }) {
     return () => document.removeEventListener('visibilitychange', onVis)
   }, [])
   const biSync = useApi('/bi-sync/status', { core, t: tick }, Boolean(principal) && !mustChangePassword && tabVisible)
-  const biData = biSync.data
+  const biData = biSync.data?.core && biSync.data.core !== core ? null : biSync.data
   const coreStats = biData?.core_stats
   const running = biData?.state === 'running' || biData?.state === 'staging'
   // Header date comes from the active core's own BI block; fall back to that core's DuckDB max date (never kg's date for ch).
@@ -262,27 +262,27 @@ export default function App({ initialPrincipal = null, onLogout }) {
   const lastDataDate = String(coreMaxDate ?? '').includes('/')
     ? coreMaxDate
     : (health?.last_data_date_by_core?.[core] ?? (core === 'kg' ? health?.last_data_date : undefined))
-  const syncState = running
-    ? 'running'
-    : (biData?.configured === false
-        ? 'never'
-        : ((coreStats?.last_successful_sync || biData?.last_successful_sync || (core === 'ch' && Boolean(lastDataDate))) ? 'ok' : 'never'))
-  const prevSync = useRef(syncState)
+  const hasSuccess = coreStats?.last_successful_sync || biData?.last_successful_sync || (core === 'ch' && lastDataDate)
+  const syncState = running ? 'running'
+    : biData?.state === 'failed' ? 'failed'
+    : biData?.configured !== false && hasSuccess ? 'ok' : 'never'
+  const prevSync = useRef({ core, syncState })
   useEffect(() => {
     if (!tabVisible) return undefined
     const t = setInterval(() => setTick((n) => n + 1), running ? 3000 : 30000)
     return () => clearInterval(t)
   }, [running, tabVisible])
   useEffect(() => {
-    if (prevSync.current === 'running' && syncState === 'ok') {
+    if (prevSync.current.core !== core || syncState === 'running') {
+      setSyncNotice('')
+    } else if (prevSync.current.syncState === 'running' && syncState === 'ok') {
       setVer((n) => n + 1)
       setSyncNotice('داده‌ها مستقیماً از سرور مرکزی BI دریافت و با فرمول ۳گانه با موفقیت به‌روزرسانی شدند.')
-    }
-    if (prevSync.current === 'running' && biData?.state === 'failed') {
+    } else if (syncState === 'failed') {
       setSyncNotice('به‌روزرسانی مستقیم BI ناموفق بود؛ داده‌های قبلی حفظ شدند.')
     }
-    prevSync.current = syncState
-  }, [syncState, biData?.state])
+    prevSync.current = { core, syncState }
+  }, [core, syncState])
 
   useEffect(() => {
     const on = () => {

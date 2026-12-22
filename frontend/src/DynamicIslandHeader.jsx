@@ -68,7 +68,8 @@ export default function DynamicIslandHeader({
 
   const running = syncState === 'running'
   const isChain = core === 'ch'
-  const isHealthy = syncState === 'ok' || (!isChain && Boolean(lastDataDate))
+  const failed = syncState === 'failed'
+  const isHealthy = !failed && (syncState === 'ok' || (!isChain && Boolean(lastDataDate)))
   const biText = BI_CARD_TEXT[isChain ? 'ch' : 'kg']
 
   const chainHealthApi = useApi('/data-health', { core: 'ch' }, expanded && isChain && canSync)
@@ -186,6 +187,8 @@ export default function DynamicIslandHeader({
               <span className="text-xs font-semibold whitespace-nowrap truncate max-w-[155px] sm:max-w-none">
                 {running
                   ? syncMessage || 'در حال دریافت از سرور BI…'
+                  : failed
+                  ? 'همگام‌سازی ناموفق'
                   : lastDataDate
                   ? `به‌روز تا ${dayLabel(lastDataDate)}`
                   : 'پایگاه داده متصل'}
@@ -469,8 +472,13 @@ export default function DynamicIslandHeader({
               <div className={`p-4 rounded-2xl border space-y-2.5 ${isDark ? 'bg-white/[0.025] border-white/[0.07]' : 'bg-slate-50/80 border-slate-200/80'}`}>
                 <div className={`flex items-center justify-between text-xs font-extrabold ${isDark ? 'text-emerald-400' : 'text-emerald-800'}`}>
                   <span className="flex items-center gap-1.5"><Database size={14} />{biText.title}</span>
-                  <ShieldCheck size={14} />
+                  {!failed && <ShieldCheck size={14} />}
                 </div>
+                {failed && (
+                  <p role="status" className="text-xs text-rose-700 dark:text-rose-300">
+                    همگام‌سازی ناموفق بود. {lastDataDate && `آخرین داده تا ${dayLabel(lastDataDate)}`}
+                  </p>
+                )}
                 {running && (
                   <div className="w-full h-1.5 rounded-full bg-amber-500/20 overflow-hidden">
                     <div className="h-full bg-amber-500 rounded-full transition-[width]" style={{ width: `${Math.max(syncProgress || 15, 15)}%` }} />

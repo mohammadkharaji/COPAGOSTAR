@@ -294,6 +294,7 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
   const isReady = health?.status === 'ready'
   const biData = biSync?.data
   const isRunning = biData?.state === 'running' || biData?.state === 'staging'
+  const syncFailed = biData?.state === 'failed'
   const lastSyncTime = biData?.last_successful_sync ? new Date(biData.last_successful_sync).toLocaleString('fa-IR') : '—'
   const logs = biData?.recent_logs || []
   const manualUploads = effectiveQuality?.manual_uploads || []
@@ -501,12 +502,15 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
                       ? isDark
                         ? 'bg-amber-500/15 text-amber-300 border-amber-500/25 animate-pulse'
                         : 'bg-amber-50 text-amber-700 border-amber-200 animate-pulse'
+                      : syncFailed
+                      ? 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/25'
                       : isDark
                       ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/25'
                       : 'bg-emerald-50 text-emerald-700 border-emerald-200'
                   }`}
                 >
-                  {isRunning ? (biData?.message || 'در حال استخراج مستقیم از BI...') : 'متصل و فعال (زمان‌بندی خودکار ۰۰:۳۰ و ساعتی)'}
+                  {isRunning ? (biData?.message || 'در حال استخراج مستقیم از BI...')
+                    : syncFailed ? 'آخرین همگام‌سازی ناموفق بود' : 'متصل و فعال (زمان‌بندی خودکار ۰۰:۳۰ و ساعتی)'}
                 </span>
               </div>
               {isRunning && (

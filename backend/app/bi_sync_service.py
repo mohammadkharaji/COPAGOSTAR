@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import os
 import re
 import shutil
@@ -30,7 +31,7 @@ from .schema import NUMERIC, TEXT, PRODUCT_DIMS
 
 logger = logging.getLogger("bi_sync")
 
-_MONTH_RE = re.compile(r"^\d{6}$")
+_MONTH_RE = re.compile(r"[0-9]{4}(?:0[1-9]|1[0-2])")
 
 
 _YEAR_RE = re.compile(r"^\d{4}$")
@@ -44,8 +45,7 @@ def _bi_year() -> str:
 
 
 # File & Table definitions.
-# The BI views are named per fiscal year, so the year is one setting: set SR_BI_YEAR=1406 when the new views exist,
-# or the sync keeps reading last year's tables without any code change.
+# Default view names for callers of SOURCES. A refresh uses each requested month's own year.
 BI_YEAR = _bi_year()
 SALES_TABLE = f"SRSalesProcedure{BI_YEAR}"
 PROMO_TABLE = f"SRPromotionsProcedure{BI_YEAR}"
@@ -309,6 +309,9 @@ def write_status(state: str, **kwargs) -> None:
                 "cores": _previous_cores(),
                 **kwargs,
             }
+            if state == "failed":
+                for key in payload.get("attempted_cores") or []:
+                    payload["cores"].setdefault(key, {})["last_attempt_failed"] = True
             _write_status_atomic(payload)
     except Exception as e:
         logger.warning("Could not write sync status: %s", e)
@@ -391,6 +394,7 @@ def _check_and_recover_stale_lock() -> bool:
         write_status(
             "failed",
             started_at=started_at_str,
+            attempted_cores=st.get("attempted_cores"),
             error="عملیات همگام‌سازی بیش از حد مجاز بدون heartbeat متوقف ماند (تایم‌اوت خودکار و آزادسازی قفل).",
             stale_recovered=True,
         )
@@ -444,9 +448,42 @@ def _acquire_file_lock():
     return acquire_file_lock("sync.lock")
 
 
+def _verify_partitions(con, months, controls):
+    """Compare each staged slice to BI independently, before any live rows are removed."""
+    placeholders = ", ".join("?" for _ in months)
+    previous = set(con.execute(f"""
+        SELECT DISTINCT core, year_month, coalesce(is_promo, false), coalesce(is_return, false)
+        FROM fact_sales WHERE year_month IN ({placeholders})
+    """, months).fetchall())
+    staged = {
+        (core, ym, table): (count, total)
+        for core, ym, table, count, total in con.execute("""
+            SELECT core, year_month, source_table, count(*), sum(rial_vat)
+            FROM fact_sales_staging GROUP BY core, year_month, source_table
+        """).fetchall()
+    }
+    for key, (expected, amount, promo, returned) in controls.items():
+        core, ym, table = key
+        count, total = staged.pop(key, (0, 0))
+        if count != expected or not math.isclose(total, amount, rel_tol=0, abs_tol=1):
+            raise ValueError(f"BI reconciliation failed for {core}/{ym}/{table}: "
+                             f"expected {expected} rows, {amount} rial, staged {count} rows, {total} rial")
+        # New periods and sparse promotion/return streams may be legitimately empty.
+        # A previously populated stream disappearing needs explicit investigation.
+        if not count and (core, ym, promo, returned) in previous:
+            raise ValueError(f"Previously populated BI source now empty: {core}/{ym}/{table}")
+    if staged:
+        raise ValueError(f"Unexpected BI partitions: {list(staged)}")
+
+
 def execute_bi_sync(months: Optional[List[str]] = None, only: Optional[str] = None) -> Dict[str, Any]:
     """Execute direct extraction and atomic refresh from BI SQL Server to DuckDB using PyArrow staging."""
     global _is_running
+    months = list(dict.fromkeys(str(ym) for ym in (months or get_current_jalali_months())))
+    for ym in months:
+        if not _MONTH_RE.fullmatch(ym):
+            raise ValueError(f"Invalid Jalali year_month: {ym!r}")
+    years = list(dict.fromkeys(ym[:4] for ym in months))
     _check_and_recover_stale_lock()
 
     if not _sync_lock.acquire(blocking=False):
@@ -462,26 +499,6 @@ def execute_bi_sync(months: Optional[List[str]] = None, only: Optional[str] = No
     started_at = datetime.now().isoformat(timespec="seconds")
     staging_duck_con: Optional[duckdb.DuckDBPyConnection] = None
 
-    if not months:
-        months = get_current_jalali_months()
-    else:
-        for ym in months:
-            if not _MONTH_RE.fullmatch(str(ym)):
-                _is_running = False
-                file_lock.close()
-                _sync_lock.release()
-                raise ValueError(f"Invalid Jalali year_month: {ym!r}")
-
-    bi_year = _bi_year()
-    sales_table = f"SRSalesProcedure{bi_year}"
-    promo_table = f"SRPromotionsProcedure{bi_year}"
-    returns_table = f"SRDatedSalesReturnProcedurewithVAT{bi_year}"
-    sources = {
-        sales_table: (SALES_SPEC, False, False),
-        promo_table: (PROMO_SPEC, True, False),
-        returns_table: (RETURNS_SPEC, False, True),
-    }
-
     stop_hb = threading.Event()
 
     def _heartbeat_loop():
@@ -491,9 +508,13 @@ def execute_bi_sync(months: Optional[List[str]] = None, only: Optional[str] = No
     hb_thread = threading.Thread(target=_heartbeat_loop, daemon=True, name="bi-sync-heartbeat")
     hb_thread.start()
 
+    attempted_cores = [only] if only else ["kg"]
     try:
+        if not only and chain_configured():
+            attempted_cores.append("ch")
         write_status(
             "running",
+            attempted_cores=attempted_cores,
             step=1,
             total_steps=4,
             progress=5,
@@ -544,7 +565,8 @@ def execute_bi_sync(months: Optional[List[str]] = None, only: Optional[str] = No
             SELECT * FROM fact_sales WHERE 1=0;
         """)
 
-        cores = _core_sources(sources, only)
+        cores = _core_sources(SOURCES, only)
+        controls = {}
 
         sales_vat_total = 0.0
         promo_total = 0.0
@@ -557,9 +579,9 @@ def execute_bi_sync(months: Optional[List[str]] = None, only: Optional[str] = No
         for core_name, core_key, engine, core_sources in cores:
             # Step configuration for UI feedback
             steps_info = [
-                (sales_table, 1, f"گام ۱/۴: استخراج فروش با مالیات از {sales_table}..."),
-                (promo_table, 2, f"گام ۲/۴: استخراج پروموشن‌ها از {promo_table}..."),
-                (returns_table, 3, f"گام ۳/۴: استخراج مرجوعی‌ها از {returns_table}..."),
+                (SALES_TABLE, 1, "گام ۱/۴: استخراج فروش با مالیات..."),
+                (PROMO_TABLE, 2, "گام ۲/۴: استخراج پروموشن‌ها..."),
+                (RETURNS_TABLE, 3, "گام ۳/۴: استخراج مرجوعی‌ها..."),
             ]
 
             with engine.connect() as bi_conn:
@@ -568,11 +590,12 @@ def execute_bi_sync(months: Optional[List[str]] = None, only: Optional[str] = No
                 cursor = raw_connection.cursor()
                 cursor.arraysize = 10000
 
-                for table, step_num, step_label in steps_info:
-                    spec, is_p, is_r = core_sources[table]
+                for template, step_num, step_label in steps_info:
+                    spec, is_p, is_r = core_sources[template]
                     progress_pct = 10 + (step_num - 1) * 25
                     write_status(
                         "running",
+                        attempted_cores=attempted_cores,
                         step=step_num,
                         total_steps=4,
                         progress=progress_pct,
@@ -586,9 +609,18 @@ def execute_bi_sync(months: Optional[List[str]] = None, only: Optional[str] = No
                     select_sql = ", ".join(select_exprs)
 
                     for ym in months:
+                        table = template.removesuffix(BI_YEAR) + ym[:4]
+                        promo_table = PROMO_TABLE.removesuffix(BI_YEAR) + ym[:4]
                         where_clause = _bi_where_clause(ym, table, promo_table, spec["branch"], core_key)
-
-                        query = f"SELECT {select_sql} FROM dbo.{table} {where_clause}"
+                        source = f"FROM dbo.{table} {where_clause}"
+                        cursor.execute(
+                            f"SELECT COUNT_BIG(*), COALESCE(SUM(CAST(({spec['rial_vat']}) AS decimal(38, 6))), 0) {source}"
+                        )
+                        control = cursor.fetchone()
+                        if control is None or control[0] is None or control[1] is None:
+                            raise ValueError(f"Missing BI control for {core_key}/{ym}/{table}")
+                        controls[core_name, ym, table] = (int(control[0]), float(control[1]), is_p, is_r)
+                        query = f"SELECT {select_sql} {source}"
                         cursor.execute(query)
                         col_names = [d[0] for d in cursor.description]
                         inv_date_idx = col_names.index("invoice_date")
@@ -711,6 +743,7 @@ def execute_bi_sync(months: Optional[List[str]] = None, only: Optional[str] = No
         # Step 4: Staging validation and atomic swap
         write_status(
             "staging",
+            attempted_cores=attempted_cores,
             step=4,
             total_steps=4,
             progress=90,
@@ -767,6 +800,7 @@ def execute_bi_sync(months: Optional[List[str]] = None, only: Optional[str] = No
         """)
 
         # Verification of staging data BEFORE atomic swap
+        _verify_partitions(staging_duck_con, months, controls)
         staging_stats = staging_duck_con.execute("""
             SELECT 
                 COUNT(*) as rows,
@@ -863,15 +897,21 @@ def execute_bi_sync(months: Optional[List[str]] = None, only: Optional[str] = No
             "max_invoice_date": max_date,
             "reconciliation_diff_rial": round(float(stg_net_rial or 0) - float(net_combined_rial), 2),
             "reconciliation_verified": abs(float(stg_net_rial or 0) - float(net_combined_rial)) <= 1.0,
-            "formula": f"{sales_table} (+) + {promo_table} (+) - {returns_table} (-)",
+            "formula": " + ".join(
+                f"SRSalesProcedure{year} (+) + SRPromotionsProcedure{year} (+) - SRDatedSalesReturnProcedurewithVAT{year} (-)"
+                for year in years
+            ),
         }
 
         cores_state = dict(_previous_cores())
+        for key in attempted_cores:
+            cores_state.get(key, {}).pop("last_attempt_failed", None)
         for key, block in by_core.items():
             cores_state[key] = {**block, "last_successful_sync": completed_at}
 
         write_status(
             "idle",
+            attempted_cores=attempted_cores,
             **result_data,
             last_successful_sync=completed_at,
             cores=cores_state,
@@ -903,12 +943,13 @@ def execute_bi_sync(months: Optional[List[str]] = None, only: Optional[str] = No
         # Persist the failure details to bi_sync_status.json instead.
         write_status(
             "failed",
+            attempted_cores=attempted_cores,
             started_at=started_at,
             completed_at=datetime.now().isoformat(timespec="seconds"),
             duration_sec=round(duration, 2),
             months_synced=months or [],
             error=err_msg,
-            message=f"خطا در همگام‌سازی: {err_msg}",
+            message="همگام‌سازی ناموفق بود.",
         )
         raise
 
