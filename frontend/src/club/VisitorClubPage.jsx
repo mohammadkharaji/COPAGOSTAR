@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Award, CircleDollarSign, Users, Sparkles, Store, TrendingUp, Calendar, Crown, Medal, Layers, WifiOff } from 'lucide-react'
 import { useApi } from '../api'
 import { useAppearance } from '../AppearanceContext'
-import { loadOfflineSnapshot, saveOfflineSnapshot, useOfflineStatus } from '../lib/offlineCache'
+import { useReportSnapshot, useOfflineStatus } from '../lib/offlineCache'
 import { billions1, fa, fa2, faDigits, monthLabel } from '../format'
 import { AppleCard, AppleKpiCard, Table } from '../ui'
 import ActivityRingsWidget from '../ActivityRingsWidget'
@@ -14,7 +14,7 @@ import { HolographicCollectorCard } from '../components/AntigravityPrimitives'
 import { ExecutiveSnapshotButton } from '../components/Phase2SpatialBI'
 import { TripleTelemetryRings } from '../components/SpatialOverlays'
 
-export function MyVisitorClub({ arg }) {
+export function MyVisitorClub({ arg, principal }) {
   const { isDark } = useAppearance()
   const [planId, setPlanId] = useState(null)
   // Hooks must run in the same order on every render, so these sit above the early returns.
@@ -22,16 +22,9 @@ export function MyVisitorClub({ arg }) {
   const [scorecardRetry, setScorecardRetry] = useState(0)
   const team = useApi('/club/visitor/team', { ...(planId != null ? { plan_id: planId } : {}), ...(month ? { month } : {}), retry: scorecardRetry })
   const isOffline = useOfflineStatus()
-  const snapKey = `visitor_team:${planId ?? 'default'}:${month ?? 'latest'}`
-  const offlineSnap = team.error && !team.data ? loadOfflineSnapshot(snapKey) : null
+  const offlineSnap = useReportSnapshot(principal, ['visitor_team', planId, month], team)
   const teamData = team.data || offlineSnap?.data || null
   const isShowingOffline = Boolean(team.error && !team.data && offlineSnap?.data)
-
-  useEffect(() => {
-    if (team.data && !team.error) {
-      saveOfflineSnapshot(snapKey, team.data)
-    }
-  }, [snapKey, team.data, team.error])
 
   const planTypeEarly = teamData?.plan?.plan_type
   const isLadder = planTypeEarly === 'ladder'
@@ -129,7 +122,7 @@ export function MyVisitorClub({ arg }) {
                 isDark ? 'bg-[var(--sr-bg-surface)] border-white/15 text-slate-100' : 'bg-slate-50 border-slate-200 text-slate-900'
               }`}
             >
-              {(team.data?.plans ?? [plan]).map((p) => (
+              {(teamData?.plans ?? [plan]).map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name} — {{ current: 'جاری', upcoming: 'آینده', archived: 'آرشیو', inactive: 'غیرفعال' }[p.status] || 'طرح'}
                 </option>
@@ -250,8 +243,8 @@ export function MyVisitorClub({ arg }) {
           {sc.loading ? <p role="status">در حال بارگذاری کارنامه…</p>
             : sc.error ? <div role="alert"><p>{sc.error}</p><button type="button" onClick={() => setScorecardRetry((n) => n + 1)}>تلاش مجدد</button></div>
             : sc.data?.available === false ? <p role="status">{sc.data.reason || 'دادهٔ کارنامه در دسترس نیست.'}</p>
-            : sc.data ? <ReportCard scorecard={sc.data} months={team.data?.months ?? []} month={month} onMonth={setMonth} />
-            : <p role="status">{team.data?.unavailable_reason || 'دادهٔ کارنامه در دسترس نیست.'}</p>}
+            : sc.data ? <ReportCard scorecard={sc.data} months={teamData?.months ?? []} month={month} onMonth={setMonth} />
+            : <p role="status">{teamData?.unavailable_reason || 'دادهٔ کارنامه در دسترس نیست.'}</p>}
         </AppleCard>
       ) : (
       <AppleCard

@@ -467,7 +467,7 @@ export default function App({ initialPrincipal = null, onLogout }) {
         {page === 'knowledge_base' && <KnowledgeBasePage isAdmin={isAdmin} initialSlug={arg} />}
         {page in CLUB_KIND && reports && (principal.is_admin
           ? <ClubPage kind={CLUB_KIND[page]} core={core} arg={arg} />
-          : CLUB_KIND[page] === 'visitor' ? <MyVisitorClub arg={arg} /> : <MyClub arg={arg} />)}
+          : CLUB_KIND[page] === 'visitor' ? <MyVisitorClub arg={arg} principal={principal} /> : <MyClub arg={arg} />)}
         {page && page !== 'admin' && !allowedCores.length && <div className="empty">برای این حساب هسته‌ای فعال نشده است.</div>}
         {reports && page !== 'admin' && <>
         {page === 'overview' && (
@@ -500,7 +500,7 @@ export default function App({ initialPrincipal = null, onLogout }) {
         {page === 'quantity' && <QuantityPage p={p} />}
         {page === 'inventory' && <InventoryPage key={core} core={core} />}
         {page === 'invoice' && <InvoicePage p={p} />}
-        {page === 'inactive' && <InactiveCustomersPage p={p} openCustomer={openCustomerQuick} openVisitor={(c) => go('visitor', c)} />}
+        {page === 'inactive' && <InactiveCustomersPage principal={principal} p={p} openCustomer={openCustomerQuick} openVisitor={(c) => go('visitor', c)} />}
         {page === 'potential' && <PotentialCustomersPage p={p} openCustomer={openCustomerQuick} openVisitor={(c) => go('visitor', c)} />}
         {page === 'customer_status' && <CustomerStatusPage p={p} month={month} setMonth={setMonth} openCustomer={openCustomerQuick} />}
         {page === 'customer_metrics' && <CustomerMetricsPage p={p} core={core} setCore={setCore} openCustomer={openCustomerQuick} />}

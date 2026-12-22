@@ -14,8 +14,8 @@ import './styles/tokens.css'
 import './styles/antigravity.css'
 import './styles.css'
 import { AppearanceProvider } from './AppearanceContext'
-import { UNAUTHORIZED, logout } from './api'
-import { clearOfflineSnapshots } from './lib/offlineCache'
+import { ACCESS_DENIED, UNAUTHORIZED, get, logout, resetSessionCache } from './api'
+import { accessKey } from './lib/offlineCache'
 import { lazyWithRetry, reloadOnStaleChunk } from './lib/lazyWithRetry'
 
 if (typeof window !== 'undefined') {
@@ -39,6 +39,15 @@ const bootFallback = (
     </div>
   </div>
 )
+
+const SESSION_EVENT = 'sr_session_changed'
+function notifyTabs(action) {
+  try {
+    localStorage.setItem(SESSION_EVENT, action + ':' + Date.now())
+  } catch {
+    // Private browsing can disable storage. Focus and periodic checks still run.
+  }
+}
 
 function Gate() {
   const [enrollToken, setEnrollToken] = useState(() => {
@@ -71,32 +80,66 @@ function Gate() {
 
   useEffect(() => {
     if (enrollToken || faceAuthToken || passwordResetToken) return undefined
-    fetch('/api/auth/me')
-      .then(async (r) => {
-        if (!r.ok) {
-          setPrincipal(null)
-          setState('out')
-          return
-        }
-        const data = await r.json().catch(() => null)
-        setPrincipal(data)
-        setState('in')
-      })
-      .catch(() => {
-        setPrincipal(null)
-        setState('out')
-      })
+    let active = true
+    let pending = false
+    let signedIn = false
     const out = () => {
-      clearOfflineSnapshots()
+      signedIn = false
+      resetSessionCache()
       setPrincipal(null)
       setState('out')
     }
+    const check = async () => {
+      if (pending) return
+      pending = true
+      try {
+        const data = await get('/auth/me')
+        if (!active) return
+        if (!data?.user) return out()
+        signedIn = true
+        setPrincipal(previous => JSON.stringify(previous) === JSON.stringify(data) ? previous : data)
+        setState('in')
+      } catch (error) {
+        if (active && error.name !== 'AbortError' && (!signedIn || [401, 403].includes(error.status))) out()
+      } finally {
+        pending = false
+      }
+    }
+    const refresh = () => {
+      if (signedIn && !document.hidden) check()
+    }
+    const storage = (event) => {
+      if (event.key !== SESSION_EVENT) return
+      out()
+      if (event.newValue?.startsWith('login:')) {
+        setState('checking')
+        setSession(n => n + 1)
+      }
+    }
+    check()
+    const timer = setInterval(refresh, 30000)
+    window.addEventListener('storage', storage)
+    window.addEventListener('focus', refresh)
+    document.addEventListener('visibilitychange', refresh)
+    window.addEventListener(ACCESS_DENIED, refresh)
     window.addEventListener(UNAUTHORIZED, out)
-    return () => window.removeEventListener(UNAUTHORIZED, out)
-  }, [enrollToken, faceAuthToken, passwordResetToken])
+    return () => {
+      active = false
+      clearInterval(timer)
+      window.removeEventListener('storage', storage)
+      window.removeEventListener('focus', refresh)
+      document.removeEventListener('visibilitychange', refresh)
+      window.removeEventListener(ACCESS_DENIED, refresh)
+      window.removeEventListener(UNAUTHORIZED, out)
+    }
+  }, [enrollToken, faceAuthToken, passwordResetToken, session])
 
   const signOut = useCallback(async () => {
-    await logout()
+    const request = logout()
+    window.dispatchEvent(new Event(UNAUTHORIZED))
+    notifyTabs('logout')
+    setState('checking')
+    await request
     history.replaceState(null, '', location.pathname)
     setPrincipal(null)
     setState('out')
@@ -151,13 +194,19 @@ function Gate() {
   if (state === 'out') {
     return (
       <Suspense fallback={bootFallback}>
-        <LoginPage onSuccess={() => { setPrincipal(null); setSession((n) => n + 1); setState('in') }} />
+        <LoginPage onSuccess={() => {
+          resetSessionCache()
+          notifyTabs('login')
+          setPrincipal(null)
+          setSession((n) => n + 1)
+          setState('checking')
+        }} />
       </Suspense>
     )
   }
   return (
     <Suspense fallback={bootFallback}>
-      <App key={session} initialPrincipal={principal} onLogout={signOut} />
+      <App key={accessKey(principal)} initialPrincipal={principal} onLogout={signOut} />
     </Suspense>
   )
 }

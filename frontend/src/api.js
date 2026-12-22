@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { clearOfflineSnapshots } from './lib/offlineCache'
+import { accessEpoch, accessKey, clearOfflineSnapshots } from './lib/offlineCache'
 
 export const UNAUTHORIZED = 'sr-unauthorized'
+export const ACCESS_DENIED = 'sr-access-denied'
 const DEVICE_ID_KEY = 'sr_device_id'
 
 export function getDeviceId() {
@@ -25,7 +26,14 @@ const deviceHeaders = () => {
 }
 const detailOf = (d) => (typeof d === 'string' ? d : Array.isArray(d) ? d.map((x) => x.msg).filter(Boolean).join('، ') : '')
 const reject = async (res) => {
-  if (res.status === 401) window.dispatchEvent(new Event(UNAUTHORIZED))
+  if (res.status === 401) {
+    resetSessionCache()
+    window.dispatchEvent(new Event(UNAUTHORIZED))
+  } else if (res.status === 403) {
+    invalidateReports()
+    clearOfflineSnapshots()
+    window.dispatchEvent(new Event(ACCESS_DENIED))
+  }
   const data = await res.json().catch(() => ({}))
   throw Object.assign(new Error(detailOf(data.detail) || `${res.status}`), {
     status: res.status,
@@ -36,6 +44,32 @@ const reject = async (res) => {
 const GET_CACHE = new Map()
 const INFLIGHT = new Map()
 const GET_TTL_MS = 15000
+let session = 0
+let revision = 0
+let identity = ''
+
+function invalidateReports() {
+  revision++
+  GET_CACHE.clear()
+  INFLIGHT.clear()
+}
+
+export function resetSessionCache() {
+  session++
+  identity = ''
+  invalidateReports()
+  clearOfflineSnapshots()
+}
+
+function checkSession(started) {
+  if (started !== session) throw new DOMException('Session changed', 'AbortError')
+}
+
+async function readSessionBody(res, started) {
+  const data = await res.json().catch(() => ({}))
+  checkSession(started)
+  return data
+}
 
 const buildUrl = (path, params = {}) => {
   const pairs = Object.entries(params).filter(([, v]) => v !== '' && v != null).flatMap(([k, v]) => (Array.isArray(v) ? v.map((x) => [k, x]) : [[k, v]]))
@@ -50,6 +84,7 @@ const buildUrl = (path, params = {}) => {
  * @returns {Promise<T>}
  */
 const NO_CACHE_PATHS = new Set([
+  '/auth/me',
   '/bi-sync/status',
   '/sync-status',
   '/admin/login-alerts',
@@ -60,26 +95,47 @@ const NO_CACHE_PATHS = new Set([
   '/admin/passkeys/otp-requests',
 ])
 
-export async function get(path, params = {}, signal) {
+export async function get(path, params = {}, signal, retryAfterDenial = true) {
   const url = buildUrl(path, params)
   const noCache = NO_CACHE_PATHS.has(path) || path.startsWith('/admin/passkeys/users/')
   const hit = GET_CACHE.get(url)
   if (hit && Date.now() - hit.ts < GET_TTL_MS && !noCache) {
     return hit.data
   }
-  if (!signal && INFLIGHT.has(url)) return INFLIGHT.get(url)
-  const req = fetch(url, { ...(signal ? { signal } : {}), headers: deviceHeaders() }).then(async (res) => {
+  const share = !signal && !noCache
+  if (share && INFLIGHT.has(url)) return INFLIGHT.get(url)
+  const started = session
+  const version = revision
+  const epoch = accessEpoch
+  const req = fetch(url, { signal, headers: deviceHeaders(), cache: 'no-store' }).catch((error) => {
+    checkSession(started)
+    if (error instanceof TypeError) throw Object.assign(new Error(error.message), { networkError: true })
+    throw error
+  }).then(async (res) => {
+    checkSession(started)
     if (!res.ok) await reject(res)
     const data = await res.json()
-    if (!noCache) {
+    checkSession(started)
+    // A parallel 403 invalidated the authorization under which this request began.
+    // Only replay safe reads, once, never replay a mutation or a different session.
+    if (epoch !== accessEpoch) {
+      if (retryAfterDenial) return get(path, params, signal, false)
+      throw Object.assign(new Error('دسترسی تغییر کرده است. دوباره تلاش کنید.'), { status: 403 })
+    }
+    if (path === '/auth/me') {
+      const next = accessKey(data)
+      if (identity && identity !== next) resetSessionCache()
+      identity = next
+    }
+    if (!noCache && version === revision) {
       if (GET_CACHE.size > 120) GET_CACHE.delete(GET_CACHE.keys().next().value)
       GET_CACHE.set(url, { data, ts: Date.now() })
     }
     return data
   }).finally(() => {
-    if (!signal) INFLIGHT.delete(url)
+    if (INFLIGHT.get(url) === req) INFLIGHT.delete(url)
   })
-  if (!signal) INFLIGHT.set(url, req)
+  if (share) INFLIGHT.set(url, req)
   return req
 }
 
@@ -87,18 +143,20 @@ const PRESERVE_CACHE_PREFIXES = ['/chat', '/intelligence/views']
 
 // JSON mutation (POST/PATCH/DELETE). Errors keep the backend `detail` text as the message; 401 signs the user out like get().
 export async function send(method, path, body, { tolerate409 = false } = {}) {
+  const started = session
   const headers = { ...deviceHeaders(), ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) }
   const res = await fetch(`/api${path}`, {
     method,
     headers,
     ...(body !== undefined && { body: JSON.stringify(body) }),
   })
+  checkSession(started)
   if (res.ok) {
     const preserveCache = PRESERVE_CACHE_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`))
     if (!preserveCache) {
-      GET_CACHE.clear()
+      invalidateReports()
     }
-    return res.json().catch(() => ({}))
+    return readSessionBody(res, started)
   }
   if (tolerate409 && res.status === 409) return res
   return reject(res)
@@ -109,6 +167,7 @@ export const post = (path) => send('POST', path, undefined, { tolerate409: true 
 export const postJson = (path, body) => send('POST', path, body)
 
 export async function uploadFile(path, file, params = {}) {
+  const started = session
   const url = buildUrl(path, params)
   const res = await fetch(url, {
     method: 'POST',
@@ -118,25 +177,28 @@ export async function uploadFile(path, file, params = {}) {
     },
     body: file,
   })
+  checkSession(started)
   if (res.ok) {
-    GET_CACHE.clear()
-    return res.json().catch(() => ({}))
+    invalidateReports()
+    return readSessionBody(res, started)
   }
   return reject(res)
 }
 
 export async function login(username, password) {
+  const started = session
   const device_id = getDeviceId()
   const res = await fetch('/api/auth/login', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...deviceHeaders() },
     body: JSON.stringify({ username, password, device_id }),
   })
-  const body = await res.json().catch(() => ({}))
+  const body = await readSessionBody(res, started)
   if (res.ok) {
     if (body && body.mfa_required === true) {
       return { mfaRequired: true, ...body }
     }
+    resetSessionCache()
     return null
   }
   const message = typeof body.detail === 'string' ? body.detail : 'ورود ناموفق بود'
@@ -147,13 +209,14 @@ export async function login(username, password) {
 }
 
 export const logout = () => {
-  clearOfflineSnapshots()
+  resetSessionCache()
   return fetch('/api/auth/logout', { method: 'POST' }).catch(() => {})
 }
 
 // ---------- Passkey / WebAuthn & Emergency Admin OTP API ----------
 
 async function passkeyPublicPost(path, body, { withDevice = false } = {}) {
+  const started = session
   const res = await fetch(`/api${path}`, {
     method: 'POST',
     headers: {
@@ -162,7 +225,7 @@ async function passkeyPublicPost(path, body, { withDevice = false } = {}) {
     },
     body: JSON.stringify(body),
   })
-  const data = await res.json().catch(() => ({}))
+  const data = await readSessionBody(res, started)
   if (!res.ok) {
     throw Object.assign(new Error(detailOf(data.detail) || 'خطا در ارتباط با سرور'), {
       status: res.status,
@@ -377,6 +440,7 @@ export const confirmPasswordReset = (token, newPassword) =>
 export function useApi(path, params, enabled = true) {
   const [state, setState] = useState({ data: null, error: null, errorStatus: null, loading: true })
   const key = path + JSON.stringify(params)
+  const scopedReport = path === '/inactive-customers' || path === '/club/visitor/team'
   useEffect(() => {
     if (!enabled || !path) return undefined
     let cancelled = false
@@ -384,12 +448,12 @@ export function useApi(path, params, enabled = true) {
     setState((s) => ({ ...s, loading: true }))
     get(path, params, controller?.signal)
       .then((data) => {
-        if (!cancelled) setState({ data, error: null, errorStatus: null, loading: false })
+        if (!cancelled) setState({ key, epoch: accessEpoch, data, error: null, errorStatus: null, loading: false })
       })
       .catch((e) => {
-        if (e?.name === 'AbortError') return
         if (!cancelled) {
-          setState((s) => ({ data: s.data, error: e.message, errorStatus: e.status ?? null, loading: false }))
+          const discard = scopedReport || e.status === 401 || e.status === 403 || e.name === 'AbortError'
+          setState((s) => ({ key, data: discard ? null : s.data, error: e.message, errorStatus: e.status ?? null, networkError: !!e.networkError, loading: false }))
         }
       })
     return () => {
@@ -398,5 +462,6 @@ export function useApi(path, params, enabled = true) {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, enabled])
+  if (scopedReport && state.key !== key) return { data: null, error: null, loading: true }
   return state
 }

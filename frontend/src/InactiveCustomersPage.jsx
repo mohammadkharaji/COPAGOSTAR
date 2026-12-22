@@ -5,7 +5,7 @@ import { useAppearance } from './AppearanceContext'
 import { fa } from './format'
 import { AppleCard, AppleKpiCard, pct, rial, Status, Table } from './ui'
 import { ChurnAndNboCard } from './components/Phase3Intelligence'
-import { loadOfflineSnapshot, saveOfflineSnapshot, useOfflineStatus } from './lib/offlineCache'
+import { useReportSnapshot, useOfflineStatus } from './lib/offlineCache'
 
 const faDate = (k) => (/^\d{8}$/.test(String(k)) ? `${String(k).slice(0, 4)}/${String(k).slice(4, 6)}/${String(k).slice(6)}` : k)
 
@@ -145,7 +145,7 @@ export function PotentialCustomersPage({ p, openCustomer, openVisitor }) {
   )
 }
 
-export function InactiveCustomersPage({ p, openCustomer, openVisitor }) {
+export function InactiveCustomersPage({ principal, p, openCustomer, openVisitor }) {
   const { isDark } = useAppearance()
   const [days, setDays] = useState('60')
   const [selVisitor, setSelVisitor] = useState(null)
@@ -156,13 +156,7 @@ export function InactiveCustomersPage({ p, openCustomer, openVisitor }) {
   const { month: _m, start: _s, end: _e, v: _v, ...query } = p
   const r = useApi('/inactive-customers', { ...query, days, limit: 500, v: p.v })
   const isOffline = useOfflineStatus()
-  const snapKey = `inactive:${p?.core || 'kg'}:${days}`
-  useEffect(() => {
-    if (r.data && !r.error) {
-      saveOfflineSnapshot(snapKey, r.data)
-    }
-  }, [snapKey, r.data, r.error])
-  const offlineSnap = r.error ? loadOfflineSnapshot(snapKey) : null
+  const offlineSnap = useReportSnapshot(principal, ['inactive', query, days], r)
   const isShowingOffline = Boolean(r.error && offlineSnap?.data)
   const effectiveState = isShowingOffline
     ? { ...r, loading: false, error: null, data: offlineSnap.data }
