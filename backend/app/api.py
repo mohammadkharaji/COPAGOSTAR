@@ -466,22 +466,6 @@ def _expected_kg_months() -> list[str]:
     return [f"sr_kg_{today[0]}{m:02d}" for m in range(1, today[1] + 1)]
 
 
-CONSOLIDATION_STATUS = {
-    "status": "historical_reference",
-    "is_live_verification": False,
-    "badge_text": "تطبیق تاریخی با اکسل مرجع تا ۱۴۰۵/۰۸/۲۴؛ صحت داده‌های فعلی دوباره بررسی نشده است",
-    "formula": "SRSalesProcedure1405 (+) + SRPromotionsProcedure1405 (+) - SRDatedSalesReturnProcedurewithVAT1405 (-)",
-    "variance_rial": 0,
-    "variance_pct": 0.0,
-    "active_procedures": 3,
-    "verified_invoices": 20589,
-    "verified_net_rial": 2402321437420,
-    "sales_vat_rial": 2263514904344,
-    "promo_rial": 149852383462,
-    "returns_vat_rial": 11045850386,
-    "last_cutoff": "1405/08/24",
-}
-
 from .queries import METRICS_SQL, metrics_dict as _metrics, distinct_months as _distinct_months
 from .query_helpers import _con, _core, DIMS, _dims, _jdate, _range, BREAKDOWN_BY, SALES_ONLY, CHAIN_REGIONS, cache_key, cache_get, cache_set, db_version, scope_signature, require_kg_core, excluded_branch_office_sql
 
@@ -516,7 +500,7 @@ def health():
     if not DB_PATH.exists():
         out = {"status": "not_ready", "chunks_loaded": 0}
         if is_admin:
-            out.update(missing_kg_chunks=expected, consolidation=CONSOLIDATION_STATUS)
+            out.update(missing_kg_chunks=expected)
         return out
     con = connect(read_only=True)
     try:
@@ -536,8 +520,8 @@ def health():
     out = {"status": "ready" if not missing else "partial", "chunks_loaded": len(loaded),
            "last_data_date": f"{last // 10000}/{last // 100 % 100:02d}/{last % 100:02d}" if last else None,
            "last_data_date_by_core": last_data_date_by_core}
-    if is_admin:   # company-wide verified totals and chunk names are not scoped to a core or branch
-        out.update(missing_kg_chunks=missing, consolidation=CONSOLIDATION_STATUS)
+    if is_admin:   # chunk names are not scoped to a core or branch
+        out.update(missing_kg_chunks=missing)
     return out
 
 
@@ -1050,7 +1034,6 @@ def data_health(core: str | None = Query(None, max_length=8)):
         return {
             **counts,
             "limitations": LIMITATIONS,
-            "consolidation": CONSOLIDATION_STATUS,
             "manual_uploads": manual_uploads,
             "business_managers_health": _business_managers.bm_health_summary(con),
             "service_alert": _diagnostics.get_data_health_service_alert(manual_uploads),

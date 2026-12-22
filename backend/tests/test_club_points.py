@@ -207,7 +207,9 @@ def test_club_member_points_are_filtered_to_own_record(tmp_path, monkeypatch):
 
 def test_unprivileged_user_gets_trimmed_status_and_health(tmp_path, monkeypatch):
     c, u = _member(tmp_path, monkeypatch)
-    assert "consolidation" in c.get("/api/health").json()
+    admin_h = c.get("/api/health").json()
+    assert "missing_kg_chunks" in admin_h
+    assert "consolidation" not in admin_h
     h = u.get("/api/health").json()
     assert "consolidation" not in h and "missing_kg_chunks" not in h
     s = u.get("/api/bi-sync/status").json()

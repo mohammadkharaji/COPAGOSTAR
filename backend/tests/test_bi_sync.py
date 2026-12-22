@@ -21,12 +21,12 @@ def test_status_retrieval_structure():
 
 def test_consolidation_formula_math():
     """Verify that Gross Sales (+) Promo - Returns yields net sales."""
-    sales_total = 2263514904344
-    promo_total = 149852383462
-    returns_total = 11045850386
+    sales_total = 1_000_000
+    promo_total = 250_000
+    returns_total = 50_000
 
     net_total = sales_total + promo_total - returns_total
-    assert net_total == 2402321437420
+    assert net_total == 1_200_000
 
 
 def test_excluded_promo_status():

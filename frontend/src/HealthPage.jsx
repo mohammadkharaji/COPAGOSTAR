@@ -24,7 +24,7 @@ import {
 } from 'lucide-react'
 import { useAppearance } from './AppearanceContext'
 import { get, postJson, uploadFile } from './api'
-import { billions1, fa } from './format'
+import { fa } from './format'
 import { AppleKpiCard, rial } from './ui'
 import { lazyWithRetry } from './lib/lazyWithRetry'
 const AgentHealthSection = lazyWithRetry(() => import('./AgentHealthSection').then((m) => ({ default: m.AgentHealthSection })))
@@ -557,68 +557,6 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
                 همگام‌سازی خودکار هر شب ۰۰:۳۰
               </div>
             )}
-          </div>
-        </div>
-      )}
-
-      {/* Historical reconciliation, not a verification of the current database. */}
-      {showSection('bi') && isAdmin && health?.consolidation && (
-        <div
-          className={`sr-surface-card relative overflow-hidden rounded-2xl sm:rounded-3xl p-4 sm:p-5 space-y-4 ${
-            isDark
-              ? 'border-emerald-500/20'
-              : 'bg-gradient-to-br from-emerald-500/[0.04] via-white to-teal-500/[0.03] border-emerald-500/20'
-          }`}
-        >
-          <div className="flex items-center justify-between flex-wrap gap-3">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-bold shadow-md shadow-emerald-900/30 shrink-0">
-                <CheckCircle2 size={20} />
-              </div>
-              <div>
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h2 className={`text-sm sm:text-base font-extrabold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
-                    گزارش تاریخی تطبیق فرمول تجمیع BI با اکسل مرجع
-                  </h2>
-                  <span className="px-2.5 py-0.5 rounded-full text-xs font-black bg-emerald-600 text-white shadow-xs">
-                    مرجع تاریخی؛ نه تأیید زنده
-                  </span>
-                </div>
-                <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                  {health.consolidation.badge_text}
-                </p>
-              </div>
-            </div>
-            <span
-              className={`text-xs font-bold px-3 py-1 rounded-full border ${
-                isDark ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/25' : 'bg-emerald-50 text-emerald-800 border-emerald-200'
-              }`}
-            >
-              تاریخ مرجع: {health.consolidation.last_cutoff}
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
-            <div className={`p-3.5 rounded-2xl border ${isDark ? 'bg-white/[0.03] border-white/[0.07]' : 'bg-white border-slate-200/80 shadow-xs'}`}>
-              <div className={`text-xs font-bold mb-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>(+) فروش با مالیات (SRSales)</div>
-              <div className={`text-sm font-black tabular-nums ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>{fa(health.consolidation.sales_vat_rial)} ریال</div>
-              <div className="text-xs text-emerald-500 mt-1 font-semibold">{billions1(health.consolidation.sales_vat_rial)}</div>
-            </div>
-            <div className={`p-3.5 rounded-2xl border ${isDark ? 'bg-white/[0.03] border-white/[0.07]' : 'bg-white border-slate-200/80 shadow-xs'}`}>
-              <div className={`text-xs font-bold mb-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>(+) پروموشن فعال (SRPromotions)</div>
-              <div className={`text-sm font-black tabular-nums ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>{fa(health.consolidation.promo_rial)} ریال</div>
-              <div className="text-xs text-amber-500 mt-1 font-semibold">{billions1(health.consolidation.promo_rial)}</div>
-            </div>
-            <div className={`p-3.5 rounded-2xl border ${isDark ? 'bg-white/[0.03] border-white/[0.07]' : 'bg-white border-slate-200/80 shadow-xs'}`}>
-              <div className={`text-xs font-bold mb-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>(-) مرجوعی با مالیات (SRDatedReturn)</div>
-              <div className="text-sm font-black text-rose-500 tabular-nums">{fa(health.consolidation.returns_vat_rial)} ریال</div>
-              <div className="text-xs text-rose-400 mt-1 font-semibold">{billions1(health.consolidation.returns_vat_rial)}</div>
-            </div>
-            <div className={`p-3.5 rounded-2xl border ${isDark ? 'bg-emerald-950/35 border-emerald-500/30' : 'bg-emerald-50 border-emerald-200 shadow-xs'}`}>
-              <div className={`text-xs font-bold mb-1 ${isDark ? 'text-emerald-400' : 'text-emerald-800'}`}>(=) مجموع خالص تجمیعی DuckDB</div>
-              <div className={`text-sm font-black tabular-nums ${isDark ? 'text-emerald-300' : 'text-emerald-700'}`}>{fa(health.consolidation.verified_net_rial)} ریال</div>
-              <div className={`text-xs mt-1 font-bold ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>{fa(health.consolidation.verified_invoices)} فاکتور در گزارش تاریخی</div>
-            </div>
           </div>
         </div>
       )}
