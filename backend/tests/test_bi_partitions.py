@@ -121,3 +121,24 @@ def test_failure_remains_scoped_until_same_core_succeeds(bi, monkeypatch):
     bi.amounts.clear()
     sync.execute_bi_sync(["140412"], only="kg")
     assert api.bi_sync_status("kg")["state"] == "idle"
+
+
+def test_invalid_unit_rejects_bi_staging(bi):
+    with duckdb.connect(str(bi.db)) as con:
+        con.execute("INSERT INTO dim_product(unique_product_code,sales_unit_multiplier) VALUES ('D','NaN')")
+    before = bi.db.read_bytes()
+    with pytest.raises(ValueError, match="multiplier"):
+        sync.execute_bi_sync(["140412"])
+    assert bi.db.read_bytes() == before
+    assert not sync.STAGING_DB_PATH.exists()
+
+
+def test_bi_migrates_legacy_unit_columns(bi):
+    with duckdb.connect(str(bi.db)) as con:
+        con.execute("DROP TABLE dim_sales_unit")
+        con.execute("ALTER TABLE dim_product DROP COLUMN sales_unit")
+        con.execute("ALTER TABLE dim_product DROP COLUMN sales_unit_multiplier")
+    sync.execute_bi_sync(["140412"])
+    with duckdb.connect(str(bi.db), read_only=True) as con:
+        assert con.sql("SELECT DISTINCT unit_multiplier FROM fact_sales").fetchall() == [(1.0,)]
+        assert len(con.sql('SELECT * FROM fact_sales').columns) == 46

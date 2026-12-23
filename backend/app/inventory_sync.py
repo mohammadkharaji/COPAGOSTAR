@@ -10,6 +10,7 @@ import pyarrow as pa
 from sqlalchemy import text
 
 from .jalali import gregorian_to_jalali
+from .sales_units import normalized_unit_sql, unit_lookup_sql
 
 logger = logging.getLogger("bi_sync.inventory")
 
@@ -219,7 +220,7 @@ def stage_inventory_rows(
         has_dp = "dim_product" in tables
         has_su = "dim_sales_unit" in tables
         if has_dp and has_su:
-            staging_con.execute("""
+            staging_con.execute(f"""
                 WITH dp_exact AS (
                     SELECT
                         unique_product_code,
@@ -243,11 +244,7 @@ def stage_inventory_rows(
                     WHERE product_code IS NOT NULL
                     GROUP BY product_code
                 ),
-                su AS (
-                    SELECT unit_name, ANY_VALUE(unit_code) AS unit_code
-                    FROM dim_sales_unit
-                    GROUP BY unit_name
-                ),
+                su AS ({unit_lookup_sql()}),
                 enriched AS (
                     SELECT
                         r.*,
@@ -257,8 +254,8 @@ def stage_inventory_rows(
                         COALESCE(de.target_category, dc.target_category) AS target_category,
                         de.mult AS raw_mult
                     FROM inv_raw_arrow r
-                    LEFT JOIN su ON r.main_unit = su.unit_name
-                    LEFT JOIN dp_exact de ON (r.product_code || COALESCE(su.unit_code, '')) = de.unique_product_code
+                    LEFT JOIN su ON r.product_code=su.product_code AND {normalized_unit_sql('r.main_unit')}=su.unit_name
+                    LEFT JOIN dp_exact de ON su.unique_product_code = de.unique_product_code
                     LEFT JOIN dp_code dc ON r.product_code = dc.product_code
                 )
                 INSERT INTO fact_inventory_staging

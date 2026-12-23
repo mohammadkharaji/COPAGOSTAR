@@ -27,6 +27,7 @@ from sqlalchemy import create_engine, text
 
 from . import config, db, ingest, inventory_sync
 from .jalali import gregorian_to_jalali
+from .sales_units import apply_units
 from .schema import NUMERIC, TEXT, PRODUCT_DIMS
 
 logger = logging.getLogger("bi_sync")
@@ -544,6 +545,8 @@ def execute_bi_sync(months: Optional[List[str]] = None, only: Optional[str] = No
         ).fetchone()
         if not has_fact:
             ingest.initialize(staging_duck_con)
+        else:
+            ingest.initialize_sales(staging_duck_con)
         init_sync_tables(staging_duck_con)
 
         # Vectorized Persian normalization macro in DuckDB C++
@@ -752,52 +755,7 @@ def execute_bi_sync(months: Optional[List[str]] = None, only: Optional[str] = No
             message="گام ۴/۴: به‌روزرسانی ابعاد کالا، تطبیق فرمول تجمیع و جایگزینی اتمیک DuckDB...",
         )
 
-        # Update product dimensions, unique_product_code and sales_unit_multiplier from dim_product
-        existing_dims = {
-            r[0] for r in staging_duck_con.execute(
-                "SELECT table_name FROM information_schema.tables WHERE table_schema = 'main'"
-            ).fetchall()
-        }
-        if "dim_sales_unit" in existing_dims:
-            staging_duck_con.execute("""
-                UPDATE fact_sales_staging
-                SET unique_product_code = fact_sales_staging.product_code || COALESCE(su.unit_code, '')
-                FROM dim_sales_unit su
-                WHERE fact_sales_staging.main_unit = su.unit_name
-                  AND (fact_sales_staging.unique_product_code IS NULL OR fact_sales_staging.unique_product_code = '');
-            """)
-        if "dim_product" in existing_dims:
-            staging_duck_con.execute("""
-                UPDATE fact_sales_staging
-                SET main_group = p.main_group,
-                    sub_group = p.sub_group,
-                    qty = (fact_sales_staging.qty / COALESCE(NULLIF(fact_sales_staging.unit_multiplier, 0.0), 1.0)) * COALESCE(TRY_CAST(p.sales_unit_multiplier AS DOUBLE), 1.0),
-                    unit_multiplier = COALESCE(TRY_CAST(p.sales_unit_multiplier AS DOUBLE), 1.0)
-                FROM dim_product p
-                WHERE fact_sales_staging.unique_product_code = p.unique_product_code;
-            """)
-            staging_duck_con.execute("""
-                UPDATE fact_sales_staging
-                SET main_group = p.main_group,
-                    sub_group = p.sub_group
-                FROM (
-                    SELECT product_code,
-                           FIRST(main_group) AS main_group,
-                           FIRST(sub_group) AS sub_group
-                    FROM dim_product
-                    WHERE main_group IS NOT NULL
-                    GROUP BY 1
-                ) p
-                WHERE fact_sales_staging.main_group IS NULL
-                  AND fact_sales_staging.product_code = p.product_code;
-            """)
-        else:
-            logger.warning("dim_product table absent in staging DB; defaulting unit_multiplier to 1.0")
-        staging_duck_con.execute("""
-            UPDATE fact_sales_staging
-            SET unit_multiplier = 1.0
-            WHERE unit_multiplier IS NULL;
-        """)
+        apply_units(staging_duck_con, "fact_sales_staging")
 
         # Verification of staging data BEFORE atomic swap
         _verify_partitions(staging_duck_con, months, controls)
