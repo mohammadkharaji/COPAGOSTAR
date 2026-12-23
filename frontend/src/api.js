@@ -86,6 +86,7 @@ const buildUrl = (path, params = {}) => {
 const NO_CACHE_PATHS = new Set([
   '/auth/me',
   '/bi-sync/status',
+  '/data-health',
   '/sync-status',
   '/admin/login-alerts',
   '/admin/login-alerts/config',
@@ -440,7 +441,7 @@ export const confirmPasswordReset = (token, newPassword) =>
 export function useApi(path, params, enabled = true) {
   const [state, setState] = useState({ data: null, error: null, errorStatus: null, loading: true })
   const key = path + JSON.stringify(params)
-  const scopedReport = path === '/inactive-customers' || path === '/club/visitor/team'
+  const scopedReport = path === '/data-health' || path === '/inactive-customers' || path === '/club/visitor/team'
   useEffect(() => {
     if (!enabled || !path) return undefined
     let cancelled = false

@@ -13,6 +13,29 @@ vi.mock('./api', () => ({
 describe('HealthPage', () => {
   const health = { status: 'ready' }
 
+  const units = {
+    available: true, rows: 100, unmatched_rows: 0, unmatched_keys: 0, ambiguous_rows: 0,
+    missing_multiplier_rows: 0, invalid_multiplier_rows: 0, mismatched_multiplier_rows: 0,
+  }
+  it.each([
+    [undefined, 'اطلاعات کنترل واحد در دسترس نیست'],
+    [{ available: false }, 'اطلاعات کنترل واحد در دسترس نیست'],
+    [{ ...units, rows: 0 }, 'ردیفی برای بررسی وجود ندارد'],
+    [units, 'کلیدها و ضرایب منطبق‌اند'],
+    [{ ...units, unmatched_rows: 12, unmatched_keys: 3, ambiguous_rows: 2 }, 'بررسی کلید کالا'],
+    [{ ...units, missing_multiplier_rows: 1 }, 'بررسی ضریب تبدیل'],
+    [{ ...units, mismatched_multiplier_rows: 2 }, 'بررسی ضریب تبدیل'],
+    [{ ...units, invalid_multiplier_rows: 1, unmatched_rows: 1 }, 'بررسی کلید و ضریب'],
+  ])('reports unit quality without conflating mapping and conversion issues (%j)', (unit_quality, label) => {
+    render(<AppearanceProvider><HealthPage health={health} quality={{ rows: 100, unit_quality }} isAdmin /></AppearanceProvider>)
+    expect(screen.getByRole('heading', { name: 'کنترل واحد فروش و ضریب کارتن' })).toBeVisible()
+    expect(screen.getByText(label)).toBeVisible()
+    if (unit_quality?.ambiguous_rows) {
+      expect(screen.getByText('ردیف بدون تطبیق کلید').nextElementSibling).toHaveTextContent('۱۲')
+      expect(screen.getByText('ردیف با چند تطبیق احتمالی').nextElementSibling).toHaveTextContent('۲')
+    }
+  })
+
   it('does not render any static historical consolidation figures card', () => {
     render(<AppearanceProvider><HealthPage health={health} isAdmin /></AppearanceProvider>)
     expect(screen.queryByText(/گزارش تاریخی تطبیق فرمول تجمیع/)).not.toBeInTheDocument()

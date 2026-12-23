@@ -170,7 +170,7 @@ export default function App({ initialPrincipal = null, onLogout }) {
   const hashDriven = useRef(false)
   const [health, setHealth] = useState(null)
   const [meta, setMeta] = useState(null)
-  const [quality, setQuality] = useState(null)
+  const [qualityRev, setQualityRev] = useState(0)
   const [cal, setCal] = useState(null)
   const [error, setError] = useState(null)
   const [ver, setVer] = useState(0)
@@ -304,10 +304,9 @@ export default function App({ initialPrincipal = null, onLogout }) {
       .catch(() => setError('اتصال به API برقرار نیست. بک‌اند باید روی پورت ۸۰۰۰ اجرا باشد.'))
     get('/calendar').then(setCal).catch(() => setCal(null))
   }, [ver, isAdmin])
-  useEffect(() => {
-    if (!isAdmin) return
-    get('/data-health', healthCore === 'ch' ? { core: 'ch' } : {}).then(setQuality).catch(() => setQuality(null))
-  }, [ver, isAdmin, healthCore])
+  const selectedHealthCore = allowedCores.includes(healthCore) ? healthCore : allowedCores[0]
+  const quality = useApi('/data-health', { core: selectedHealthCore, v: ver, refresh: qualityRev },
+    isAdmin && page === 'health' && Boolean(selectedHealthCore))
   const startSync = () => {
     if (!isAdmin) return
     postJson('/admin/bi-sync/trigger', { core })
@@ -506,7 +505,7 @@ export default function App({ initialPrincipal = null, onLogout }) {
         {page === 'customer_metrics' && <CustomerMetricsPage p={p} core={core} setCore={setCore} openCustomer={openCustomerQuick} />}
         {page === 'vip_customers' && <VipCustomersPage core={core} isAdmin={isAdmin} isVipStaff={!isAdmin} openCustomer={openCustomerQuick} openSupervisor={(kind, name) => go('supervisor', `${kind}~${name}`)} />}
         {page === 'customer' && <CustomerPage key={arg} core={core} code={arg} setCode={(c) => go('customer', c)} openReturns={(a) => go('returns', a)} />}
-        {page === 'health' && <HealthPage health={health} meta={meta} quality={quality} biSync={biSync} onTriggerBiSync={startSync} isAdmin={isAdmin} healthCore={healthCore} healthCores={visibleCores} onHealthCoreChange={setHealthCore} />}
+        {page === 'health' && <HealthPage health={health} meta={meta} quality={quality.data} qualityLoading={quality.loading} onRefreshQuality={() => setQualityRev(n => n + 1)} biSync={biSync} onTriggerBiSync={startSync} isAdmin={isAdmin} healthCore={selectedHealthCore} healthCores={visibleCores} onHealthCoreChange={setHealthCore} />}
         {page === 'tickets' && <TicketsPage isAdmin={!!principal?.is_admin} />}
         </>}
         </Suspense>

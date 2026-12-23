@@ -144,7 +144,52 @@ const HEALTH_TABS = [
   { id: 'diag', label: 'عیب‌یابی و لاگ‌ها', icon: Terminal },
 ]
 
-export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isAdmin, healthCore = 'kg', healthCores = {}, onHealthCoreChange }) {
+function UnitQuality({ report, loading }) {
+  const title = 'کنترل واحد فروش و ضریب کارتن'
+  if (loading || !report?.available || !report.rows) {
+    return (
+      <HealthCard title={title} accent="sky">
+        <p role="status" className="text-sm">{loading ? 'در حال بررسی واحدهای فروش…'
+          : !report?.available ? 'اطلاعات کنترل واحد در دسترس نیست' : 'ردیفی برای بررسی وجود ندارد'}</p>
+      </HealthCard>
+    )
+  }
+  const mapping = report.unmatched_rows > 0 || report.ambiguous_rows > 0
+  const conversion = report.invalid_multiplier_rows > 0 || report.missing_multiplier_rows > 0 || report.mismatched_multiplier_rows > 0
+  const badge = mapping && conversion ? 'بررسی کلید و ضریب'
+    : mapping ? 'بررسی کلید کالا' : conversion ? 'بررسی ضریب تبدیل' : 'کلیدها و ضرایب منطبق‌اند'
+  const checks = [
+    ['ردیف بدون تطبیق کلید', report.unmatched_rows],
+    ['کلید متمایز بدون تطبیق', report.unmatched_keys],
+    ['ردیف با چند تطبیق احتمالی', report.ambiguous_rows],
+    ['ردیف بدون ضریب مرجع', report.missing_multiplier_rows],
+    ['ردیف با ضریب نامعتبر', report.invalid_multiplier_rows],
+    ['ردیف با ضریب متفاوت از مرجع', report.mismatched_multiplier_rows],
+  ]
+  return (
+    <HealthCard title={title} badge={badge} accent={mapping || conversion ? 'amber' : 'emerald'}>
+      <p className="text-sm leading-6">{fa(report.rows)} ردیف فروش بررسی شد.</p>
+      {(mapping || conversion) && (
+        <>
+          <dl className="grid gap-x-6 gap-y-3 my-3 sm:grid-cols-2 lg:grid-cols-3 text-sm">
+            {checks.map(([label, count]) => (
+              <div key={label} className="flex items-center justify-between gap-2">
+                <dt>{label}</dt>
+                <dd className="font-bold tabular-nums">{fa(count)}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="text-xs leading-6">
+            {mapping && 'عدم تطبیق کلید به‌تنهایی نشانهٔ خطا در تعداد کارتن نیست. کد کالا و واحد فروش را با فایل کالاها تطبیق دهید. '}
+            هر ردیف ممکن است در چند شاخص شمرده شود.
+          </p>
+        </>
+      )}
+    </HealthCard>
+  )
+}
+
+export function HealthPage({ health, meta, quality: effectiveQuality, qualityLoading, onRefreshQuality, biSync, onTriggerBiSync, isAdmin, healthCore = 'kg', healthCores = {}, onHealthCoreChange }) {
   const { isDark } = useAppearance()
   const [activeTab, setActiveTab] = useState('all')
   const [uploadCat, setUploadCat] = useState('all')
@@ -153,7 +198,6 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
   const [diagError, setDiagError] = useState('')
   const [copied, setCopied] = useState(false)
   const [showRawLogs, setShowRawLogs] = useState(false)
-  const [liveQuality, setLiveQuality] = useState(null)
   const [restarting, setRestarting] = useState(false)
   const [restartNotice, setRestartNotice] = useState('')
   const [restartError, setRestartError] = useState('')
@@ -226,16 +270,10 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
     }
   }
 
-  const effectiveQuality = liveQuality || quality
   const serviceAlert = effectiveQuality?.service_alert || diag?.restart_alert || null
 
   const refreshHealthAndDiag = async (alsoDiag = false) => {
-    try {
-      const q = await get('/data-health')
-      setLiveQuality(q)
-    } catch {
-      // ignore transient errors while sr-api finishes restarting
-    }
+    onRefreshQuality?.()
     if (alsoDiag) {
       await loadDiagnostics()
     }
@@ -387,7 +425,7 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
       </div>
 
       <HealthCoreSwitch cores={healthCores} value={healthCore} onChange={onHealthCoreChange} />
-      {healthCore === 'ch' && <ChainHealthSection quality={quality} />}
+      {healthCore === 'ch' && <ChainHealthSection quality={effectiveQuality} />}
 
       {/* Service Restart Alert Banner (Admin Only) */}
       {isAdmin && (serviceAlert?.needs_restart || restartNotice || restartError) && (
@@ -475,6 +513,8 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
           />
         </div>
       )}
+
+      {showSection('bi') && isAdmin && <UnitQuality report={effectiveQuality?.unit_quality} loading={qualityLoading} />}
 
       {/* Live BI Sync Pipeline Status & Actions */}
       {showSection('bi') && (
@@ -776,7 +816,7 @@ export function HealthPage({ health, meta, quality, biSync, onTriggerBiSync, isA
       )}
 
       {/* Manual Uploaded Files Status */}
-      {showSection('uploads') && isAdmin && quality && (
+      {showSection('uploads') && isAdmin && effectiveQuality && (
         <HealthCard
           title="وضعیت فایل‌های بارگزاری‌شده دستی"
           subtitle="آخرین تاریخ بارگزاری و اعمال فایل‌های مشتریان، کالاها، واحد فروش، مرجوعی، تارگت و مشتریان VIP در پایگاه داده"

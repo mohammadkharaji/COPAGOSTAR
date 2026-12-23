@@ -1004,6 +1004,8 @@ def filters(request: Request, core: str = DEFAULT_CORE):
 
 @app.get("/api/data-health")
 def data_health(core: str | None = Query(None, max_length=8)):
+    from .unit_quality import unit_quality
+
     p = rbac.require()
     if core is not None:
         if core not in CORES:
@@ -1032,6 +1034,7 @@ def data_health(core: str | None = Query(None, max_length=8)):
                 "null_customer_code": row[1],
                 "null_invoice_date": row[2],
                 "negative_rows_non_return": row[3],
+                "unit_quality": unit_quality(con, scope, sargs, row[0]),
             }
             cache_set(ck, counts)
         manual_uploads = _manual_uploads_status(con)

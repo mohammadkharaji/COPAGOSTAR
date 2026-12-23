@@ -12,6 +12,20 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
+it('clears health counts when switching cores and refreshes the same core without cached rows', async () => {
+  fetch.mockResolvedValueOnce(response({ rows: 11 }))
+    .mockResolvedValueOnce(response({ rows: 22 }))
+    .mockResolvedValueOnce(response({ rows: 33 }))
+  const { result, rerender } = renderHook(core => useApi('/data-health', { core }), { initialProps: 'kg' })
+  await waitFor(() => expect(result.current.data?.rows).toBe(11))
+  rerender('ch')
+  expect(result.current.data).toBeNull()
+  await waitFor(() => expect(result.current.data?.rows).toBe(22))
+  rerender('kg')
+  expect(result.current.data).toBeNull()
+  await waitFor(() => expect(result.current.data?.rows).toBe(33))
+})
+
 it('retains same-session caching but requests a fresh principal and isolates scope changes', async () => {
   fetch.mockResolvedValueOnce(response(account)).mockResolvedValueOnce(response('east'))
     .mockResolvedValueOnce(response({ ...account, branches: ['west'] })).mockResolvedValueOnce(response('west'))
