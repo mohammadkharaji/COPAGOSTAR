@@ -2,9 +2,13 @@
 
 > ⚡ **MANDATORY INSTRUCTION FOR CLAUDE CODE & CLAUDE DESKTOP:**
 > ALWAYS read and strictly follow `NOTEBOOK_MEMORY.md` before analyzing, executing, or editing code in this repository.
-> `NOTEBOOK_MEMORY.md` contains the master memory, database schemas (DuckDB `fact_sales`, `dim_customer` with 84,780 master records, `dim_sales_unit` multiplier), RBAC synchronization invariants, deployment protocol (`sr-prod` alias in `~/.ssh/config`), and automated scripts.
+> `NOTEBOOK_MEMORY.md` contains the master memory, database schemas (DuckDB `fact_sales`, `dim_customer` with 84,780 master records, `dim_product.sales_unit_multiplier`), RBAC synchronization invariants, deployment protocol (`sr-prod` alias in `~/.ssh/config`), and automated scripts.
 
 Persian, right-to-left sales dashboard. Amounts are in Rial, dates are Jalali (1405 data). Default core is `kg` (کوپا گستر); `ch` (زنجیره‌ای) is shown separately.
+
+**Sales units.** `backend/app/sales_units.py` preserves exact product keys. Infer a missing or unmatched key only when the product and normalized unit identify one key. Keep all aliases, including شیشه (83/309) and قوطی (93/308). Use `dim_product.sales_unit_multiplier` at ingest and `SUM(qty)` in reports. Invalid explicit factors block publication. Older exports may omit unit or factor fields. Preserve an existing converted quantity when the factor is absent and review `/api/data-health` → `unit_quality` against the complete workbook.
+
+**Existing databases.** Deployment alone does not migrate sales. Before the next TSV ingest, back up the database and verify the input files, especially product.tsv and salesunit.tsv. For a controlled first run use `python scripts/sync.py --once --force` from the repo root. The first successful ingest reapplies mapping once, even for unchanged files. Compare row counts, rial totals, carton totals and unresolved keys by core before and after.
 
 ## Layout
 
