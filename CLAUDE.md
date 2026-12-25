@@ -109,3 +109,5 @@ Tokens are in `frontend/src/styles.css` and `frontend/src/styles/tokens.css`: `-
 - Reconcile BI count and rial sum per core, month and source before replacing data. Resolve tables per year and block a previously populated source going empty.
 - Never cache /api/auth/me. Remount on access changes and use offline data only for network failures with matching user, scope and query.
 - Use scripts/deploy.ps1 and scripts/deploy_release.py. Inspect and reconcile unmanaged frontend changes before supplying -ExpectedFrontendHash. See NOTEBOOK_MEMORY.md §10 for Python, Linux renameat2, PSModulePath, the deployment lock, RECOVER and offline tests.
+
+Backups use scripts/backup_server.ps1. Reserve space in /var/backups/sr for the uncompressed snapshot, compressed archive and temporary PostgreSQL dumps. The default run restarts previously active services and checks API readiness before compression. Verified downloads appear as .tar.gz files. -KeepServicesRunning takes a live copy while writers may be active.
