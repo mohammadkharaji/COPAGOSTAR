@@ -1,12 +1,21 @@
 import importlib
 import json
 from datetime import datetime
+from functools import cache
 
 import pytest
 from fastapi.testclient import TestClient
 
 
 TEST_PASSWORD = "test-password-123"
+
+
+@cache
+def _fixture_password_hash():
+    """Share only the encoded fixture credential. Each client still logs in normally."""
+    from app import auth
+
+    return auth.hash_password(TEST_PASSWORD)
 
 COLS = ["SR[ID]", "SR[ProductName]", "SR[Brand]", "SR[MainUnit]", "SR[InvoiceCode]", "SR[Year/Month]",
         "SR[InvoiceDate]", "SR[CustomerCode]", "SR[CustomerName]", "SR[Visitor]", "SR[VisitorCode]",
@@ -57,9 +66,9 @@ def build_client(tmp_path, monkeypatch, chunks, product=None):
     monkeypatch.setenv("SR_RAW_DIR", str(raw))
     monkeypatch.setenv("SR_DB_PATH", str(tmp_path / "t.duckdb"))
     monkeypatch.setenv("SR_DATA_DIR", str(tmp_path / "data"))
-    from app import auth, config, db, ingest, api, rbac, admin, club, club_store, query_helpers, target, target_chain, returns, club_ladder_report, club_egm
+    from app import config, db, ingest, api, rbac, admin, club, club_store, query_helpers, target, target_chain, returns, club_ladder_report, club_egm
     monkeypatch.setenv("SR_AUTH_USER", "admin")
-    monkeypatch.setenv("SR_AUTH_PASS_HASH", auth.hash_password(TEST_PASSWORD))
+    monkeypatch.setenv("SR_AUTH_PASS_HASH", _fixture_password_hash())
     monkeypatch.setenv("SR_AUTH_SECRET", "t" * 40)
     for m in (config, db, ingest, rbac, query_helpers, target_chain, target, returns, admin, club_store, club_ladder_report, club, club_egm, api):
         importlib.reload(m)

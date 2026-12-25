@@ -250,7 +250,9 @@ describe('3-Layer Guided Tour & Contextual Help System', () => {
     expect(allMenuIds.length).toBe(29)
 
     const srcRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-    const corpus = walkSrc(srcRoot).map((f) => fs.readFileSync(f, 'utf8')).join('\n')
+    const anchors = new Set(walkSrc(srcRoot).flatMap((file) =>
+      fs.readFileSync(file, 'utf8').match(/data-tour="[^"]+"/g) ?? []
+    ))
     const seenStepIds = new Set()
 
     for (const id of allMenuIds) {
@@ -269,7 +271,7 @@ describe('3-Layer Guided Tour & Contextual Help System', () => {
         expect(matches.length, `Step "${step.id}" must reference [data-tour="..."]`).toBeGreaterThanOrEqual(1)
         for (const m of matches) {
           const anchor = `data-tour="${m[1]}"`
-          expect(corpus, `Anchor ${anchor} referenced by ${id}/${step.id} is missing in frontend/src`).toContain(anchor)
+          expect(anchors.has(anchor), `Anchor ${anchor} referenced by ${id}/${step.id} is missing in frontend/src`).toBe(true)
         }
       }
     }
