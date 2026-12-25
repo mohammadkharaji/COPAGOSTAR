@@ -32,6 +32,7 @@ export default function ExecutiveDashboard({
   onOpenReturns,
   onOpenTickets,
   onNavigate,
+  canFollowUp = false,
 }) {
   return (
     <Suspense fallback={<div className="w-full max-w-[1600px] mx-auto px-1 sm:px-4 py-4" dir="rtl"><DashboardStatsSkeleton showHero cards={4} rows={2} /></div>}>
@@ -47,6 +48,7 @@ export default function ExecutiveDashboard({
         onOpenReturns={onOpenReturns}
         onOpenTickets={onOpenTickets}
         onNavigate={onNavigate}
+        canFollowUp={canFollowUp}
       />
     </Suspense>
   )

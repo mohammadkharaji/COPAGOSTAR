@@ -482,6 +482,7 @@ export default function App({ initialPrincipal = null, onLogout }) {
             onOpenReturns={() => go('returns')}
             onOpenTickets={() => go('tickets')}
             onNavigate={go}
+            canFollowUp={canOpen('tickets')}
           />
         )}
         {page === 'trend' && <TrendPage p={p} branch={dims.branch} branches={options.data?.branch ?? []} onBranchChange={(b) => setDim('branch', b)} />}

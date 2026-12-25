@@ -7,10 +7,13 @@ import {
   reorderList,
 } from './useOverviewLayout'
 
+const overviewMock = vi.hoisted(() => ({ branchTargets: null, staleKey: false }))
+
 vi.mock('../api', () => ({
   useApi: (path, params) => {
     if (path === '/overview/bundle' && params?.core !== 'ch') {
       return {
+        key: '/overview/bundle' + JSON.stringify(overviewMock.staleKey ? {} : params),
         loading: false,
         error: null,
         data: {
@@ -35,7 +38,7 @@ vi.mock('../api', () => ({
           invoice_lines: { avg_lines_per_invoice: 4.5 },
           growth: { periods: [] },
           returns_summary: { available: false },
-          branch_targets: { rows: [] },
+          branch_targets: overviewMock.branchTargets ?? { rows: [] },
         },
       }
     }
@@ -61,6 +64,31 @@ vi.mock('recharts', () => ({
 describe('Overview floating drag-and-drop layout', () => {
   beforeEach(() => {
     window.localStorage.clear()
+    overviewMock.branchTargets = null
+    overviewMock.staleKey = false
+  })
+
+  it('shows scoped priorities only when the bundle matches the active filters', () => {
+    overviewMock.branchTargets = {
+      available: true, month: '140508', filters: { branch: ['تهران'] },
+      rows: [{ key: 'تهران', label: 'تهران', target_rial: 300, gap_rial: -200 }],
+    }
+    const onFilterChange = vi.fn()
+    const { rerender } = render(<AppearanceProvider><SalesOverview
+      p={{ core: 'kg', branch: 'تهران' }} month="140508" setMonth={() => {}}
+      dims={{ branch: 'تهران' }} filters={{ branch: ['تهران'] }}
+      onFilterChange={onFilterChange}
+    /></AppearanceProvider>)
+    expect(screen.getByRole('region', { name: 'اولویت پیگیری شعب' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'نمایش فروش این شعبه' }))
+    expect(onFilterChange).toHaveBeenCalledWith('branch', 'تهران')
+    overviewMock.staleKey = true
+    rerender(<AppearanceProvider><SalesOverview
+      p={{ core: 'kg', branch: 'شیراز' }} month="140508" setMonth={() => {}}
+      dims={{ branch: 'شیراز' }} filters={{ branch: ['شیراز'] }}
+      onFilterChange={onFilterChange}
+    /></AppearanceProvider>)
+    expect(screen.queryByRole('region', { name: 'اولویت پیگیری شعب' })).not.toBeInTheDocument()
   })
 
   it('reconcileOrder merges saved order with new defaults and drops unknown keys', () => {
@@ -163,6 +191,16 @@ describe('Overview floating drag-and-drop layout', () => {
 
     expect(forecastCard).toHaveAttribute('data-card-cols', '4')
     expect(window.localStorage.getItem(OVERVIEW_LAYOUT_STORAGE_KEY)).toBeNull()
+  })
+
+  it('avoids comparing monthly sales when a custom date range is selected', () => {
+    render(
+      <AppearanceProvider>
+        <SalesOverview p={{ core: 'kg', start: '1405/01/05', end: '1405/01/12' }} month="" setMonth={() => {}} filters={{}} />
+      </AppearanceProvider>,
+    )
+    expect(screen.getByText(/تحلیل تغییر فروش به انتخاب ماه نیاز دارد/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /تغییرات فروش کالا و مشتری/ })).not.toBeInTheDocument()
   })
 
   it('renders cleanly while overview bundle is loading (overview is null)', () => {

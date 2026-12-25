@@ -65,6 +65,8 @@ import {
 } from './OverviewKPICards'
 import { MonthlySalesChart, SalesShareCard, MonthCompareCard, DailyTrendCard } from './OverviewCharts'
 import HoldingAndAlertsSection from './HoldingAndAlertsSection'
+import ExecutivePriorities from './ExecutivePriorities'
+import SalesDrivers from './SalesDrivers'
 import { ExecutiveSnapshotButton } from '../components/Phase2SpatialBI'
 import { FocusLensModal, FocusLensTrigger } from '../components/CardFocusLens'
 import { SupplyFlowStream, TemporalHeatPulseCalendar, TimeTravelCurtain } from '../components/RedesignObservatory'
@@ -93,17 +95,20 @@ export default function SalesOverview({
   onOpenReturns,
   onOpenTickets,
   onNavigate,
+  canFollowUp = false,
 }) {
   const { isDark } = useAppearance()
   const { month: _m, start: _s, end: _e, ...activeDims } = p
 
   // Consolidated single-roundtrip overview bundle
-  const bundle = useApi('/overview/bundle', {
+  const bundleParams = {
     ...activeDims,
     ...(month ? { month } : {}),
     ...(p.start ? { start: p.start } : {}),
     ...(p.end ? { end: p.end } : {}),
-  })
+  }
+  const bundle = useApi('/overview/bundle', bundleParams)
+  const bundleCurrent = bundle.key === '/overview/bundle' + JSON.stringify(bundleParams)
   const b = bundle.data
   const o = b?.overview ?? null
   const invoiceLines = { data: b?.invoice_lines ?? null, loading: bundle.loading }
@@ -591,6 +596,15 @@ export default function SalesOverview({
         returnsTotal={retTotal}
         onNavigate={onNavigate}
       />
+
+      {!bundle.loading && bundleCurrent && <ExecutivePriorities targets={b?.branch_targets} core={p?.core} dims={dims} canFollowUp={canFollowUp} branchOptions={filters.branch ?? []} onFilterChange={onFilterChange} onNavigate={onNavigate} />}
+      {!month && (p.start || p.end) ? (
+        <p role="status" className="sr-surface-card rounded-2xl p-4 mb-4 text-sm text-[var(--sr-text-secondary)]">
+          تحلیل تغییر فروش به انتخاب ماه نیاز دارد و در بازهٔ سفارشی نمایش داده نمی‌شود.
+        </p>
+      ) : (
+        <SalesDrivers key={JSON.stringify([activeDims, month])} params={{ ...activeDims, ...(month ? { month } : {}) }} />
+      )}
 
       {/* 5-Second Executive Pulse Strip + Target Pace Rail */}
       {bundle.loading && !o ? (
