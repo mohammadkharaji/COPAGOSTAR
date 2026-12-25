@@ -111,3 +111,6 @@ Tokens are in `frontend/src/styles.css` and `frontend/src/styles/tokens.css`: `-
 - Use scripts/deploy.ps1 and scripts/deploy_release.py. Inspect and reconcile unmanaged frontend changes before supplying -ExpectedFrontendHash. See NOTEBOOK_MEMORY.md §10 for Python, Linux renameat2, PSModulePath, the deployment lock, RECOVER and offline tests.
 
 Backups use scripts/backup_server.ps1. Reserve space in /var/backups/sr for the uncompressed snapshot, compressed archive and temporary PostgreSQL dumps. The default run restarts previously active services and checks API readiness before compression. Verified downloads appear as .tar.gz files. -KeepServicesRunning takes a live copy while writers may be active.
+
+## پیش‌بینی تارگت و پیگیری هشدار
+در گزارش تارگت، پیش‌بینی خطی بر پایه میانگین روزهای کاری تا آخرین روز دارای داده است و فاصله آن تا هدف نمایش داده می‌شود. خروجی API مقدار وزنی مبتنی بر سابقه و روش آن را نیز ارائه می‌کند. پیش‌بینی، فروش قطعی نیست. پیش‌نویس پیگیری ناهنجاری شامل هسته، شعبه و مقادیر هشدار است و پیش از ثبت توسط کاربر قابل ویرایش است. فرم پیگیری برای صفحه‌کلید و صفحه‌های کوتاه قابل استفاده است.
