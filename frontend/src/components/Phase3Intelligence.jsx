@@ -87,7 +87,19 @@ export function AnomalyRadarStrip({ core = 'kg', onNavigate }) {
                   e.stopPropagation()
                   dispatchPinTicket({
                     subject: `پیگیری ناهنجاری: ${a.title}`.slice(0, 120),
-                    body: `شعبه: ${a.branch}\nشدت: ${a.severity === 'high' ? 'بالا' : 'متوسط'}\nتوضیح: ${a.title}`,
+                    body: [
+                      `هسته فروش: ${core === 'ch' ? 'زنجیره‌ای' : 'کوپا گستر'}`,
+                      `شعبه: ${a.branch}`,
+                      `شدت: ${a.severity === 'high' ? 'بالا' : 'متوسط'}`,
+                      `هشدار: ${a.title}`,
+                      a.date_key ? `تاریخ فروش: ${a.date_key}` : '',
+                      a.kind === 'sales_drop' && a.latest_rial != null && a.baseline_rial != null
+                        ? `فروش روز: ${fa(a.latest_rial)} ریال، میانگین ۱۴ روز: ${fa(a.baseline_rial)} ریال`
+                        : '',
+                      a.kind === 'return_spike' && a.metric_pct != null && a.baseline_pct != null
+                        ? `نرخ مرجوعی ۷ روز: ${fa1(a.metric_pct)}٪، میانگین: ${fa1(a.baseline_pct)}٪`
+                        : '',
+                    ].filter(Boolean).join('\n'),
                     contextLabel: `رادار ناهنجاری (${core})`,
                   })
                 }}
