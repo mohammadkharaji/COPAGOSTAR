@@ -105,6 +105,9 @@ describe('TargetPage chain mode', () => {
     expect(screen.getByText('هدف ماه (میلیارد ریال)')).toBeInTheDocument()
     expect(screen.getByText(/بیش از هدف/)).toBeInTheDocument()
     expect(screen.getByText(/بر پایه میانگین فروش روزهای کاری ثبت‌شده/)).toBeInTheDocument()
+    fireEvent.click(screen.getByText('شبیه‌ساز What-If'))
+    expect(screen.getByText(/۱۳ روز کاری باقی‌مانده/)).toBeInTheDocument()
+    fireEvent.click(screen.getByLabelText('بستن شبیه‌ساز'))
 
     fireEvent.click(screen.getByText('تارگت تعدادی'))
     expect(screen.getByText('هدف تعدادی (عدد)')).toBeInTheDocument()

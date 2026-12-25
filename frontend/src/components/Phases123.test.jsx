@@ -87,6 +87,19 @@ describe('Phases 1, 2 & 3 Spatial & Intelligence Components', () => {
     expect(screen.getByText('مقایسه‌گر دوئل شعب')).toBeInTheDocument()
   })
 
+  it('uses reported working days and rejects missing or invalid inputs in the target simulator', () => {
+    const summary = { target_rial: 10000000000, actual_rial: 6000000000 }
+    const { rerender } = render(wrap(<TargetSimulatorCard summary={summary} />))
+    expect(screen.getByRole('status')).toHaveTextContent('در دسترس نیست')
+    rerender(wrap(<TargetSimulatorCard summary={summary} elapsedWorkingDays={13} workingDays={26} />))
+    expect(screen.getByText(/۱۳ روز کاری باقی‌مانده/)).toBeInTheDocument()
+    fireEvent.click(screen.getByText('باز کردن شبیه‌ساز'))
+    expect(screen.getAllByText(/۱۲۰٪/)).toHaveLength(2)
+    expect(screen.queryByText('کاهش نرخ مرجوعی')).not.toBeInTheDocument()
+    rerender(wrap(<TargetSimulatorCard summary={summary} elapsedWorkingDays={27} workingDays={26} />))
+    expect(screen.getByRole('status')).toHaveTextContent('در دسترس نیست')
+  })
+
   it('saves and applies views in SavedViewsBar', () => {
     const onApply = vi.fn()
     render(

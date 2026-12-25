@@ -769,7 +769,7 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
             <div className={`flex items-center justify-between pb-3 border-b ${isDark ? 'border-white/10' : 'border-slate-200/80'}`}>
               <div className="flex items-center gap-2">
                 <SlidersHorizontal size={17} className="text-emerald-600 dark:text-emerald-400" />
-                <h2 className="text-sm font-black">شبیه‌ساز What-If تارگت و پروموشن</h2>
+                <h2 className="text-sm font-black">شبیه‌ساز فروش و تارگت</h2>
               </div>
               <button
                 type="button"
@@ -782,7 +782,7 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
                 <X size={16} />
               </button>
             </div>
-            <TargetSimulatorCard summary={r.data?.summary} />
+            <TargetSimulatorCard summary={r.data?.summary} elapsedWorkingDays={r.data?.elapsed_working_days} workingDays={r.data?.working_days} />
           </aside>
         </div>
       )}

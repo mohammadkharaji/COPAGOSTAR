@@ -251,23 +251,29 @@ export function IranSpatialMap({ rows = [], onSelectBranch, onOpenDuel }) {
 /* ==========================================================================
    2. What-If Target & Promo Simulator (TargetPage)
    ========================================================================== */
-export function TargetSimulatorCard({ summary }) {
+export function TargetSimulatorCard({ summary, elapsedWorkingDays, workingDays }) {
   const { isDark } = useAppearance()
   const [open, setOpen] = useState(false)
-  const [paceBoost, setPaceBoost] = useState(10) // -20% to +40%
-  const [promoDelta, setPromoDelta] = useState(0) // -5% to +5%
-  const [returnCut, setReturnCut] = useState(1) // 0% to 5%
+  const [paceBoost, setPaceBoost] = useState(0)
 
   const targetRial = Number(summary?.target_rial ?? 0)
-  const actualRial = Number(summary?.actual_rial ?? summary?.sales_rial ?? 0)
-  const elapsed = Number(summary?.elapsed_working_days ?? summary?.days_passed ?? 1)
-  const totalDays = Number(summary?.working_days ?? 25)
+  const actual = summary?.actual_rial ?? summary?.sales_rial
+  const actualRial = Number(actual)
+  const elapsedValue = elapsedWorkingDays ?? summary?.elapsed_working_days
+  const totalValue = workingDays ?? summary?.working_days
+  const elapsed = Number(elapsedValue)
+  const totalDays = Number(totalValue)
   const remaining = Math.max(0, totalDays - elapsed)
 
-  if (targetRial <= 0) return null
+  const ready = Number.isFinite(targetRial) && targetRial > 0 && actual != null &&
+    Number.isFinite(actualRial) && elapsedValue != null && totalValue != null &&
+    Number.isInteger(elapsed) && Number.isInteger(totalDays) && elapsed > 0 && totalDays >= elapsed
+  if (!ready) {
+    return <section aria-label="شبیه‌ساز تارگت"><p role="status" className="text-sm text-[var(--sr-text-secondary)]">شبیه‌سازی تا دریافت هدف، فروش و روزهای کاری معتبر در دسترس نیست.</p></section>
+  }
 
   const currentDaily = elapsed > 0 ? actualRial / elapsed : 0
-  const simDaily = currentDaily * (1 + paceBoost / 100) * (1 - promoDelta / 100 + returnCut / 100)
+  const simDaily = currentDaily * (1 + paceBoost / 100)
   const simProjected = actualRial + simDaily * remaining
   const simPct = (simProjected / targetRial) * 100
   const baseProjected = actualRial + currentDaily * remaining
@@ -292,7 +298,7 @@ export function TargetSimulatorCard({ summary }) {
               آزمایشگاه شبیه‌سازی What-If پایان ماه
             </h3>
             <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-              اثر تغییر سرعت فروش روزانه، پروموشن و کاهش مرجوعی در {fa(remaining)} روز کاری باقی‌مانده
+              اثر تغییر فرضی میانگین فروش روزانه در {fa(remaining)} روز کاری باقی‌مانده
             </p>
           </div>
         </div>
@@ -329,37 +335,7 @@ export function TargetSimulatorCard({ summary }) {
               />
             </label>
 
-            <label className="block space-y-1">
-              <div className="flex justify-between font-bold">
-                <span>تغییر درصد پروموشن / تخفیف</span>
-                <span className="tabular-nums text-amber-400">{promoDelta >= 0 ? `+${fa(promoDelta)}` : fa(promoDelta)}٪</span>
-              </div>
-              <input
-                type="range"
-                min="-5"
-                max="5"
-                step="0.5"
-                value={promoDelta}
-                onChange={(e) => setPromoDelta(Number(e.target.value))}
-                className="w-full accent-amber-500 cursor-pointer"
-              />
-            </label>
-
-            <label className="block space-y-1">
-              <div className="flex justify-between font-bold">
-                <span>کاهش نرخ مرجوعی</span>
-                <span className="tabular-nums text-sky-400">+{fa(returnCut)}٪ فروش خالص</span>
-              </div>
-              <input
-                type="range"
-                min="0"
-                max="5"
-                step="0.5"
-                value={returnCut}
-                onChange={(e) => setReturnCut(Number(e.target.value))}
-                className="w-full accent-sky-500 cursor-pointer"
-              />
-            </label>
+            <p className="text-[var(--sr-text-secondary)] leading-5">مبنای شبیه‌سازی، میانگین فروش ثبت‌شده در روزهای کاری سپری‌شده است. نتیجه یک سناریوی فرضی است.</p>
           </div>
 
           <div
@@ -383,7 +359,7 @@ export function TargetSimulatorCard({ summary }) {
             <div className={`h-2.5 rounded-full overflow-hidden ${isDark ? 'bg-white/[0.08]' : 'bg-slate-200'}`}>
               <div
                 className={`h-full rounded-full ag-pace-bar ${simPct >= 100 ? 'bg-emerald-500' : simPct >= 90 ? 'bg-amber-500' : 'bg-rose-500'}`}
-                style={{ width: `${Math.min(100, (simPct / 120) * 100)}%` }}
+                style={{ width: `${Math.max(0, Math.min(100, (simPct / 120) * 100))}%` }}
               />
             </div>
           </div>
