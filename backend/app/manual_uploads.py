@@ -56,7 +56,7 @@ def _parse_manifest_ts(ts_str: str | None) -> tuple[str | None, float | None]:
             return ts_str, None
 
 
-def _manual_uploads_status(con) -> list[dict]:
+def upload_manifest_rows(con):
     manifest_rows = []
     has_manifest = con.execute(
         "SELECT 1 FROM information_schema.tables WHERE table_name='ingest_manifest'"
@@ -66,6 +66,22 @@ def _manual_uploads_status(con) -> list[dict]:
             "SELECT file_name, row_count, loaded_at, sha256 FROM ingest_manifest ORDER BY loaded_at DESC"
         ).fetchall()
 
+    has_vip = con.execute(
+        "SELECT 1 FROM information_schema.tables WHERE table_name='dim_vip_customer'"
+    ).fetchone()
+    vip_row = None
+    if has_vip:
+        vip_row = con.execute(
+            "SELECT COUNT(*), MAX(updated_at) FROM dim_vip_customer"
+        ).fetchone()
+    return manifest_rows, vip_row
+
+
+def _manual_uploads_status(con) -> list[dict]:
+    return manual_uploads_status_from_rows(*upload_manifest_rows(con))
+
+
+def manual_uploads_status_from_rows(manifest_rows, vip_row) -> list[dict]:
     items: dict[str, dict] = {}
     for file_name, row_count, loaded_at, manifest_sha in manifest_rows:
         if file_name.startswith("sr_") and file_name.endswith(".tsv"):
@@ -123,13 +139,7 @@ def _manual_uploads_status(con) -> list[dict]:
     for it in ordered:
         it.pop("_sort", None)
 
-    has_vip = con.execute(
-        "SELECT 1 FROM information_schema.tables WHERE table_name='dim_vip_customer'"
-    ).fetchone()
-    if has_vip:
-        vip_row = con.execute(
-            "SELECT COUNT(*), MAX(updated_at) FROM dim_vip_customer"
-        ).fetchone()
+    if vip_row:
         vip_count = int(vip_row[0] or 0) if vip_row else 0
         if vip_count > 0:
             vip_meta_path = config.DATA_DIR / "vip_upload_meta.json"

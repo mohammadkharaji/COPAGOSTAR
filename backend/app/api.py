@@ -26,7 +26,7 @@ from . import returns as _returns
 from . import target as _target
 from . import xlsx as _xlsx
 from .schema import LIMITATIONS
-from .manual_uploads import _manual_uploads_status  # noqa: E402  (re-exported for callers and tests)
+from .manual_uploads import _manual_uploads_status, upload_manifest_rows, manual_uploads_status_from_rows  # noqa: E402  (re-exported for callers and tests)
 
 
 @asynccontextmanager
@@ -1011,16 +1011,16 @@ def data_health(core: str | None = Query(None, max_length=8)):
         if core not in CORES:
             raise HTTPException(400, "هسته نامعتبر است")
         rbac.check_core(core)
-    ck = (db_version(), "data_health_counts", scope_signature(p), core)
-    counts = cache_get(ck)
-    c_sql, c_args = rbac.core_clause()
-    b_sql, b_args = rbac.scope_clause()
-    scope, sargs = c_sql + b_sql, [*c_args, *b_args]    # counts cover only what the user may see
-    if core is not None:
-        scope, sargs = scope + " AND core = ?", [*sargs, CORES[core]]
-    con = _con()
-    try:
-        if counts is None:
+    ck = (db_version(), "data_health_snapshot", scope_signature(p), core)
+    snapshot = cache_get(ck)
+    if snapshot is None:
+        c_sql, c_args = rbac.core_clause()
+        b_sql, b_args = rbac.scope_clause()
+        scope, sargs = c_sql + b_sql, [*c_args, *b_args]    # counts cover only what the user may see
+        if core is not None:
+            scope, sargs = scope + " AND core = ?", [*sargs, CORES[core]]
+        con = _con()
+        try:
             row = con.execute(
                 f"""SELECT COUNT(*),
                            COUNT(*) FILTER (WHERE customer_code IS NULL),
@@ -1036,20 +1036,21 @@ def data_health(core: str | None = Query(None, max_length=8)):
                 "negative_rows_non_return": row[3],
                 "unit_quality": unit_quality(con, scope, sargs, row[0]),
             }
-            cache_set(ck, counts)
-        manual_uploads = _manual_uploads_status(con)
-        from . import business_managers as _business_managers
-        from . import diagnostics as _diagnostics
-        return {
-            **counts,
-            "limitations": LIMITATIONS,
-            "manual_uploads": manual_uploads,
-            "business_managers_health": _business_managers.bm_health_summary(con),
-            "service_alert": _diagnostics.get_data_health_service_alert(manual_uploads),
-            **({"bi_core": bi_sync_service.read_status().get("cores", {}).get(core, {})} if core else {}),
-        }
-    finally:
-        con.close()
+            counts["business_managers_health"] = _business_managers.bm_health_summary(con)
+            snapshot = (counts, upload_manifest_rows(con))
+            cache_set(ck, snapshot)
+        finally:
+            con.close()
+    counts, upload_rows = snapshot
+    manual_uploads = manual_uploads_status_from_rows(*upload_rows)
+    from . import diagnostics as _diagnostics
+    return {
+        **counts,
+        "limitations": LIMITATIONS,
+        "manual_uploads": manual_uploads,
+        "service_alert": _diagnostics.get_data_health_service_alert(manual_uploads),
+        **({"bi_core": bi_sync_service.read_status().get("cores", {}).get(core, {})} if core else {}),
+    }
 
 
 from . import target as _target  # noqa: E402  (monthly sales target vs actual; routes under /api/target)

@@ -1,3 +1,5 @@
+import json
+
 import duckdb
 import pytest
 from fastapi import HTTPException
@@ -34,7 +36,6 @@ def sales(monkeypatch):
         monkeypatch.setattr(api, 'cache_get', cache.get)
         monkeypatch.setattr(api, 'cache_set', cache.__setitem__)
         monkeypatch.setattr(api, '_con', con.cursor)
-        monkeypatch.setattr(api, '_manual_uploads_status', lambda _: [])
         monkeypatch.setattr(business_managers, 'bm_health_summary', lambda _: {})
         monkeypatch.setattr(diagnostics, 'get_data_health_service_alert', lambda _: None)
         monkeypatch.setattr(api.bi_sync_service, 'read_status', lambda: {})
@@ -82,6 +83,40 @@ def test_empty_scope_no_details(sales):
     counts = report(branches=())
     assert counts['available']
     assert all(v == 0 for k, v in counts.items() if k != 'available')
+
+
+def test_health_cache_refreshes_disk_status_and_invalidates_on_db_change(sales, monkeypatch, tmp_path):
+    from app import config
+
+    version = [1]
+    cache = {}
+    opens = []
+
+    def connect():
+        opens.append(version[0])
+        return sales.cursor()
+
+    monkeypatch.setattr(api, '_con', connect)
+    monkeypatch.setattr(api, 'db_version', lambda: version[0])
+    monkeypatch.setattr(config, 'RAW_DIR', tmp_path)
+    # Exercise the list and dictionary shapes received after a Redis round trip.
+    monkeypatch.setattr(api, 'cache_set', lambda key, value: cache.update({key: json.loads(json.dumps(value))}))
+    monkeypatch.setattr(api, 'cache_get', cache.get)
+    token = rbac.CURRENT.set(rbac.Principal('tester', 'quality', False, ('health',), ('kg',), 'branch', ('east',)))
+    try:
+        first = api.data_health('kg')
+        (tmp_path / 'product.tsv').write_text('updated', encoding='utf-8')
+        second = api.data_health('kg')
+        assert first['manual_uploads'] == []
+        assert second['manual_uploads'][0]['status'] == 'pending'
+        assert first['rows'] == second['rows'] == 3
+        assert opens == [1]
+        sales.execute('DELETE FROM fact_sales')
+        version[0] += 1
+        assert api.data_health('kg')['rows'] == 0
+        assert opens == [1, 2]
+    finally:
+        rbac.CURRENT.reset(token)
 
 
 def test_numeric_product_factor(sales):
