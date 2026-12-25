@@ -192,6 +192,8 @@ def test_summary_exposes_targeted_actual_and_daily_run_rate(client):
     assert s["targeted_actual_rial"] == 1650
     assert s["targeted_achieved_pct"] == pytest.approx(1650 / 4000)
     assert s["actual_per_day_rial"] == pytest.approx(1720 / j["elapsed_working_days"])
+    assert s["forecast_method"] in ("working_day_pace", "historical_share")
+    assert s["forecast_gap_rial"] == pytest.approx(s["weighted_projected_rial"] - s["target_rial"])
 
 
 def test_invalid_jalali_month_rejected_in_api_and_ingest(client, tmp_path):

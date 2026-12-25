@@ -139,6 +139,9 @@ def test_chain_target_report_rial_qty_and_axes(chain_env):
     assert rep["summary"]["actual_rial"] == 1500  # 1000 - 200 + 600 + 100
     assert rep["summary"]["target_qty"] == 20
     assert rep["summary"]["actual_qty"] == pytest.approx(10.0)  # (5 - 1) + 4 + 2 (SUM(qty) matching dashboard quantity)
+    assert rep["summary"]["forecast_method"] in ("working_day_pace", "historical_share")
+    assert rep["summary"]["forecast_gap_rial"] == pytest.approx(rep["summary"]["weighted_projected_rial"] - 3500)
+    assert rep["summary"]["forecast_gap_qty"] == pytest.approx(rep["summary"]["projected_qty"] - 20)
     assert rep["quality"]["sales_outside_target_categories_rial"] == 100
     assert rep["quality"]["csp_in_target"] == 3
     assert rep["quality"]["csp_matched_sales"] == 2

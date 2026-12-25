@@ -103,9 +103,12 @@ describe('TargetPage chain mode', () => {
     expect(screen.getByText('تارگت تعدادی')).toBeInTheDocument()
     expect(screen.getByText('فروشگاه‌های زنجیره‌ای (CSP)')).toBeInTheDocument()
     expect(screen.getByText('هدف ماه (میلیارد ریال)')).toBeInTheDocument()
+    expect(screen.getByText(/بیش از هدف/)).toBeInTheDocument()
+    expect(screen.getByText(/بر پایه میانگین فروش روزهای کاری ثبت‌شده/)).toBeInTheDocument()
 
     fireEvent.click(screen.getByText('تارگت تعدادی'))
     expect(screen.getByText('هدف تعدادی (عدد)')).toBeInTheDocument()
+    expect(screen.getByText(/فاصله تا هدف/)).toBeInTheDocument()
     expect(screen.getByText('تحقق ریالی')).toBeInTheDocument()
   })
 })

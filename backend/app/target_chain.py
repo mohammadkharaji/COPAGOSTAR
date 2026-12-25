@@ -490,6 +490,8 @@ def build_chain_report(
             "needed_per_day_rial": (max(target_r - actual_r, 0) / remaining) if remaining > 0 and target_r else None,
             "projected_rial": linear_proj_r,
             "weighted_projected_rial": weighted_proj_r,
+            "forecast_method": ("completed" if elapsed >= working else "historical_share" if hist_share else "working_day_pace") if elapsed else None,
+            "forecast_gap_rial": (weighted_proj_r - target_r) if weighted_proj_r is not None and target_r else None,
             "projected_pct": (linear_proj_r / target_r) if linear_proj_r is not None and target_r else None,
             "weighted_projected_pct": (weighted_proj_r / target_r) if weighted_proj_r is not None and target_r else None,
             "low_confidence": low_confidence,
@@ -502,6 +504,7 @@ def build_chain_report(
             "actual_per_day_qty": (actual_q / elapsed) if elapsed else None,
             "needed_per_day_qty": (max(target_q - actual_q, 0) / remaining) if remaining > 0 and target_q else None,
             "projected_qty": linear_proj_q,
+            "forecast_gap_qty": (linear_proj_q - target_q) if linear_proj_q is not None and target_q else None,
             "projected_qty_pct": (linear_proj_q / target_q) if linear_proj_q is not None and target_q else None,
             "qty_status": _status(actual_q, expected_q) if target_q else None,
         }

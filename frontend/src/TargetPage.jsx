@@ -285,6 +285,7 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
   const mainActualPerDay = isQty ? s.actual_per_day_qty : s.actual_per_day_rial
   const mainProjected = isQty ? s.projected_qty : s.projected_rial
   const mainProjectedPct = isQty ? s.projected_qty_pct : s.projected_pct
+  const projectedGap = mainProjected == null || !mainTarget ? null : mainProjected - mainTarget
   const fmtMain = (v) => (v == null ? '—' : isQty ? fa(Math.round(v)) : bn(v))
   const mainUnit = isQty ? 'عدد' : 'میلیارد ریال'
 
@@ -727,6 +728,15 @@ export default function TargetPage({ core, selectedMonth, onMonthChange, selecte
               }`}
             >
               تخمین: {fmtMain(mainProjected)} {mainUnit}
+            </div>
+            {projectedGap != null && (
+              <div className="text-xs text-[var(--sr-text-secondary)] leading-5">
+                {projectedGap >= 0 ? 'بیش از هدف' : 'فاصله تا هدف'}: {fmtMain(Math.abs(projectedGap))} {mainUnit}
+              </div>
+            )}
+            <div className="text-xs text-[var(--sr-text-secondary)] leading-5">
+              بر پایه میانگین فروش روزهای کاری ثبت‌شده
+              {s.low_confidence && ' · به‌دلیل کم بودن روزهای ثبت‌شده، برآورد اولیه است'}
             </div>
           </div>
           <div
