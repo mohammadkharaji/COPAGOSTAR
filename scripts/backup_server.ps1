@@ -10,10 +10,10 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $Stamp = Get-Date -Format 'yyyyMMdd_HHmmss'
-$Name = "sr-backup-$Stamp"
+$Name = "sr-backup-$Stamp-$([Guid]::NewGuid().ToString('N').Substring(0,8))"
 $RemoteDir = '/var/backups/sr'
-$SshOpts = @('-i', $KeyFile, '-p', "$Port", '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=20')
-$ScpOpts = @('-i', $KeyFile, '-P', "$Port", '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=20')
+$SshOpts = @('-n', '-i', $KeyFile, '-p', "$Port", '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=8')
+$ScpOpts = @('-i', $KeyFile, '-P', "$Port", '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=8')
 
 function Fail([string]$Message) { throw $Message }
 
@@ -27,26 +27,72 @@ DIR='__DIR__'
 STOP_SERVICES=__STOP__
 ARCHIVE="$DIR/$NAME.tar.gz"
 install -d -m 700 "$DIR"
+umask 077
+exec 9>"$DIR/.backup.lock"
+flock -n 9 || { echo "Another backup is running" >&2; exit 1; }
+stage=$(mktemp -d "$DIR/.snapshot.XXXXXXXX")
+active=()
+check_api=0
+restart_active() {
+  if (( ${#active[@]} )); then
+    systemctl start "${active[@]}" || return 1
+    for svc in "${active[@]}"; do systemctl is-active --quiet "$svc" || return 1; done
+    active=()
+  fi
+}
+cleanup() {
+  rc=$?
+  restart_active || rc=1
+  rm -rf -- "$stage"
+  exit "$rc"
+}
+trap cleanup EXIT
+trap 'exit 1' HUP TERM INT
 if [ "$STOP_SERVICES" = 1 ]; then
-  trap 'systemctl start sr-sync sr-api' EXIT
-  systemctl stop sr-api sr-sync
+  for svc in sr-api sr-sync; do
+    if systemctl is-active --quiet "$svc"; then
+      active+=("$svc")
+      if [[ "$svc" = sr-api ]]; then check_api=1; fi
+    fi
+  done
+  if (( ${#active[@]} )); then systemctl stop "${active[@]}"; fi
 fi
-if command -v pg_dump >/dev/null 2>&1 && systemctl is-active --quiet postgresql; then
-  install -d -m 700 /opt/sr/backups/pg
+exclude=()
+dumps=()
+if systemctl is-active --quiet postgresql; then
+  mkdir -p "$stage/opt/sr/backups/pg"
   for pgdb in sr_club sr_auth; do
-    if su - postgres -c "psql -tAc \"SELECT 1 FROM pg_database WHERE datname='$pgdb'\"" | grep -q 1; then
-      su - postgres -c "pg_dump $pgdb" | gzip -c > "/opt/sr/backups/pg/${pgdb}_latest.sql.gz"
-      chmod 600 "/opt/sr/backups/pg/${pgdb}_latest.sql.gz"
+    exists=$(su - postgres -c "psql -tAc \"SELECT 1 FROM pg_database WHERE datname='$pgdb'\"")
+    if [[ "$exists" == 1 ]]; then
+      name="opt/sr/backups/pg/${pgdb}_latest.sql"
+      su - postgres -c "pg_dump $pgdb" > "$stage/$name"
+      exclude+=("--exclude=$name.gz")
+      dumps+=("$name")
     fi
   done
 fi
-tar -czf "$ARCHIVE" -C / \
+tar -cf "$stage/snapshot.tar" -C / \
   --exclude='opt/sr/backend/.venv' \
   --exclude='opt/sr/frontend/node_modules' \
   --exclude='opt/sr/frontend/dist' \
   --exclude='*/__pycache__' \
-  --exclude='opt/sr/backend/.pytest_cache' \
+  --exclude='opt/sr/backend/.pytest_cache' "${exclude[@]}" \
   opt/sr etc/sr etc/systemd/system/sr-api.service etc/systemd/system/sr-sync.service
+restart_active
+if [[ "$STOP_SERVICES" = 1 && "$check_api" = 1 ]]; then
+  ready=0
+  for attempt in {1..10}; do
+    if [[ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://127.0.0.1:8000/health/ready)" = 200 ]]; then ready=1; break; fi
+    sleep 2
+  done
+  [[ "$ready" = 1 ]] || { echo "sr-api readiness failed after restart" >&2; exit 1; }
+fi
+for name in "${dumps[@]}"; do
+  gzip "$stage/$name"
+  tar -rf "$stage/snapshot.tar" -C "$stage" "$name.gz"
+done
+gzip -c "$stage/snapshot.tar" > "$stage/snapshot.tar.gz"
+mv "$stage/snapshot.tar.gz" "$ARCHIVE"
 chmod 600 "$ARCHIVE"
 sha256sum "$ARCHIVE" | awk '{print $1}'
 ls -l "$ARCHIVE"
@@ -63,11 +109,16 @@ if ($RemoteHash -notmatch '^[0-9a-f]{64}$') { Fail "unexpected checksum output f
 
 $LocalArchive = Join-Path $OutDir "$Name.tar.gz"
 Write-Host 'downloading archive'
-& scp @ScpOpts "${Server}:$RemoteDir/$Name.tar.gz" $LocalArchive
-if ($LASTEXITCODE -ne 0) { Fail "download failed; archive kept on server at $RemoteDir/$Name.tar.gz" }
-
-$LocalHash = (Get-FileHash -LiteralPath $LocalArchive -Algorithm SHA256).Hash.ToLowerInvariant()
-if ($LocalHash -ne $RemoteHash) { Fail "checksum mismatch after download; server copy kept at $RemoteDir/$Name.tar.gz" }
+$Partial = "$LocalArchive.partial"
+try {
+  & scp @ScpOpts "${Server}:$RemoteDir/$Name.tar.gz" $Partial
+  if ($LASTEXITCODE -ne 0) { Fail "download failed; archive kept on server at $RemoteDir/$Name.tar.gz" }
+  $LocalHash = (Get-FileHash -LiteralPath $Partial -Algorithm SHA256).Hash.ToLowerInvariant()
+  if ($LocalHash -ne $RemoteHash) { Fail "checksum mismatch after download; server copy kept at $RemoteDir/$Name.tar.gz" }
+  Move-Item -LiteralPath $Partial -Destination $LocalArchive
+} finally {
+  if (Test-Path -LiteralPath $Partial) { Remove-Item -LiteralPath $Partial }
+}
 Set-Content -LiteralPath "$LocalArchive.sha256" -Value "$LocalHash  $Name.tar.gz" -Encoding ascii
 
 $SizeMB = [math]::Round((Get-Item -LiteralPath $LocalArchive).Length / 1MB, 1)
