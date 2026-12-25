@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Pin, Send, X, CheckCircle2, AlertCircle } from 'lucide-react'
 import { send } from '../api'
@@ -11,6 +11,43 @@ export default function QuickTicketModal({ payload, onClose, onCreated }) {
   const [saving, setSaving] = useState(false)
   const [err, setErr] = useState('')
   const [createdId, setCreatedId] = useState(null)
+  const dialogRef = useRef(null)
+  const isOpen = Boolean(payload)
+
+  useEffect(() => {
+    if (!isOpen) return undefined
+    const previous = document.activeElement
+    const dialog = dialogRef.current
+    dialog.querySelector('#sr-quick-ticket-subject')?.focus()
+    const onFocus = (event) => {
+      if (!dialog.contains(event.target)) dialog.querySelector('button:not([disabled])')?.focus()
+    }
+    const onTab = (event) => {
+      if (event.key !== 'Tab') return
+      const items = [...dialog.querySelectorAll('button:not([disabled]), input:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')]
+      if (!items.length) return
+      const first = items[0]
+      const last = items[items.length - 1]
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first.focus()
+      }
+    }
+    document.addEventListener('focusin', onFocus)
+    document.addEventListener('keydown', onTab)
+    return () => {
+      document.removeEventListener('focusin', onFocus)
+      document.removeEventListener('keydown', onTab)
+      if (previous?.isConnected) previous.focus()
+    }
+  }, [isOpen])
+
+  useEffect(() => {
+    if (createdId) dialogRef.current?.querySelector('button:not([disabled])')?.focus()
+  }, [createdId])
 
   useEffect(() => {
     if (!payload) return
@@ -71,6 +108,7 @@ export default function QuickTicketModal({ payload, onClose, onCreated }) {
   return createPortal(
     <div
       role="dialog"
+      ref={dialogRef}
       aria-modal="true"
       aria-label="ثبت پیگیری سریع"
       dir="rtl"
@@ -79,7 +117,7 @@ export default function QuickTicketModal({ payload, onClose, onCreated }) {
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className={`sr-liquid-glass-heavy sr-popover-enter w-full max-w-lg rounded-3xl overflow-hidden border shadow-2xl ${
+        className={`sr-liquid-glass-heavy sr-popover-enter w-full max-w-lg max-h-[calc(100dvh-1.5rem)] overflow-y-auto rounded-3xl border shadow-2xl ${
           isDark ? 'border-white/15 text-slate-100' : 'border-slate-200/90 text-slate-900'
         }`}
       >

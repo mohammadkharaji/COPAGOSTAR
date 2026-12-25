@@ -154,6 +154,29 @@ describe('Phases 2–5: Telemetry Drawer, Focus Lens, Shortcuts, Board Pack, Tic
     expect(await screen.findByText('پیگیری با موفقیت ثبت شد')).toBeTruthy()
   })
 
+  it('keeps keyboard focus in the quick ticket dialog and restores the trigger', async () => {
+    const trigger = document.createElement('button')
+    document.body.appendChild(trigger)
+    trigger.focus()
+    const onClose = vi.fn()
+    const view = wrap(<QuickTicketModal payload={{ subject: 'پیگیری' }} onClose={onClose} />)
+    expect(document.activeElement).toBe(screen.getByLabelText('عنوان پیگیری'))
+    const first = screen.getByRole('button', { name: 'بستن' })
+    const last = screen.getByRole('button', { name: 'ثبت پیگیری' })
+    first.focus()
+    fireEvent.keyDown(document, { key: 'Tab', shiftKey: true })
+    expect(document.activeElement).toBe(last)
+    fireEvent.keyDown(document, { key: 'Tab' })
+    expect(document.activeElement).toBe(first)
+    trigger.focus()
+    expect(document.activeElement).toBe(first)
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(onClose).toHaveBeenCalledTimes(1)
+    view.unmount()
+    expect(document.activeElement).toBe(trigger)
+    trigger.remove()
+  })
+
   it('NotificationBell fetches milestones, tracks read state, and dispatches sr-pin-ticket', async () => {
     vi.spyOn(apiMod, 'get').mockResolvedValue({
       core: 'kg',
