@@ -16,7 +16,7 @@ import {
 import { get, postJson, send, useApi } from '../api'
 import { useAppearance } from '../AppearanceContext'
 import { billions1, fa, fa1 } from '../format'
-import { dispatchPinTicket } from './QuickTicketModal'
+import { dispatchPinTicket } from './dispatchPinTicket'
 import SearchableEmailSelect from './SearchableEmailSelect'
 
 /* ==========================================================================

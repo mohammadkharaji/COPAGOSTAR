@@ -3,7 +3,7 @@ import { Bell, CheckCheck, Database, PackageMinus, Pin, Target, X } from 'lucide
 import { get } from '../api'
 import { useAppearance } from '../AppearanceContext'
 import { fa } from '../format'
-import { dispatchPinTicket } from '../components/QuickTicketModal'
+import { dispatchPinTicket } from '../components/dispatchPinTicket'
 
 const ALLOWED_BELL_PAGES = ['overview', 'target', 'inventory', 'branch', 'supervisor']
 const POLL_MS = 60000

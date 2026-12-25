@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { AlertTriangle, Building2, Pin, Target, TrendingDown, TrendingUp } from 'lucide-react'
 import { useAppearance } from '../AppearanceContext'
 import { billions1, fa, fa1, faDigits } from '../format'
-import { dispatchPinTicket } from '../components/QuickTicketModal'
+import { dispatchPinTicket } from '../components/dispatchPinTicket'
 
 export default function HoldingAndAlertsSection({ branchTargets, alerts, onNavigate }) {
   const { isDark } = useAppearance()

@@ -4,11 +4,6 @@ import { Pin, Send, X, CheckCircle2, AlertCircle } from 'lucide-react'
 import { send } from '../api'
 import { useAppearance } from '../AppearanceContext'
 
-export function dispatchPinTicket(detail) {
-  if (typeof window === 'undefined') return
-  window.dispatchEvent(new CustomEvent('sr-pin-ticket', { detail }))
-}
-
 export default function QuickTicketModal({ payload, onClose, onCreated }) {
   const { isDark } = useAppearance()
   const [subject, setSubject] = useState('')
