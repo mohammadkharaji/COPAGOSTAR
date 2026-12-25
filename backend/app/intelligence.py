@@ -12,19 +12,20 @@ Provides:
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 import json
 import logging
+import re
 
 from fastapi import APIRouter, Body, HTTPException, Query, Request
 
 from . import digest_report, digest_tiers, login_alerts, rbac
 from .config import CORES, DATA_DIR, DEFAULT_CORE
-from .jalali import jalali_to_gregorian
-from .query_helpers import SALES_ONLY, _core, api_con as _con
+from .jalali import gregorian_to_jalali, jalali_to_gregorian
+from .query_helpers import SALES_ONLY, _core, _dims, api_con as _con
 
 logger = logging.getLogger("sr.intelligence")
 router = APIRouter()
@@ -238,6 +239,83 @@ def get_anomalies(
         "count": len(items),
         "anomalies": items,
     }
+
+
+@router.get("/api/intelligence/sales-drivers")
+def get_sales_drivers(request: Request, core: str = Query(DEFAULT_CORE), month: str | None = Query(None)):
+    """Compare net sales by product and customer through the same day in consecutive months."""
+    core_name = _core(core)
+    if month is not None and not re.fullmatch(r"[0-9]{4}(0[1-9]|1[0-2])", month):
+        raise HTTPException(400, "ماه نامعتبر است")
+    scope, scope_args = _dims(request)
+    jy, jm, jd = gregorian_to_jalali(date.today())
+    today_key = jy * 10000 + jm * 100 + jd
+    con = _con()
+    try:
+        if not month:
+            row = con.execute(
+                f"SELECT MAX(year_month) FROM fact_sales WHERE core = ? AND jdate_key <= ?{scope}",
+                [core_name, today_key, *scope_args],
+            ).fetchone()
+            month = row[0] if row else None
+        if not month or not re.fullmatch(r"[0-9]{4}(0[1-9]|1[0-2])", str(month)):
+            return {"core": core, "available": False, "reason": "no_current_data"}
+        year, number = int(month[:4]), int(month[4:])
+        previous = f"{year - 1}12" if number == 1 else f"{year}{number - 1:02d}"
+        dates = con.execute(
+            f"""SELECT year_month, MAX(jdate_key % 100) FROM fact_sales
+                WHERE core = ? AND year_month IN (?, ?) AND jdate_key <= ?
+                AND CAST(FLOOR(jdate_key / 100) AS BIGINT) = CAST(year_month AS BIGINT){scope}
+                GROUP BY year_month""",
+            [core_name, month, previous, today_key, *scope_args],
+        ).fetchall()
+        days = dict(dates)
+        if not days.get(month) or not days.get(previous):
+            return {"core": core, "month": month, "previous_month": previous,
+                    "available": False, "reason": "missing_comparison"}
+        cutoff = min(int(days[month]), int(days[previous]))
+        params = [month, previous, core_name, month, previous, cutoff, *scope_args]
+        totals = con.execute(
+            f"""SELECT COALESCE(SUM(CASE WHEN year_month=? THEN rial_vat ELSE 0 END),0),
+                       COALESCE(SUM(CASE WHEN year_month=? THEN rial_vat ELSE 0 END),0)
+                FROM fact_sales WHERE core=? AND year_month IN (?, ?)
+                AND jdate_key % 100 <= ?
+                AND CAST(FLOOR(jdate_key / 100) AS BIGINT) = CAST(year_month AS BIGINT){scope}""", params,
+        ).fetchone()
+        dimensions = {}
+        for dimension, code, name in (
+            ("products", "product_code", "product_name"),
+            ("customers", "customer_code", "customer_name"),
+        ):
+            rows = con.execute(
+                f"""SELECT COALESCE(NULLIF({code},''),'—') AS code,
+                           MIN(NULLIF({name},'')) AS name,
+                           COALESCE(SUM(CASE WHEN year_month=? THEN rial_vat ELSE 0 END),0) AS current_rial,
+                           COALESCE(SUM(CASE WHEN year_month=? THEN rial_vat ELSE 0 END),0) AS previous_rial
+                    FROM fact_sales WHERE core=? AND year_month IN (?, ?)
+                    AND jdate_key % 100 <= ?
+                    AND CAST(FLOOR(jdate_key / 100) AS BIGINT) = CAST(year_month AS BIGINT){scope}
+                    GROUP BY 1 ORDER BY current_rial - previous_rial ASC, code ASC LIMIT 5""",
+                params,
+            ).fetchall()
+            dimensions[dimension] = [
+                {"code": code_value, "name": label or code_value, "current_rial": current,
+                 "previous_rial": prior, "delta_rial": current - prior}
+                for code_value, label, current, prior in rows if current < prior
+            ]
+        delta = totals[0] - totals[1]
+        return {
+            "core": core, "month": month, "previous_month": previous, "through_day": cutoff,
+            "current_last_day": int(days[month]), "previous_last_day": int(days[previous]),
+            "available": True, "current_rial": totals[0], "previous_rial": totals[1],
+            "previous_baseline_zero": totals[1] == 0,
+            "delta_rial": delta,
+            "products_other_delta_rial": delta - sum(item["delta_rial"] for item in dimensions["products"]),
+            "customers_other_delta_rial": delta - sum(item["delta_rial"] for item in dimensions["customers"]),
+            **dimensions,
+        }
+    finally:
+        con.close()
 
 
 @router.get("/api/intelligence/churn-nbo")

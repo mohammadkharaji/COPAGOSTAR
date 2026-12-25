@@ -2,7 +2,10 @@
 from __future__ import annotations
 
 import duckdb
+import pytest
+from starlette.requests import Request
 from app import intelligence
+from app import rbac
 
 
 def _seed_sales_db():
@@ -46,6 +49,99 @@ def test_compute_anomalies_detects_branch_drop():
         assert drop["severity"] == "high"
         assert drop["metric_pct"] == 60.0
     finally:
+        con.close()
+
+
+def test_sales_drivers_equal_day_and_scope(monkeypatch):
+    con = duckdb.connect(":memory:")
+    con.execute("""CREATE TABLE fact_sales(core VARCHAR, branch VARCHAR, year_month VARCHAR,
+        jdate_key BIGINT, rial_vat DOUBLE, product_code VARCHAR, product_name VARCHAR,
+        customer_code VARCHAR, customer_name VARCHAR)""")
+    con.executemany("INSERT INTO fact_sales VALUES (?,?,?,?,?,?,?,?,?)", [
+        ("کوپا گستر", "east", "140412", 14041202, 100, "P", "کالا", "C", "مشتری"),
+        ("کوپا گستر", "east", "140412", 14041203, 50, "P", "کالا", "C", "مشتری"),
+        ("کوپا گستر", "east", "140501", 14050102, 40, "P", "کالا", "C", "مشتری"),
+        ("کوپا گستر", "west", "140501", 14050102, 10000, "P", "کالا", "C", "مشتری"),
+    ])
+    monkeypatch.setattr(intelligence, "_con", con.cursor)
+    monkeypatch.setattr(intelligence, "gregorian_to_jalali", lambda _: (1405, 2, 2))
+    principal = rbac.Principal("user", "test", False, ("overview",), ("kg",), "branch", ("east",))
+    request = Request({"type": "http", "query_string": b"core=kg"})
+    token = rbac.CURRENT.set(principal)
+    try:
+        data = intelligence.get_sales_drivers(request, "kg", "140501")
+        assert data["available"] is True
+        assert data["through_day"] == 2
+        assert data["previous_rial"] == 100 and data["current_rial"] == 40
+        assert data["delta_rial"] == -60
+        assert data["products"][0]["delta_rial"] == -60
+        assert data["customers"][0]["delta_rial"] == -60
+        assert data["products_other_delta_rial"] == 0
+        assert data["customers_other_delta_rial"] == 0
+        assert intelligence.get_sales_drivers(request, "kg", "140502")["reason"] == "missing_comparison"
+        filtered = Request({"type": "http", "query_string": "core=kg&branch=west".encode()})
+        assert intelligence.get_sales_drivers(filtered, "kg", "140501")["reason"] == "missing_comparison"
+        with pytest.raises(Exception) as exc:
+            intelligence.get_sales_drivers(request, "ch", "140501")
+        assert exc.value.status_code == 403
+        with pytest.raises(Exception) as exc:
+            intelligence.get_sales_drivers(request, "kg", "140513")
+        assert exc.value.status_code == 400
+    finally:
+        rbac.CURRENT.reset(token)
+        con.close()
+
+
+def test_sales_drivers_future_rows_zero_baseline_and_ties(monkeypatch):
+    con = duckdb.connect(":memory:")
+    con.execute("""CREATE TABLE fact_sales(core VARCHAR, branch VARCHAR, year_month VARCHAR,
+        jdate_key BIGINT, rial_vat DOUBLE, product_code VARCHAR, product_name VARCHAR,
+        customer_code VARCHAR, customer_name VARCHAR)""")
+    con.executemany("INSERT INTO fact_sales VALUES (?,?,?,?,?,?,?,?,?)", [
+        ("کوپا گستر", "east", "140501", 14050102, 0, "A", "الف", "C", "مشتری"),
+        ("کوپا گستر", "east", "140502", 14050202, -5, "A", "الف", "C", "مشتری"),
+        ("کوپا گستر", "east", "140502", 14050202, -5, "B", "ب", "C", "مشتری"),
+        ("کوپا گستر", "east", "140502", 14050203, 999, "B", "ب", "C", "مشتری"),
+    ])
+    monkeypatch.setattr(intelligence, "_con", con.cursor)
+    monkeypatch.setattr(intelligence, "gregorian_to_jalali", lambda _: (1405, 2, 2))
+    token = rbac.CURRENT.set(rbac.Principal("user", "test", False, ("overview",), ("kg",), "branch", ("east",)))
+    try:
+        request = Request({"type": "http", "query_string": b"core=kg"})
+        data = intelligence.get_sales_drivers(request, "kg", "140502")
+        assert data["previous_baseline_zero"] is True
+        assert data["current_rial"] == -10 and data["through_day"] == 2
+        assert [item["code"] for item in data["products"]] == ["A", "B"]
+        assert data["customers"][0]["delta_rial"] == -10
+    finally:
+        rbac.CURRENT.reset(token)
+        con.close()
+
+
+def test_sales_drivers_reconciles_truncated_decreases_and_increases(monkeypatch):
+    con = duckdb.connect(":memory:")
+    con.execute("""CREATE TABLE fact_sales(core VARCHAR, branch VARCHAR, year_month VARCHAR,
+        jdate_key BIGINT, rial_vat DOUBLE, product_code VARCHAR, product_name VARCHAR,
+        customer_code VARCHAR, customer_name VARCHAR)""")
+    rows = []
+    for i in range(6):
+        rows.extend([
+            ("کوپا گستر", "east", "140501", 14050101, 10, str(i), str(i), str(i), str(i)),
+            ("کوپا گستر", "east", "140502", 14050201, 0, str(i), str(i), str(i), str(i)),
+        ])
+    rows.append(("کوپا گستر", "east", "140502", 14050201, 20, "growth", "رشد", "growth", "رشد"))
+    con.executemany("INSERT INTO fact_sales VALUES (?,?,?,?,?,?,?,?,?)", rows)
+    monkeypatch.setattr(intelligence, "_con", con.cursor)
+    monkeypatch.setattr(intelligence, "gregorian_to_jalali", lambda _: (1405, 2, 2))
+    token = rbac.CURRENT.set(rbac.Principal("user", "test", False, ("overview",), ("kg",), "branch", ("east",)))
+    try:
+        data = intelligence.get_sales_drivers(Request({"type": "http", "query_string": b"core=kg"}), "kg", "140502")
+        assert data["delta_rial"] == -40
+        assert len(data["products"]) == 5
+        assert data["products_other_delta_rial"] == 10
+        assert sum(item["delta_rial"] for item in data["products"]) + data["products_other_delta_rial"] == -40
+    finally:
+        rbac.CURRENT.reset(token)
         con.close()
 
 
