@@ -11,7 +11,8 @@ if not exist "%PY%" (
   pause
   goto menu
 )
-set "SERVER=root@178.252.136.184"
+if not defined SR_DEPLOY_HOST set "SR_DEPLOY_HOST=sr-prod"
+set "SERVER=%SR_DEPLOY_HOST%"
 set "PORT=2222"
 set "KEY=%USERPROFILE%\.ssh\sr_deploy"
 

@@ -54,13 +54,14 @@ if errorlevel 1 (
 
 echo.
 echo آیا مایل به بارگزاری اطلاعات روی سرور اصلی هستید؟
-choice /M "آپلود روی سرور اصلی (178.252.136.184)"
+if not defined SR_DEPLOY_HOST set "SR_DEPLOY_HOST=sr-prod"
+choice /M "آپلود روی سرور اصلی (%SR_DEPLOY_HOST%)"
 if errorlevel 2 (
   echo تبدیل فقط به صورت محلی انجام شد و فایل customer.tsv در پوشه data/raw ذخیره گردید.
   goto end
 )
 
-set "SERVER=root@178.252.136.184"
+set "SERVER=%SR_DEPLOY_HOST%"
 set "PORT=2222"
 set "KEY=%USERPROFILE%\.ssh\sr_deploy"
 
