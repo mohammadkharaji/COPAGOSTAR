@@ -545,14 +545,16 @@ def _deliver_exchange_ews(cfg: dict[str, Any], recipients: list[str], subject: s
     soap_bytes = _build_ews_soap(subject, html_body, recipients)
     cfg_path: str | None = None
     try:
-        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", delete=False, suffix=".curlcfg") as tf:
-            cfg_path = tf.name
-            tf.write(f'user = "{_curl_escape(user)}:{_curl_escape(password)}"\n')
-        if os.name != "nt":
+        fd, cfg_path = tempfile.mkstemp(suffix=".curlcfg")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as tf:
+                tf.write(f'user = "{_curl_escape(user)}:{_curl_escape(password)}"\n')
+        except Exception:
             try:
-                os.chmod(cfg_path, 0o600)
+                os.close(fd)
             except OSError:
                 pass
+            raise
         proc = subprocess.run(
             [
                 "curl",

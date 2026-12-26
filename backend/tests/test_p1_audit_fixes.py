@@ -81,3 +81,24 @@ def test_login_alerts_smtp_host_blocks_metadata_and_loopback(tmp_path, monkeypat
     for bad in ("127.0.0.1", "169.254.169.254", "localhost", "0.0.0.0"):
         with pytest.raises(ValueError):
             login_alerts.update_config({"smtp_host": bad})
+
+
+def test_safe_xml_stream_rejects_doctype_and_entity_across_chunks():
+    import io
+
+    # Clean XML passes through unchanged
+    clean = b"<sst><si><t>hello</t></si></sst>"
+    s = excel_uploads._SafeXmlStream(io.BytesIO(clean))
+    assert b"".join(iter(lambda: s.read(7), b"")) == clean
+
+    # DTD split across chunk boundary is rejected case-insensitively
+    for bad in (
+        b"<?xml version='1.0'?><!DOCTYPE foo []><sst/>",
+        b"<?xml version='1.0'?><!doctype foo []><sst/>",
+        b"<sst><!ENTITY xxe SYSTEM 'file:///etc/passwd'></sst>",
+    ):
+        s_bad = excel_uploads._SafeXmlStream(io.BytesIO(bad))
+        with pytest.raises(excel_uploads.UploadError):
+            while s_bad.read(4):
+                pass
+

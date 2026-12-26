@@ -57,12 +57,32 @@ class UploadConflictError(UploadError):
 # Shared XLSX / XML helpers
 # ---------------------------------------------------------------------------
 
+_FORBIDDEN_XML_TOKENS = (b"<!doctype", b"<!entity")
+
+
+class _SafeXmlStream:
+    """Wrap a binary XML stream to reject DTD/ENTITY declarations before iterparse."""
+
+    def __init__(self, stream):
+        self._stream = stream
+        self._tail = b""
+
+    def read(self, size: int = -1) -> bytes:
+        chunk = self._stream.read(size)
+        if chunk:
+            window = (self._tail + chunk).lower()
+            if any(tok in window for tok in _FORBIDDEN_XML_TOKENS):
+                raise UploadError("ساختار XML غیرمجاز در فایل اکسل شناسایی شد")
+            self._tail = window[-16:]
+        return chunk
+
+
 def _load_shared_strings(zf: zipfile.ZipFile) -> list[str]:
     if "xl/sharedStrings.xml" not in zf.namelist():
         return []
     strings: list[str] = []
     with zf.open("xl/sharedStrings.xml") as ss_xml:
-        for _, elem in ET.iterparse(ss_xml, events=("end",)):
+        for _, elem in ET.iterparse(_SafeXmlStream(ss_xml), events=("end",)):
             if elem.tag == f"{{{NS}}}si":
                 parts = [t.text for t in elem.iter(f"{{{NS}}}t") if t.text]
                 strings.append("".join(parts))
@@ -117,7 +137,8 @@ def _validate_zip_safety(zf: zipfile.ZipFile) -> None:
 
 
 def _safe_fromstring(data: bytes) -> ET.Element:
-    if b"<!DOCTYPE" in data or b"<!ENTITY" in data:
+    lowered = data.lower()
+    if any(tok in lowered for tok in _FORBIDDEN_XML_TOKENS):
         raise UploadError("ساختار XML غیرمجاز در فایل اکسل شناسایی شد")
     return ET.fromstring(data)
 
@@ -147,7 +168,7 @@ def _iter_sheet_rows(zf: zipfile.ZipFile, member_path: str, shared: list[str]):
     if member_path not in zf.namelist():
         raise UploadError(f"شیت مورد نظر ({member_path}) در فایل اکسل یافت نشد")
     with zf.open(member_path) as sheet_xml:
-        for _, elem in ET.iterparse(sheet_xml, events=("end",)):
+        for _, elem in ET.iterparse(_SafeXmlStream(sheet_xml), events=("end",)):
             if elem.tag == f"{{{NS}}}row":
                 row_idx = int(elem.attrib.get("r", 0) or 0)
                 cells: dict[int, str] = {}

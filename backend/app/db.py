@@ -108,6 +108,9 @@ def staged_connect(target_db: Path | None = None):
         staging_wal.unlink(missing_ok=True)
         if dst.exists():
             shutil.copy2(dst, staging_db)
+            dst_wal = Path(str(dst) + ".wal")
+            if dst_wal.exists() and dst_wal.stat().st_size > 0:
+                shutil.copy2(dst_wal, staging_wal)
         con = duckdb.connect(str(staging_db), read_only=False)
         try:
             yield con
