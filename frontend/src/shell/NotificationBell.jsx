@@ -76,7 +76,9 @@ export default function NotificationBell({
       if (active) await fetchMilestones()
     })()
     const timer = setInterval(() => {
-      if (active) fetchMilestones()
+      if (active && (typeof document === 'undefined' || document.visibilityState === 'visible')) {
+        fetchMilestones()
+      }
     }, POLL_MS)
     return () => {
       active = false

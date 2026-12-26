@@ -722,7 +722,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
                     >
                       <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#ffffff10' : '#00000010'} />
                       <XAxis dataKey="label" reversed stroke={isDark ? '#94A3B8' : '#475569'} fontSize={11} tickLine={false} />
-                      <YAxis orientation="right" stroke={isDark ? '#94A3B8' : '#475569'} fontSize={11} width={48} tickFormatter={(v) => `${(v/1000).toFixed(0)}k`} />
+                      <YAxis orientation="right" stroke={isDark ? '#94A3B8' : '#475569'} fontSize={11} width={52} tickFormatter={(v) => (v >= 1000 ? `${fa(Math.round(v / 1000))} هزار` : fa(v))} />
                       <Tooltip
                         contentStyle={{
                           backgroundColor: isDark ? '#121A16' : '#ffffff',
@@ -873,7 +873,7 @@ export default function CustomerStatusPage({ p, month: propMonth, setMonth: setP
                     >
                       <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#ffffff10' : '#00000010'} />
                       <XAxis dataKey="branch" reversed stroke={isDark ? '#94A3B8' : '#475569'} fontSize={10} interval={0} angle={-25} textAnchor="end" height={65} />
-                      <YAxis orientation="right" stroke={isDark ? '#94A3B8' : '#475569'} fontSize={11} width={48} tickFormatter={(v) => `${(v/1000).toFixed(0)}k`} />
+                      <YAxis orientation="right" stroke={isDark ? '#94A3B8' : '#475569'} fontSize={11} width={52} tickFormatter={(v) => (v >= 1000 ? `${fa(Math.round(v / 1000))} هزار` : fa(v))} />
                       <Tooltip
                         contentStyle={{
                           backgroundColor: isDark ? '#121A16' : '#ffffff',

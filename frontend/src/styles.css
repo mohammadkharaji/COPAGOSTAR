@@ -853,12 +853,10 @@ tbody tr:hover, tbody tr.sel { background: #fbf3e0; }
 .dark .ov-empty,
 [data-appearance="dark"] .spot,
 .dark .spot {
-  background: rgba(22, 27, 38, 0.68) !important;
+  background: var(--sr-bg-surface, #14171D) !important;
   border-color: rgba(255, 255, 255, 0.09) !important;
   color: #F5F5F7 !important;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45) !important;
-  backdrop-filter: blur(20px) !important;
-  -webkit-backdrop-filter: blur(20px) !important;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35) !important;
 }
 
 [data-appearance="dark"] .spot .spot-kpi,

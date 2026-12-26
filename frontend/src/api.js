@@ -34,7 +34,7 @@ const reject = async (res) => {
     clearOfflineSnapshots()
     window.dispatchEvent(new Event(ACCESS_DENIED))
   }
-  const data = await res.json().catch(() => ({}))
+  const data = typeof res.json === 'function' ? await res.json().catch(() => ({})) : {}
   throw Object.assign(new Error(detailOf(data.detail) || `${res.status}`), {
     status: res.status,
     ...(data.code ? { code: data.code } : {}),
@@ -66,7 +66,7 @@ function checkSession(started) {
 }
 
 async function readSessionBody(res, started) {
-  const data = await res.json().catch(() => ({}))
+  const data = typeof res.json === 'function' ? await res.json().catch(() => ({})) : {}
   checkSession(started)
   return data
 }
@@ -94,6 +94,7 @@ const NO_CACHE_PATHS = new Set([
   '/profile/face',
   '/admin/passkeys',
   '/admin/passkeys/otp-requests',
+  '/mobile/widget-pulse',
 ])
 
 function attachConsumer(entry, signal) {

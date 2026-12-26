@@ -223,7 +223,11 @@ export function OnlineTab() {
   const list = useApi('/admin/sessions', { t: tick })
   const act = useAction()
   useEffect(() => {
-    const id = setInterval(() => setTick((n) => n + 1), 15000)
+    const id = setInterval(() => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        setTick((n) => n + 1)
+      }
+    }, 15000)
     return () => clearInterval(id)
   }, [])
   const d = list.data

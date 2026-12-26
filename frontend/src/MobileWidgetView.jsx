@@ -230,7 +230,16 @@ export default function MobileWidgetView({ principal, core, month = '', filters,
     setLoading(true)
     setError(null)
     try {
-      const pulseParams = query ? Object.fromEntries(new URLSearchParams(query)) : {}
+      const pulseParams = {}
+      if (query) {
+        for (const [k, v] of new URLSearchParams(query).entries()) {
+          if (k in pulseParams) {
+            pulseParams[k] = Array.isArray(pulseParams[k]) ? [...pulseParams[k], v] : [pulseParams[k], v]
+          } else {
+            pulseParams[k] = v
+          }
+        }
+      }
       const json = await get('/mobile/widget-pulse', pulseParams, controller.signal)
       if (pendingRequest.current !== controller) return
       if (json.schema_version !== 2) throw new Error('نسخه پاسخ ویجت پشتیبانی نمی‌شود')
@@ -242,7 +251,14 @@ export default function MobileWidgetView({ principal, core, month = '', filters,
       }
       if (pendingRequest.current !== controller) return
       setData(null)
-      setError(controller.signal.aborted ? 'مهلت ارتباط تمام شد؛ دوباره تلاش کنید' : err.message || 'خطا در ارتباط با سرور')
+      const msg = controller.signal.aborted
+        ? 'مهلت ارتباط تمام شد؛ دوباره تلاش کنید'
+        : err?.status === 401
+          ? 'نشست پایان یافته؛ دوباره وارد شوید'
+          : err?.status === 403
+            ? 'دسترسی به ویجت مجاز نیست'
+            : err.message || 'خطا در ارتباط با سرور'
+      setError(msg)
     } finally {
       clearTimeout(timeout)
       if (pendingRequest.current === controller) setLoading(false)

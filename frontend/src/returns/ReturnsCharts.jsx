@@ -541,7 +541,7 @@ export function MonthlyReturnTrend({ rows = [] }) {
                       {isPeak && <span className="text-[10px] ms-1.5 px-1.5 py-0.5 rounded-full bg-rose-500/20 text-rose-400">اوج</span>}
                     </span>
                     <span className="tabular-nums font-extrabold text-rose-500 whitespace-nowrap">
-                      {(d.returnRial / 1e9).toFixed(1)} م.ر
+                      {billions1(d.returnRial)} م.ر
                     </span>
                   </div>
                   <div className={`h-2 w-full rounded-full overflow-hidden ${isDark ? 'bg-white/[0.06]' : 'bg-slate-200/80'}`}>
@@ -582,7 +582,7 @@ export function MonthlyReturnTrend({ rows = [] }) {
               <YAxis
                 orientation="right"
                 tick={{ fontSize: 10, fill: isDark ? '#98989D' : '#64748B' }}
-                tickFormatter={(v) => `${(v / 1e9).toFixed(0)} م.ر`}
+                tickFormatter={(v) => `${fa(Math.round(v / 1e9))} م.ر`}
                 axisLine={false}
                 tickLine={false}
                 width={58}
