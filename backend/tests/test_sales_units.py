@@ -147,3 +147,18 @@ def test_migration_with_delayed_salesunit_file(tmp_path, monkeypatch):
     assert ingest.ingest_all(tmp_path)[0]['status'] == 'loaded'
     with duckdb.connect(str(db), read_only=True) as con:
         assert con.sql("SELECT count(*) FROM dim_sales_unit").fetchone() == (2,)
+
+
+def test_iter_records_streams_across_chunks_and_reports_rows(tmp_path):
+    units = tmp_path / "salesunit.tsv"
+    _units(units)
+    recs = list(ingest._iter_records(units, chunk_size=5))
+    assert len(recs) == 3
+    db = tmp_path / "units.duckdb"
+    with duckdb.connect(str(db)) as con:
+        ingest.initialize(con)
+        res = ingest.ingest_salesunit(con, units)
+    assert res["status"] == "loaded"
+    assert res["rows"] == 2
+    assert res["units"] == 2
+

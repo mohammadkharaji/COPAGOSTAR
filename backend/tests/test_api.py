@@ -72,7 +72,7 @@ def build_client(tmp_path, monkeypatch, chunks, product=None):
     monkeypatch.setenv("SR_AUTH_SECRET", "t" * 40)
     for m in (config, db, ingest, rbac, query_helpers, target_chain, target, returns, admin, club_store, club_ladder_report, club, club_egm, api):
         importlib.reload(m)
-    assert sum(r["rows"] for r in ingest.ingest_all(raw)) == sum(len(r) for r in chunks.values())
+    assert sum(r["rows"] for r in ingest.ingest_all(raw) if r["file"].startswith("sr_")) == sum(len(r) for r in chunks.values())
     c = TestClient(api.app, base_url="https://testserver")
     assert c.post("/api/auth/login", json={"username": "admin", "password": TEST_PASSWORD}).status_code == 200
     return c

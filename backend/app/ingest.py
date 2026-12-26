@@ -73,18 +73,39 @@ def _sha256(path: Path) -> str:
     return h.hexdigest()
 
 
-def _iter_rows(path: Path):
-    header, sep, body = path.read_text(encoding="utf-8").partition("\x1e")
-    if not sep:
+def _iter_records(path: Path, sep: str = "\x1e", chunk_size: int = 1 << 20):
+    """Yield header, then each non-empty body record separated by `sep`, streamingly."""
+    buf = ""
+    saw_header = False
+    with path.open("r", encoding="utf-8", newline="") as f:
+        while True:
+            chunk = f.read(chunk_size)
+            if not chunk:
+                break
+            buf += chunk
+            parts = buf.split(sep)
+            buf = parts.pop()
+            for part in parts:
+                if not saw_header:
+                    saw_header = True
+                    yield part
+                elif part:
+                    yield part
+    if not saw_header:
         raise ValueError(f"{path.name}: missing header terminator (truncated extract?)")
+    if buf:
+        yield buf
+
+
+def _iter_rows(path: Path):
+    records = _iter_records(path)
+    header = next(records)
     cols = header.split("\x1f")
     missing = [c for c in COLUMN_MAP if c not in cols]
     if missing:
         raise ValueError(f"{path.name}: missing expected columns {missing}")
     idx = {COLUMN_MAP[c]: cols.index(c) for c in COLUMN_MAP}
-    for line in body.split("\x1e"):
-        if not line:
-            continue
+    for line in records:
         vals = line.split("\x1f")
         if len(vals) != len(cols):
             raise ValueError(f"{path.name}: row has {len(vals)} fields, expected {len(cols)}")
@@ -225,7 +246,7 @@ def ingest_product(con, path: Path) -> dict:
         raise
     finally:
         Path(tmp_name).unlink(missing_ok=True)
-    return {"file": path.name, "status": "loaded", "rows": 0, "products": len(seen)}
+    return {"file": path.name, "status": "loaded", "rows": len(seen), "products": len(seen)}
 
 
 def ingest_salesunit(con, path: Path) -> dict:
@@ -272,7 +293,7 @@ def ingest_salesunit(con, path: Path) -> dict:
         raise
     finally:
         Path(tmp_name).unlink(missing_ok=True)
-    return {"file": path.name, "status": "loaded", "rows": 0, "units": len(seen)}
+    return {"file": path.name, "status": "loaded", "rows": len(seen), "units": len(seen)}
 
 
 def apply_product_groups(con, chunk_ids: list[str] | None = None) -> None:
@@ -337,7 +358,7 @@ def ingest_target(con, path: Path) -> dict:
         raise
     finally:
         Path(tmp_name).unlink(missing_ok=True)
-    return {"file": path.name, "status": "loaded", "rows": 0, "target_rows": len(out)}
+    return {"file": path.name, "status": "loaded", "rows": len(out), "target_rows": len(out)}
 
 
 def ingest_chain_target(con, path: Path) -> dict:
@@ -478,7 +499,7 @@ def ingest_returns(con, path: Path) -> dict:
         raise
     finally:
         Path(tmp_name).unlink(missing_ok=True)
-    return {"file": path.name, "status": "loaded", "rows": 0, "return_rows": len(out)}
+    return {"file": path.name, "status": "loaded", "rows": len(out), "return_rows": len(out)}
 
 
 def ingest_customer(con, path: Path) -> dict:
