@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 import os
 import sys
 import time
@@ -35,6 +36,17 @@ from app.schema import (  # noqa: E402
 from app.sql_source import extract_recent  # noqa: E402
 
 STATUS = DATA_DIR / "sync_status.json"
+logger = logging.getLogger("sr.sync")
+
+
+def _configure_logging() -> None:
+    if logger.handlers:
+        return
+    handler = logging.StreamHandler(sys.stdout)
+    handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s %(message)s"))
+    logger.addHandler(handler)
+    logger.setLevel(os.environ.get("SR_LOG_LEVEL", "INFO").upper())
+    logger.propagate = False
 
 
 def extracts() -> list[Path]:
@@ -80,17 +92,17 @@ def write_status(**kw) -> None:
 
 def run_sync(dry: bool, sql: bool = False) -> bool:
     files = [row[0] for row in signature()]
-    print(f"فایل‌های هدف: {files}")
+    logger.info("فایل‌های هدف: %s", files)
     if dry:
         if sql:
-            print("استخراج از SQL Server: ماه‌های اخیر")
+            logger.info("استخراج از SQL Server: ماه‌های اخیر")
         return True
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     try:
         with sync_file_lock(DATA_DIR / "sync.lock", timeout=0.05):
             return _run_locked(sql)
     except TimeoutError:
-        print("به‌روزرسانی دیگری در حال اجراست؛ این اجرا انجام نشد.", file=sys.stderr)
+        logger.warning("به‌روزرسانی دیگری در حال اجراست؛ این اجرا انجام نشد.")
         return False
 
 
@@ -100,21 +112,22 @@ def _run_locked(sql: bool) -> bool:
         extracted = []
         if sql:
             extracted = [r["file"] for r in extract_recent(RAW_DIR)]
-            print(f"استخراج از SQL: {extracted}")
+            logger.info("استخراج از SQL: %s", extracted)
         sig = signature()
         results = ingest_all()
         loaded = sum(r["rows"] for r in results if r["status"] == "loaded")
         write_status(state="ok", finished_at=datetime.now().isoformat(timespec="seconds"), signature=sig,
                      rows_loaded=loaded, sql_extracted=extracted, error=None)
-        print(f"تمام شد؛ {loaded} ردیف بارگذاری شد")
+        logger.info("تمام شد؛ %s ردیف بارگذاری شد", loaded)
         return True
     except Exception as e:  # keep serving previous data; surface the failure
         write_status(state="failed", finished_at=datetime.now().isoformat(timespec="seconds"), error=str(e))
-        print(f"خطا: {e}", file=sys.stderr)
+        logger.error("خطا: %s", e)
         return False
 
 
 def main() -> int:
+    _configure_logging()
     ap = argparse.ArgumentParser()
     ap.add_argument("--once", action="store_true")
     ap.add_argument("--force", action="store_true")
@@ -135,7 +148,7 @@ def main() -> int:
             if a.once or a.dry_run:
                 return 0 if ok else 1
         elif a.once:
-            print("فایلی تغییر نکرده است.")
+            logger.info("فایلی تغییر نکرده است.")
             return 0
         time.sleep(a.interval)
 
