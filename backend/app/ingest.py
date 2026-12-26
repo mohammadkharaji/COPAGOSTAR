@@ -4,6 +4,7 @@ from __future__ import annotations
 import csv
 import hashlib
 import logging
+import math
 import re
 import shutil
 import tempfile
@@ -312,7 +313,7 @@ def ingest_target(con, path: Path) -> dict:
         if r["month"] != ym:
             raise ValueError(f"{path.name}: row month {r['month']!r} does not match the file name")
         rial = float(vals[idx["target_rial"]])
-        if not (r["branch"] and r["line"] and r["target_category"] and r["visitor_name"]) or rial < 0:
+        if not (r["branch"] and r["line"] and r["target_category"] and r["visitor_name"]) or not math.isfinite(rial) or rial < 0:
             raise ValueError(f"{path.name}: incomplete or negative target row {r}")
         out.append([path.stem, core, *(repr(rial) if c == "target_rial" else r[c] for c in TARGET_COLS)])
     if not out:
@@ -368,7 +369,7 @@ def ingest_chain_target(con, path: Path) -> dict:
             raise ValueError(f"{path.name}: row month {r['month']!r} does not match the file name")
         qty = float(vals[idx["target_qty"]] or 0)
         rial = float(vals[idx["target_rial"]] or 0)
-        if not (r["target_category"] and (r["commercial_group"] or r["csp_name"])) or rial < 0 or qty < 0:
+        if not (r["target_category"] and (r["commercial_group"] or r["csp_name"])) or not math.isfinite(rial) or not math.isfinite(qty) or rial < 0 or qty < 0:
             raise ValueError(f"{path.name}: incomplete or negative chain target row {r}")
         out.append([
             path.stem, core,

@@ -1,7 +1,7 @@
 """Public FastAPI router for self-service email password reset with lockout recovery."""
 from __future__ import annotations
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, BackgroundTasks, Request
 from pydantic import BaseModel, Field
 
 from . import network_security, passkey, password_reset
@@ -30,12 +30,13 @@ def _request_origin(request: Request) -> str:
 
 
 @router.post("/api/auth/password-reset/request")
-def api_password_reset_request(body: PasswordResetRequestBody, request: Request):
+def api_password_reset_request(body: PasswordResetRequestBody, request: Request, background_tasks: BackgroundTasks):
     ip = network_security.client_ip(request)
     return password_reset.request_password_reset(
         body.username,
         ip=ip,
         origin=_request_origin(request),
+        background_tasks=background_tasks,
     )
 
 

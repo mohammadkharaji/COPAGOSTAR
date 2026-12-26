@@ -30,6 +30,9 @@ def invoice_bands(
     step: float = Query(10_000_000, gt=0),
 ):
     name = _core(core)
+    ck = cache_key("invoice_bands", request, core, extra=(start or "", end or "", step))
+    if (cached := cache_get(ck)) is not None:
+        return cached
     rng, args = _range(start, end)
     dim, dargs = _dims(request)
     con = _con()
@@ -55,13 +58,18 @@ def invoice_bands(
             "invoice_share": n / total_n, "sales_share": v / total_v,
             "cum_invoice_share": cum_n / total_n, "cum_sales_share": cum_v / total_v,
         })
-    return {"step_rial": step, "total_invoices": total_n, "total_rial": total_v, "total_cartons": total_q, "bands": out}
+    res = {"step_rial": step, "total_invoices": total_n, "total_rial": total_v, "total_cartons": total_q, "bands": out}
+    cache_set(ck, res)
+    return res
 
 
 @router.get("/api/invoice-compare")
 def invoice_compare(request: Request, core: str = DEFAULT_CORE, day: str | None = None):
     """Same day-of-month last month vs this month, from day 1: invoices, sales and average invoice (current filters)."""
     name = _core(core)
+    ck = cache_key("invoice_compare", request, core, extra=(day or "",))
+    if (cached := cache_get(ck)) is not None:
+        return cached
     dim, dargs = _dims(request)
     con = _con()
     try:
@@ -98,12 +106,14 @@ def invoice_compare(request: Request, core: str = DEFAULT_CORE, day: str | None 
     def change(a: float, b: float) -> float | None:
         return (a - b) / b if b else None
 
-    return {
+    res = {
         "available": True, "day": day,
         "current": {"from": cur_start, "to": cur_end, **cur},
         "previous": {"from": prev_start, "to": prev_end, **prev},
         "change": {k: change(cur[k], prev[k]) for k in ("invoices", "sales_rial", "cartons", "avg_invoice_rial", "avg_invoice_cartons")},
     }
+    cache_set(ck, res)
+    return res
 
 
 @router.get("/api/invoice-lines")

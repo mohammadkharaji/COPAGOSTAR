@@ -80,7 +80,7 @@ def _render_reset_email(display_name: str, username: str, reset_url: str) -> tup
     return subject, plain_text, html_body
 
 
-def request_password_reset(username: str, *, ip: str = "", origin: str = "") -> dict:
+def request_password_reset(username: str, *, ip: str = "", origin: str = "", background_tasks=None) -> dict:
     """Create a one-time password reset token and send it via email.
 
     Always returns a uniform response to prevent user enumeration.
@@ -149,24 +149,31 @@ def request_password_reset(username: str, *, ip: str = "", origin: str = "") -> 
     base_origin = (origin or "").strip().rstrip("/") or DEFAULT_ORIGIN
     reset_url = f"{base_origin}/?password_reset={raw_token}"
     subject, plain_text, html_body = _render_reset_email(display_name, db_username, reset_url)
-    try:
-        login_alerts.send_custom_email([email], subject, plain_text, html_body)
-    except Exception as exc:
-        logger.warning("Failed to send password reset email for user %s: %s", db_username, exc)
-        if token_id is not None:
-            try:
-                with rbac.write_lock, closing(rbac.connect(create=True)) as ccon:
-                    ccon.execute("BEGIN IMMEDIATE")
-                    try:
-                        ccon.execute(
-                            "UPDATE password_reset_tokens SET used_at=? WHERE id=? AND used_at IS NULL",
-                            (rbac.now_iso(), token_id),
-                        )
-                        ccon.execute("COMMIT")
-                    except Exception:
-                        ccon.execute("ROLLBACK")
-            except rbac.DB_AND_OS_ERRORS:
-                pass
+
+    def _deliver() -> None:
+        try:
+            login_alerts.send_custom_email([email], subject, plain_text, html_body)
+        except Exception as exc:
+            logger.warning("Failed to send password reset email for user %s: %s", db_username, exc)
+            if token_id is not None:
+                try:
+                    with rbac.write_lock, closing(rbac.connect(create=True)) as ccon:
+                        ccon.execute("BEGIN IMMEDIATE")
+                        try:
+                            ccon.execute(
+                                "UPDATE password_reset_tokens SET used_at=? WHERE id=? AND used_at IS NULL",
+                                (rbac.now_iso(), token_id),
+                            )
+                            ccon.execute("COMMIT")
+                        except Exception:
+                            ccon.execute("ROLLBACK")
+                except rbac.DB_AND_OS_ERRORS:
+                    pass
+
+    if background_tasks is not None:
+        background_tasks.add_task(_deliver)
+    else:
+        _deliver()
     return uniform
 
 
