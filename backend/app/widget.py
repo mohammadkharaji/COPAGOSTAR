@@ -11,14 +11,14 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from fastapi import APIRouter, HTTPException, Request
 
-from . import auth, bi_sync_service, club, club_ladder_report, club_store, rbac, widget_tokens
+from . import auth, bi_sync_service, club, club_ladder_report, club_store, network_security, rbac, widget_tokens
 from .jalali import format_jdate
 
 router = APIRouter(prefix="/api/mobile")
 
 
 def _client_ip(request: Request) -> str:
-    return request.client.host if request.client else ""
+    return network_security.client_ip(request)
 
 
 WIDGET_ENABLED = False  # paused: re-enable after the widget is reworked (token issuing and the pulse endpoint)

@@ -1001,7 +1001,9 @@ async def handle_excel_upload(
     p = rbac.require()
     if not p.is_admin:
         raise HTTPException(403, "فقط مدیر سامانه مجاز به بارگزاری فایل اکسل است")
-    ip = request.client.host if request.client else ""
+    from . import network_security
+
+    ip = network_security.client_ip(request)
     tmp_path = await _save_upload_stream(request)
     try:
         raw_dir = config.RAW_DIR

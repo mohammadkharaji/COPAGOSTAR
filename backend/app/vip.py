@@ -861,7 +861,9 @@ async def upload_vip_excel(request: Request, filename: str = Query("vip_roster.x
         )
     except OSError:
         pass
-    ip = request.client.host if request.client else ""
+    from . import network_security
+
+    ip = network_security.client_ip(request)
     rbac.audit(p.user, "vip.upload", "dim_vip_customer", "excel", {"count": count, "file_name": clean_name}, ip=ip)
     return {"ok": True, "count": count}
 

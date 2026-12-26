@@ -798,6 +798,10 @@ def submit_face_session(
     raise HTTPException(401, "چهره با چهره ثبت‌شده مطابقت نداشت؛ لطفاً دوباره تلاش کنید")
 
 
+_DIRECT_MFA_LOCK = threading.Lock()
+_DIRECT_MFA_ATTEMPTS: dict[str, int] = {}
+
+
 def verify_face_direct_login(
     mfa_token: str,
     frame1_b64: str,
@@ -807,6 +811,11 @@ def verify_face_direct_login(
 ) -> rbac.Principal:
     mfa = passkey.peek_mfa_challenge(mfa_token)
     user_id = int(mfa["user_id"])
+    with _DIRECT_MFA_LOCK:
+        if _DIRECT_MFA_ATTEMPTS.get(mfa_token, 0) >= SESSION_MAX_ATTEMPTS:
+            _DIRECT_MFA_ATTEMPTS.pop(mfa_token, None)
+            passkey.consume_mfa_challenge(mfa_token)
+            raise HTTPException(400, "تعداد تلاش‌های مجاز این نشست به پایان رسیده است؛ لطفاً دوباره وارد شوید")
 
     con = rbac.connect()
     if con is None:
@@ -825,22 +834,39 @@ def verify_face_direct_login(
     emb = verify_liveness_and_extract(f1, f2, action)
     now = rbac.now_iso()
 
+    exhausted = False
     with _Tx() as tx_con:
         user, role = _load_user_role_by_id(tx_con, user_id)
         if user is None or role is None or not user["is_active"]:
             raise HTTPException(403, "حساب کاربری غیرفعال است")
         matched, best_id, best_sim = _match_embedding(tx_con, user_id, emb)
         if not matched:
+            with _DIRECT_MFA_LOCK:
+                if len(_DIRECT_MFA_ATTEMPTS) > 2048:
+                    _DIRECT_MFA_ATTEMPTS.clear()
+                attempts = _DIRECT_MFA_ATTEMPTS.get(mfa_token, 0) + 1
+                if attempts >= SESSION_MAX_ATTEMPTS:
+                    _DIRECT_MFA_ATTEMPTS.pop(mfa_token, None)
+                    exhausted = True
+                else:
+                    _DIRECT_MFA_ATTEMPTS[mfa_token] = attempts
+            if exhausted:
+                try:
+                    passkey.consume_mfa_challenge(mfa_token)
+                except HTTPException:
+                    pass
             rbac.audit_row(
                 tx_con,
                 user["username"],
                 "face.verify_failed",
                 "user",
                 user["username"],
-                {"mode": "direct", "score": round(best_sim, 4)},
+                {"mode": "direct", "attempts": attempts, "score": round(best_sim, 4)},
                 ip,
             )
         else:
+            with _DIRECT_MFA_LOCK:
+                _DIRECT_MFA_ATTEMPTS.pop(mfa_token, None)
             passkey.consume_mfa_challenge(mfa_token)
             if best_id is not None:
                 tx_con.execute("UPDATE user_faces SET last_used_at=? WHERE id=?", (now, best_id))
@@ -858,6 +884,8 @@ def verify_face_direct_login(
             fc_count = rbac._face_count_for_user(tx_con, user_id)
             return rbac._principal(user, role, pk_count, fc_count)
 
+    if exhausted:
+        raise HTTPException(400, "تعداد تلاش‌های مجاز این نشست به پایان رسیده است؛ لطفاً دوباره وارد شوید")
     raise HTTPException(401, "چهره با چهره ثبت‌شده مطابقت نداشت؛ لطفاً دوباره تلاش کنید")
 
 

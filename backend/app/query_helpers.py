@@ -47,7 +47,7 @@ _CACHE_PARAMS = frozenset({
     "compare", "top_n",
     "sales_type", "region", "state", "city", "branch", "office", "regional_manager", "manager", "supervisor",
     "brand", "group", "visitor", "main_group", "sub_group", "product",
-    "mode", "product_group", "business_manager",
+    "mode", "product_group", "business_manager", "reason",
 })
 
 
