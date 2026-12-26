@@ -14,7 +14,20 @@ from datetime import datetime, timedelta
 import pytest
 from fastapi.testclient import TestClient
 
-from app import config, rbac
+from app import auth, config, rbac
+
+
+@pytest.fixture(autouse=True)
+def fast_scrypt_for_non_crypto_tests(request, monkeypatch):
+    """Lower scrypt work factor for non-crypto tests to speed up fixture user creation by ~10x.
+
+    Crypto/auth unit tests (test_auth.py) keep production SCRYPT_N=32768 untouched.
+    """
+    fname = getattr(request.node.fspath, "basename", "")
+    if fname == "test_auth.py":
+        return
+    monkeypatch.setattr(auth, "SCRYPT_N", 256)
+    monkeypatch.setattr(rbac, "_dummy_hash", None)
 
 
 @pytest.fixture(autouse=True)
