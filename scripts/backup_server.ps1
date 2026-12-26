@@ -71,13 +71,17 @@ if systemctl is-active --quiet postgresql; then
     fi
   done
 fi
+extra_paths=()
+for p in etc/nginx/sites-available etc/nginx/conf.d etc/polkit-1/rules.d/50-sr-restart.rules; do
+  if [ -e "/$p" ]; then extra_paths+=("$p"); fi
+done
 tar -cf "$stage/snapshot.tar" -C / \
   --exclude='opt/sr/backend/.venv' \
   --exclude='opt/sr/frontend/node_modules' \
   --exclude='opt/sr/frontend/dist' \
   --exclude='*/__pycache__' \
   --exclude='opt/sr/backend/.pytest_cache' "${exclude[@]}" \
-  opt/sr etc/sr etc/systemd/system/sr-api.service etc/systemd/system/sr-sync.service
+  opt/sr etc/sr etc/systemd/system/sr-api.service etc/systemd/system/sr-sync.service "${extra_paths[@]}"
 restart_active
 if [[ "$STOP_SERVICES" = 1 && "$check_api" = 1 ]]; then
   ready=0
@@ -94,6 +98,7 @@ done
 gzip -c "$stage/snapshot.tar" > "$stage/snapshot.tar.gz"
 mv "$stage/snapshot.tar.gz" "$ARCHIVE"
 chmod 600 "$ARCHIVE"
+ls -1t "$DIR"/sr-backup-*.tar.gz 2>/dev/null | tail -n +8 | xargs -r rm -f
 sha256sum "$ARCHIVE" | awk '{print $1}'
 ls -l "$ARCHIVE"
 '@

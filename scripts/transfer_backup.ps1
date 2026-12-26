@@ -53,6 +53,17 @@ if [ -e /opt/sr/data/sr.duckdb ] && [ "$FORCE" != 1 ]; then
 fi
 tar -xzf "$ARCH" -C /
 bash /opt/sr/install.sh
+if systemctl is-active --quiet postgresql; then
+  for pgdb in sr_club sr_auth; do
+    dump="/opt/sr/backups/pg/${pgdb}_latest.sql.gz"
+    if [ -f "$dump" ]; then
+      echo "restoring PostgreSQL database: $pgdb"
+      su - postgres -c "psql -tAc \"SELECT 1 FROM pg_database WHERE datname='$pgdb'\"" | grep -q 1 || su - postgres -c "createdb $pgdb"
+      gunzip -c "$dump" | su - postgres -c "psql -v ON_ERROR_STOP=1 -d $pgdb" > /dev/null
+    fi
+  done
+  systemctl restart sr-api || true
+fi
 '@
 
 $RestoreScript = $RestoreScript.Replace('__ARCH__', $Remote).Replace('__HASH__', $LocalHash).Replace('__FORCE__', $(if ($Force) { '1' } else { '0' })) -replace '\r', ''
