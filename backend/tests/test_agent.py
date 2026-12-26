@@ -10,8 +10,8 @@ from fastapi.testclient import TestClient
 from test_phase1_security_and_fixes import _setup_multi_branch_db
 
 from app import api, config, db, rbac
+from app.agent import graph, sales_tool
 from app.agent import llm as llm_mod
-from app.agent import sales_tool
 from app.agent.graph import run
 
 
@@ -284,3 +284,42 @@ def test_agent_config_crud_models_and_test_endpoint(tmp_path: Path, monkeypatch:
     assert probe.status_code == 200
     assert probe.json()["ok"] is True
     assert probe.json()["model"] == "gpt-4o-mini"
+
+
+def test_build_graph_caches_by_config_and_bypasses_custom_llm(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(llm_mod, "CONFIG_FILE", tmp_path / "agent_config.json")
+    monkeypatch.setattr(llm_mod, "ENV_FILE", tmp_path / "absent.env")
+    monkeypatch.setenv("AGENT_LLM_API_KEY", "sk-cache-key-1")
+    monkeypatch.setenv("AGENT_LLM_BASE_URL", "https://llm.example.test/v1")
+    monkeypatch.setenv("AGENT_LLM_MODEL", "deepseek-v4-pro")
+    graph.clear_graph_cache()
+
+    calls = {"n": 0}
+
+    class StubLLM:
+        def invoke(self, msgs):
+            return "ok"
+
+    def fake_get_llm(model=None):
+        calls["n"] += 1
+        return StubLLM()
+
+    monkeypatch.setattr(llm_mod, "get_llm", fake_get_llm)
+
+    g1 = graph.build_graph()
+    g2 = graph.build_graph()
+    assert g1 is g2
+    assert calls["n"] == 1
+
+    # Rotating API key invalidates cache automatically
+    monkeypatch.setenv("AGENT_LLM_API_KEY", "sk-cache-key-2")
+    g3 = graph.build_graph()
+    assert g3 is not g1
+    assert calls["n"] == 2
+
+    # Explicit llm instance bypasses cache
+    custom = graph.build_graph(llm=StubLLM())
+    assert custom is not g3
+    assert calls["n"] == 2
+    graph.clear_graph_cache()
+

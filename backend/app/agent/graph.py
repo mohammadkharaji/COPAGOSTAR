@@ -1,7 +1,9 @@
 """LangGraph StateGraph: recall (glossary context only) -> semantic_tools -> grounded answer."""
 from __future__ import annotations
 
-from typing import TypedDict
+import hashlib
+import threading
+from typing import Any, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
@@ -68,9 +70,18 @@ def _build_answer(llm):
     return _answer
 
 
-def build_graph(llm=None, model: str | None = None):
-    """Build deterministic StateGraph that NEVER skips DuckDB verification on memory hits."""
-    llm = llm or lllm.get_llm(model=model)
+_GRAPH_CACHE: dict[tuple[str, str, str], Any] = {}
+_GRAPH_CACHE_LOCK = threading.Lock()
+_GRAPH_CACHE_MAX = 16
+
+
+def clear_graph_cache() -> None:
+    """Clear compiled StateGraph cache (used when config changes or in tests)."""
+    with _GRAPH_CACHE_LOCK:
+        _GRAPH_CACHE.clear()
+
+
+def _compile_graph(llm):
     g = StateGraph(AgentState)
     g.add_node("recall", _recall)
     g.add_node("tool", _tool)
@@ -80,6 +91,44 @@ def build_graph(llm=None, model: str | None = None):
     g.add_edge("tool", "answer")
     g.add_edge("answer", END)
     return g.compile()
+
+
+def _graph_cache_key(model: str | None) -> tuple[str, str, str] | None:
+    api_key = lllm._setting("AGENT_LLM_API_KEY")
+    base_url = lllm._setting("AGENT_LLM_BASE_URL")
+    if model is not None:
+        allowed_ids = {m["id"] for m in lllm.get_models()}
+        if model not in allowed_ids:
+            return None
+        selected_model = model
+    else:
+        selected_model = lllm._setting("AGENT_LLM_MODEL")
+    if not (api_key and base_url and selected_model):
+        return None
+    key_hash = hashlib.sha256(api_key.encode("utf-8")).hexdigest()[:16]
+    return (selected_model, base_url, key_hash)
+
+
+def build_graph(llm=None, model: str | None = None):
+    """Build deterministic StateGraph that NEVER skips DuckDB verification on memory hits."""
+    if llm is not None:
+        return _compile_graph(llm)
+
+    cache_key = _graph_cache_key(model)
+    if cache_key is not None:
+        with _GRAPH_CACHE_LOCK:
+            cached = _GRAPH_CACHE.get(cache_key)
+            if cached is not None:
+                return cached
+
+    resolved_llm = lllm.get_llm(model=model)
+    compiled = _compile_graph(resolved_llm)
+    if cache_key is not None:
+        with _GRAPH_CACHE_LOCK:
+            if len(_GRAPH_CACHE) >= _GRAPH_CACHE_MAX:
+                _GRAPH_CACHE.clear()
+            _GRAPH_CACHE[cache_key] = compiled
+    return compiled
 
 
 def run(question: str, llm=None, model: str | None = None) -> dict:
