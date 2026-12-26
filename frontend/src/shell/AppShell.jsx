@@ -15,19 +15,20 @@ const BoardPackModal = lazyWithRetry(() => import('../components/BoardPackModal'
 const QuickTicketModal = lazyWithRetry(() => import('../components/QuickTicketModal'))
 const GuidedTour = lazyWithRetry(() => import('../tour/GuidedTour'))
 const WhatsNewModal = lazyWithRetry(() => import('../tour/GuidedTour').then((m) => ({ default: m.WhatsNewModal })))
+const AdminLoginAlerts = lazyWithRetry(() => import('../admin/AdminLoginAlerts'))
+const ExecutiveStoryModal = lazyWithRetry(() => import('../components/RedesignObservatory').then((m) => ({ default: m.ExecutiveStoryModal })))
+const FloatingCoPilotOrb = lazyWithRetry(() => import('../components/SpatialOverlays').then((m) => ({ default: m.FloatingCoPilotOrb })))
+const QuickInspectorSheet = lazyWithRetry(() => import('../components/SpatialOverlays').then((m) => ({ default: m.QuickInspectorSheet })))
 import { PasswordDialog } from '../exec/ExecWidgets'
 import { useApi } from '../api'
 import { useAppearance } from '../AppearanceContext'
 import AppearanceSwitcher from '../AppearanceSwitcher'
 import DynamicIslandHeader from '../DynamicIslandHeader'
 import OverviewHeader, { HeaderSlotContext } from '../overview/OverviewHeader'
-import AdminLoginAlerts from '../admin/AdminLoginAlerts'
 import { CoreHorizonGlow, SpatialCommandPalette } from '../components/AntigravityPrimitives'
 import { SlidingTabs } from '../components/ModernDashboardPrimitives'
 import { BOARDROOM_PAGES, BoardroomBar } from '../components/Phase1Spatial'
 import { SavedViewsBar } from '../components/Phase3Intelligence'
-import { ExecutiveStoryModal } from '../components/RedesignObservatory'
-import { FloatingCoPilotOrb, QuickInspectorSheet } from '../components/SpatialOverlays'
 import {
   getDockTabs,
   isItemActive,
@@ -563,7 +564,11 @@ export default function AppShell({
                   isAdmin={isAdmin}
                   onNavigate={onNavigate}
                 />
-                {isAdmin ? <AdminLoginAlerts currentUser={user} onNavigate={onNavigate} isAdmin={isAdmin} /> : null}
+                {isAdmin ? (
+                  <Suspense fallback={null}>
+                    <AdminLoginAlerts currentUser={user} onNavigate={onNavigate} isAdmin={isAdmin} />
+                  </Suspense>
+                ) : null}
               </div>
             )}
           />
@@ -666,35 +671,39 @@ export default function AppShell({
         cores={cores}
         onSwitchCore={page === 'admin' ? undefined : setCore}
       />
-      {!isRoleFocusedApp && (
-        <BoardroomBar
-          active={boardroom}
-          autoCycle={boardroomCycle}
-          onToggleCycle={() => setBoardroomCycle((v) => !v)}
-          onExit={() => { setBoardroom(false); setBoardroomCycle(false) }}
-          currentPage={page}
-          onSelectPage={onNavigate}
-          allowedPages={allowedPages}
-          isAdmin={isAdmin}
-        />
-      )}
-      <ExecutiveStoryModal
-        open={storyOpen}
-        onClose={() => setStoryOpen(false)}
-        core={core}
-        overview={storyBundle.data?.overview}
-        pace={storyBundle.data?.pace}
-        target={storyBundle.data?.target}
-        returnsTotal={storyBundle.data?.returns_summary?.available ? storyBundle.data.returns_summary.total : null}
-        onNavigate={onNavigate}
-      />
-      <QuickInspectorSheet
-        core={core}
-        customerCode={inspectCustomer}
-        onClose={() => setInspectCustomer('')}
-        onOpenFullProfile={(code) => onNavigate?.('customer', code)}
-      />
       <Suspense fallback={null}>
+        {!isRoleFocusedApp && boardroom && (
+          <BoardroomBar
+            active={boardroom}
+            autoCycle={boardroomCycle}
+            onToggleCycle={() => setBoardroomCycle((v) => !v)}
+            onExit={() => { setBoardroom(false); setBoardroomCycle(false) }}
+            currentPage={page}
+            onSelectPage={onNavigate}
+            allowedPages={allowedPages}
+            isAdmin={isAdmin}
+          />
+        )}
+        {storyOpen && (
+          <ExecutiveStoryModal
+            open={storyOpen}
+            onClose={() => setStoryOpen(false)}
+            core={core}
+            overview={storyBundle.data?.overview}
+            pace={storyBundle.data?.pace}
+            target={storyBundle.data?.target}
+            returnsTotal={storyBundle.data?.returns_summary?.available ? storyBundle.data.returns_summary.total : null}
+            onNavigate={onNavigate}
+          />
+        )}
+        {Boolean(inspectCustomer) && (
+          <QuickInspectorSheet
+            core={core}
+            customerCode={inspectCustomer}
+            onClose={() => setInspectCustomer('')}
+            onOpenFullProfile={(code) => onNavigate?.('customer', code)}
+          />
+        )}
         {boardPackOpen && (
           <BoardPackModal
             open={boardPackOpen}
@@ -768,13 +777,15 @@ export default function AppShell({
         </div>
       )}
       {!boardroom && !isRoleFocusedApp && (!allowedPages || isAdmin || allowedPages.includes('chat')) && (
-        <FloatingCoPilotOrb
-          page={page}
-          core={core}
-          month={month}
-          dims={dims}
-          onOpenFullChat={() => onNavigate?.('chat')}
-        />
+        <Suspense fallback={null}>
+          <FloatingCoPilotOrb
+            page={page}
+            core={core}
+            month={month}
+            dims={dims}
+            onOpenFullChat={() => onNavigate?.('chat')}
+          />
+        </Suspense>
       )}
     </div>
   )
