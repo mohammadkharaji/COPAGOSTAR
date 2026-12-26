@@ -33,7 +33,7 @@ def site(tmp_path, monkeypatch):
 
     if os.name == "nt":
         monkeypatch.setattr(release, "exchange", exchange)
-    monkeypatch.setattr(release, "restart_and_check", lambda frontend: None)
+    monkeypatch.setattr(release, "restart_and_check", lambda frontend, backend=True: None)
     return tmp_path
 
 
@@ -55,8 +55,8 @@ def test_rollback_only_this_run(site, monkeypatch, components):
     run, snapshot = bundle(site, components)
     calls = []
 
-    def check(frontend):
-        calls.append(frontend)
+    def check(frontend, backend=True):
+        calls.append((frontend, backend))
         if len(calls) == 1:
             raise RuntimeError("not ready")
 
@@ -168,7 +168,7 @@ def test_round_trip_packages_only_changes_and_blocks_drift(site, tmp_path, monke
 def test_rollback_recovery_failure_is_visible(site, monkeypatch):
     run, before = bundle(site, ["backend"])
 
-    def unavailable(frontend):
+    def unavailable(frontend, backend=True):
         raise RuntimeError("unavailable")
 
     monkeypatch.setattr(release, "restart_and_check", unavailable)

@@ -19,6 +19,8 @@ REDIS_URL = os.environ.get("SR_TEST_REDIS_URL", "").strip()
 def test_pg_auth_store_case_insensitive_login_and_session(monkeypatch):
     monkeypatch.setenv("SR_AUTH_PG_DSN", PG_DSN)
     monkeypatch.setenv("SR_AUTH_SECRET", "ci-test-secret-0123456789-abcdef012345")
+    monkeypatch.setenv("SR_AUTH_USER", "ci_superadmin")
+    monkeypatch.setenv("SR_AUTH_PASSWORD_HASH", auth.hash_password("CISuper!Pass123"))
     rbac._ready.clear()
     rbac.ensure_store()
 
@@ -38,6 +40,7 @@ def test_pg_auth_store_case_insensitive_login_and_session(monkeypatch):
             "VALUES (?,?,?,?,1,0,?,?)",
             ("PGMixedUser", "PG Mixed", pw_hash, rid, now, now),
         )
+        con.commit()
 
     principal = rbac.authenticate("pgmixeduser", "StrongPass!987")
     assert principal is not None

@@ -24,7 +24,7 @@ def fast_scrypt_for_non_crypto_tests(request, monkeypatch):
     Crypto/auth unit tests (test_auth.py) keep production SCRYPT_N=32768 untouched.
     """
     fname = getattr(request.node.fspath, "basename", "")
-    if fname == "test_auth.py":
+    if fname == "test_auth.py" or request.node.name == "test_old_scrypt_hash_still_verifies_and_is_flagged_for_rehash":
         return
     monkeypatch.setattr(auth, "SCRYPT_N", 256)
     monkeypatch.setattr(rbac, "_dummy_hash", None)

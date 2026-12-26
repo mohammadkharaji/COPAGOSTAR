@@ -13,7 +13,7 @@ def test_backup_snapshot_restores_service_before_compression(tmp_path, failure):
     script = Path(__file__).resolve().parents[2] / "scripts" / "backup_server.ps1"
     body = script.read_text(encoding="utf-8").split("$RemoteScript = @'\n", 1)[1].split("\n'@", 1)[0]
     body = body.replace("__NAME__", "backup").replace("__DIR__", "backups").replace("__STOP__", "1")
-    body = body.replace('-C / ', '-C root ')
+    body = body.replace('-C / ', '-C root ').replace('[ -e "/$p" ]', '[ -e "root/$p" ]')
     for file in ("opt/sr/data/sales", "etc/sr/config", "etc/systemd/system/sr-api.service",
                  "etc/systemd/system/sr-sync.service"):
         target = tmp_path / "root" / file

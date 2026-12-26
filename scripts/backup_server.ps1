@@ -98,7 +98,7 @@ done
 gzip -c "$stage/snapshot.tar" > "$stage/snapshot.tar.gz"
 mv "$stage/snapshot.tar.gz" "$ARCHIVE"
 chmod 600 "$ARCHIVE"
-ls -1t "$DIR"/sr-backup-*.tar.gz 2>/dev/null | tail -n +8 | xargs -r rm -f
+(ls -1t "$DIR"/sr-backup-*.tar.gz 2>/dev/null || true) | tail -n +8 | xargs -r rm -f
 sha256sum "$ARCHIVE" | awk '{print $1}'
 ls -l "$ARCHIVE"
 '@
