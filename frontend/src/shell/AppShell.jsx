@@ -537,6 +537,7 @@ export default function AppShell({
           </header>
         ) : (
           <DynamicIslandHeader
+            page={page}
             core={core}
             cores={cores}
             setCore={page === 'admin' ? () => {} : setCore}

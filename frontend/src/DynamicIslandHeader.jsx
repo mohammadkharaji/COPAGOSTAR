@@ -31,6 +31,7 @@ const DENSITY_LABELS = {
 }
 
 export default function DynamicIslandHeader({
+  page = '',
   core,
   cores = {},
   setCore,
@@ -149,19 +150,26 @@ export default function DynamicIslandHeader({
               {Object.keys(cores).length > 0 ? (
                 Object.entries(cores).map(([k, label]) => {
                   const active = k === core
+                  const locked = page === 'admin' && !active
                   return (
                     <button
                       key={k}
                       type="button"
-                      onClick={(e) => handleCoreSwitch(e, k)}
-                      className={`sr-pressable sr-focus-ring min-h-[34px] px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-bold cursor-pointer flex items-center whitespace-nowrap ${
-                        active
-                          ? k === 'ch'
-                            ? 'bg-sky-700 text-white shadow-sm shadow-sky-600/25'
-                            : 'bg-emerald-700 text-white shadow-sm shadow-emerald-600/25'
-                          : isDark
-                          ? 'text-slate-300 hover:text-white'
-                          : 'text-slate-700 hover:text-slate-900'
+                      disabled={locked}
+                      title={locked ? 'در صفحه مدیریت، تنظیمات هر هسته از طریق زبانه‌های همین صفحه انجام می‌شود' : undefined}
+                      onClick={(e) => {
+                        if (!locked) handleCoreSwitch(e, k)
+                      }}
+                      className={`sr-pressable sr-focus-ring min-h-[34px] px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-bold flex items-center whitespace-nowrap ${
+                        locked
+                          ? 'opacity-45 cursor-not-allowed text-slate-400'
+                          : active
+                            ? k === 'ch'
+                              ? 'bg-sky-700 text-white shadow-sm shadow-sky-600/25 cursor-pointer'
+                              : 'bg-emerald-700 text-white shadow-sm shadow-emerald-600/25 cursor-pointer'
+                            : isDark
+                              ? 'text-slate-300 hover:text-white cursor-pointer'
+                              : 'text-slate-700 hover:text-slate-900 cursor-pointer'
                       }`}
                     >
                       {label}
