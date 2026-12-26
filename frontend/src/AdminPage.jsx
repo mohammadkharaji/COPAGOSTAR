@@ -33,6 +33,7 @@ const NetworkSecurityTab = lazyWithRetry(() => import('./admin/NetworkSecurityTa
 const adminTabFallback = <div className="banner" dir="rtl" role="status">در حال بارگذاری…</div>
 import {
   Checks,
+  CreatedCredentialsBanner,
   PAGE_LABEL,
   RolePermissionsTree,
   SCOPE_LABEL,
@@ -244,34 +245,7 @@ function UsersTab({ options, roles, ver, bump }) {
 
       {!kgRoles.length && <div className="text-xs text-amber-800 bg-amber-500/10 p-3 rounded-xl mb-4" role="status">برای ساخت کاربر ابتدا در زبانهٔ «نقش‌ها و دسترسی‌ها» یک نقش بسازید.</div>}
       <Msg msg={act.msg} />
-      {createdCreds && (
-        <div className={`mb-4 p-4 rounded-2xl border flex items-center justify-between flex-wrap gap-3 text-xs ${
-          isDark ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-200' : 'bg-emerald-50 border-emerald-200 text-emerald-900'
-        }`}>
-          <div className="space-y-1">
-            <div className="font-bold">رمز عبور اولیه (تصادفی) کاربر «{createdCreds.username}» — تغییر در ورود اول الزامی است:</div>
-            <div className="flex items-center gap-2">
-              <code dir="ltr" className={`px-2.5 py-1 rounded-lg border font-bold select-all ${isDark ? 'bg-black/30 border-white/10 text-emerald-300' : 'bg-white border-emerald-200 text-emerald-800'}`}>
-                {createdCreds.password}
-              </code>
-              <button
-                type="button"
-                onClick={() => navigator.clipboard?.writeText(createdCreds.password)}
-                className={`px-2.5 py-1 rounded-lg font-semibold cursor-pointer ${isDark ? 'bg-white/10 hover:bg-white/15 text-slate-100' : 'bg-white hover:bg-emerald-100 text-emerald-800 border border-emerald-200'}`}
-              >
-                کپی رمز
-              </button>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => setCreatedCreds(null)}
-            className="px-3 py-1 rounded-lg font-semibold bg-black/10 hover:bg-black/15 cursor-pointer"
-          >
-            بستن
-          </button>
-        </div>
-      )}
+      <CreatedCredentialsBanner creds={createdCreds} onClose={() => setCreatedCreds(null)} />
 
       {form && (
         <form className={`mb-6 p-5 rounded-2xl border space-y-4 ${

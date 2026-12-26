@@ -16,6 +16,7 @@ import ResetPasswordModal from './ResetPasswordModal'
 import {
   CHAIN_SCOPE_HINT,
   CHAIN_SCOPE_LABEL,
+  CreatedCredentialsBanner,
   PAGE_LABEL,
   RolePermissionsTree,
   ScopePicker,
@@ -527,34 +528,7 @@ export default function ChainAccessTab({ options, roles, ver, bump }) {
           </div>
         )}
         <Msg msg={userAct.msg} />
-        {createdCreds && (
-          <div className={`mb-4 p-4 rounded-2xl border flex items-center justify-between flex-wrap gap-3 text-xs ${
-            isDark ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-200' : 'bg-emerald-50 border-emerald-200 text-emerald-900'
-          }`}>
-            <div className="space-y-1">
-              <div className="font-bold">رمز عبور اولیه (تصادفی) کاربر «{createdCreds.username}» — تغییر در ورود اول الزامی است:</div>
-              <div className="flex items-center gap-2">
-                <code dir="ltr" className={`px-2.5 py-1 rounded-lg border font-bold select-all ${isDark ? 'bg-black/30 border-white/10 text-emerald-300' : 'bg-white border-emerald-200 text-emerald-800'}`}>
-                  {createdCreds.password}
-                </code>
-                <button
-                  type="button"
-                  onClick={() => navigator.clipboard?.writeText(createdCreds.password)}
-                  className={`px-2.5 py-1 rounded-lg font-semibold cursor-pointer ${isDark ? 'bg-white/10 hover:bg-white/15 text-slate-100' : 'bg-white hover:bg-emerald-100 text-emerald-800 border border-emerald-200'}`}
-                >
-                  کپی رمز
-                </button>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => setCreatedCreds(null)}
-              className="px-3 py-1 rounded-lg font-semibold bg-black/10 hover:bg-black/15 cursor-pointer"
-            >
-              بستن
-            </button>
-          </div>
-        )}
+        <CreatedCredentialsBanner creds={createdCreds} onClose={() => setCreatedCreds(null)} />
 
         {userForm && (
           <form
