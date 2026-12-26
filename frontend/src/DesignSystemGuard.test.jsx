@@ -30,7 +30,7 @@ describe('Design System & Apple HIG Guardrails (DESIGN.md)', () => {
 
   it('has zero transition-all / transition: all in non-test src/ (DESIGN.md motion rule)', () => {
     const hits = []
-    const pat = /transition-all|transition:\s*all\b/
+    const pat = /transition-all|transition:\s*['"]?all\b/
     for (const file of walkSourceFiles(SRC_ROOT)) {
       const content = readFileSync(file, 'utf8')
       if (pat.test(content)) hits.push(file)

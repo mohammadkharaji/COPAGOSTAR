@@ -239,7 +239,7 @@ export function AppleDonutBreakdown({
                       fill={DONUT_COLORS[i % DONUT_COLORS.length]}
                       opacity={isMuted ? 0.35 : 1}
                       style={{
-                        transition: 'all 0.25s ease',
+                        transition: 'opacity 0.25s ease, filter 0.25s ease',
                         filter: (isSelected || isHovered) ? 'drop-shadow(0 4px 12px rgba(0,0,0,0.3))' : 'none',
                       }}
                     />

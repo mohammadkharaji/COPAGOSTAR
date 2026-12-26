@@ -412,7 +412,7 @@ export function OverviewHeader({
                               if (dims[key]) onFilterChange?.(key, '')
                             })
                           }}
-                          className="flex items-center gap-1.5 text-xs font-bold text-rose-400 hover:text-rose-300 transition-colors cursor-pointer"
+                          className="flex items-center gap-1.5 text-xs font-bold text-rose-700 hover:text-rose-800 dark:text-rose-400 dark:hover:text-rose-300 transition-colors cursor-pointer"
                         >
                           <RotateCcw size={13} />
                           <span>پاک کردن فیلترهای پیشرفته</span>
