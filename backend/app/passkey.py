@@ -931,62 +931,6 @@ def _build_otp_email(display_name: str, username: str, otp: str, minutes: int = 
     return subject, plain_text, html_body
 
 
-def send_email_otp(mfa_token: str, *, ip: str = "", device: str = "") -> dict[str, Any]:
-    mfa = peek_mfa_challenge(mfa_token)
-    user_id = int(mfa["user_id"])
-
-    con_chk = rbac.connect()
-    if con_chk is None:
-        raise HTTPException(403, "حساب کاربری یافت نشد")
-    with closing(con_chk):
-        user, role = _load_user_role_by_id(con_chk, user_id)
-        if user is None or role is None or not user["is_active"]:
-            raise HTTPException(403, "حساب کاربری غیرفعال است")
-        email = (user["email"] or "").strip() if "email" in user.keys() else ""
-        username = user["username"]
-        display_name = user["display_name"] or ""
-    if not email:
-        raise HTTPException(400, "ایمیل برای حساب شما ثبت نشده است؛ از گزینه درخواست تأیید ادمین استفاده کنید")
-
-    otp = f"{secrets.randbelow(1_000_000):06d}"
-    otp_hash = _sha256_hex(otp)
-    raw_token = secrets.token_urlsafe(32)
-    tok_hash = _sha256_hex(raw_token)
-    now = rbac.now_iso()
-    expires_at = (datetime.now() + timedelta(seconds=OTP_CODE_TTL_SECONDS)).isoformat(timespec="seconds")
-
-    with _Tx() as con:
-        cur = con.execute(
-            "INSERT INTO passkey_otp_requests(user_id, username, reason, ip, device, status, "
-            "request_token_hash, otp_hash, attempts, approved_by, created_at, approved_at, expires_at) "
-            "VALUES (?,?,?,?,?,'otp_issued',?,?,0,'system:email',?,?,?)",
-            (user_id, username, "ارسال خودکار OTP به ایمیل", ip, device, tok_hash, otp_hash, now, now, expires_at),
-        )
-        req_id = cur.lastrowid
-
-    subject, plain_text, html_body = _build_otp_email(display_name, username, otp)
-    try:
-        login_alerts.send_custom_email([email], subject, plain_text, html_body)
-    except Exception as exc:
-        with _Tx() as con:
-            con.execute("UPDATE passkey_otp_requests SET status='expired' WHERE id=?", (req_id,))
-        raise HTTPException(502, f"خطا در ارسال ایمیل کد تأیید: {exc}") from exc
-
-    rbac.audit(
-        username,
-        "passkey.otp.email_sent",
-        "otp_request",
-        str(req_id),
-        {"otp_request_id": req_id, "user_id": user_id, "masked_email": mask_email(email)},
-        ip=ip,
-    )
-    return {
-        "request_token": raw_token,
-        "masked_email": mask_email(email),
-        "expires_in": OTP_CODE_TTL_SECONDS,
-    }
-
-
 def request_otp(
     username: str,
     reason: str = "",
