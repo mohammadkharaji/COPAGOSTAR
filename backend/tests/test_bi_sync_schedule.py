@@ -48,8 +48,11 @@ def test_save_and_load_roundtrip(tmp_path, monkeypatch):
     assert bi_scheduler.load_schedule() == [{"hour": 0, "minute": 0}, {"hour": 2, "minute": 30}]
 
 
-def test_save_rejects_empty_schedule(tmp_path, monkeypatch):
+def test_save_empty_schedule_is_accepted(tmp_path, monkeypatch):
+    """Empty schedule is accepted and persisted; scheduler then has no automatic slots."""
     p = tmp_path / "bi_sync_schedule.json"
     monkeypatch.setattr(bi_scheduler, "_schedule_path", lambda: p)
-    with pytest.raises(ValueError):
-        bi_scheduler.save_schedule([])
+    bi_scheduler.save_schedule([])
+    loaded = json.loads(p.read_text(encoding="utf-8"))
+    assert loaded == []
+    assert bi_scheduler.load_schedule() == []

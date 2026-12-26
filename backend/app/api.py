@@ -657,8 +657,6 @@ def put_bi_sync_schedule(payload: dict = Body(default_factory=dict)):
             continue
         seen.add(key)
         cleaned.append({"hour": hour, "minute": minute})
-    if not cleaned:
-        raise HTTPException(400, "حداقل یک زمان برای همگام‌سازی باید انتخاب شود")
     bi_scheduler.save_schedule(cleaned)
     return {"status": "saved", "schedule": bi_scheduler.load_schedule()}
 

@@ -13,6 +13,8 @@ logger = logging.getLogger(__name__)
 # minimum gap between scheduled triggers so two iterations cannot double-trigger
 _MIN_INTERVAL_SECONDS = 60
 
+_DEFAULT_SCHEDULE = [{"hour": 0, "minute": 0}]
+
 
 def _schedule_path() -> Path:
     return config.bi_sync_schedule_path()
@@ -21,15 +23,18 @@ def _schedule_path() -> Path:
 def load_schedule() -> list[dict[str, int]]:
     """Load admin-edited schedule from data/bi_sync_schedule.json.
 
-    Falls back to midnight-only on missing/invalid file. Entries are
-    validated hour 0-23 / minute 0-59; invalid entries are dropped.
+    Falls back to midnight-only (00:00) on missing/invalid file. An explicit
+    empty list ``[]`` is preserved (manual sync only). Entries are validated
+    hour 0-23 / minute 0-59; invalid entries are dropped.
     """
     try:
         raw = json.loads(_schedule_path().read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        return [{"hour": 0, "minute": 0}]
+        return [dict(e) for e in _DEFAULT_SCHEDULE]
     if not isinstance(raw, list):
-        return [{"hour": 0, "minute": 0}]
+        return [dict(e) for e in _DEFAULT_SCHEDULE]
+    if len(raw) == 0:
+        return []
     seen: set[tuple[int, int]] = set()
     schedule: list[dict[str, int]] = []
     for entry in raw:
@@ -46,7 +51,7 @@ def load_schedule() -> list[dict[str, int]]:
         seen.add(key)
         schedule.append({"hour": hour, "minute": minute})
     schedule.sort(key=lambda e: e["hour"] * 60 + e["minute"])
-    return schedule or [{"hour": 0, "minute": 0}]
+    return schedule or [dict(e) for e in _DEFAULT_SCHEDULE]
 
 
 def _is_scheduled(now: datetime, schedule: list[dict[str, int]]) -> bool:
@@ -61,9 +66,7 @@ async def run():
     On every 30s iteration:
       * re-reads the admin-edited schedule file so changes take effect without restart,
       * fires one sync for each configured minute matched,
-      * skips concurrent triggers while a sync is already running,
-      * fires any missed slot immediately when the scheduler starts
-        (or when a newly saved time has already passed today).
+      * skips concurrent triggers while a sync is already running.
     """
     if "PYTEST_CURRENT_TEST" in os.environ:
         return
@@ -77,6 +80,7 @@ async def run():
     try:
         while True:
             try:
+                await asyncio.sleep(30)
                 schedule = load_schedule()
                 now = datetime.now()
                 if _is_scheduled(now, schedule) and (
@@ -106,11 +110,9 @@ async def run():
 def save_schedule(schedule: list[dict[str, int]]) -> None:
     """Persist admin-edited schedule atomically (admin-only endpoint).
 
-    Raises ValueError when the list is empty — the API rejects it before
-    calling, but this guard keeps direct callers honest.
+    Accepts empty list (no scheduled sync). When schedule is empty,
+    the BI scheduler will only run manual syncs.
     """
-    if not schedule:
-        raise ValueError("schedule must contain at least one time slot")
     cleaned = [
         {"hour": min(max(int(e["hour"]), 0), 23),
          "minute": min(max(int(e["minute"]), 0), 59)} for e in schedule

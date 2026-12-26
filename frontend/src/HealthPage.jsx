@@ -25,10 +25,11 @@ import {
   Trash2,
   Upload,
   Users,
+  X,
 } from 'lucide-react'
 import { useAppearance } from './AppearanceContext'
 import { confirmDialog } from './components/ConfirmDialog'
-import { get, postJson, uploadFile } from './api'
+import { get, postJson, uploadFile, send } from './api'
 import { fa } from './format'
 import { AppleKpiCard, rial } from './ui'
 import { lazyWithRetry } from './lib/lazyWithRetry'
@@ -210,9 +211,9 @@ export function HealthPage({ health, meta, quality: effectiveQuality, qualityLoa
   const [uploadFeedback, setUploadFeedback] = useState({})
   const [targetMonth, setTargetMonth] = useState('')
   const [chainTargetMonth, setChainTargetMonth] = useState('')
-  const [scheduleEditing, setScheduleEditing] = useState(false)
   const [schedule, setSchedule] = useState([])
   const [scheduleSaving, setScheduleSaving] = useState(false)
+  const [scheduleFeedback, setScheduleFeedback] = useState(null)
   const [newScheduleHour, setNewScheduleHour] = useState(0)
   const [newScheduleMinute, setNewScheduleMinute] = useState(0)
 
@@ -322,20 +323,18 @@ export function HealthPage({ health, meta, quality: effectiveQuality, qualityLoa
     }
   }
 
-  // Load BI sync schedule from admin API on mount (or when admin changes core)
+  // Load BI sync schedule from admin API on mount
   useEffect(() => {
     if (!isAdmin) return
     let cancelled = false
-    get('/api/admin/bi-sync/schedule')
-      .then(({ schedule }) => {
+    get('/admin/bi-sync/schedule')
+      .then(({ schedule: loaded }) => {
         if (cancelled) return
-        setSchedule(Array.isArray(schedule) ? schedule : [])
-        setScheduleEditing(false)
+        setSchedule(Array.isArray(loaded) ? loaded : [])
       })
       .catch(() => {
         if (cancelled) return
         setSchedule([])
-        setScheduleEditing(false)
       })
     return () => { cancelled = true }
   }, [isAdmin])
@@ -358,15 +357,17 @@ export function HealthPage({ health, meta, quality: effectiveQuality, qualityLoa
   }
 
   const saveSchedule = async () => {
-    if (!isAdmin || scheduleSaving || schedule.length === 0) return
+    if (!isAdmin || scheduleSaving) return
     setScheduleSaving(true)
+    setScheduleFeedback(null)
     try {
-      const res = await postJson('/api/admin/bi-sync/schedule', {
+      const res = await send('PUT', '/admin/bi-sync/schedule', {
         schedule: schedule.map((e) => ({ hour: e.hour, minute: e.minute })),
       })
-      setSchedule(res?.schedule || [])
+      setSchedule(Array.isArray(res?.schedule) ? res.schedule : [])
+      setScheduleFeedback({ type: 'ok', text: 'زمان‌بندی با موفقیت ذخیره شد.' })
     } catch (e) {
-      // ignore; schedule state stays local
+      setScheduleFeedback({ type: 'err', text: e?.message || 'خطا در ذخیره زمان‌بندی' })
     } finally {
       setScheduleSaving(false)
     }
@@ -641,7 +642,7 @@ export function HealthPage({ health, meta, quality: effectiveQuality, qualityLoa
               </button>
             ) : (
               <div className={`text-xs px-3 py-1.5 rounded-xl border ${isDark ? 'bg-white/[0.04] border-white/[0.08] text-slate-300' : 'bg-slate-100 border-slate-200 text-slate-600'}`}>
-                همگام‌سازی خودکار هر شب ۰۰:۳۰
+                همگام‌سازی خودکار (پیش‌فرض ۰۰:۰۰)
               </div>
             )}
           </div>
@@ -657,62 +658,87 @@ export function HealthPage({ health, meta, quality: effectiveQuality, qualityLoa
           accent="sky"
         >
           <div className="flex flex-col sm:flex-row sm:items-end gap-3 sm:justify-between mt-3">
-            <div className="flex flex-wrap gap-2 sm:flex-nowrap sm:overflow-x-auto pr-1">
+            <div className="flex flex-wrap gap-2 pr-1">
               {schedule.length > 0 ? (
                 schedule.map((e) => {
                   const minute = e.minute
                   const hour = e.hour
-                  const isRemovable = schedule.length > 1
+                  const label = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`
                   return (
                     <span
-                      key={`${hour}:${minute}`}
+                      key={label}
+                      dir="ltr"
                       className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors shrink-0 ${
                         isDark
-                          ? 'bg-white/[0.04] border-white/[0.08] text-slate-300'
+                          ? 'bg-white/[0.04] border-white/[0.08] text-slate-200'
                           : 'bg-slate-100 border-slate-200 text-slate-700'
                       }`}
                     >
-                      {hour.toString().padStart(2, '0')}:{minute.toString().padStart(2, '0')}
-                      {isRemovable && (
-                        <button
-                          type="button"
-                          onClick={() => setSchedule(schedule.filter((x) => x.hour !== hour || x.minute !== minute))}
-                          className="ml-1.5 hover:opacity-70"
-                          aria-label={`حذف ${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}`}
-                        >
-                          ✕
-                        </button>
-                      )}
+                      {label}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSchedule(schedule.filter((x) => x.hour !== hour || x.minute !== minute))
+                          setScheduleFeedback(null)
+                        }}
+                        className={`p-0.5 rounded-md transition-colors cursor-pointer ${
+                          isDark
+                            ? 'text-slate-400 hover:text-rose-400 hover:bg-rose-500/15'
+                            : 'text-slate-500 hover:text-rose-600 hover:bg-rose-100'
+                        }`}
+                        title={`حذف ${label}`}
+                        aria-label={`حذف ${label}`}
+                      >
+                        <X size={13} />
+                      </button>
                     </span>
                   )
                 })
               ) : (
-                <span className={`text-xs font-medium ${isDark ? 'text-slate-500' : 'text-slate-500'}`}>
+                <span className={`text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                   بدون زمان‌بندی (تنها همگام‌سازی فوری)
                 </span>
               )}
             </div>
 
-            <div className="flex items-center gap-2 shrink-0 sm:flex-wrap">
-              <input
-                type="number"
-                min="0"
-                max="23"
-                placeholder="sa"
-                value={newScheduleHour}
-                onChange={(e) => setNewScheduleHour(Math.min(23, Math.max(0, parseInt(e.target.value || '0', 10))))}
-                className="w-10 sm:w-12 text-center text-xs rounded-xl border p-1.5 text-right"
-              />
-              <span className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>&nbsp;:&nbsp;</span>
-              <input
-                type="number"
-                min="0"
-                max="59"
-                placeholder="dk"
-                value={newScheduleMinute}
-                onChange={(e) => setNewScheduleMinute(Math.min(59, Math.max(0, parseInt(e.target.value || '0', 10))))}
-                className="w-10 sm:w-12 text-center text-xs rounded-xl border p-1.5 text-right"
-              />
+            <div className="flex items-center gap-2 shrink-0 flex-wrap">
+              <div className="flex items-center gap-1.5" dir="ltr">
+                <input
+                  type="number"
+                  min="0"
+                  max="23"
+                  placeholder="ساعت"
+                  aria-label="ساعت"
+                  value={newScheduleHour}
+                  onChange={(e) => {
+                    const n = parseInt(e.target.value || '0', 10)
+                    setNewScheduleHour(Number.isNaN(n) ? 0 : Math.min(23, Math.max(0, n)))
+                  }}
+                  className={`w-14 text-center text-xs font-bold rounded-xl border p-1.5 transition-colors ${
+                    isDark
+                      ? 'bg-white/[0.04] border-white/[0.12] text-slate-100 placeholder:text-slate-500'
+                      : 'bg-white border-slate-300 text-slate-800 placeholder:text-slate-400'
+                  }`}
+                />
+                <span className={`text-xs font-bold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>:</span>
+                <input
+                  type="number"
+                  min="0"
+                  max="59"
+                  placeholder="دقیقه"
+                  aria-label="دقیقه"
+                  value={newScheduleMinute}
+                  onChange={(e) => {
+                    const n = parseInt(e.target.value || '0', 10)
+                    setNewScheduleMinute(Number.isNaN(n) ? 0 : Math.min(59, Math.max(0, n)))
+                  }}
+                  className={`w-14 text-center text-xs font-bold rounded-xl border p-1.5 transition-colors ${
+                    isDark
+                      ? 'bg-white/[0.04] border-white/[0.12] text-slate-100 placeholder:text-slate-500'
+                      : 'bg-white border-slate-300 text-slate-800 placeholder:text-slate-400'
+                  }`}
+                />
+              </div>
               <button
                 type="button"
                 onClick={() => {
@@ -722,6 +748,7 @@ export function HealthPage({ health, meta, quality: effectiveQuality, qualityLoa
                   setSchedule([...schedule, { hour: h, minute: m }].sort((a, b) => a.hour * 60 + a.minute - b.hour * 60 - b.minute))
                   setNewScheduleHour(0)
                   setNewScheduleMinute(0)
+                  setScheduleFeedback(null)
                 }}
                 className="flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-extrabold transition-colors cursor-pointer text-white bg-gradient-to-l from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 shadow-sm"
               >
@@ -731,18 +758,29 @@ export function HealthPage({ health, meta, quality: effectiveQuality, qualityLoa
 
             <button
               type="button"
-              disabled={scheduleSaving || schedule.length === 0}
+              disabled={scheduleSaving}
               onClick={saveSchedule}
               className={`flex items-center gap-1 px-3.5 py-2 rounded-xl text-xs font-extrabold transition-colors cursor-pointer shrink-0 ${
-                scheduleSaving || schedule.length === 0
+                scheduleSaving
                   ? 'bg-amber-500/20 text-amber-400 cursor-not-allowed opacity-80'
                   : 'bg-gradient-to-l from-emerald-600 to-teal-500 text-white shadow-sm hover:from-emerald-500 hover:to-teal-400 active:scale-95'
               }`}
             >
               <Save size={13} className={scheduleSaving ? 'animate-spin' : ''} />
-              {scheduleSaving ? 'ثبت...' : 'ثبت'}
+              {scheduleSaving ? 'در حال ثبت...' : 'ثبت'}
             </button>
           </div>
+          {scheduleFeedback && (
+            <div
+              className={`mt-2.5 text-xs font-bold ${
+                scheduleFeedback.type === 'ok'
+                  ? 'text-emerald-500'
+                  : 'text-rose-500'
+              }`}
+            >
+              {scheduleFeedback.text}
+            </div>
+          )}
           <div className={`mt-3 text-xs ${isDark ? 'text-slate-500' : 'text-slate-500'}`}>
             هر عدد ساعت و دقیقه را در هر روز یک‌بار اجرا می‌کند. تنظیمات پس از ثبت بلافاصله بدون ریستارت اعمال می‌شود و هر‌گاه برنامه‌ریز به ساعت تنظیم‌شده برسد، همگام‌سازی اجرا می‌گردد.
           </div>
