@@ -780,14 +780,16 @@ def overview_bundle(
     req_dims = _sub_request(request, drop_keys=("month", "start", "end"))
 
     has_page = lambda pg: principal.is_admin or pg in principal.pages
+    pace_res = pace(req_dims, core=core, month=month)
+    target_month = month or (pace_res.get("year_month") if isinstance(pace_res, dict) and pace_res.get("available") else None)
     branch_targets_res = None
     if has_page("target"):
         try:
-            branch_targets_res = _target.target_report(req_dims, core=core, month=month, by="branch")
+            branch_targets_res = _target.target_report(req_dims, core=core, month=target_month, by="branch")
         except HTTPException as exc:
             if exc.status_code != 404:
                 raise
-            branch_targets_res = {"available": False, "core": core, "months": [], "reason": exc.detail}
+            branch_targets_res = {"available": False, "core": core, "month": target_month, "months": [], "reason": exc.detail}
     holding_res = (
         _analytics_alerts.compute_holding_summary(req_ranged, start=start, end=end)
         if len(getattr(principal, "cores", ()) or ()) > 1
@@ -806,7 +808,7 @@ def overview_bundle(
         "alerts": alerts_res,
         "monthly": monthly(req_dims, core=core),
         "growth": growth(req_dims, kind="month", core=core),
-        "pace": pace(req_dims, core=core, month=month),
+        "pace": pace_res,
         "trend": trend(req_ranged, core=core, start=start, end=end) if has_page("trend") else None,
         "invoice_lines": invoice_lines(req_ranged, core=core, start=start, end=end) if has_page("invoice") else None,
         "target": branch_targets_res,

@@ -14,7 +14,7 @@ import {
   X,
 } from 'lucide-react'
 import { useAppearance } from '../AppearanceContext'
-import { billions1, fa, fa1 } from '../format'
+import { billions1, fa, fa1, monthLabel } from '../format'
 import { SpatialTiltCard } from './AntigravityPrimitives'
 
 /* ==========================================================================
@@ -386,12 +386,22 @@ export function DailyBriefingCard({ overview, pace, target, returnsTotal, onNavi
         action: { label: 'روند روزانه', page: 'trend' },
       })
     }
-    if (target?.summary?.achieved_pct != null) {
+    const targetMatchesPace =
+      !pace?.year_month || !target?.month || String(target.month) === String(pace.year_month)
+    if (target?.summary?.achieved_pct != null && targetMatchesPace) {
       const p = target.summary.achieved_pct * 100
       list.push({
         icon: Target,
         tone: p >= 95 ? 'text-emerald-400' : p >= 80 ? 'text-amber-400' : 'text-rose-400',
         text: `تحقق تارگت دوره تا امروز روی ${fa1(p)}٪ قرار دارد (هدف کل: ${billions1(target.summary.target_rial)} م.ر).`,
+        action: { label: 'جزئیات تارگت', page: 'target' },
+      })
+    } else if (pace?.available && target && (target.available === false || !targetMatchesPace)) {
+      const mLabel = monthLabel(pace.year_month)
+      list.push({
+        icon: Target,
+        tone: 'text-slate-400',
+        text: mLabel ? `تارگت ${mLabel} هنوز بارگذاری نشده است.` : 'تارگت ماه جاری هنوز بارگذاری نشده است.',
         action: { label: 'جزئیات تارگت', page: 'target' },
       })
     }

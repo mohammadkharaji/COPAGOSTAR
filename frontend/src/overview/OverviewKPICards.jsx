@@ -36,6 +36,15 @@ export function CalendarStatusBar({ cal }) {
   const { isDark } = useAppearance()
   if (!cal) return null
   const share = cal ? Math.min(1, cal.days_passed / (cal.working_days || 1)) : 0
+  const todayLabel =
+    cal.today_label ??
+    (cal.weekday_name && cal.day && cal.month_name
+      ? `${cal.weekday_name} ${fa(cal.day)} ${cal.month_name}`
+      : cal.jalali_date ?? '')
+  const daysLeft =
+    cal.days_left ??
+    cal.days_remaining ??
+    Math.max(0, (cal.working_days ?? 0) - (cal.days_passed ?? 0))
 
   return (
     <div className={`w-full flex flex-wrap items-center justify-between gap-3 rounded-2xl p-3 sm:px-5 sm:py-3.5 pl-10 transition-colors border ${
@@ -45,7 +54,7 @@ export function CalendarStatusBar({ cal }) {
     }`}>
       <div className={`flex items-center gap-2 text-xs sm:text-sm font-semibold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
         <Calendar size={17} className={isDark ? 'text-emerald-400' : 'text-emerald-600'} />
-        <span>{cal.today_label}</span>
+        <span>{todayLabel}</span>
       </div>
 
       <div className={`flex items-center gap-4 sm:gap-6 text-xs font-medium flex-wrap ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
@@ -59,7 +68,7 @@ export function CalendarStatusBar({ cal }) {
         </div>
         <div>
           <span>باقی‌مانده: </span>
-          <b className={`font-bold tabular-nums font-sans ${isDark ? 'text-amber-400' : 'text-amber-600'}`}>{fa(cal.days_left)}</b>
+          <b className={`font-bold tabular-nums font-sans ${isDark ? 'text-amber-400' : 'text-amber-600'}`}>{fa(daysLeft)}</b>
         </div>
 
         <div className="flex items-center gap-2 min-w-[120px]">
