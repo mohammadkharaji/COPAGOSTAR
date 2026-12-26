@@ -19,7 +19,7 @@ import {
   Users,
 } from 'lucide-react'
 import { useAppearance } from './AppearanceContext'
-import { UNAUTHORIZED, useApi } from './api'
+import { uploadFile, useApi } from './api'
 import { billions1, fa, fa1, monthLabel } from './format'
 import { VipObsidianSpotlight } from './components/Phase1Spatial'
 
@@ -116,14 +116,7 @@ export default function VipCustomersPage({ core = 'kg', isAdmin = false, isVipSt
     setUploading(true)
     setUploadMsg(null)
     try {
-      const res = await fetch(`/api/vip/upload?filename=${encodeURIComponent(file.name)}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' },
-        body: file,
-      })
-      if (res.status === 401) window.dispatchEvent(new Event(UNAUTHORIZED))
-      const data = await res.json().catch(() => ({}))
-      if (!res.ok) throw new Error(data.detail || `خطای ${res.status}`)
+      const data = await uploadFile('/vip/upload', file, { filename: file.name })
       setUploadMsg({ ok: true, text: `لیست مشتریان VIP با موفقیت به‌روزرسانی شد (${fa(data.count)} مشتری).` })
       setReloadVer((v) => v + 1)
     } catch (err) {

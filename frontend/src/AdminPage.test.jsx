@@ -70,6 +70,15 @@ const payloads = {
   },
 }
 
+beforeAll(async () => {
+  await Promise.all([
+    import('./admin/NetworkSecurityTab'),
+    import('./admin/ChainAccessTab'),
+    import('./admin/AdminActivityTabs'),
+    import('./admin/LoginAlertsTab'),
+  ])
+})
+
 beforeEach(() => {
   global.fetch = vi.fn(async (url) => {
     const path = new URL(url, 'http://x').pathname

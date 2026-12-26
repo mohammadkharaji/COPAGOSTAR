@@ -147,7 +147,7 @@ class ErrorBoundary extends Component {
                   this.setState({ hasError: false, error: null })
                   window.location.hash = '#overview'
                 }}
-                className="px-5 py-2.5 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/15 text-slate-200 transition-colors cursor-pointer"
+                className="px-5 py-2.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/15 text-slate-800 dark:text-slate-200 transition-colors cursor-pointer"
               >
                 بازگشت به داشبورد
               </button>
@@ -451,7 +451,7 @@ export default function App({ initialPrincipal = null, onLogout }) {
   }
 
   return (
-    <>
+    <ErrorBoundary>
     <ExecShell
       page={page} arg={arg} onNavigate={go} core={core} cores={visibleCores} setCore={setCore} title={title} subtitle={subtitle}
       month={month} setMonth={setMonth} filters={options.data ?? {}} dims={coreDims} onFilterChange={setDim}
@@ -489,21 +489,21 @@ export default function App({ initialPrincipal = null, onLogout }) {
         {page === 'monthly' && <MonthlyTrendPage p={p} branch={dims.branch} branches={options.data?.branch ?? []} onBranchChange={(b) => setDim('branch', b)} />}
           {page === 'target' && <TargetPage key={core} core={core} selectedMonth={month} onMonthChange={setMonth} selectedFilters={targetFilters[core] || {}} onFiltersChange={(next) => setTargetFilters((prev) => ({ ...prev, [core]: next }))} />}
         {page === 'growth' && <GrowthPage p={p} branch={dims.branch} branches={options.data?.branch ?? []} onBranchChange={(b) => setDim('branch', b)} />}
-        {page === 'branch' && <BranchRegionPage p={p} openProfile={openProfile} openVisitor={(c) => go('visitor', c)} />}
+        {page === 'branch' && <BranchRegionPage key={core} p={p} openProfile={openProfile} openVisitor={(c) => go('visitor', c)} />}
         {page === 'product' && <ProductBrandPage p={p} openProfile={openProfile} />}
-        {page === 'business_managers' && <BusinessManagersPage core={core} principal={principal} isAdmin={isAdmin} openVisitor={canOpen('visitor') ? (c) => go('visitor', c) : undefined} />}
+        {page === 'business_managers' && <BusinessManagersPage key={core} core={core} principal={principal} isAdmin={isAdmin} openVisitor={canOpen('visitor') ? (c) => go('visitor', c) : undefined} />}
         {page === 'profile' && <ProfilePage p={p} core={core} arg={arg} openProfile={openProfile} back={() => go('profile')} openCustomer={openCustomerQuick} openVisitor={canOpen('visitor') ? (c) => go('visitor', c) : undefined} openSupervisor={canOpen('supervisor') ? (name) => go('supervisor', `sales~${name}`) : undefined} openProduct={() => go('product')} />}
         {page === 'pareto' && <ParetoPage p={p} openCustomer={openCustomerQuick} openVisitor={(c) => go('visitor', c)} openProfile={openProfile} />}
         {page === 'visitor' && <VisitorPage p={p} code={arg} setCode={(c) => go('visitor', c)} openCustomer={openCustomerQuick} openReturns={(a) => go('returns', a)} />}
         {page === 'supervisor' && <SupervisorPage p={p} arg={arg} setArg={(c) => go('supervisor', c)} openCustomer={openCustomerQuick} openReturns={(a) => go('returns', a)} />}
-        {page === 'returns' && <ReturnsPage p={p} arg={arg} setArg={(a) => go('returns', a)} openCustomer={openCustomerQuick} onReason={(v) => setDim('reason', v)} />}
+        {page === 'returns' && <ReturnsPage key={core} p={p} arg={arg} setArg={(a) => go('returns', a)} openCustomer={openCustomerQuick} onReason={(v) => setDim('reason', v)} />}
         {page === 'quantity' && <QuantityPage p={p} />}
         {page === 'inventory' && <InventoryPage key={core} core={core} />}
         {page === 'invoice' && <InvoicePage p={p} />}
         {page === 'inactive' && <InactiveCustomersPage principal={principal} p={p} openCustomer={openCustomerQuick} openVisitor={(c) => go('visitor', c)} />}
         {page === 'potential' && <PotentialCustomersPage p={p} openCustomer={openCustomerQuick} openVisitor={(c) => go('visitor', c)} />}
         {page === 'customer_status' && <CustomerStatusPage p={p} month={month} setMonth={setMonth} openCustomer={openCustomerQuick} />}
-        {page === 'customer_metrics' && <CustomerMetricsPage p={p} core={core} setCore={setCore} openCustomer={openCustomerQuick} />}
+        {page === 'customer_metrics' && <CustomerMetricsPage key={core} p={p} core={core} setCore={setCore} openCustomer={openCustomerQuick} />}
         {page === 'vip_customers' && <VipCustomersPage core={core} isAdmin={isAdmin} isVipStaff={!isAdmin} openCustomer={openCustomerQuick} openSupervisor={(kind, name) => go('supervisor', `${kind}~${name}`)} />}
         {page === 'customer' && <CustomerPage key={arg} core={core} code={arg} setCode={(c) => go('customer', c)} openReturns={(a) => go('returns', a)} />}
         {page === 'health' && <HealthPage health={health} meta={meta} quality={quality.data} qualityLoading={quality.loading} onRefreshQuality={() => setQualityRev(n => n + 1)} biSync={biSync} onTriggerBiSync={startSync} isAdmin={isAdmin} healthCore={selectedHealthCore} healthCores={visibleCores} onHealthCoreChange={setHealthCore} />}
@@ -528,6 +528,6 @@ export default function App({ initialPrincipal = null, onLogout }) {
         />
       </Suspense>
     )}
-    </>
+    </ErrorBoundary>
   )
 }

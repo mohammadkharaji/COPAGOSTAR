@@ -27,6 +27,7 @@ import {
   Zap,
 } from 'lucide-react'
 import { useAppearance } from './AppearanceContext'
+import { get, send } from './api'
 import { fa, fa1, faDigits, monthLabel } from './format'
 import PwaInstallCard from './PwaInstallCard'
 
@@ -203,13 +204,8 @@ export default function MobileWidgetView({ principal, core, month = '', filters,
     setWidgetToken(null)
     setTokenMsg('')
     try {
-      const response = await fetch('/api/mobile/widget-token', { method, credentials: 'same-origin', cache: 'no-store' })
-      if (!response.ok) {
-        const body = await response.json().catch(() => ({}))
-        throw new Error(body.detail || 'عملیات توکن انجام نشد')
-      }
-      const result = await response.json()
-      setWidgetToken(result.token || null)
+      const result = await send(method, '/mobile/widget-token')
+      setWidgetToken(result?.token || null)
       setTokenMsg(method === 'POST' ? 'توکن ساخته شد؛ آن را کپی و در برنامهٔ ویجت ثبت کنید.' : 'توکن این دستگاه باطل شد.')
     } catch (err) { setError(err.message) }
     finally { setTokenBusy(false) }
@@ -234,23 +230,16 @@ export default function MobileWidgetView({ principal, core, month = '', filters,
     setLoading(true)
     setError(null)
     try {
-      const res = await fetch(`/api/mobile/widget-pulse${query ? `?${query}` : ''}`, {
-        headers: { Accept: 'application/json' },
-        credentials: 'same-origin', cache: 'no-store', signal: controller.signal,
-      })
-      if (!res.ok) {
-        if (res.status === 401 || res.status === 403) {
-          setWidgetToken(null)
-          throw new Error(res.status === 401 ? 'نشست پایان یافته؛ دوباره وارد شوید' : 'دسترسی به ویجت مجاز نیست')
-        }
-        throw new Error(`خطا در دریافت نبض فروش (${res.status})`)
-      }
-      const json = await res.json()
+      const pulseParams = query ? Object.fromEntries(new URLSearchParams(query)) : {}
+      const json = await get('/mobile/widget-pulse', pulseParams, controller.signal)
       if (pendingRequest.current !== controller) return
       if (json.schema_version !== 2) throw new Error('نسخه پاسخ ویجت پشتیبانی نمی‌شود')
       setData(json)
       updateClock()
     } catch (err) {
+      if (err?.status === 401 || err?.status === 403) {
+        setWidgetToken(null)
+      }
       if (pendingRequest.current !== controller) return
       setData(null)
       setError(controller.signal.aborted ? 'مهلت ارتباط تمام شد؛ دوباره تلاش کنید' : err.message || 'خطا در ارتباط با سرور')

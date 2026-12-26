@@ -96,6 +96,43 @@ const NO_CACHE_PATHS = new Set([
   '/admin/passkeys/otp-requests',
 ])
 
+function attachConsumer(entry, signal) {
+  const token = Symbol('consumer')
+  entry.consumers.add(token)
+  const detach = () => {
+    entry.consumers.delete(token)
+    if (entry.consumers.size === 0 && entry.controller) {
+      entry.controller.abort()
+    }
+  }
+  if (!signal) {
+    return entry.promise.finally(() => { entry.consumers.delete(token) })
+  }
+  if (signal.aborted) {
+    detach()
+    return Promise.reject(Object.assign(new Error('Aborted'), { name: 'AbortError' }))
+  }
+  return new Promise((resolve, rejectPromise) => {
+    const onAbort = () => {
+      detach()
+      rejectPromise(Object.assign(new Error('Aborted'), { name: 'AbortError' }))
+    }
+    signal.addEventListener('abort', onAbort, { once: true })
+    entry.promise.then(
+      (val) => {
+        signal.removeEventListener('abort', onAbort)
+        entry.consumers.delete(token)
+        resolve(val)
+      },
+      (err) => {
+        signal.removeEventListener('abort', onAbort)
+        entry.consumers.delete(token)
+        rejectPromise(err)
+      },
+    )
+  })
+}
+
 export async function get(path, params = {}, signal, retryAfterDenial = true) {
   const url = buildUrl(path, params)
   const noCache = NO_CACHE_PATHS.has(path) || path.startsWith('/admin/passkeys/users/')
@@ -103,12 +140,17 @@ export async function get(path, params = {}, signal, retryAfterDenial = true) {
   if (hit && Date.now() - hit.ts < GET_TTL_MS && !noCache) {
     return hit.data
   }
-  const share = !signal && !noCache
-  if (share && INFLIGHT.has(url)) return INFLIGHT.get(url)
+  const share = !noCache
+  const existing = share ? INFLIGHT.get(url) : null
+  if (existing && existing.session === session && existing.version === revision) {
+    return attachConsumer(existing, signal)
+  }
   const started = session
   const version = revision
   const epoch = accessEpoch
-  const req = fetch(url, { signal, headers: deviceHeaders(), cache: 'no-store' }).catch((error) => {
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null
+  const fetchSignal = share ? controller?.signal : signal
+  const req = fetch(url, { signal: fetchSignal, headers: deviceHeaders(), cache: 'no-store' }).catch((error) => {
     checkSession(started)
     if (error instanceof TypeError) throw Object.assign(new Error(error.message), { networkError: true })
     throw error
@@ -134,9 +176,14 @@ export async function get(path, params = {}, signal, retryAfterDenial = true) {
     }
     return data
   }).finally(() => {
-    if (INFLIGHT.get(url) === req) INFLIGHT.delete(url)
+    const cur = INFLIGHT.get(url)
+    if (cur && cur.promise === req) INFLIGHT.delete(url)
   })
-  if (share) INFLIGHT.set(url, req)
+  if (share) {
+    const entry = { promise: req, controller, consumers: new Set(), session: started, version }
+    INFLIGHT.set(url, entry)
+    return attachConsumer(entry, signal)
+  }
   return req
 }
 
@@ -441,6 +488,7 @@ export const confirmPasswordReset = (token, newPassword) =>
 export function useApi(path, params, enabled = true) {
   const [state, setState] = useState({ data: null, error: null, errorStatus: null, loading: true })
   const key = path + JSON.stringify(params)
+  const currentCore = params && typeof params === 'object' ? params.core : undefined
   const scopedReport = path === '/data-health' || path === '/inactive-customers' || path === '/club/visitor/team'
   useEffect(() => {
     if (!enabled || !path) return undefined
@@ -449,12 +497,12 @@ export function useApi(path, params, enabled = true) {
     setState((s) => ({ ...s, loading: true }))
     get(path, params, controller?.signal)
       .then((data) => {
-        if (!cancelled) setState({ key, epoch: accessEpoch, data, error: null, errorStatus: null, loading: false })
+        if (!cancelled) setState({ key, core: currentCore, epoch: accessEpoch, data, error: null, errorStatus: null, loading: false })
       })
       .catch((e) => {
         if (!cancelled) {
           const discard = scopedReport || e.status === 401 || e.status === 403 || e.name === 'AbortError'
-          setState((s) => ({ key, data: discard ? null : s.data, error: e.message, errorStatus: e.status ?? null, networkError: !!e.networkError, loading: false }))
+          setState((s) => ({ key, core: currentCore, data: discard ? null : s.data, error: e.message, errorStatus: e.status ?? null, networkError: !!e.networkError, loading: false }))
         }
       })
     return () => {
@@ -463,6 +511,8 @@ export function useApi(path, params, enabled = true) {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, enabled])
-  if (scopedReport && state.key !== key) return { data: null, error: null, loading: true }
+  if ((scopedReport && state.key !== key) || (currentCore !== undefined && state.core !== undefined && state.core !== currentCore)) {
+    return { data: null, error: null, loading: true }
+  }
   return state
 }
