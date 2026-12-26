@@ -49,7 +49,8 @@ def quantity_monthly(request: Request, core: str = DEFAULT_CORE, product: str | 
         q = r[1] or 0
         out.append({"month": r[0], "net_qty": q, "net_rial": r[2] or 0, "net_cartons": round(q, 1),
                     "change_percent": ((q - prev) / prev) if prev else None})
-    return cache_set(ck, out)
+    cache_set(ck, out)
+    return out
 
 
 @router.get("/api/quantity-split")
@@ -75,7 +76,9 @@ def quantity_split(request: Request, core: str = DEFAULT_CORE, main_group: str |
             [name, *eargs, *dargs]).fetchall()
     finally:
         con.close()
-    return cache_set(ck, [{"month": r[0], "sales_qty": r[1] or 0, "return_qty": r[2] or 0} for r in rows])
+    res = [{"month": r[0], "sales_qty": r[1] or 0, "return_qty": r[2] or 0} for r in rows]
+    cache_set(ck, res)
+    return res
 
 
 @router.get("/api/quantity")
@@ -100,7 +103,9 @@ def quantity(request: Request, core: str = DEFAULT_CORE, start: str | None = Non
             [name, *args, *dargs]).fetchall()
     finally:
         con.close()
-    return cache_set(ck, [{"product": r[0], "net_qty": r[1], "net_rial": r[2], "invoices": r[3],
-             "rial_per_unit": (r[2] / r[1]) if r[1] else 0,
-             "per_carton": None, "net_cartons": round(r[1], 1) if r[1] else None}
-            for r in rows])
+    res = [{"product": r[0], "net_qty": r[1], "net_rial": r[2], "invoices": r[3],
+            "rial_per_unit": (r[2] / r[1]) if r[1] else 0,
+            "per_carton": None, "net_cartons": round(r[1], 1) if r[1] else None}
+           for r in rows]
+    cache_set(ck, res)
+    return res

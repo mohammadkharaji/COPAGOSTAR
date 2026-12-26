@@ -7,7 +7,18 @@ from . import rbac, returns as _returns
 from .config import DEFAULT_CORE, PROMO_KALA_SOURCES
 from .jalali import days_in_jalali_month
 from .queries import METRICS_SQL, metrics_dict as _metrics
-from .query_helpers import SALES_ONLY, _core, _dims, _jdate, _range, api_con as _con, excluded_branch_office_sql
+from .query_helpers import (
+    SALES_ONLY,
+    _core,
+    _dims,
+    _jdate,
+    _range,
+    api_cache_get as cache_get,
+    api_cache_set as cache_set,
+    api_con as _con,
+    cache_key,
+    excluded_branch_office_sql,
+)
 
 router = APIRouter()
 
@@ -24,8 +35,11 @@ def dimension_profile(by: str, key: str, request: Request, core: str = DEFAULT_C
         raise HTTPException(400, "بعد گزارش نامعتبر است")
     col = PROFILE_BY[by]
     name = _core(core)
-    rng, args = _range(start, end)
     selected_office = (office or "").strip() or None if by == "branch" else None
+    ck = cache_key("dimension_profile", request, core, extra=(by, key, start or "", end or "", selected_office or ""))
+    if (cached := cache_get(ck)) is not None:
+        return cached
+    rng, args = _range(start, end)
     skip_dims = ("branch", "office") if by == "branch" else (by,)
     dim_no_office, dargs_no_office = _dims(request, skip=skip_dims)
     if selected_office:
@@ -232,12 +246,16 @@ def dimension_profile(by: str, key: str, request: Request, core: str = DEFAULT_C
         customers=[{"code": c, "name": n, "sales_rial": s, "invoices": i, "sum_qty": q or 0} for c, n, s, i, q in customers],
         visitors=[{"code": c, "name": n, "sales_rial": s, "customers": u, "sum_qty": q or 0} for c, n, s, u, q in visitors],
         **{f"split_{k}": v for k, v in splits.items()})
+    cache_set(ck, m)
     return m
 
 
 @router.get("/api/customer/{code}")
 def customer_profile(code: str, request: Request, core: str = DEFAULT_CORE):
     name = _core(core)
+    ck = cache_key("customer_profile", request, core, extra=(code,))
+    if (cached := cache_get(ck)) is not None:
+        return cached
     scope, sargs = rbac.scope_clause()
     con = _con()
     try:
@@ -263,7 +281,7 @@ def customer_profile(code: str, request: Request, core: str = DEFAULT_CORE):
     finally:
         con.close()
     last = head[7]
-    return {
+    res = {
         "code": code, "name": head[0], "branch": head[1], "sales_point": head[2], "grade": head[3], "visitor": head[4],
         "region": head[5], "city": head[6],
         "last_purchase": f"{last // 10000}/{last // 100 % 100:02d}/{last % 100:02d}" if last else None,
@@ -272,3 +290,5 @@ def customer_profile(code: str, request: Request, core: str = DEFAULT_CORE):
         "brands": [{"name": n, "sales_rial": s} for n, s in brands],
         "dispatch_returns": dispatch_returns,
     }
+    cache_set(ck, res)
+    return res

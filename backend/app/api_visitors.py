@@ -208,4 +208,5 @@ def visitor_profile(code: str, request: Request, core: str = DEFAULT_CORE, start
         customers=[{"code": c, "name": n, "sales_rial": s, "invoices": i} for c, n, s, i in customers],
         dispatch_returns=dispatch_returns,
         **splits)
-    return cache_set(ck, m)
+    cache_set(ck, m)
+    return m

@@ -429,7 +429,9 @@ def admin_face_enroll_qr(
     request: Request,
     body: FaceQrEnrollBody | None = Body(default=None),
 ):
-    rbac.require()
+    actor = rbac.require()
+    if not actor.is_admin:
+        raise HTTPException(403, "فقط مدیر سامانه مجاز به انجام این عملیات است")
     ttl = body.ttl_seconds if body is not None else 300
     return face_auth.create_face_session(
         "enroll",
@@ -444,4 +446,6 @@ def admin_face_enroll_qr(
 @router.delete("/api/admin/face/user/{user_id}")
 def admin_delete_all_user_faces(user_id: int, request: Request):
     actor = rbac.require()
+    if not actor.is_admin:
+        raise HTTPException(403, "فقط مدیر سامانه مجاز به انجام این عملیات است")
     return face_auth.admin_revoke_all_user_faces(user_id, actor.user, ip=_ip(request))

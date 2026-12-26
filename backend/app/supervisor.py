@@ -122,7 +122,9 @@ def supervisors(request: Request, core: str = DEFAULT_CORE, start: str | None = 
     out.sort(key=lambda x: -x["sales_rial"])
     for i, x in enumerate(out, 1):
         x["rank"] = i
-    return cache_set(ck, {"supervisors": out})
+    res = {"supervisors": out}
+    cache_set(ck, res)
+    return res
 
 
 @router.get("/vip-list")
@@ -153,7 +155,9 @@ def trade_supervisors(request: Request, core: str = DEFAULT_CORE, start: str | N
     out.sort(key=lambda x: -x["net_rial"])
     for i, x in enumerate(out, 1):
         x["rank"] = i
-    return cache_set(ck, {"trade": out})
+    res = {"trade": out}
+    cache_set(ck, res)
+    return res
 
 
 @router.get("/{kind}/{name}")
@@ -334,4 +338,5 @@ def supervisor_profile(kind: str, name: str, request: Request, core: str = DEFAU
         product_groups=product_groups,
         dispatch_returns=dispatch_returns,
         target_summary=target_summary)
-    return cache_set(ck, m)
+    cache_set(ck, m)
+    return m
