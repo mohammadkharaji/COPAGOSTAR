@@ -28,3 +28,9 @@ DEFAULT_CORE = 'kg'
 # Experimental agent feature flag (disabled by default in production)
 ENABLE_EXPERIMENTAL_AGENT = os.environ.get("ENABLE_EXPERIMENTAL_AGENT", "false").lower() in ("1", "true", "yes")
 
+# BI sync schedule: list of {hour, minute} when a sync should fire.
+# Each hour is 0‑23, minute 0‑59. Default [{hour: 0, minute: 0}] means only midnight.
+# Read from data/bi_sync_schedule.json by the scheduler (admin-editable via Data Health).
+def bi_sync_schedule_path() -> Path:
+    return Path(os.environ.get("SR_DATA_DIR", ROOT / "data")) / "bi_sync_schedule.json"
+

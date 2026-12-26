@@ -620,6 +620,49 @@ def trigger_bi_sync(payload: dict = Body(default_factory=dict)):
     return {"status": "started", "message": f"همگام‌سازی مستقیم و تجمیع ۳گانه ({label}) از سرور BI در پس‌زمینه آغاز شد"}
 
 
+@app.get("/api/admin/bi-sync/schedule")
+def get_bi_sync_schedule():
+    """Admin RBAC protected: read the configured BI sync schedule (list of {hour, minute})."""
+    p = rbac.require()
+    if not p.is_admin:
+        raise HTTPException(403, "دسترسی به زمان‌بندی همگام‌سازی فقط برای مدیر مجاز است")
+    from . import bi_scheduler
+    return {"schedule": bi_scheduler.load_schedule()}
+
+
+@app.put("/api/admin/bi-sync/schedule")
+def put_bi_sync_schedule(payload: dict = Body(default_factory=dict)):
+    """Admin RBAC protected: replace the BI sync schedule. Body {"schedule": [{hour, minute}, ...]}."""
+    p = rbac.require()
+    if not p.is_admin:
+        raise HTTPException(403, "دسترسی به زمان‌بندی همگام‌سازی فقط برای مدیر مجاز است")
+    raw = payload.get("schedule")
+    if not isinstance(raw, list):
+        raise HTTPException(400, "schedule باید آرایه‌ای از {hour, minute} باشد")
+    from . import bi_scheduler
+    cleaned: list[dict[str, int]] = []
+    seen: set[tuple[int, int]] = set()
+    for entry in raw:
+        if not isinstance(entry, dict) or "hour" not in entry or "minute" not in entry:
+            raise HTTPException(400, "هر ورودی باید شامل hour و minute باشد")
+        try:
+            hour = int(entry["hour"])
+            minute = int(entry["minute"])
+        except (TypeError, ValueError):
+            raise HTTPException(400, "hour و minute باید عدد صحیح باشند")
+        if not (0 <= hour <= 23 and 0 <= minute <= 59):
+            raise HTTPException(400, "ساعت باید ۰ تا ۲۳ و دقیقه ۰ تا ۵۹ باشد")
+        key = (hour, minute)
+        if key in seen:
+            continue
+        seen.add(key)
+        cleaned.append({"hour": hour, "minute": minute})
+    if not cleaned:
+        raise HTTPException(400, "حداقل یک زمان برای همگام‌سازی باید انتخاب شود")
+    bi_scheduler.save_schedule(cleaned)
+    return {"status": "saved", "schedule": bi_scheduler.load_schedule()}
+
+
 @app.get("/api/admin/bi-sync/status")
 @app.get("/api/bi-sync/status")
 def bi_sync_status(core: str | None = Query(None, max_length=8)):
