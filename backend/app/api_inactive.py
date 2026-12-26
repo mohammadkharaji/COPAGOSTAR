@@ -42,7 +42,9 @@ def _paginate_list(items: list, limit: int | None, offset: int) -> tuple[list, i
     return sliced, total, (offset + len(sliced)) < total
 
 
-def _customer_routes(con) -> dict[str, str]:
+def _customer_routes(con, core: str = "kg") -> dict[str, str]:
+    if core != "kg":
+        return {}
     has_dim = con.execute("SELECT COUNT(*) FROM information_schema.tables WHERE table_name='dim_customer'").fetchone()[0]
     if not has_dim:
         return {}
@@ -94,7 +96,7 @@ def _inactive_report(request: Request, core: str, days: int) -> dict:
                 ORDER BY a.sales DESC, a.customer_code""",
             [name, *dargs],
         ).fetchall()
-        route_map = _customer_routes(con)
+        route_map = _customer_routes(con, core)
     finally:
         con.close()
     total_customers = len(rows)
@@ -251,7 +253,7 @@ def _potential_report(request: Request, core: str, days: int, lapse_days: int, m
                 ORDER BY a.sales DESC, a.customer_code""",
             [name, *dargs, cutoff_key, cutoff_key],
         ).fetchall()
-        route_map = _customer_routes(con)
+        route_map = _customer_routes(con, core)
     finally:
         con.close()
     lapsed = [r for r in rows if lapse_key <= r[10] < cutoff_key]

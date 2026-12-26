@@ -301,7 +301,12 @@ def extract_inventory_from_bi(
     sql = _bi_inventory_query(core_key)
     res = bi_conn.execute(text(sql))
     cols = list(res.keys())
-    rows = [dict(zip(cols, row)) for row in res.fetchall()]
+    rows: list[dict[str, Any]] = []
+    while True:
+        batch = res.fetchmany(5000)
+        if not batch:
+            break
+        rows.extend(dict(zip(cols, row)) for row in batch)
     return stage_inventory_rows(staging_con, rows, core_name, core_key, synced_at)
 
 

@@ -21,7 +21,7 @@ def _has_inventory_table(con) -> bool:
     return bool(row)
 
 
-def _inv_scope_clause(alias: str = "") -> Tuple[str, List[Any]]:
+def _inv_scope_clause(alias: str = "", core_name: Optional[str] = None) -> Tuple[str, List[Any]]:
     """Scope `fact_inventory_current` to the branches the current user may see (fail closed)."""
     p = rbac.require()
     prefix = f"{alias}." if alias else ""
@@ -39,6 +39,13 @@ def _inv_scope_clause(alias: str = "") -> Tuple[str, List[Any]]:
     if p.scope_mode == "supervisor":
         if p.supervisors:
             ph = ",".join("?" * len(p.supervisors))
+            if core_name:
+                return (
+                    f" AND {prefix}branch IN ("
+                    f"SELECT DISTINCT branch FROM fact_sales WHERE core = ? AND supervisor IN ({ph}) AND branch IS NOT NULL"
+                    f")",
+                    [core_name, *p.supervisors],
+                )
             return (
                 f" AND {prefix}branch IN ("
                 f"SELECT DISTINCT branch FROM fact_sales WHERE supervisor IN ({ph}) AND branch IS NOT NULL"
@@ -128,7 +135,7 @@ def inventory_overview(
     search: Optional[str] = None,
 ):
     core_name = _core(core)
-    scope_sql, scope_args = _inv_scope_clause()
+    scope_sql, scope_args = _inv_scope_clause(core_name=core_name)
     ck = (
         "inv_overview", db_version(), scope_signature(), core,
         warehouse_code or "", warehouse_kind or "", brand or "",
@@ -337,7 +344,7 @@ def inventory_coverage(
 ):
     core_name = _core(core)
     p = rbac.require()
-    scope_sql, scope_args = _inv_scope_clause("i")
+    scope_sql, scope_args = _inv_scope_clause("i", core_name=core_name)
     ck = (
         "inv_coverage", db_version(), scope_signature(), core,
         warehouse_code or "", brand or "", main_group or "", status, search or "", limit,
@@ -645,7 +652,7 @@ def inventory_matrix(
     limit: int = Query(120, ge=10, le=400),
 ):
     core_name = _core(core)
-    scope_sql, scope_args = _inv_scope_clause()
+    scope_sql, scope_args = _inv_scope_clause(core_name=core_name)
     ck = (
         "inv_matrix", db_version(), scope_signature(), core,
         brand or "", main_group or "", warehouse_kind or "", search or "", limit,
@@ -761,7 +768,7 @@ def inventory_aging(
 ):
     """Slow-moving stock: for each SKU x warehouse, how long since its last sale and how much capital is frozen."""
     core_name = _core(core)
-    scope_sql, scope_args = _inv_scope_clause()
+    scope_sql, scope_args = _inv_scope_clause(core_name=core_name)
     ck = (
         "inv_aging", db_version(), scope_signature(), core, _today_key(),
         warehouse_code or "", brand or "", main_group or "", search or "", limit,
@@ -952,8 +959,8 @@ def _today_key() -> int:
 
 @router.get("/history")
 def inventory_history(core: str = DEFAULT_CORE, warehouse_code: Optional[str] = None):
-    _core(core)
-    scope_sql, scope_args = _inv_scope_clause()
+    core_name = _core(core)
+    scope_sql, scope_args = _inv_scope_clause(core_name=core_name)
     con = _con()
     try:
         has_hist = bool(con.execute(

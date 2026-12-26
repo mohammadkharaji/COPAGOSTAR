@@ -577,6 +577,7 @@ def execute_bi_sync(months: Optional[List[str]] = None, only: Optional[str] = No
         max_date = ""
         max_date_by_core: Dict[str, str] = {}
         inventory_rows_by_core: Dict[str, int] = {}
+        inventory_errors_by_core: Dict[str, str] = {}
         total_extracted_rows = 0
 
         for core_name, core_key, engine, core_sources in cores:
@@ -738,6 +739,7 @@ def execute_bi_sync(months: Optional[List[str]] = None, only: Optional[str] = No
                     inventory_rows_by_core[core_key] = inv_cnt
                     logger.info("Staged %s inventory rows for core=%s", inv_cnt, core_key)
                 except Exception as inv_err:
+                    inventory_errors_by_core[core_key] = str(inv_err)
                     logger.warning("Inventory extraction skipped for core=%s: %s", core_key, inv_err)
 
         if total_extracted_rows == 0:
@@ -855,6 +857,8 @@ def execute_bi_sync(months: Optional[List[str]] = None, only: Optional[str] = No
             "max_invoice_date": max_date,
             "reconciliation_diff_rial": round(float(stg_net_rial or 0) - float(net_combined_rial), 2),
             "reconciliation_verified": abs(float(stg_net_rial or 0) - float(net_combined_rial)) <= 1.0,
+            "inventory_status": "partial" if inventory_errors_by_core else "ok",
+            "inventory_errors": inventory_errors_by_core,
             "formula": " + ".join(
                 f"SRSalesProcedure{year} (+) + SRPromotionsProcedure{year} (+) - SRDatedSalesReturnProcedurewithVAT{year} (-)"
                 for year in years
@@ -932,6 +936,14 @@ def trigger_sync_background(months: Optional[List[str]] = None, only: Optional[s
 
         if _is_running or _sync_lock.locked():
             return False
+
+        probe_lock = _acquire_file_lock()
+        if probe_lock is None:
+            return False
+        try:
+            probe_lock.close()
+        except Exception:
+            pass
 
         thread = threading.Thread(target=execute_bi_sync, args=(months, only), daemon=True, name="bi-sync-worker")
         thread.start()

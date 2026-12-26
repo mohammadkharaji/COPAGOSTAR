@@ -350,8 +350,10 @@ def convert_customers_xlsx(xlsx_path: Path, raw_dir: Path) -> dict:
     customers_map: dict[str, dict[str, str]] = {}
     total_raw = 0
     with zipfile.ZipFile(xlsx_path, "r") as zf:
+        sheets = _resolve_sheets(zf)
+        sheet_target = sheets[0][1] if sheets else "xl/worksheets/sheet1.xml"
         shared = _load_shared_strings(zf)
-        for row_idx, cells in _iter_sheet_rows(zf, "xl/worksheets/sheet1.xml", shared):
+        for row_idx, cells in _iter_sheet_rows(zf, sheet_target, shared):
             if row_idx <= 1:
                 continue
             row_dict = {col_name: _clean_cell(cells.get(ci, "")) for ci, col_name in _CUSTOMER_IDX_MAP.items() if ci in cells}
@@ -483,8 +485,14 @@ def convert_products_xlsx(xlsx_path: Path, raw_dir: Path) -> dict:
 # 4. Monthly Targets (Target.MM.xlsx -> target_kg_<YYYYMM>.tsv)
 # ---------------------------------------------------------------------------
 
+def _current_target_year() -> str:
+    from datetime import date as _date
+    from .jalali import gregorian_to_jalali
+    return str(gregorian_to_jalali(_date.today())[0])
+
+
 _TARGET_MONTH_FILE = re.compile(r"Target\.(0[1-9]|1[0-2])\.xlsx", re.IGNORECASE)
-_TARGET_YEAR = "1405"
+_TARGET_YEAR = _current_target_year()
 _TARGET_REQUIRED_HEADERS = (
     "شعبه", "Line", "TargetCategory", "گروه", "کد ویزیتوری", "VIS.VIS",
     "هدف ریالی تارگت کتگوری", "نام سرپرست", "نام مدیر",
@@ -493,7 +501,7 @@ _TARGET_REQUIRED_HEADERS = (
 
 def _resolve_target_month(filename: str, month: str | None) -> str:
     m = _TARGET_MONTH_FILE.fullmatch(Path(filename).name)
-    from_name = f"{_TARGET_YEAR}/{m.group(1)}" if m else None
+    from_name = f"{_current_target_year()}/{m.group(1)}" if m else None
     if not month:
         if not from_name:
             raise UploadError("نام فایل باید به فرمت Target.MM.xlsx (مثلاً Target.09.xlsx) باشد یا ماه را انتخاب کنید")
@@ -626,14 +634,14 @@ def _resolve_chain_target_month(filename: str, month: str | None) -> str:
     for m_name, m_num in _PERSIAN_MONTHS.items():
         if m_name and m_name in stem:
             ym_match = re.search(r"(14\d{2})", stem)
-            yr = ym_match.group(1) if ym_match else _TARGET_YEAR
+            yr = ym_match.group(1) if ym_match else _current_target_year()
             from_name = f"{yr}/{m_num}"
             break
     if not from_name:
         if m := _CHAIN_MONTH_NUM_RE.search(stem):
             from_name = f"{m.group(1)}/{m.group(2)}"
         elif m := _CHAIN_TARGET_FILE_RE.search(stem):
-            from_name = f"{_TARGET_YEAR}/{m.group(1)}"
+            from_name = f"{_current_target_year()}/{m.group(1)}"
 
     if not month:
         if not from_name:
@@ -1010,21 +1018,25 @@ async def handle_excel_upload(
         raw_dir.mkdir(parents=True, exist_ok=True)
         state_path = config.DATA_DIR / f"returns_state_{DEFAULT_CORE}.json"
 
-        try:
+        from starlette.concurrency import run_in_threadpool
+
+        def _convert_sync():
             if kind == "personnel":
-                conv = convert_personnel_xlsx(tmp_path, raw_dir)
-            elif kind == "business_managers":
-                conv = convert_business_managers_xlsx(tmp_path, raw_dir)
-            elif kind == "customers":
-                conv = convert_customers_xlsx(tmp_path, raw_dir)
-            elif kind == "products":
-                conv = convert_products_xlsx(tmp_path, raw_dir)
-            elif kind == "targets":
-                conv = convert_target_xlsx(tmp_path, raw_dir, filename, month=month, overwrite=overwrite)
-            elif kind == "targets_chain":
-                conv = convert_chain_target_xlsx(tmp_path, raw_dir, filename, month=month, overwrite=overwrite)
-            else:
-                conv = convert_returns_xlsx(tmp_path, raw_dir, state_path)
+                return convert_personnel_xlsx(tmp_path, raw_dir)
+            if kind == "business_managers":
+                return convert_business_managers_xlsx(tmp_path, raw_dir)
+            if kind == "customers":
+                return convert_customers_xlsx(tmp_path, raw_dir)
+            if kind == "products":
+                return convert_products_xlsx(tmp_path, raw_dir)
+            if kind == "targets":
+                return convert_target_xlsx(tmp_path, raw_dir, filename, month=month, overwrite=overwrite)
+            if kind == "targets_chain":
+                return convert_chain_target_xlsx(tmp_path, raw_dir, filename, month=month, overwrite=overwrite)
+            return convert_returns_xlsx(tmp_path, raw_dir, state_path)
+
+        try:
+            conv = await run_in_threadpool(_convert_sync)
         except UploadConflictError as exc:
             raise HTTPException(409, str(exc)) from exc
         except UploadError as exc:
@@ -1044,7 +1056,7 @@ async def handle_excel_upload(
             }
 
         try:
-            ingest_results = ingest.ingest_all(raw_dir)
+            ingest_results = await run_in_threadpool(ingest.ingest_all, raw_dir)
         except Exception as exc:
             if kind == "returns" and conv.get("file_name"):
                 (raw_dir / conv["file_name"]).unlink(missing_ok=True)
