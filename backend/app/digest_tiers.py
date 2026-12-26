@@ -10,7 +10,7 @@ Provides:
 from __future__ import annotations
 
 from contextlib import closing
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import html
 import json
 import logging
@@ -226,6 +226,9 @@ def _default_tier_config(tier: str) -> dict[str, Any]:
         "last_status": "never",
         "last_error": "",
         "last_sent_count": 0,
+        "retry_date": None,
+        "retry_attempts": 0,
+        "next_retry_at": None,
     }
 
 
@@ -2028,6 +2031,27 @@ def send_tier_digest(tier: str, payload: dict[str, Any] | None = None) -> dict[s
     }
 
 
+TIER_MAX_RETRY_ATTEMPTS = 3
+TIER_RETRY_INTERVAL_MINUTES = 10
+
+
+def _now_utc_for(dt: datetime) -> datetime:
+    if dt.tzinfo is not None:
+        return dt.astimezone(timezone.utc)
+    return dt.replace(tzinfo=timezone.utc)
+
+
+def _parse_iso_utc(raw: Any) -> datetime | None:
+    s = str(raw or "").strip()
+    if not s:
+        return None
+    try:
+        dt = datetime.fromisoformat(s)
+    except ValueError:
+        return None
+    return _now_utc_for(dt)
+
+
 def _tehran_now() -> datetime:
     try:
         return datetime.now(ZoneInfo("Asia/Tehran"))
@@ -2036,8 +2060,14 @@ def _tehran_now() -> datetime:
 
 
 def maybe_send_scheduled_tier_digests(now: datetime | None = None) -> dict[str, Any]:
-    """Check both digest tiers and send each once per due day in Asia/Tehran time."""
+    """Check all digest tiers and send each once per due day in Asia/Tehran time.
+
+    Retries transient DNS/network failures (only when zero emails were delivered for
+    that tier so no recipient receives duplicates) up to `TIER_MAX_RETRY_ATTEMPTS` times
+    within the same hour spaced by `TIER_RETRY_INTERVAL_MINUTES`.
+    """
     current = now if now is not None else _tehran_now()
+    now_utc = _now_utc_for(current)
     today_str = current.strftime("%Y-%m-%d")
     outcomes: dict[str, Any] = {t: None for t in VALID_TIERS}
 
@@ -2061,34 +2091,86 @@ def maybe_send_scheduled_tier_digests(now: datetime | None = None) -> dict[str, 
         if freq == "weekly" and current.weekday() != 5:
             continue
 
+        prev_attempts = int(cfg.get("retry_attempts") or 0) if cfg.get("retry_date") == today_str else 0
+        if prev_attempts >= TIER_MAX_RETRY_ATTEMPTS:
+            continue
+        if cfg.get("retry_date") == today_str:
+            next_retry_dt = _parse_iso_utc(cfg.get("next_retry_at"))
+            if next_retry_dt is not None and now_utc < next_retry_dt:
+                continue
+
         resolved, _missing = resolve_tier_recipients(t, cfg)
         if not resolved:
             continue
 
-        # Mark today's date before sending to prevent duplicate delivery on rapid retries
-        cfg["last_scheduled_date"] = today_str
+        attempt = prev_attempts + 1
+        next_retry_iso = (now_utc + timedelta(minutes=TIER_RETRY_INTERVAL_MINUTES)).isoformat()
+
+        # Reserve attempt slot before sending to prevent duplicate rapid triggers
+        cfg["retry_date"] = today_str
+        cfg["retry_attempts"] = attempt
+        cfg["next_retry_at"] = next_retry_iso
         all_cfg[t] = cfg
         save_tiers_config(all_cfg)
 
         logger.info(
-            "Running scheduled tier digest (tier=%s, core=%s, freq=%s, hour=%s, recipients=%d)",
+            "Running scheduled tier digest (tier=%s, core=%s, freq=%s, hour=%s, recipients=%d, attempt=%d/%d)",
             t,
             cfg.get("core"),
             freq,
             target_hour,
             len(resolved),
+            attempt,
+            TIER_MAX_RETRY_ATTEMPTS,
         )
         res = send_tier_digest(t, None)
 
-        # Preserve last_scheduled_date after send_tier_digest re-saves config
         latest_all = load_tiers_config()
-        latest_all[t]["last_scheduled_date"] = today_str
-        save_tiers_config(latest_all)
-
+        latest_cfg = latest_all[t]
+        delivery = res.get("delivery", {})
+        sent_count = int(delivery.get("sent_count") or 0)
         outcomes[t] = res
-        if not res.get("delivery", {}).get("sent"):
-            logger.warning("Scheduled tier digest (%s) failed: %s", t, res.get("delivery", {}).get("detail"))
+
+        if sent_count > 0:
+            # Never auto-retry once at least one recipient received their digest
+            latest_cfg["last_scheduled_date"] = today_str
+            latest_cfg["retry_date"] = None
+            latest_cfg["retry_attempts"] = 0
+            latest_cfg["next_retry_at"] = None
+            latest_all[t] = latest_cfg
+            save_tiers_config(latest_all)
+            logger.info("Scheduled tier digest (%s) delivered: %s", t, delivery.get("detail"))
         else:
-            logger.info("Scheduled tier digest (%s) delivered: %s", t, res.get("delivery", {}).get("detail"))
+            detail = str(delivery.get("detail") or "")
+            err_text = str(latest_cfg.get("last_error") or detail)
+            transient = login_alerts.is_transient_email_error(err_text)
+            if transient and attempt < TIER_MAX_RETRY_ATTEMPTS:
+                latest_cfg["retry_date"] = today_str
+                latest_cfg["retry_attempts"] = attempt
+                latest_cfg["next_retry_at"] = next_retry_iso
+                latest_all[t] = latest_cfg
+                save_tiers_config(latest_all)
+                logger.warning(
+                    "Scheduled tier digest (%s) attempt %d/%d failed transiently (%s); next retry at %s",
+                    t,
+                    attempt,
+                    TIER_MAX_RETRY_ATTEMPTS,
+                    detail,
+                    next_retry_iso,
+                )
+            else:
+                latest_cfg["last_scheduled_date"] = today_str
+                latest_cfg["retry_date"] = today_str
+                latest_cfg["retry_attempts"] = attempt
+                latest_cfg["next_retry_at"] = None
+                latest_all[t] = latest_cfg
+                save_tiers_config(latest_all)
+                logger.warning(
+                    "Scheduled tier digest (%s) failed permanently after attempt %d/%d: %s",
+                    t,
+                    attempt,
+                    TIER_MAX_RETRY_ATTEMPTS,
+                    detail,
+                )
 
     return outcomes

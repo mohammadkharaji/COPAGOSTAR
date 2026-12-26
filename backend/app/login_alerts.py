@@ -535,6 +535,43 @@ def _curl_escape(val: str) -> str:
     return val.replace("\\", "\\\\").replace('"', '\\"').replace("\r", "").replace("\n", "")
 
 
+_EWS_CONNECT_TIMEOUT_SECONDS = 8
+_EWS_MAX_TIME_SECONDS = 25
+_EWS_SUBPROCESS_TIMEOUT_SECONDS = 30
+_EWS_RETRY_DELAYS_SECONDS = (2.0, 5.0)
+_TRANSIENT_CURL_EXIT_CODES = frozenset({6, 7, 28, 35, 52, 56})
+_TRANSIENT_HTTP_CODES = frozenset({"429", "502", "503", "504"})
+
+_PERMANENT_ERROR_RE = re.compile(
+    r"(?:\b401\b|\b403\b|احراز هویت|نام کاربری و رمز عبور|الزامی است)",
+    re.IGNORECASE,
+)
+_TRANSIENT_ERROR_RE = re.compile(
+    r"(?:curl:\s*\((?:6|7|28|35|52|56)\)|"
+    r"resolving timed out|could not resolve host|"
+    r"temporary failure in name resolution|name or service not known|"
+    r"connection timed out|operation timed out|timed out|"
+    r"failed to connect|connection reset|connection refused|"
+    r"network is unreachable|empty reply from server|"
+    r"http\s*(?:429|502|503|504)\b)",
+    re.IGNORECASE,
+)
+
+
+def is_transient_email_error(exc: Exception | str) -> bool:
+    """Return True when an email delivery failure looks like a transient DNS/network error."""
+    if isinstance(exc, ValueError):
+        return False
+    if isinstance(exc, (TimeoutError, ConnectionError, subprocess.TimeoutExpired)):
+        return True
+    text = str(exc or "").strip()
+    if not text:
+        return False
+    if _PERMANENT_ERROR_RE.search(text):
+        return False
+    return bool(_TRANSIENT_ERROR_RE.search(text))
+
+
 def _deliver_exchange_ews(cfg: dict[str, Any], recipients: list[str], subject: str, html_body: str) -> None:
     url = _ews_url(str(cfg.get("smtp_host") or ""))
     user = str(cfg.get("smtp_user") or "").strip()
@@ -543,6 +580,7 @@ def _deliver_exchange_ews(cfg: dict[str, Any], recipients: list[str], subject: s
         raise ValueError("نام کاربری و رمز عبور Exchange برای ارسال EWS الزامی است")
 
     soap_bytes = _build_ews_soap(subject, html_body, recipients)
+    total_attempts = 1 + len(_EWS_RETRY_DELAYS_SECONDS)
     cfg_path: str | None = None
     try:
         fd, cfg_path = tempfile.mkstemp(suffix=".curlcfg")
@@ -555,50 +593,93 @@ def _deliver_exchange_ews(cfg: dict[str, Any], recipients: list[str], subject: s
             except OSError:
                 pass
             raise
-        proc = subprocess.run(
-            [
-                "curl",
-                "--silent",
-                "--show-error",
-                "--max-time",
-                "15",
-                "--http1.1",
-                "--ntlm",
-                "-K",
-                cfg_path,
-                "-H",
-                "Content-Type: text/xml; charset=utf-8",
-                "--data-binary",
-                "@-",
-                "-w",
-                "\n%{http_code}",
-                url,
-            ],
-            input=soap_bytes,
-            capture_output=True,
-            timeout=20,
-        )
+
+        cmd = [
+            "curl",
+            "--silent",
+            "--show-error",
+            "--connect-timeout",
+            str(_EWS_CONNECT_TIMEOUT_SECONDS),
+            "--max-time",
+            str(_EWS_MAX_TIME_SECONDS),
+            "--http1.1",
+            "--ntlm",
+            "-K",
+            cfg_path,
+            "-H",
+            "Content-Type: text/xml; charset=utf-8",
+            "--data-binary",
+            "@-",
+            "-w",
+            "\n%{http_code}",
+            url,
+        ]
+
+        for attempt in range(total_attempts):
+            try:
+                proc = subprocess.run(
+                    cmd,
+                    input=soap_bytes,
+                    capture_output=True,
+                    timeout=_EWS_SUBPROCESS_TIMEOUT_SECONDS,
+                )
+            except subprocess.TimeoutExpired as exc:
+                if attempt < len(_EWS_RETRY_DELAYS_SECONDS):
+                    delay = _EWS_RETRY_DELAYS_SECONDS[attempt]
+                    logger.warning(
+                        "Exchange EWS attempt %d/%d timed out; retrying in %.1fs",
+                        attempt + 1,
+                        total_attempts,
+                        delay,
+                    )
+                    time.sleep(delay)
+                    continue
+                raise RuntimeError("تایم‌اوت در اتصال HTTPS به Exchange (timed out)") from exc
+
+            out_text = (proc.stdout or b"").decode("utf-8", errors="replace")
+            err_text = (proc.stderr or b"").decode("utf-8", errors="replace").strip()
+            lines = out_text.rstrip().rsplit("\n", 1)
+            body = lines[0] if len(lines) == 2 else ""
+            code = lines[-1].strip() if lines else ""
+
+            if code == "401":
+                raise RuntimeError("احراز هویت Exchange ناموفق بود (401) — نام کاربری (یا DOMAIN\\user) و رمز عبور را بررسی کنید.")
+            if proc.returncode != 0:
+                if proc.returncode in _TRANSIENT_CURL_EXIT_CODES and attempt < len(_EWS_RETRY_DELAYS_SECONDS):
+                    delay = _EWS_RETRY_DELAYS_SECONDS[attempt]
+                    logger.warning(
+                        "Exchange EWS attempt %d/%d failed (curl exit %d: %s); retrying in %.1fs",
+                        attempt + 1,
+                        total_attempts,
+                        proc.returncode,
+                        err_text,
+                        delay,
+                    )
+                    time.sleep(delay)
+                    continue
+                raise RuntimeError(err_text or f"خطا در اتصال HTTPS به Exchange (کد خروج {proc.returncode})")
+            if code != "200" or 'ResponseClass="Success"' not in body:
+                if code in _TRANSIENT_HTTP_CODES and attempt < len(_EWS_RETRY_DELAYS_SECONDS):
+                    delay = _EWS_RETRY_DELAYS_SECONDS[attempt]
+                    logger.warning(
+                        "Exchange EWS attempt %d/%d returned HTTP %s; retrying in %.1fs",
+                        attempt + 1,
+                        total_attempts,
+                        code,
+                        delay,
+                    )
+                    time.sleep(delay)
+                    continue
+                m = re.search(r"<(?:\w+:)?MessageText[^>]*>(.*?)</(?:\w+:)?MessageText>", body, re.DOTALL)
+                detail = html.unescape(m.group(1).strip()) if m else f"پاسخ HTTP {code or 'نامشخص'}"
+                raise RuntimeError(f"خطای Exchange EWS: {detail}")
+            return
     finally:
         if cfg_path:
             try:
                 os.unlink(cfg_path)
             except OSError:
                 pass
-
-    out_text = (proc.stdout or b"").decode("utf-8", errors="replace")
-    err_text = (proc.stderr or b"").decode("utf-8", errors="replace").strip()
-    lines = out_text.rstrip().rsplit("\n", 1)
-    body = lines[0] if len(lines) == 2 else ""
-    code = lines[-1].strip() if lines else ""
-
-    if code == "401":
-        raise RuntimeError("احراز هویت Exchange ناموفق بود (401) — نام کاربری (یا DOMAIN\\user) و رمز عبور را بررسی کنید.")
-    if proc.returncode != 0:
-        raise RuntimeError(err_text or f"خطا در اتصال HTTPS به Exchange (کد خروج {proc.returncode})")
-    if code != "200" or 'ResponseClass="Success"' not in body:
-        m = re.search(r"<(?:\w+:)?MessageText[^>]*>(.*?)</(?:\w+:)?MessageText>", body, re.DOTALL)
-        detail = html.unescape(m.group(1).strip()) if m else f"پاسخ HTTP {code or 'نامشخص'}"
-        raise RuntimeError(f"خطای Exchange EWS: {detail}")
 
 
 def _deliver_smtp(cfg: dict[str, Any], recipients: list[str], msg: EmailMessage) -> None:

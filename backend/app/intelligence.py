@@ -12,7 +12,7 @@ Provides:
 """
 from __future__ import annotations
 
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -71,6 +71,9 @@ def _default_digest_config() -> dict[str, Any]:
         "last_scheduled_date": None,
         "last_status": "never",
         "last_error": "",
+        "retry_date": None,
+        "retry_attempts": 0,
+        "next_retry_at": None,
     }
 
 
@@ -655,6 +658,27 @@ def send_digest_tier_now(tier: str, payload: dict[str, Any] | None = Body(defaul
     return digest_tiers.send_tier_digest(t, payload)
 
 
+DIGEST_MAX_RETRY_ATTEMPTS = 3
+DIGEST_RETRY_INTERVAL_MINUTES = 10
+
+
+def _now_utc_for(dt: datetime) -> datetime:
+    if dt.tzinfo is not None:
+        return dt.astimezone(timezone.utc)
+    return dt.replace(tzinfo=timezone.utc)
+
+
+def _parse_iso_utc(raw: Any) -> datetime | None:
+    s = str(raw or "").strip()
+    if not s:
+        return None
+    try:
+        dt = datetime.fromisoformat(s)
+    except ValueError:
+        return None
+    return _now_utc_for(dt)
+
+
 def _tehran_now() -> datetime:
     try:
         return datetime.now(ZoneInfo("Asia/Tehran"))
@@ -667,7 +691,10 @@ def maybe_send_scheduled_digest(now: datetime | None = None) -> dict[str, Any] |
 
     Called periodically by the single-leader `bi_scheduler` loop (every ~30s).
     Uses Tehran local time so `schedule_hour` matches what admins configure in the UI,
-    and persists `last_scheduled_date` so restarts never double-send on the same day.
+    persists `last_scheduled_date` upon final success (or permanent failure) so restarts
+    never double-send, and retries transient DNS/network failures up to
+    `DIGEST_MAX_RETRY_ATTEMPTS` times within the same hour spaced by
+    `DIGEST_RETRY_INTERVAL_MINUTES`.
     """
     cfg = load_digest_config()
     if not cfg.get("enabled"):
@@ -677,6 +704,7 @@ def maybe_send_scheduled_digest(now: datetime | None = None) -> dict[str, Any] |
         return None
 
     current = now if now is not None else _tehran_now()
+    now_utc = _now_utc_for(current)
     today_str = current.strftime("%Y-%m-%d")
     if cfg.get("last_scheduled_date") == today_str:
         return None
@@ -693,24 +721,68 @@ def maybe_send_scheduled_digest(now: datetime | None = None) -> dict[str, Any] |
     if freq == "weekly" and current.weekday() != 5:
         return None
 
-    # Mark today's date before sending to prevent duplicate delivery on rapid retries
-    cfg["last_scheduled_date"] = today_str
+    prev_attempts = int(cfg.get("retry_attempts") or 0) if cfg.get("retry_date") == today_str else 0
+    if prev_attempts >= DIGEST_MAX_RETRY_ATTEMPTS:
+        return None
+    if cfg.get("retry_date") == today_str:
+        next_retry_dt = _parse_iso_utc(cfg.get("next_retry_at"))
+        if next_retry_dt is not None and now_utc < next_retry_dt:
+            return None
+
+    attempt = prev_attempts + 1
+    next_retry_iso = (now_utc + timedelta(minutes=DIGEST_RETRY_INTERVAL_MINUTES)).isoformat()
+
+    # Reserve attempt slot before sending to prevent duplicate rapid triggers across ticks/restarts
+    cfg["retry_date"] = today_str
+    cfg["retry_attempts"] = attempt
+    cfg["next_retry_at"] = next_retry_iso
     save_digest_config(cfg)
 
     logger.info(
-        "Running scheduled Executive Digest (core=%s, freq=%s, hour=%s, recipients=%d)",
+        "Running scheduled Executive Digest (core=%s, freq=%s, hour=%s, recipients=%d, attempt=%d/%d)",
         cfg.get("core"),
         freq,
         target_hour,
         len(recipients),
+        attempt,
+        DIGEST_MAX_RETRY_ATTEMPTS,
     )
     res = send_digest_now(None)
-    # Preserve last_scheduled_date after send_digest_now re-saves config
     latest = load_digest_config()
-    latest["last_scheduled_date"] = today_str
-    save_digest_config(latest)
-    if not res.get("delivery", {}).get("sent"):
-        logger.warning("Scheduled Executive Digest failed: %s", res.get("delivery", {}).get("detail"))
+    delivery = res.get("delivery", {})
+    if delivery.get("sent"):
+        latest["last_scheduled_date"] = today_str
+        latest["retry_date"] = None
+        latest["retry_attempts"] = 0
+        latest["next_retry_at"] = None
+        save_digest_config(latest)
+        logger.info("Scheduled Executive Digest delivered: %s", delivery.get("detail"))
     else:
-        logger.info("Scheduled Executive Digest delivered: %s", res.get("delivery", {}).get("detail"))
+        detail = str(delivery.get("detail") or "")
+        err_text = str(latest.get("last_error") or detail)
+        transient = login_alerts.is_transient_email_error(err_text)
+        if transient and attempt < DIGEST_MAX_RETRY_ATTEMPTS:
+            latest["retry_date"] = today_str
+            latest["retry_attempts"] = attempt
+            latest["next_retry_at"] = next_retry_iso
+            save_digest_config(latest)
+            logger.warning(
+                "Scheduled Executive Digest attempt %d/%d failed transiently (%s); next retry at %s",
+                attempt,
+                DIGEST_MAX_RETRY_ATTEMPTS,
+                detail,
+                next_retry_iso,
+            )
+        else:
+            latest["last_scheduled_date"] = today_str
+            latest["retry_date"] = today_str
+            latest["retry_attempts"] = attempt
+            latest["next_retry_at"] = None
+            save_digest_config(latest)
+            logger.warning(
+                "Scheduled Executive Digest failed permanently after attempt %d/%d: %s",
+                attempt,
+                DIGEST_MAX_RETRY_ATTEMPTS,
+                detail,
+            )
     return res

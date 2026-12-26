@@ -300,3 +300,79 @@ def test_all_emails_use_bcc_only_never_to(client, monkeypatch):
     assert captured_smtp["msg"]["To"] is None
     assert "user1@amadehlaziz.com" in (captured_smtp["msg"]["Bcc"] or "")
     assert "user2@amadehlaziz.com" in (captured_smtp["msg"]["Bcc"] or "")
+
+
+def test_ews_connect_timeout_and_transient_retry(monkeypatch):
+    assert login_alerts.is_transient_email_error("curl: (28) Resolving timed out after 8001 milliseconds") is True
+    assert login_alerts.is_transient_email_error("curl: (6) Could not resolve host: mail.amadehlaziz.com") is True
+    assert login_alerts.is_transient_email_error("HTTP 503 Service Unavailable") is True
+    assert login_alerts.is_transient_email_error("احراز هویت Exchange ناموفق بود (401)") is False
+    assert login_alerts.is_transient_email_error(ValueError("missing password")) is False
+
+    sleeps: list[float] = []
+    calls: list[list[str]] = []
+    monkeypatch.setattr(login_alerts.time, "sleep", lambda s: sleeps.append(s))
+
+    def fake_flaky_run(cmd, input=None, capture_output=True, timeout=30):
+        calls.append(cmd)
+        if len(calls) == 1:
+            return SimpleNamespace(
+                returncode=28,
+                stdout=b"\n000",
+                stderr=b"curl: (28) Resolving timed out after 8001 milliseconds",
+            )
+        return SimpleNamespace(
+            returncode=0,
+            stdout=b'<s:Envelope><m:CreateItemResponseMessage ResponseClass="Success"/></s:Envelope>\n200',
+            stderr=b"",
+        )
+
+    monkeypatch.setattr(subprocess, "run", fake_flaky_run)
+    cfg = {
+        "smtp_host": "mail.amadehlaziz.com",
+        "smtp_user": "m.kharaji@amadehlaziz.com",
+        "smtp_password": "secret",
+    }
+    login_alerts._deliver_exchange_ews(cfg, ["a@amadehlaziz.com"], "تست", "<p>سلام</p>")
+
+    assert len(calls) == 2
+    assert sleeps == [2.0]
+    assert "--connect-timeout" in calls[0]
+    assert calls[0][calls[0].index("--connect-timeout") + 1] == "8"
+    assert "--max-time" in calls[0]
+    assert calls[0][calls[0].index("--max-time") + 1] == "25"
+
+    # Permanent 401 must NOT retry
+    calls.clear()
+    sleeps.clear()
+    monkeypatch.setattr(
+        subprocess,
+        "run",
+        lambda cmd, input=None, capture_output=True, timeout=30: (
+            calls.append(cmd) or SimpleNamespace(returncode=0, stdout=b"\n401", stderr=b"")
+        ),
+    )
+    with pytest.raises(RuntimeError, match="401"):
+        login_alerts._deliver_exchange_ews(cfg, ["a@amadehlaziz.com"], "تست", "<p>سلام</p>")
+    assert len(calls) == 1
+    assert sleeps == []
+
+    # Exhausting 3 transient attempts raises curl error
+    calls.clear()
+    sleeps.clear()
+    monkeypatch.setattr(
+        subprocess,
+        "run",
+        lambda cmd, input=None, capture_output=True, timeout=30: (
+            calls.append(cmd)
+            or SimpleNamespace(
+                returncode=28,
+                stdout=b"\n000",
+                stderr=b"curl: (28) Resolving timed out after 8001 milliseconds",
+            )
+        ),
+    )
+    with pytest.raises(RuntimeError, match="Resolving timed out"):
+        login_alerts._deliver_exchange_ews(cfg, ["a@amadehlaziz.com"], "تست", "<p>سلام</p>")
+    assert len(calls) == 3
+    assert sleeps == [2.0, 5.0]

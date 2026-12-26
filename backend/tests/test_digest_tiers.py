@@ -446,3 +446,87 @@ def test_fastapi_tier_endpoints_and_admin_rbac(tmp_path, monkeypatch):
 
     post_bad = client.post("/api/admin/digest/tiers/unknown/send-now", json={"preview_only": True})
     assert post_bad.status_code == 400
+
+
+def test_scheduled_tier_digest_retries_only_total_transient_failure(tmp_path, monkeypatch):
+    monkeypatch.setattr(digest_tiers, "CONFIG_FILE", tmp_path / "digest_tiers_config.json")
+    monkeypatch.setattr(digest_tiers, "_con", _seed_multi_branch_db)
+    _seed_rbac_db(tmp_path, monkeypatch)
+
+    digest_tiers.update_tier_config(
+        "branch_manager",
+        {
+            "enabled": True,
+            "frequency": "daily",
+            "schedule_hour": 8,
+            "core": "kg",
+            "extra_recipients": [
+                {"target": "اصفهان", "email": "isfahan.mgr@amadehlaziz.com", "label": "مدیر اصفهان"},
+            ],
+        },
+    )
+
+    calls: list[str] = []
+
+    def total_transient_then_ok(recs, subj, plain, html_body):
+        calls.append(recs[0])
+        if len(calls) <= 2:
+            raise RuntimeError("curl: (28) Resolving timed out after 8001 milliseconds")
+
+    monkeypatch.setattr(login_alerts, "send_custom_email", total_transient_then_ok)
+
+    # Attempt 1 at 08:00: both fail transiently -> retry scheduled
+    out1 = digest_tiers.maybe_send_scheduled_tier_digests(datetime(2026, 12, 26, 8, 0))
+    assert out1["branch_manager"]["delivery"]["sent_count"] == 0
+    cfg1 = digest_tiers.load_tiers_config()["branch_manager"]
+    assert cfg1["last_scheduled_date"] is None
+    assert cfg1["retry_attempts"] == 1
+    assert cfg1["next_retry_at"] is not None
+
+    # 5 minutes later -> inside backoff window
+    out_wait = digest_tiers.maybe_send_scheduled_tier_digests(datetime(2026, 12, 26, 8, 5))
+    assert out_wait["branch_manager"] is None
+    assert len(calls) == 2
+
+    # 10 minutes later -> retry succeeds and clears retry state
+    out2 = digest_tiers.maybe_send_scheduled_tier_digests(datetime(2026, 12, 26, 8, 10))
+    assert out2["branch_manager"]["delivery"]["sent_count"] == 2
+    cfg2 = digest_tiers.load_tiers_config()["branch_manager"]
+    assert cfg2["last_scheduled_date"] == "2026-12-26"
+    assert cfg2["retry_attempts"] == 0
+    assert cfg2["next_retry_at"] is None
+
+    # Partial failure on next day -> must NOT auto-retry (avoid spamming manager who received it)
+    calls.clear()
+
+    def partial_failure(recs, subj, plain, html_body):
+        calls.append(recs[0])
+        if len(calls) == 2:
+            raise RuntimeError("curl: (28) Resolving timed out after 8001 milliseconds")
+
+    monkeypatch.setattr(login_alerts, "send_custom_email", partial_failure)
+    out_part = digest_tiers.maybe_send_scheduled_tier_digests(datetime(2026, 12, 27, 8, 0))
+    assert out_part["branch_manager"]["delivery"]["sent_count"] == 1
+    assert out_part["branch_manager"]["delivery"]["failed_count"] == 1
+    cfg_part = digest_tiers.load_tiers_config()["branch_manager"]
+    assert cfg_part["last_scheduled_date"] == "2026-12-27"
+    assert cfg_part["next_retry_at"] is None
+    out_no_dup = digest_tiers.maybe_send_scheduled_tier_digests(datetime(2026, 12, 27, 8, 15))
+    assert out_no_dup["branch_manager"] is None
+    assert len(calls) == 2
+
+    # Permanent 401 failure on next day -> must NOT retry
+    calls.clear()
+    monkeypatch.setattr(
+        login_alerts,
+        "send_custom_email",
+        lambda recs, subj, plain, html_body: (
+            calls.append(recs[0])
+            or (_ for _ in ()).throw(RuntimeError("احراز هویت Exchange ناموفق بود (401)"))
+        ),
+    )
+    out_perm = digest_tiers.maybe_send_scheduled_tier_digests(datetime(2026, 12, 28, 8, 0))
+    assert out_perm["branch_manager"]["delivery"]["sent_count"] == 0
+    assert digest_tiers.load_tiers_config()["branch_manager"]["last_scheduled_date"] == "2026-12-28"
+    assert digest_tiers.maybe_send_scheduled_tier_digests(datetime(2026, 12, 28, 8, 15))["branch_manager"] is None
+    assert len(calls) == 2

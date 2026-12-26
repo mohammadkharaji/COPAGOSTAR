@@ -342,3 +342,85 @@ def test_send_digest_now_uses_smtp_when_configured(tmp_path, monkeypatch):
     assert res["delivery"]["sent"] is True
     assert len(smtp_calls) == 1
     assert smtp_calls[0][0] == ["m.kharaji@gmail.com"]
+
+
+def test_scheduled_digest_retries_transient_errors_and_stops_on_permanent(tmp_path, monkeypatch):
+    from datetime import datetime
+    from app import login_alerts
+
+    monkeypatch.setattr(intelligence, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(intelligence, "_con", _seed_sales_db)
+    intelligence.update_digest_config(
+        {
+            "enabled": True,
+            "frequency": "daily",
+            "schedule_hour": 8,
+            "core": "kg",
+            "recipients": ["ceo@amadehlaziz.com"],
+        }
+    )
+
+    attempts: list[str] = []
+
+    def flaky_send(recs, subj, plain, html_body):
+        attempts.append(subj)
+        if len(attempts) == 1:
+            raise RuntimeError("curl: (28) Resolving timed out after 8001 milliseconds")
+
+    monkeypatch.setattr(login_alerts, "send_custom_email", flaky_send)
+
+    # Attempt 1 at 08:00 fails transiently -> must NOT lock out today
+    r1 = intelligence.maybe_send_scheduled_digest(datetime(2026, 12, 26, 8, 0))
+    assert r1 is not None and r1["delivery"]["sent"] is False
+    cfg1 = intelligence.load_digest_config()
+    assert cfg1["last_scheduled_date"] is None
+    assert cfg1["retry_attempts"] == 1
+    assert cfg1["next_retry_at"] is not None
+
+    # 5 minutes later -> still inside backoff window
+    assert intelligence.maybe_send_scheduled_digest(datetime(2026, 12, 26, 8, 5)) is None
+    assert len(attempts) == 1
+
+    # 10 minutes later -> retry succeeds and clears retry state
+    r2 = intelligence.maybe_send_scheduled_digest(datetime(2026, 12, 26, 8, 10))
+    assert r2 is not None and r2["delivery"]["sent"] is True
+    cfg2 = intelligence.load_digest_config()
+    assert cfg2["last_scheduled_date"] == "2026-12-26"
+    assert cfg2["retry_attempts"] == 0
+    assert cfg2["next_retry_at"] is None
+    assert len(attempts) == 2
+
+    # Permanent 401 failure on next day -> locks out immediately without retry
+    attempts.clear()
+    monkeypatch.setattr(
+        login_alerts,
+        "send_custom_email",
+        lambda recs, subj, plain, html_body: (
+            attempts.append(subj)
+            or (_ for _ in ()).throw(RuntimeError("احراز هویت Exchange ناموفق بود (401)"))
+        ),
+    )
+    r_perm = intelligence.maybe_send_scheduled_digest(datetime(2026, 12, 27, 8, 0))
+    assert r_perm is not None and r_perm["delivery"]["sent"] is False
+    cfg_perm = intelligence.load_digest_config()
+    assert cfg_perm["last_scheduled_date"] == "2026-12-27"
+    assert cfg_perm["next_retry_at"] is None
+    assert intelligence.maybe_send_scheduled_digest(datetime(2026, 12, 27, 8, 15)) is None
+    assert len(attempts) == 1
+
+    # Exhausting max transient retries (3) on next day -> stops after 3rd attempt
+    attempts.clear()
+    monkeypatch.setattr(
+        login_alerts,
+        "send_custom_email",
+        lambda recs, subj, plain, html_body: (
+            attempts.append(subj)
+            or (_ for _ in ()).throw(RuntimeError("curl: (6) Could not resolve host"))
+        ),
+    )
+    assert intelligence.maybe_send_scheduled_digest(datetime(2026, 12, 28, 8, 0)) is not None
+    assert intelligence.maybe_send_scheduled_digest(datetime(2026, 12, 28, 8, 10)) is not None
+    assert intelligence.maybe_send_scheduled_digest(datetime(2026, 12, 28, 8, 20)) is not None
+    assert intelligence.maybe_send_scheduled_digest(datetime(2026, 12, 28, 8, 30)) is None
+    assert len(attempts) == 3
+    assert intelligence.load_digest_config()["last_scheduled_date"] == "2026-12-28"
