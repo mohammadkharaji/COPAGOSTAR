@@ -106,7 +106,7 @@ def _current_db_user():
     if con is None:
         raise HTTPException(404, "کاربر یافت نشد")
     with closing(con):
-        row = con.execute("SELECT * FROM users WHERE username=?", (actor.user,)).fetchone()
+        row = con.execute("SELECT * FROM users WHERE LOWER(username)=LOWER(?)", (actor.user,)).fetchone()
     if row is None:
         raise HTTPException(404, "کاربر یافت نشد")
     return actor, row
@@ -260,8 +260,15 @@ def passkey_otp_request(
     request: Request,
     background_tasks: BackgroundTasks,
 ):
+    from . import api as _api
+
     ip = _ip(request)
     _check_rate_limit(ip)
+    otp_key = f"{ip}|otp_req:{(body.username or '').strip().casefold()}"
+    if _api.limiter.blocked(otp_key) or _api.limiter.blocked(f"{ip}|otp_req"):
+        raise HTTPException(429, "تعداد درخواست‌های کد یک‌بارمصرف بیش از حد مجاز است؛ چند دقیقه بعد دوباره امتحان کنید")
+    _api.limiter.fail(otp_key)
+    _api.limiter.fail(f"{ip}|otp_req")
     device = _device(request)
     dev_id = network_security.device_id_from_request(request) or ""
     res = passkey.request_otp(body.username, body.reason, ip=ip, device=device)

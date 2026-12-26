@@ -81,6 +81,19 @@ import re as _re
 import secrets as _secrets
 import time as _time
 
+def _configure_sr_logging() -> None:
+    level_name = os.environ.get("SR_LOG_LEVEL", "INFO").upper()
+    level = getattr(_logging, level_name, _logging.INFO)
+    sr_logger = _logging.getLogger("sr")
+    if not sr_logger.handlers and not _logging.getLogger().handlers:
+        handler = _logging.StreamHandler()
+        handler.setFormatter(_logging.Formatter("%(asctime)s %(levelname)s [%(name)s] %(message)s"))
+        sr_logger.addHandler(handler)
+        sr_logger.propagate = False
+    sr_logger.setLevel(level)
+
+
+_configure_sr_logging()
 _api_logger = _logging.getLogger("sr.api")
 _REQ_ID_RE = _re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 
@@ -190,7 +203,7 @@ def _user_passkey_bypass_until(username: str) -> str | None:
             return None
         from contextlib import closing
         with closing(con):
-            row = con.execute("SELECT passkey_bypass_until FROM users WHERE username=?", (username,)).fetchone()
+            row = con.execute("SELECT passkey_bypass_until FROM users WHERE LOWER(username)=LOWER(?)", (username,)).fetchone()
             return row["passkey_bypass_until"] if row and "passkey_bypass_until" in row.keys() else None
     except rbac.DB_ERRORS:
         return None
@@ -265,7 +278,7 @@ def complete_login(
         try:
             from contextlib import closing
             with rbac.write_lock, closing(rbac.connect(create=True)) as con:
-                con.execute("UPDATE users SET last_login_at=? WHERE username=?", (rbac.now_iso(), principal.user))
+                con.execute("UPDATE users SET last_login_at=? WHERE LOWER(username)=LOWER(?)", (rbac.now_iso(), principal.user))
         except rbac.DB_AND_OS_ERRORS:
             pass
 

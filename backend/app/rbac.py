@@ -541,7 +541,7 @@ def _migrate(con: sqlite3.Connection) -> None:
                 )
                 now = now_iso()
                 for vname, vdesc in vip_role_defs:
-                    if not con.execute("SELECT 1 FROM roles WHERE name=?", (vname,)).fetchone():
+                    if not con.execute("SELECT 1 FROM roles WHERE LOWER(name)=LOWER(?)", (vname,)).fetchone():
                         con.execute(
                             "INSERT INTO roles(name, description, pages, cores, scope_mode, is_admin, created_at, updated_at) "
                             "VALUES (?,?,?,?,?,0,?,?)",
@@ -564,7 +564,7 @@ def _migrate(con: sqlite3.Connection) -> None:
                 if rname in exec_roles and "business_managers" not in p_list:
                     p_list.append("business_managers")
                     con.execute("UPDATE roles SET pages=?, updated_at=? WHERE id=?", (json.dumps(p_list), now_iso(), rid))
-            if rows and not con.execute("SELECT 1 FROM roles WHERE name=?", ("مدیر بیزینس",)).fetchone():
+            if rows and not con.execute("SELECT 1 FROM roles WHERE LOWER(name)=LOWER(?)", ("مدیر بیزینس",)).fetchone():
                 now = now_iso()
                 con.execute(
                     "INSERT INTO roles(name, description, pages, cores, scope_mode, is_admin, created_at, updated_at) "
@@ -612,7 +612,7 @@ def _migrate(con: sqlite3.Connection) -> None:
         if not con.execute("SELECT 1 FROM schema_migrations WHERE version=6").fetchone():
             now_v6 = now_iso()
             has_roles = bool(con.execute("SELECT 1 FROM roles LIMIT 1").fetchone())
-            if has_roles and not con.execute("SELECT 1 FROM roles WHERE name=?", ("مدیر ناحیه",)).fetchone():
+            if has_roles and not con.execute("SELECT 1 FROM roles WHERE LOWER(name)=LOWER(?)", ("مدیر ناحیه",)).fetchone():
                 scoped_pages = [p for p in PAGES if p not in ADMIN_ONLY_PAGES and p not in ("club_b2b", "club_visitor")]
                 con.execute(
                     "INSERT INTO roles(name, description, pages, cores, scope_mode, is_admin, created_at, updated_at) "
@@ -699,8 +699,8 @@ def _migrate(con: sqlite3.Connection) -> None:
         if not con.execute("SELECT 1 FROM schema_migrations WHERE version=16").fetchone():
             now_v16 = now_iso()
             existing_roles = con.execute("SELECT id FROM roles LIMIT 1").fetchall()
-            if existing_roles and not con.execute("SELECT 1 FROM roles WHERE name=?", ("دستیار بیزینس",)).fetchone():
-                bm_row = con.execute("SELECT pages, cores, scope_mode, passkey_policy FROM roles WHERE name=?", ("مدیر بیزینس",)).fetchone()
+            if existing_roles and not con.execute("SELECT 1 FROM roles WHERE LOWER(name)=LOWER(?)", ("دستیار بیزینس",)).fetchone():
+                bm_row = con.execute("SELECT pages, cores, scope_mode, passkey_policy FROM roles WHERE LOWER(name)=LOWER(?)", ("مدیر بیزینس",)).fetchone()
                 bm_pages = bm_row[0] if bm_row else json.dumps(["business_managers"])
                 bm_cores = bm_row[1] if bm_row else json.dumps(list(CORES))
                 bm_scope = bm_row[2] if bm_row else "all"
@@ -938,7 +938,7 @@ def _load(username: str) -> tuple[sqlite3.Row, sqlite3.Row] | None:
         if con is None:
             return None
         with closing(con):
-            user = con.execute("SELECT * FROM users WHERE username=?", (username,)).fetchone()
+            user = con.execute("SELECT * FROM users WHERE LOWER(username)=LOWER(?)", (username,)).fetchone()
             role = user and con.execute("SELECT * FROM roles WHERE id=?", (user["role_id"],)).fetchone()
     except DB_ERRORS:
         return None
@@ -951,7 +951,7 @@ def _load_with_pk_count(username: str) -> tuple[sqlite3.Row, sqlite3.Row, int, i
         if con is None:
             return None
         with closing(con):
-            user = con.execute("SELECT * FROM users WHERE username=?", (username,)).fetchone()
+            user = con.execute("SELECT * FROM users WHERE LOWER(username)=LOWER(?)", (username,)).fetchone()
             role = user and con.execute("SELECT * FROM roles WHERE id=?", (user["role_id"],)).fetchone()
             if not (user and role):
                 return None
@@ -995,7 +995,7 @@ def revoke_sessions(username: str) -> None:
         return
     try:
         with write_lock, closing(connect(create=True)) as con:
-            con.execute("UPDATE users SET token_version=token_version+1 WHERE username=?", (username,))
+            con.execute("UPDATE users SET token_version=token_version+1 WHERE LOWER(username)=LOWER(?)", (username,))
     except DB_AND_OS_ERRORS:
         pass
     end_sessions(username)
@@ -1026,7 +1026,7 @@ def start_session(
         with write_lock, closing(connect(create=True)) as con:
             try:
                 con.execute("BEGIN IMMEDIATE")
-                con.execute("DELETE FROM sessions WHERE username=?", (user,))
+                con.execute("DELETE FROM sessions WHERE LOWER(username)=LOWER(?)", (user,))
                 _prune_sessions(con)
                 con.execute(
                     "INSERT INTO sessions(sid, username, device, ip, device_id, mac, domain, created_at, last_seen_at) "
@@ -1142,7 +1142,7 @@ def end_sessions(user: str) -> None:
         if con is None:
             return
         with closing(con):
-            con.execute("DELETE FROM sessions WHERE username=?", (user,))
+            con.execute("DELETE FROM sessions WHERE LOWER(username)=LOWER(?)", (user,))
     except DB_AND_OS_ERRORS:
         pass
 

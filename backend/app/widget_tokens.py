@@ -46,7 +46,7 @@ def _migrate(con):
 def blocked(username: str) -> bool:
     with rbac.write_lock, closing(rbac.connect(create=True)) as con:
         _migrate(con)
-        return con.execute("SELECT 1 FROM widget_token_block WHERE username=?", (username,)).fetchone() is not None
+        return con.execute("SELECT 1 FROM widget_token_block WHERE LOWER(username)=LOWER(?)", (username,)).fetchone() is not None
 
 
 def issue(p, device: str = "", ip: str = "", label: str = ""):
@@ -56,10 +56,10 @@ def issue(p, device: str = "", ip: str = "", label: str = ""):
     now = time.time()
     with rbac.write_lock, closing(rbac.connect(create=True)) as con:
         _migrate(con)
-        if con.execute("SELECT 1 FROM widget_token_block WHERE username=?", (p.user,)).fetchone():
+        if con.execute("SELECT 1 FROM widget_token_block WHERE LOWER(username)=LOWER(?)", (p.user,)).fetchone():
             return {"error": "blocked"}
         con.execute("BEGIN IMMEDIATE")
-        con.execute("DELETE FROM widget_tokens WHERE username=? AND (device=? OR expires_at<=?)",
+        con.execute("DELETE FROM widget_tokens WHERE LOWER(username)=LOWER(?) AND (device=? OR expires_at<=?)",
                     (p.user, device, now))
         con.execute(
             "INSERT INTO widget_tokens(digest, username, version, expires_at, created_at, last_used_at, device, ip, label)"
@@ -75,9 +75,9 @@ def revoke(username: str, device: str | None = None):
     with rbac.write_lock, closing(rbac.connect(create=True)) as con:
         _migrate(con)
         if device is None:
-            con.execute("DELETE FROM widget_tokens WHERE username=?", (username,))
+            con.execute("DELETE FROM widget_tokens WHERE LOWER(username)=LOWER(?)", (username,))
         else:
-            con.execute("DELETE FROM widget_tokens WHERE username=? AND device=?", (username, device))
+            con.execute("DELETE FROM widget_tokens WHERE LOWER(username)=LOWER(?) AND device=?", (username, device))
 
 
 def revoke_digest(digest_prefix: str, con=None) -> str | None:
@@ -111,7 +111,7 @@ def set_blocked(username: str, blocked_flag: bool, actor: str, con=None):
                 (username, actor, time.time()),
             )
         else:
-            c.execute("DELETE FROM widget_token_block WHERE username=?", (username,))
+            c.execute("DELETE FROM widget_token_block WHERE LOWER(username)=LOWER(?)", (username,))
 
     if con is not None:
         _migrate(con)
@@ -124,7 +124,7 @@ def set_blocked(username: str, blocked_flag: bool, actor: str, con=None):
 def is_blocked(username: str) -> bool:
     with rbac.write_lock, closing(rbac.connect(create=True)) as con:
         _migrate(con)
-        return con.execute("SELECT 1 FROM widget_token_block WHERE username=?", (username,)).fetchone() is not None
+        return con.execute("SELECT 1 FROM widget_token_block WHERE LOWER(username)=LOWER(?)", (username,)).fetchone() is not None
 
 
 def listing():

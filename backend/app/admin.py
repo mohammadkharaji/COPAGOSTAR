@@ -502,7 +502,7 @@ def create_default_roles(request: Request, core: Literal["kg", "ch"] | None = Qu
     defs = CHAIN_DEFAULT_ROLES if core == "ch" else DEFAULT_ROLES
     with _Tx() as con:
         for name, desc, pages, mode, role_cores in defs:
-            if con.execute("SELECT 1 FROM roles WHERE name=?", (name,)).fetchone():
+            if con.execute("SELECT 1 FROM roles WHERE LOWER(name)=LOWER(?)", (name,)).fetchone():
                 continue
             pol = rbac.default_passkey_policy_for_role(name, is_admin=False)
             con.execute("INSERT INTO roles(name, description, pages, cores, scope_mode, is_admin, passkey_policy, created_at, updated_at) "
@@ -704,8 +704,8 @@ def delete_user(user_id: int, request: Request):
     with _Tx() as con:
         cur = _get_user(con, user_id)
         widget_tokens._migrate(con)
-        con.execute("DELETE FROM sessions WHERE username=?", (cur["username"],))
-        con.execute("DELETE FROM widget_tokens WHERE username=?", (cur["username"],))
+        con.execute("DELETE FROM sessions WHERE LOWER(username)=LOWER(?)", (cur["username"],))
+        con.execute("DELETE FROM widget_tokens WHERE LOWER(username)=LOWER(?)", (cur["username"],))
         con.execute("DELETE FROM user_passkeys WHERE user_id=?", (user_id,))
         con.execute("DELETE FROM passkey_enroll_tokens WHERE user_id=?", (user_id,))
         con.execute("DELETE FROM passkey_otp_requests WHERE user_id=?", (user_id,))
@@ -730,7 +730,7 @@ def reset_password(user_id: int, body: PasswordBody, request: Request, backgroun
             "UPDATE users SET password_hash=?, must_change_password=?, token_version=token_version+1, updated_at=? WHERE id=?",
             (pw_hash, int(must_change), rbac.now_iso(), user_id),
         )
-        con.execute("DELETE FROM sessions WHERE username=?", (cur["username"],))
+        con.execute("DELETE FROM sessions WHERE LOWER(username)=LOWER(?)", (cur["username"],))
         rbac.audit_row(
             con,
             _actor(),
@@ -783,7 +783,7 @@ def change_own_password(body: OwnPasswordBody, request: Request, response: Respo
     password_policy.require_strong_password(body.new_password, username=actor.user)
     new_hash = _password(body.new_password)
     with _Tx() as con:
-        cur = con.execute("SELECT * FROM users WHERE username=?", (actor.user,)).fetchone()
+        cur = con.execute("SELECT * FROM users WHERE LOWER(username)=LOWER(?)", (actor.user,)).fetchone()
         if cur is None:
             raise HTTPException(404, "کاربر پیدا نشد")
         if not auth.verify_password(body.current_password, cur["password_hash"]):
@@ -1025,8 +1025,7 @@ def delete_blocked_entry(entry_id: int, request: Request):
 @router.get("/audit")
 def audit_log(limit: int = Query(100, ge=1, le=500), offset: int = Query(0, ge=0), actor: str | None = None,
               action: str | None = None):
-    rbac.cleanup_audit_logs(days=14)
-    cutoff = (datetime.now() - timedelta(days=14)).isoformat(timespec="seconds")
+    cutoff = (datetime.now() - timedelta(days=rbac.AUDIT_RETENTION_DAYS)).isoformat(timespec="seconds")
     where, args = "WHERE ts >= ?", [cutoff]
     for col, val in (("actor", actor), ("action", action)):
         if val:

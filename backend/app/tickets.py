@@ -26,7 +26,7 @@ def _is_admin(p: rbac.Principal) -> bool:
 
 
 def _user_id(con, username: str) -> int | None:
-    row = con.execute("SELECT id FROM users WHERE username=?", (username,)).fetchone()
+    row = con.execute("SELECT id FROM users WHERE LOWER(username)=LOWER(?)", (username,)).fetchone()
     return row[0] if row else None
 
 

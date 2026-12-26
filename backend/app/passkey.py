@@ -165,7 +165,7 @@ def create_mfa_challenge(principal: rbac.Principal) -> str:
     if con is None:
         raise HTTPException(401, "کاربر یافت نشد")
     with closing(con):
-        row = con.execute("SELECT id, username FROM users WHERE username=?", (principal.user,)).fetchone()
+        row = con.execute("SELECT id, username FROM users WHERE LOWER(username)=LOWER(?)", (principal.user,)).fetchone()
     if row is None:
         raise HTTPException(401, "کاربر یافت نشد")
     return _save_challenge(
@@ -193,7 +193,7 @@ def create_enroll_mfa_challenge(principal: rbac.Principal) -> str:
     if con is None:
         raise HTTPException(401, "کاربر یافت نشد")
     with closing(con):
-        row = con.execute("SELECT id, username FROM users WHERE username=?", (principal.user,)).fetchone()
+        row = con.execute("SELECT id, username FROM users WHERE LOWER(username)=LOWER(?)", (principal.user,)).fetchone()
     if row is None:
         raise HTTPException(401, "کاربر یافت نشد")
     return _save_challenge(
@@ -263,7 +263,7 @@ def _load_user_role_by_id(con, user_id: int):
 
 
 def _load_user_role_by_username(con, username: str):
-    user = con.execute("SELECT * FROM users WHERE username=?", (username,)).fetchone()
+    user = con.execute("SELECT * FROM users WHERE LOWER(username)=LOWER(?)", (username,)).fetchone()
     if user is None:
         return None, None
     role = con.execute("SELECT * FROM roles WHERE id=?", (user["role_id"],)).fetchone()

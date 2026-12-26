@@ -108,7 +108,7 @@ def _current_db_user():
     if con is None:
         raise HTTPException(404, "کاربر یافت نشد")
     with closing(con):
-        row = con.execute("SELECT * FROM users WHERE username=?", (actor.user,)).fetchone()
+        row = con.execute("SELECT * FROM users WHERE LOWER(username)=LOWER(?)", (actor.user,)).fetchone()
     if row is None:
         raise HTTPException(404, "کاربر یافت نشد")
     return actor, row
