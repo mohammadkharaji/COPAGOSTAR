@@ -82,6 +82,9 @@ def visitor_profile(code: str, request: Request, core: str = DEFAULT_CORE, start
                     end: str | None = None, day: str | None = None):
     name = _core(core)
     require_kg_core(core)
+    ck = cache_key("visitor_profile", request, core, extra=(code, start or "", end or "", day or ""))
+    if (cached := cache_get(ck)) is not None:
+        return cached
     rng, args = _range(start, end)
     day_filter: int | tuple[int, int] | None = None
     if day:
@@ -205,4 +208,4 @@ def visitor_profile(code: str, request: Request, core: str = DEFAULT_CORE, start
         customers=[{"code": c, "name": n, "sales_rial": s, "invoices": i} for c, n, s, i in customers],
         dispatch_returns=dispatch_returns,
         **splits)
-    return m
+    return cache_set(ck, m)

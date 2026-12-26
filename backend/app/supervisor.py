@@ -12,7 +12,16 @@ from fastapi import APIRouter, HTTPException, Request
 from . import rbac
 from .config import DEFAULT_CORE, PROMO_KALA_SOURCES
 from .queries import METRICS_SQL, metrics_dict
-from .query_helpers import _con, _core, _dims, _range, SALES_ONLY
+from .query_helpers import (
+    SALES_ONLY,
+    _con,
+    _core,
+    _dims,
+    _range,
+    api_cache_get as cache_get,
+    api_cache_set as cache_set,
+    cache_key,
+)
 from .returns import supervisor_returns
 from .vip import VIP_PRODUCT_GROUPS, _has_vip_table, _vip_scope_clause
 
@@ -57,6 +66,9 @@ def _vip_rollup(con, core_name: str, rng: str, rargs: list, group: str | None, w
 def supervisors(request: Request, core: str = DEFAULT_CORE, start: str | None = None, end: str | None = None):
     """Sales supervisors ranked by visitor sales (fact_sales)."""
     name = _core(core)
+    ck = cache_key("supervisor_list", request, core, extra=(start or "", end or ""))
+    if (cached := cache_get(ck)) is not None:
+        return cached
     rng, args = _range(start, end)
     dim, dargs = _dims(request)
     scope, sargs = rbac.scope_clause()
@@ -110,15 +122,18 @@ def supervisors(request: Request, core: str = DEFAULT_CORE, start: str | None = 
     out.sort(key=lambda x: -x["sales_rial"])
     for i, x in enumerate(out, 1):
         x["rank"] = i
-    return {"supervisors": out}
+    return cache_set(ck, {"supervisors": out})
 
 
 @router.get("/vip-list")
-def trade_supervisors(core: str = DEFAULT_CORE, start: str | None = None, end: str | None = None):
+def trade_supervisors(request: Request, core: str = DEFAULT_CORE, start: str | None = None, end: str | None = None):
     """Trade supervisors from the VIP roster, ranked by net sales. Follows the VIP menu's scope and definitions."""
     name = _core(core)
     if core != "kg":
         return {"trade": []}
+    ck = cache_key("supervisor_vip_list", request, core, extra=(start or "", end or ""))
+    if (cached := cache_get(ck)) is not None:
+        return cached
     rng, args = _range(start, end)
     con = _con()
     try:
@@ -138,7 +153,7 @@ def trade_supervisors(core: str = DEFAULT_CORE, start: str | None = None, end: s
     out.sort(key=lambda x: -x["net_rial"])
     for i, x in enumerate(out, 1):
         x["rank"] = i
-    return {"trade": out}
+    return cache_set(ck, {"trade": out})
 
 
 @router.get("/{kind}/{name}")
@@ -148,6 +163,9 @@ def supervisor_profile(kind: str, name: str, request: Request, core: str = DEFAU
     if kind not in ("sales", "vip"):
         raise HTTPException(400, "نوع سرپرست نامعتبر است")
     core_name = _core(core)
+    ck = cache_key("supervisor_profile", request, core, extra=(kind, name, start or "", end or ""))
+    if (cached := cache_get(ck)) is not None:
+        return cached
     rng, args = _range(start, end)
     con = _con()
     try:
@@ -316,4 +334,4 @@ def supervisor_profile(kind: str, name: str, request: Request, core: str = DEFAU
         product_groups=product_groups,
         dispatch_returns=dispatch_returns,
         target_summary=target_summary)
-    return m
+    return cache_set(ck, m)
