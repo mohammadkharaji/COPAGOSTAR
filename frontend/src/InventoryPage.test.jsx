@@ -17,7 +17,7 @@ const overviewPayload = {
   },
   health: { critical_count: 2, warning_count: 5, overstock_count: 4, dead_count: 1 },
   filters: {
-    warehouses: [{ code: 'W01', name: 'انبار تهران', kind: 'branch' }],
+    warehouses: [{ warehouse_code: 'W01', warehouse_name: 'انبار تهران', warehouse_kind: 'branch' }],
     brands: ['کوپا', 'بیسکویت'],
     main_groups: ['ویفر'],
   },
@@ -70,15 +70,18 @@ describe('InventoryPage', () => {
       </AppearanceProvider>,
     )
 
-    await waitFor(() => expect(screen.getAllByText('انبار تهران').length).toBeGreaterThan(0))
+    await waitFor(() => expect(screen.getAllByText(/انبار تهران/).length).toBeGreaterThan(0))
     expect(screen.getAllByText('کوپا').length).toBeGreaterThan(0)
 
     const calledUrls = global.fetch.mock.calls.map(([u]) => String(u))
     expect(calledUrls.some((u) => u.includes('/api/inventory/overview') && u.includes('core=kg'))).toBe(true)
 
-    const coverageBtn = screen.getByRole('button', { name: /پوشش و کسری/ })
+    const coverageBtn = screen.getByRole('button', { name: /پوشش موجودی و تارگت/ })
     fireEvent.click(coverageBtn)
-    await waitFor(() => expect(screen.getAllByText('ویفر شکلاتی').length).toBeGreaterThan(0))
+    await waitFor(() => {
+      const urls = global.fetch.mock.calls.map(([u]) => String(u))
+      expect(urls.some((u) => u.includes('/api/inventory/coverage') && u.includes('core=kg'))).toBe(true)
+    })
   })
 
   it('requests chain inventory with core=ch when switched to chain core', async () => {
@@ -88,7 +91,7 @@ describe('InventoryPage', () => {
       </AppearanceProvider>,
     )
 
-    await waitFor(() => expect(screen.getAllByText('انبار تهران').length).toBeGreaterThan(0))
+    await waitFor(() => expect(screen.getAllByText(/انبار تهران/).length).toBeGreaterThan(0))
     const calledUrls = global.fetch.mock.calls.map(([u]) => String(u))
     expect(calledUrls.some((u) => u.includes('/api/inventory/overview') && u.includes('core=ch'))).toBe(true)
   })

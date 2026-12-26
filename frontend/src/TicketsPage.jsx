@@ -17,7 +17,11 @@ export function TicketsPage({ isAdmin }) {
   const one = useApi(openId ? `/tickets/${openId}` : null, { v: tick })
   const refresh = () => setTick((n) => n + 1)
   useEffect(() => {
-    const t = setInterval(() => setTick((n) => n + 1), 20000)
+    const t = setInterval(() => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        setTick((n) => n + 1)
+      }
+    }, 20000)
     return () => clearInterval(t)
   }, [])
   const setStatus = async (action) => {
