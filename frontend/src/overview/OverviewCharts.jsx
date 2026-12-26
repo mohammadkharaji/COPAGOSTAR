@@ -16,6 +16,7 @@ import { useApi } from '../api'
 import { useAppearance } from '../AppearanceContext'
 import { fa, monthLabel, monthName, dayLabel } from '../format'
 import ShareHorizontalBarCard from '../components/ShareHorizontalBarCard'
+import { DepthChartCard } from '../components/DepthChartCard'
 import { FocusLensModal, FocusLensTrigger } from '../components/CardFocusLens'
 
 const pct = (v) => (v == null ? '—' : `${new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 1 }).format(v * 100)}٪`)
@@ -79,12 +80,14 @@ export function MonthlySalesChart({ rows = [], core = 'kg' }) {
   )
 
   return (
-    <>
-      <div className={`rounded-[24px] p-5 sm:p-6 flex flex-col justify-between h-full border transition-colors ${
+    <DepthChartCard
+      core={core}
+      className={`rounded-[24px] border transition-colors ${
         isDark
           ? 'bg-[var(--sr-bg-surface)] border-white/[0.06] shadow-[0_8px_30px_rgba(0,0,0,0.35)] text-slate-100'
           : 'bg-white border-slate-200/90 shadow-[0_4px_24px_rgba(15,23,42,0.05)] text-slate-900'
-      }`}>
+      }`}
+      header={
         <div className={`flex items-center justify-between pb-3 border-b gap-2 flex-wrap ${isDark ? 'border-white/[0.06]' : 'border-slate-100'}`}>
           <div>
             <div className="flex items-center gap-2">
@@ -105,9 +108,9 @@ export function MonthlySalesChart({ rows = [], core = 'kg' }) {
             <FocusLensTrigger onClick={() => setLensOpen(true)} />
           </div>
         </div>
-
-        {renderChart('h-[280px]')}
-      </div>
+      }
+    >
+      {renderChart('h-[280px]')}
 
       <FocusLensModal
         open={lensOpen}
@@ -117,7 +120,7 @@ export function MonthlySalesChart({ rows = [], core = 'kg' }) {
       >
         {renderChart('h-[520px]')}
       </FocusLensModal>
-    </>
+    </DepthChartCard>
   )
 }
 

@@ -246,8 +246,65 @@
 }
 
 /* 13. Reduced Motion Accessibility Override (Mandatory) */
+/* DepthChartCard — true multi-plane parallax depth shell for charts.
+   Keep Recharts itself flat; only the card's decorative planes move in Z. */
+.dcc-shell {
+  position: relative;
+  transform-style: preserve-3d;
+  perspective: 1400px;
+  transform: rotateX(var(--dcc-pyrx, 0deg)) rotateY(var(--dcc-pyry, 0deg));
+  transition: transform 220ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.dcc-back {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 0;
+  background: radial-gradient(
+    600px circle at calc(50% + var(--dcc-px, 0) * 40px) calc(50% + var(--dcc-py, 0) * 40px),
+    rgba(16, 185, 129, 0.06),
+    transparent 55%
+  );
+  opacity: var(--dcc-on, 0);
+  transform: translateZ(calc(var(--dcc-intensity, 14px) * -0.55)) scale(0.998);
+  transition: opacity 220ms ease, transform 220ms ease;
+}
+
+.dcc-base {
+  position: relative;
+  z-index: 10;
+  isolation: isolate;
+  border-radius: inherit;
+  transform: translateZ(0);
+}
+
+.dcc-front {
+  position: relative;
+  z-index: 20;
+  transform: translateZ(calc(var(--dcc-intensity, 14px) * 0.75));
+  transition: transform 220ms ease;
+}
+
+.dcc-body {
+  position: relative;
+  z-index: 15;
+  border-radius: inherit;
+  transform: translateZ(0);
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .ag-spatial-card,
+  .dcc-shell,
+  .dcc-back,
+  .dcc-front,
+  .dcc-body {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+  .dcc-back { opacity: 0 !important; }
+
   .ag-spatial-card::after,
   .ag-stagger-item,
   .ag-island-morph,

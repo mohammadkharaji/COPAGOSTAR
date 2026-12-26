@@ -267,12 +267,20 @@ export function SegmentedMeter({
   const pctText = label ?? `${new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 1 }).format(value * 100)}٪`
 
   return (
-    <div className="flex items-center gap-2 min-w-0">
-      <span className={`text-xs font-bold tabular-nums font-sans min-w-[42px] shrink-0 ${textClass}`}>
+    <div
+      className="flex items-center gap-2 min-w-0"
+      style={{ perspective: '700px', transformStyle: 'preserve-3d' }}
+      data-meter-3d=""
+    >
+      <span
+        className={`text-xs font-bold tabular-nums font-sans min-w-[42px] shrink-0 ${textClass}`}
+        style={{ transform: 'translateZ(10px)' }}
+      >
         {pctText}
       </span>
       <div
         className={`relative flex items-center gap-[2.5px] shrink-0 ${compact ? 'w-28 h-2.5' : 'flex-1 h-3'}`}
+        style={{ transformStyle: 'preserve-3d' }}
         title={title}
         role="progressbar"
         aria-valuenow={Math.round(value * 100)}
@@ -283,6 +291,12 @@ export function SegmentedMeter({
         {Array.from({ length: segments }).map((_, i) => (
           <span
             key={i}
+            style={{
+              transform:
+                i < filledCount
+                  ? `translateZ(${4 + Math.round((i / Math.max(1, segments - 1)) * 6)}px)`
+                  : 'translateZ(0px)',
+            }}
             className={`flex-1 h-full rounded-[3px] transition-colors duration-200 ${
               i < filledCount ? activeSegClass : idleSegClass
             }`}
@@ -290,6 +304,7 @@ export function SegmentedMeter({
         ))}
         {expected != null && (
           <span
+            style={{ right: `${expRatio}%`, transform: 'translateZ(14px)' }}
             aria-hidden="true"
             className={`absolute -top-0.5 -bottom-0.5 w-[2px] rounded-full z-10 pointer-events-none ${
               isDark ? 'bg-white shadow-[0_0_6px_rgba(255,255,255,0.7)]' : 'bg-slate-900'
