@@ -13,6 +13,7 @@ import { useState } from 'react'
 
 afterEach(() => {
   localStorage.clear()
+  sessionStorage.clear()
   document.body.classList.remove('sr-printing-board-pack')
   document.body.style.overflow = ''
   vi.restoreAllMocks()
@@ -225,15 +226,19 @@ describe('Phases 2–5: Telemetry Drawer, Focus Lens, Shortcuts, Board Pack, Tic
     window.removeEventListener('sr-pin-ticket', pinHandler)
   })
 
-  it('offlineCache saves/loads snapshots and wipes cleanly on clearOfflineSnapshots', () => {
+  it('offlineCache stores snapshots in sessionStorage and wipes legacy localStorage entries', () => {
+    localStorage.setItem('sr_offline_snap_v1:legacy', JSON.stringify({ savedAt: Date.now(), data: { old: true } }))
     saveOfflineSnapshot('visitor_team:default:latest', { code: 'V101', points: 42 })
     saveOfflineSnapshot('inactive:kg:60', { available: true, inactive_customers: 5 })
 
+    expect(localStorage.getItem('sr_offline_snap_v1:visitor_team:default:latest')).toBeNull()
+    expect(sessionStorage.getItem('sr_offline_snap_v1:visitor_team:default:latest')).toBeTruthy()
     expect(loadOfflineSnapshot('visitor_team:default:latest')?.data?.points).toBe(42)
     expect(loadOfflineSnapshot('inactive:kg:60')?.data?.inactive_customers).toBe(5)
 
     clearOfflineSnapshots()
     expect(loadOfflineSnapshot('visitor_team:default:latest')).toBeNull()
     expect(loadOfflineSnapshot('inactive:kg:60')).toBeNull()
+    expect(localStorage.getItem('sr_offline_snap_v1:legacy')).toBeNull()
   })
 })
