@@ -118,7 +118,7 @@ function PlanForm({ kind, core, onCreated }) {
           <span className={`text-xs font-bold ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`}>قوانین و ضرایب گیمیفیکیشن (اختیاری)</span>
           <button
             type="button"
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25 transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/25 transition-colors cursor-pointer"
             onClick={() => setRules((rs) => [...rs, { label: '', metric: 'rial', ratio: '100000', factor: '1', brand: '', new_customers: false }])}
           >
             <Plus size={13} />
@@ -164,7 +164,7 @@ function PlanForm({ kind, core, onCreated }) {
               }`} placeholder="مثلاً: کوپا" value={r.brand} onChange={(e) => setRule(i, 'brand', e.target.value)} />
             </div>
             <div className="flex justify-end">
-              <button type="button" className="text-rose-400 hover:text-rose-300 p-1.5 rounded-lg hover:bg-rose-500/10 transition-colors cursor-pointer" onClick={() => setRules((rs) => rs.filter((_, n) => n !== i))}>
+              <button type="button" className="text-rose-700 dark:text-rose-400 hover:text-rose-800 dark:hover:text-rose-300 p-1.5 rounded-lg hover:bg-rose-500/10 transition-colors cursor-pointer" onClick={() => setRules((rs) => rs.filter((_, n) => n !== i))}>
                 <Trash2 size={15} />
               </button>
             </div>
@@ -176,7 +176,7 @@ function PlanForm({ kind, core, onCreated }) {
         <button type="submit" className="px-5 py-2.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-sm shadow-emerald-500/25 transition-colors cursor-pointer">
           ثبت طرح
         </button>
-        {msg && <p className="text-xs font-semibold text-emerald-400" role="status">{msg}</p>}
+        {msg && <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400" role="status">{msg}</p>}
       </div>
     </form>
   )
@@ -339,11 +339,11 @@ function PointsView({ kind, core, chosenPlanId, onPlanChange }) {
             </div>
             <div className="p-3 rounded-xl bg-black/5 dark:bg-white/5 border border-black/5 dark:border-white/5">
               <span className="text-slate-400 block mb-1">امتیاز کسب‌شده:</span>
-              <span className="font-extrabold text-sm text-emerald-400 tabular-nums">{fa(selectedSeller.points)}</span>
+              <span className="font-extrabold text-sm text-emerald-700 dark:text-emerald-400 tabular-nums">{fa(selectedSeller.points)}</span>
             </div>
             <div className="p-3 rounded-xl bg-black/5 dark:bg-white/5 border border-black/5 dark:border-white/5">
               <span className="text-slate-400 block mb-1">رتبه / جایگاه در طرح:</span>
-              <span className="font-bold text-amber-400">
+              <span className="font-bold text-amber-700 dark:text-amber-400">
                 رتبه {fa(rows.findIndex((r) => r.code === selectedSeller.code) + 1 || 1)} از {fa(rows.length)}
               </span>
             </div>
@@ -366,7 +366,7 @@ function PointsView({ kind, core, chosenPlanId, onPlanChange }) {
           { label: CLUBS[kind]?.codeLabel || 'کد', render: (r) => <span className={`font-bold ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`} dir="ltr">{r.code}</span>, value: (r) => r.code },
           { label: kind === 'visitor' ? 'نام ویزیتور' : 'نام مشتری', render: (r) => <span className="font-semibold cursor-pointer hover:underline text-emerald-500">{r.name}</span>, value: (r) => r.name },
           { label: 'فروش خالص (ریال)', render: (r) => <span className={`tabular-nums font-semibold ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`}>{fa(r.sales_rial)}</span>, value: (r) => r.sales_rial },
-          { label: 'امتیاز', render: (r) => <span className="tabular-nums font-extrabold text-emerald-400">{fa(r.points)}</span>, value: (r) => r.points },
+          { label: 'امتیاز', render: (r) => <span className="tabular-nums font-extrabold text-emerald-700 dark:text-emerald-400">{fa(r.points)}</span>, value: (r) => r.points },
           { label: 'تفکیک', render: (r) => (r.breakdown?.length ? r.breakdown.map((b) => `${b.label}: ${fa(b.points)}`).join(' · ') : '—'), value: (r) => r.breakdown?.length ?? 0 },
         ]}
       />
@@ -628,7 +628,7 @@ export function ClubPage({ kind, core, arg }) {
                             </div>
                           </div>
                           <div className="text-left shrink-0">
-                            <div className={`text-sm font-black tabular-nums ${isB2b ? 'text-amber-400' : 'text-emerald-400'}`}>
+                            <div className={`text-sm font-black tabular-nums ${isB2b ? 'text-amber-700 dark:text-amber-400' : 'text-emerald-700 dark:text-emerald-400'}`}>
                               {fa(pts)}
                             </div>
                             <div className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>امتیاز</div>
@@ -640,7 +640,7 @@ export function ClubPage({ kind, core, arg }) {
                     {/* Tier Distribution Micro Strip */}
                     <div className="grid grid-cols-3 gap-2 pt-2">
                       <div className="p-2 rounded-xl bg-amber-500/12 border border-amber-500/20 text-center">
-                        <div className="text-xs font-black text-amber-400 tabular-nums">{fa(tierCounts.gold)}</div>
+                        <div className="text-xs font-black text-amber-700 dark:text-amber-400 tabular-nums">{fa(tierCounts.gold)}</div>
                         <div className="text-xs text-amber-300/80 font-semibold">سطح طلایی</div>
                       </div>
                       <div className={`p-2 rounded-xl border text-center ${

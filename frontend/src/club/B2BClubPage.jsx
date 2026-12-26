@@ -36,7 +36,7 @@ export function MyClub({ arg }) {
         </div>
         <div className="flex items-center gap-2">
           {activeTier && <TierBadge tier={activeTier} />}
-          <span className="px-3.5 py-1.5 rounded-full text-xs font-bold bg-amber-500/15 text-amber-400 border border-amber-500/30">
+          <span className="px-3.5 py-1.5 rounded-full text-xs font-bold bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30">
             عضو رسمی باشگاه
           </span>
         </div>
@@ -133,7 +133,7 @@ export function MyClub({ arg }) {
                         isDark ? 'bg-white/5 border-white/10 text-slate-200' : 'bg-[#F5F5F7] border-black/[0.04] text-[#1D1D1F]'
                       }`}>
                         <span className={isDark ? 'text-slate-400' : 'text-[#86868B]'}>{b.label}:</span>
-                        <b className="font-bold text-emerald-400">{fa(b.points)}</b>
+                        <b className="font-bold text-emerald-700 dark:text-emerald-400">{fa(b.points)}</b>
                         <span className={`text-xs ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>امتیاز</span>
                       </span>
                     ))}
@@ -155,7 +155,7 @@ export function MyClub({ arg }) {
               { label: 'شروع', render: (r) => faDigits(r.plan.start_key), value: (r) => r.plan.start_key },
               { label: 'پایان', render: (r) => faDigits(r.plan.end_key), value: (r) => r.plan.end_key },
               { label: 'فروش خالص (ریال)', render: (r) => <span className="tabular-nums font-semibold">{fa(r.sales_rial)}</span>, value: (r) => r.sales_rial },
-              { label: 'امتیاز', render: (r) => <span className="tabular-nums font-extrabold text-emerald-400">{fa(r.points)}</span>, value: (r) => r.points },
+              { label: 'امتیاز', render: (r) => <span className="tabular-nums font-extrabold text-emerald-700 dark:text-emerald-400">{fa(r.points)}</span>, value: (r) => r.points },
               { label: 'سطح وفاداری', render: (r) => <TierBadge tier={r.tier} />, value: (r) => r.tier?.step ?? 0 },
               { label: 'فاصله تا پله بعد', render: (r) => <span className="text-xs text-slate-400">{r.tier?.points_needed_label || '—'}</span>, value: (r) => r.tier?.points_needed ?? 0 },
             ]} />

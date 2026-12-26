@@ -133,7 +133,7 @@ export function MyVisitorClub({ arg, principal }) {
       >
         {isLadder && (
           <p className={`mt-2 text-xs ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
-            ماه کارنامه: <b className="text-emerald-400">{sc.data?.month ? monthLabel(sc.data.month) : 'بدون داده'}</b>؛{' '}
+            ماه کارنامه: <b className="text-emerald-700 dark:text-emerald-400">{sc.data?.month ? monthLabel(sc.data.month) : 'بدون داده'}</b>؛{' '}
             {sc.data?.month_provisional ? 'امتیاز موقت و قابل تغییر' : 'ماه پایان‌یافته؛ قابل بازنگری با اصلاح داده'}
           </p>
         )}
@@ -283,7 +283,7 @@ export function MyVisitorClub({ arg, principal }) {
                     isDark ? 'bg-white/5 border-white/10 text-slate-200' : 'bg-[#F5F5F7] border-black/[0.04] text-[#1D1D1F]'
                   }`}>
                     <span className={isDark ? 'text-slate-400' : 'text-[#86868B]'}>{b.label}:</span>
-                    <b className="font-bold text-emerald-400">{fa(b.points)}</b>
+                    <b className="font-bold text-emerald-700 dark:text-emerald-400">{fa(b.points)}</b>
                     <span className={`text-xs ${isDark ? 'text-slate-400' : 'text-[#86868B]'}`}>امتیاز</span>
                   </span>
                 ))}
@@ -305,7 +305,7 @@ export function MyVisitorClub({ arg, principal }) {
           { label: 'کد مشتری', render: (r) => <span dir="ltr" className="font-mono text-xs">{r.code}</span>, value: (r) => r.code },
           { label: 'نام مشتری', render: (r) => <b className={`font-bold ${isDark ? 'text-slate-100' : 'text-[#1D1D1F]'}`}>{r.name}</b>, value: (r) => r.name },
           { label: 'فروش خالص (ریال)', render: (r) => <span className="tabular-nums font-semibold">{fa(r.sales_rial)}</span>, value: (r) => r.sales_rial },
-          { label: 'امتیاز', render: (r) => <span className="tabular-nums font-extrabold text-emerald-400">{fa(r.points)}</span>, value: (r) => r.points },
+          { label: 'امتیاز', render: (r) => <span className="tabular-nums font-extrabold text-emerald-700 dark:text-emerald-400">{fa(r.points)}</span>, value: (r) => r.points },
           { label: 'سطح مشتری', render: (r) => <TierBadge tier={r.tier} />, value: (r) => r.tier?.step ?? 0 },
           {
             label: 'فاصله تا پله بعدی',

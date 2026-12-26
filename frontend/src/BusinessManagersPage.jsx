@@ -68,7 +68,7 @@ function ModeComparisonCard({
   const accentBg =
     accent === 'sky'
       ? 'bg-sky-500/15 text-sky-400 border-sky-500/30'
-      : 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+      : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30'
 
   return (
     <div
@@ -144,7 +144,7 @@ function ModeComparisonCard({
       }`}>
         <span>{formula}</span>
         {mode === 'compare' && diffVal != null && (
-          <span className={`font-bold tabular-nums ${diffVal >= 0 ? 'text-emerald-400' : 'text-amber-400'}`}>
+          <span className={`font-bold tabular-nums ${diffVal >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'}`}>
             اختلاف: {diffVal > 0 ? '+' : ''}{fa2(diffVal)}
           </span>
         )}
@@ -387,7 +387,7 @@ export default function BusinessManagersPage({ core = 'kg', principal, isAdmin =
           if (!d.loaded) {
             return (
               <AppleCard title="فایل مدیران بیزینس بارگزاری نشده است">
-                <div className="flex items-center gap-3 py-6 text-xs text-amber-400">
+                <div className="flex items-center gap-3 py-6 text-xs text-amber-700 dark:text-amber-400">
                   <AlertTriangle size={18} />
                   <span>
                     جدول مدیران بیزینس هنوز در پایگاه داده ایجاد نشده است. لطفاً از صفحه «سلامت داده ← فایل‌های دستی»، فایل «مدیر بیزینس.xlsx» را بارگزاری کنید.
@@ -399,7 +399,7 @@ export default function BusinessManagersPage({ core = 'kg', principal, isAdmin =
           if (d.unassigned) {
             return (
               <AppleCard title="حساب به مدیر بیزینس متصل نشده است">
-                <div className="flex items-center gap-3 py-6 text-xs text-amber-400">
+                <div className="flex items-center gap-3 py-6 text-xs text-amber-700 dark:text-amber-400">
                   <AlertTriangle size={18} />
                   <span>
                     برای حساب کاربری «{principal?.display_name || principal?.user}» هنوز مدیر بیزینسی در بخش «مدیریت کاربران و نقش‌ها» انتخاب نشده است.
@@ -482,7 +482,7 @@ export default function BusinessManagersPage({ core = 'kg', principal, isAdmin =
               ? [
                   {
                     label: 'نفوذ فاکتوری',
-                    render: (x) => <span className="tabular-nums font-bold text-amber-400">{fa1(x.invoice_share_pct)}٪</span>,
+                    render: (x) => <span className="tabular-nums font-bold text-amber-700 dark:text-amber-400">{fa1(x.invoice_share_pct)}٪</span>,
                     value: (x) => x.invoice_share_pct ?? 0,
                   },
                 ]
@@ -491,7 +491,7 @@ export default function BusinessManagersPage({ core = 'kg', principal, isAdmin =
               ? [
                   {
                     label: 'فروش عادی گروه من',
-                    render: (x) => <span className="tabular-nums font-bold text-emerald-400">{rial(x.managed_sales_rial)}</span>,
+                    render: (x) => <span className="tabular-nums font-bold text-emerald-700 dark:text-emerald-400">{rial(x.managed_sales_rial)}</span>,
                     value: (x) => x.managed_sales_rial ?? 0,
                   },
                 ]
@@ -682,7 +682,7 @@ export default function BusinessManagersPage({ core = 'kg', principal, isAdmin =
                               <div className="flex items-center justify-between gap-2 text-xs mb-1.5">
                                 <span className="font-bold truncate">{b.branch}</span>
                                 <span className="tabular-nums text-[11px] whitespace-nowrap shrink-0">
-                                  {mode !== 'all_basket' && <span className="text-emerald-400 font-bold">{fa2(b.managed_avg_lines)}</span>}
+                                  {mode !== 'all_basket' && <span className="text-emerald-700 dark:text-emerald-400 font-bold">{fa2(b.managed_avg_lines)}</span>}
                                   {mode === 'both' && <span className="opacity-50 mx-1">/</span>}
                                   {mode !== 'managed' && <span className="text-slate-400">{fa2(b.all_avg_lines)}</span>}
                                 </span>
@@ -747,8 +747,8 @@ export default function BusinessManagersPage({ core = 'kg', principal, isAdmin =
                         { label: 'فاکتور روزانه (کل سبد)', render: (x) => <span className="tabular-nums">{numOrDash(x.all_avg_daily_invoices)}</span>, value: (x) => x.all_avg_daily_invoices ?? -1 },
                         { label: 'فاکتور گروه من', render: (x) => fa(x.managed_invoices), value: (x) => x.managed_invoices },
                         { label: 'کل فاکتور پخش', render: (x) => fa(x.all_invoices), value: (x) => x.all_invoices },
-                        { label: 'نفوذ فاکتوری', render: (x) => <span className="tabular-nums text-amber-400 font-bold">{fa1(x.invoice_penetration_pct)}٪</span>, value: (x) => x.invoice_penetration_pct ?? 0 },
-                        { label: 'فروش عادی گروه من', render: (x) => <span className="tabular-nums font-bold text-emerald-400">{rial(x.managed_sales_rial)}</span>, value: (x) => x.managed_sales_rial ?? 0 },
+                        { label: 'نفوذ فاکتوری', render: (x) => <span className="tabular-nums text-amber-700 dark:text-amber-400 font-bold">{fa1(x.invoice_penetration_pct)}٪</span>, value: (x) => x.invoice_penetration_pct ?? 0 },
+                        { label: 'فروش عادی گروه من', render: (x) => <span className="tabular-nums font-bold text-emerald-700 dark:text-emerald-400">{rial(x.managed_sales_rial)}</span>, value: (x) => x.managed_sales_rial ?? 0 },
                       ]}
                     />
                   </AppleCard>
