@@ -837,7 +837,7 @@ def role_dict(row: sqlite3.Row) -> dict:
     # Pages retired from PAGES can still sit in old rows. Drop them here so the
     # editor never sends them back and a save is not rejected as "صفحه ناشناخته"; access already ignores them.
     stored_pages = [p for p in json.loads(row["pages"]) if p in PAGES]
-    policy = row["passkey_policy"] if "passkey_policy" in row.keys() and row["passkey_policy"] else "off"
+    policy = row["passkey_policy"] if "passkey_policy" in row.keys() and row["passkey_policy"] else "required"
     return {"id": row["id"], "name": row["name"], "description": row["description"], "pages": stored_pages,
             "cores": json.loads(row["cores"]), "scope_mode": row["scope_mode"], "is_admin": bool(row["is_admin"]),
             "passkey_policy": policy,

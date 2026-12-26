@@ -310,7 +310,7 @@ export function Table({ columns, rows, onRow, highlight, rowClassName, name = 'Ú
       <div className="md:hidden space-y-2.5">
         {visible.map((r, i) => (
           <div
-            key={i}
+            key={r.id ?? r.code ?? r.customer_code ?? r.product_code ?? i}
             onClick={onRow ? () => onRow(r) : undefined}
             className={`sr-surface-card rounded-2xl p-3.5 space-y-2 transition-colors ${
               rowClassName ? rowClassName(r, i) : ''
@@ -364,7 +364,7 @@ export function Table({ columns, rows, onRow, highlight, rowClassName, name = 'Ú
           </thead>
           <tbody>
             {visible.map((r, i) => (
-              <tr key={i} className={`transition-colors ${rowClassName ? rowClassName(r, i) : ''} ${highlight?.(r) ? 'sel' : ''}`} onClick={onRow ? () => onRow(r) : undefined} style={onRow ? undefined : { cursor: 'default' }}>
+              <tr key={r.id ?? r.code ?? r.customer_code ?? r.product_code ?? i} className={`transition-colors ${rowClassName ? rowClassName(r, i) : ''} ${highlight?.(r) ? 'sel' : ''}`} onClick={onRow ? () => onRow(r) : undefined} style={onRow ? undefined : { cursor: 'default' }}>
                 {columns.map((c) => <td key={c.label} className="whitespace-nowrap">{c.render(r)}</td>)}
               </tr>
             ))}
