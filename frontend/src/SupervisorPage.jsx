@@ -131,7 +131,7 @@ const tradeColumns = [
   { label: 'خرید کرده', render: (x) => fa(x.buying_vips), value: (x) => x.buying_vips },
   { label: 'پوشش', render: (x) => <span className="tabular-nums text-sky-500 font-semibold">{fa(Math.round(x.coverage_pct))}٪</span>, value: (x) => x.coverage_pct },
   { label: 'فروش ناخالص', render: (x) => <MoneyCell value={x.gross_rial} />, value: (x) => x.gross_rial },
-  { label: 'مرجوعی', render: (x) => <span className="tabular-nums text-rose-500">{billions(x.return_rial).toFixed(1)}</span>, value: (x) => x.return_rial },
+  { label: 'مرجوعی', render: (x) => <span className="tabular-nums text-rose-700 dark:text-rose-400">{billions1(x.return_rial)}</span>, value: (x) => x.return_rial },
   { label: 'فروش خالص', render: (x) => <MoneyCell value={x.net_rial} />, value: (x) => x.net_rial },
 ]
 
@@ -216,7 +216,7 @@ function RankBadge({ rank }) {
 function MoneyCell({ value }) {
   return (
     <span className="tabular-nums font-bold text-emerald-500" title={`${fa(value)} ریال`}>
-      {billions(value).toFixed(1)}
+      {billions1(value)}
       <span className="text-xs font-normal opacity-70"> م.ر</span>
     </span>
   )
@@ -355,7 +355,7 @@ export function SupervisorProfile({ p, kind, code, back, openCustomer, openRetur
                     <div>
                       <span className={`text-xs block font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>فروش عادی دوره</span>
                       <span className={`text-base font-black tabular-nums ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>
-                        {billions(j.sales_rial).toFixed(1)} <span className="text-xs font-normal">میلیارد ریال</span>
+                        {billions1(j.sales_rial)} <span className="text-xs font-normal">میلیارد ریال</span>
                       </span>
                     </div>
                   </div>
@@ -416,7 +416,7 @@ export function SupervisorProfile({ p, kind, code, back, openCustomer, openRetur
 
             {/* KPI cards */}
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-2.5 sm:gap-3.5 w-full">
-              <AppleKpiCard label="فروش عادی" value={rial(j.sales_rial)} unit={`${billions(j.sales_rial).toFixed(1)} میلیارد ریال`} icon={CircleDollarSign} tone="teal" />
+              <AppleKpiCard label="فروش عادی" value={rial(j.sales_rial)} unit={`${billions1(j.sales_rial)} میلیارد ریال`} icon={CircleDollarSign} tone="teal" />
               <AppleKpiCard label="ریال خالص" value={rial(j.net_rial)} unit="خالص از پروموشن و تخفیف" icon={Award} tone="green" />
               <AppleKpiCard label="تعداد کالا" value={fa(Math.round(j.sum_qty || 0))} unit="قلم کالا معادل فروش" icon={Package} tone="violet" />
               <AppleKpiCard label="فاکتور فروش" value={fa(j.invoices)} unit="فقره" icon={Calendar} tone="teal" />

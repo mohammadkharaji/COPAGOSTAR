@@ -449,7 +449,7 @@ export function VisitorProfile({ p, code, back, openCustomer, openReturns }) {
                     <div>
                       <span className={`text-xs block font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>فروش عادی دوره</span>
                       <span className={`text-base font-black tabular-nums ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>
-                        {billions(j.sales_rial).toFixed(1)} <span className="text-xs font-normal">میلیارد ریال</span>
+                        {billions1(j.sales_rial)} <span className="text-xs font-normal">میلیارد ریال</span>
                       </span>
                     </div>
                   </div>
@@ -670,7 +670,7 @@ export function VisitorProfile({ p, code, back, openCustomer, openReturns }) {
 
             {/* 12 Bento KPI Cards in 2 Symmetrical Rows of 6 */}
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-2.5 sm:gap-3.5 w-full">
-              <AppleKpiCard label="فروش عادی" value={rial(j.sales_rial)} unit={`${billions(j.sales_rial).toFixed(1)} میلیارد ریال`} icon={CircleDollarSign} tone="teal" />
+              <AppleKpiCard label="فروش عادی" value={rial(j.sales_rial)} unit={`${billions1(j.sales_rial)} میلیارد ریال`} icon={CircleDollarSign} tone="teal" />
               <AppleKpiCard label="ریال خالص" value={rial(j.net_rial)} unit="خالص از پروموشن و تخفیف" icon={Award} tone="green" />
               <AppleKpiCard label="تعداد کالا" value={fa(Math.round(j.sum_qty || 0))} unit="قلم کالا معادل فروش" icon={Package} tone="violet" />
               <AppleKpiCard label="رتبه بین ویزیتورها" value={j.rank ? fa(j.rank) : '—'} unit={j.rank ? `از ${fa(j.visitor_count)} ویزیتور فعال` : '—'} icon={Award} tone="amber" />
@@ -783,7 +783,7 @@ export function VisitorProfile({ p, code, back, openCustomer, openReturns }) {
                         <div className="flex flex-col">
                           <span className={`tabular-nums font-bold ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>{rial(x.sales_rial)}</span>
                           <span className={`text-xs tabular-nums font-normal ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                            {billions(x.sales_rial).toFixed(1)} م.ر
+                            {billions1(x.sales_rial)} م.ر
                           </span>
                         </div>
                       ),
@@ -825,7 +825,7 @@ export function VisitorProfile({ p, code, back, openCustomer, openReturns }) {
                         <div className="flex flex-col">
                           <span className={`tabular-nums font-bold ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>{rial(x.sales_rial)}</span>
                           <span className={`text-xs tabular-nums font-normal ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                            {billions(x.sales_rial).toFixed(1)} م.ر
+                            {billions1(x.sales_rial)} م.ر
                           </span>
                         </div>
                       ),
