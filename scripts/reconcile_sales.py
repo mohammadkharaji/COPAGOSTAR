@@ -127,7 +127,7 @@ def get_sqlalchemy_engine(env: Dict[str, str]):
         f"DATABASE={db_name};"
         f"UID={user};"
         f"PWD={{{safe_pwd}}};"
-        "Encrypt=no;"
+        "Encrypt=yes;"
         "TrustServerCertificate=yes;"
         "ApplicationIntent=ReadOnly;"
         "Connection Timeout=15;"
@@ -265,7 +265,7 @@ def query_bi_server(engine, target_month: str, max_date: str) -> Dict[str, Any]:
         # 3. Dated sales return procedure with VAT
         returns_sql = text("""
             SELECT 
-                Date_DatedSalesReturn AS d,
+                DateFactor AS d,
                 OperationBranches AS branch,
                 InvoiceCode AS inv,
                 COUNT(*) AS row_cnt,
@@ -273,8 +273,8 @@ def query_bi_server(engine, target_month: str, max_date: str) -> Dict[str, Any]:
                 SUM(ISNULL(TotalPrice, 0) + ISNULL(Tax, 0) + ISNULL(Toll, 0)) AS rial_vat,
                 SUM(ISNULL(Quantity, 0)) AS qty
             FROM dbo.SRDatedSalesReturnProcedurewithVAT1405
-            WHERE MonthOfInsert = :month AND Date_DatedSalesReturn <= :max_d
-            GROUP BY Date_DatedSalesReturn, OperationBranches, InvoiceCode
+            WHERE MonthOfInsert = :month AND DateFactor <= :max_d
+            GROUP BY DateFactor, OperationBranches, InvoiceCode
         """)
         returns_rows = conn.execute(returns_sql, {"month": target_month, "max_d": max_date}).fetchall()
 
