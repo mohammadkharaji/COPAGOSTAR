@@ -73,7 +73,9 @@ def read_status() -> dict:
 
 def write_status(**kw) -> None:
     STATUS.parent.mkdir(parents=True, exist_ok=True)
-    STATUS.write_text(json.dumps({**read_status(), **kw}, ensure_ascii=False, indent=2), encoding="utf-8")
+    tmp = STATUS.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps({**read_status(), **kw}, ensure_ascii=False, indent=2), encoding="utf-8")
+    os.replace(tmp, STATUS)
 
 
 def run_sync(dry: bool, sql: bool = False) -> bool:

@@ -44,8 +44,8 @@ if ($Branch -ne "main") {
     exit 1
 }
 
-# 2. Guard: Working tree must be clean
-$Dirty = git -C $RepoRoot status --porcelain
+# 2. Guard: Working tree must be clean (tracked files)
+$Dirty = git -C $RepoRoot status --porcelain --untracked-files=no
 if ($LASTEXITCODE -ne 0) {
     Write-Error "Failed to check git status."
     exit 1
@@ -126,7 +126,7 @@ if (-not $BackendOnly) {
 
 $CurrentCommit = git -C $RepoRoot rev-parse HEAD
 if ($LASTEXITCODE -ne 0 -or $CurrentCommit -ne $Commit) { throw "HEAD changed during build." }
-$FinalDirty = git -C $RepoRoot status --porcelain
+$FinalDirty = git -C $RepoRoot status --porcelain --untracked-files=no
 if ($LASTEXITCODE -ne 0 -or $FinalDirty) { throw "Working tree changed during build." }
 
 if ($DryRun) {

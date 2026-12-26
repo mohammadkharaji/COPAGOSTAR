@@ -1,0 +1,11 @@
+backend:
+  - backend/**
+frontend:
+  - frontend/**
+deploy:
+  - deploy/**
+  - scripts/**
+  - .github/**
+docs:
+  - "**/*.md"
+  - docs/**

@@ -55,8 +55,10 @@ def exchange(live, staged):
         raise OSError(err, os.strerror(err), str(live))
 
 
-def restart_and_check(frontend):
+def restart_and_check(frontend, backend=False):
     subprocess.run(["systemctl", "restart", "sr-api"], check=True, timeout=120)
+    if backend:
+        subprocess.run(["systemctl", "restart", "sr-sync"], check=False, timeout=60)
     for _ in range(10):
         time.sleep(2)
         try:
@@ -110,7 +112,7 @@ def activate(run, before, commit, deleted=()):
                 staged = run / (key + ".ready")
                 exchange(live, staged)
                 previous[live] = staged
-            restart_and_check("frontend" in components)
+            restart_and_check("frontend" in components, backend="backend" in components)
             manifest.replace(ROOT / ".deploy-state.json")
         except BaseException:
             if previous:
@@ -121,7 +123,7 @@ def activate(run, before, commit, deleted=()):
                     except Exception as exc:
                         failures.append(str(exc))
                 try:
-                    restart_and_check("frontend" in components)
+                    restart_and_check("frontend" in components, backend="backend" in components)
                 except Exception as exc:
                     failures.append(str(exc))
                 if failures:
@@ -219,7 +221,7 @@ def publish(host, port, key, components, commit, expected_frontend=""):
             archive = Path(tmp) / "payload.zip"
             package(archive, before, commit, expected_frontend)
             subprocess.run([*scp, str(archive), host + ":" + remote + "/"], check=True)
-            if git("rev-parse", "HEAD") != commit or git("status", "--porcelain"):
+            if git("rev-parse", "HEAD") != commit or git("status", "--porcelain", "--untracked-files=no"):
                 raise RuntimeError("Local source changed during deployment")
             subprocess.run([*ssh, command + " activate " + sha(archive)], check=True)
     finally:
