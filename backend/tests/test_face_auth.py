@@ -633,3 +633,36 @@ def test_face_probe_auth_guards_and_yunet_guidance(client, monkeypatch):
     r_sess = uc.post("/api/auth/face/probe", json={"frame_b64": DUMMY_FRAME_1, "step": 1})
     assert r_sess.status_code == 200
     assert r_sess.json()["face_count"] == 1
+
+
+def test_embedding_encryption_roundtrip_and_legacy_fallback(monkeypatch):
+    from cryptography.fernet import Fernet
+
+    vec = _unit_vec(77)
+
+    # 1. Legacy plaintext mode when SR_FACE_ENC_KEY is unset
+    monkeypatch.delenv("SR_FACE_ENC_KEY", raising=False)
+    plain_b64 = face_auth.encode_embedding(vec)
+    assert not plain_b64.startswith("enc:v1:")
+    assert float(np.dot(face_auth.decode_embedding(plain_b64), vec)) == pytest.approx(1.0, abs=1e-5)
+
+    # 2. Encrypted mode with SR_FACE_ENC_KEY set
+    key1 = Fernet.generate_key().decode("ascii")
+    monkeypatch.setenv("SR_FACE_ENC_KEY", key1)
+    enc = face_auth.encode_embedding(vec)
+    assert enc.startswith("enc:v1:")
+    assert float(np.dot(face_auth.decode_embedding(enc), vec)) == pytest.approx(1.0, abs=1e-5)
+    # Legacy plaintext rows remain readable even after encryption is enabled
+    assert float(np.dot(face_auth.decode_embedding(plain_b64), vec)) == pytest.approx(1.0, abs=1e-5)
+
+    # 3. Missing or wrong key fails loudly with HTTP 500 instead of silently corrupting vectors
+    monkeypatch.delenv("SR_FACE_ENC_KEY", raising=False)
+    with pytest.raises(HTTPException) as missing_exc:
+        face_auth.decode_embedding(enc)
+    assert missing_exc.value.status_code == 500
+
+    monkeypatch.setenv("SR_FACE_ENC_KEY", Fernet.generate_key().decode("ascii"))
+    with pytest.raises(HTTPException) as wrong_exc:
+        face_auth.decode_embedding(enc)
+    assert wrong_exc.value.status_code == 500
+

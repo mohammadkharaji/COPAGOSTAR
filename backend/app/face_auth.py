@@ -183,6 +183,19 @@ def decode_b64_image(b64_str: str) -> bytes:
     return data
 
 
+_EMB_ENC_PREFIX = "enc:v1:"
+
+
+def _embedding_fernet():
+    """Return a Fernet instance when SR_FACE_ENC_KEY is configured, else None."""
+    key = (os.environ.get("SR_FACE_ENC_KEY") or "").strip()
+    if not key:
+        return None
+    from cryptography.fernet import Fernet
+
+    return Fernet(key.encode("ascii"))
+
+
 def encode_embedding(vec) -> str:
     import numpy as np
 
@@ -190,13 +203,29 @@ def encode_embedding(vec) -> str:
     norm = float(np.linalg.norm(arr))
     if norm > 1e-8:
         arr = arr / norm
-    return base64.b64encode(arr.astype(np.float32).tobytes()).decode("ascii")
+    raw_bytes = arr.astype(np.float32).tobytes()
+    fernet = _embedding_fernet()
+    if fernet is not None:
+        return _EMB_ENC_PREFIX + fernet.encrypt(raw_bytes).decode("ascii")
+    return base64.b64encode(raw_bytes).decode("ascii")
 
 
 def decode_embedding(b64_str: str):
     import numpy as np
 
-    raw = base64.b64decode(b64_str)
+    if b64_str.startswith(_EMB_ENC_PREFIX):
+        fernet = _embedding_fernet()
+        if fernet is None:
+            raise HTTPException(500, "کلید رمزگشایی داده‌های چهره (SR_FACE_ENC_KEY) تنظیم نشده است")
+        from cryptography.fernet import InvalidToken
+
+        token = b64_str[len(_EMB_ENC_PREFIX):].encode("ascii")
+        try:
+            raw = fernet.decrypt(token)
+        except InvalidToken as exc:
+            raise HTTPException(500, "رمزگشایی الگوی چهره با کلید فعلی ناموفق بود") from exc
+    else:
+        raw = base64.b64decode(b64_str)
     arr = np.frombuffer(raw, dtype=np.float32).copy()
     norm = float(np.linalg.norm(arr))
     if norm > 1e-8:
