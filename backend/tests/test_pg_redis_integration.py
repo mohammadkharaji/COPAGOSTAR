@@ -20,7 +20,7 @@ def test_pg_auth_store_case_insensitive_login_and_session(monkeypatch):
     monkeypatch.setenv("SR_AUTH_PG_DSN", PG_DSN)
     monkeypatch.setenv("SR_AUTH_SECRET", "ci-test-secret-0123456789-abcdef012345")
     monkeypatch.setenv("SR_AUTH_USER", "ci_superadmin")
-    monkeypatch.setenv("SR_AUTH_PASSWORD_HASH", auth.hash_password("CISuper!Pass123"))
+    monkeypatch.setenv("SR_AUTH_PASS_HASH", auth.hash_password("CISuper!Pass123"))
     rbac._ready.clear()
     rbac.ensure_store()
 
