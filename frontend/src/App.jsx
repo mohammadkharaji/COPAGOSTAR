@@ -2,6 +2,7 @@ import { Component, Suspense, useEffect, useMemo, useRef, useState } from 'react
 import { get, post, postJson, useApi } from './api'
 import { monthLabel, monthRange } from './format'
 import ExecutiveDashboard, { ExecShell, NAV, WORKSPACES } from './ExecutiveDashboard'
+import { ConfirmDialogHost } from './components/ConfirmDialog'
 import { clearChunkReloadGuard, isChunkLoadError, lazyWithRetry, reloadOnStaleChunk } from './lib/lazyWithRetry'
 const BranchRegionPage = lazyWithRetry(() => import('./branch/BranchRegionPage'))
 const CustomerPage = lazyWithRetry(() => import('./CustomerPage').then((m) => ({ default: m.CustomerPage })))
@@ -528,6 +529,7 @@ export default function App({ initialPrincipal = null, onLogout }) {
         />
       </Suspense>
     )}
+    <ConfirmDialogHost />
     </ErrorBoundary>
   )
 }

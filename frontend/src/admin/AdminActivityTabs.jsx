@@ -4,6 +4,7 @@ import { send, useApi } from '../api'
 import { useAppearance } from '../AppearanceContext'
 import { fa } from '../format'
 import { AppleCard } from '../ui'
+import { confirmDialog } from '../components/ConfirmDialog'
 
 export const KNOWN_ACTIONS = [
   'login', 'login.failed', 'login.blocked', 'logout', 'session.revoke',
@@ -232,13 +233,13 @@ export function OnlineTab() {
   }, [])
   const d = list.data
   const kick = async (s) => {
-    if (!window.confirm(`کاربر «${s.username}» از این دستگاه (${s.device || 'نامشخص'}) خارج شود؟`)) return
+    if (!await confirmDialog({ title: 'خروج اجباری کاربر', message: `کاربر «${s.username}» از این دستگاه (${s.device || 'نامشخص'}) خارج شود؟`, confirmLabel: 'خروج کاربر' })) return
     await act.run(() => send('POST', `/admin/sessions/${s.sid}/revoke`), `کاربر «${s.username}» خارج شد.`)
     setTick((n) => n + 1)
   }
   const blockIp = async (s) => {
     if (!s.ip) return
-    if (!window.confirm(`آدرس IP «${s.ip}» مسدود و نشست کاربر «${s.username}» قطع شود؟`)) return
+    if (!await confirmDialog({ title: 'مسدودسازی IP', message: `آدرس IP «${s.ip}» مسدود و نشست کاربر «${s.username}» قطع شود؟`, confirmLabel: 'مسدودسازی' })) return
     await act.run(
       () => send('POST', '/admin/blocked', { kind: 'ip', value: s.ip, label: `نشست ${s.username}` }),
       `IP ${s.ip} مسدود شد.`
@@ -247,7 +248,7 @@ export function OnlineTab() {
   }
   const allowIp = async (s) => {
     if (!s.ip) return
-    if (!window.confirm(`آدرس IP «${s.ip}» به لیست رنج‌های IP مجاز اضافه شود؟`)) return
+    if (!await confirmDialog({ title: 'افزودن به IPهای مجاز', message: `آدرس IP «${s.ip}» به لیست رنج‌های IP مجاز اضافه شود؟`, confirmLabel: 'افزودن', tone: 'primary' })) return
     await act.run(
       () => send('POST', '/admin/allowed-ips', { cidr: s.ip, label: `نشست ${s.username}`, is_active: true }),
       `IP ${s.ip} به لیست IPهای مجاز اضافه شد.`
@@ -256,7 +257,7 @@ export function OnlineTab() {
   const blockDevice = async (s) => {
     const target = s.mac || s.device_id
     if (!target) return
-    if (!window.confirm(`دستگاه «${target}» مسدود و نشست کاربر «${s.username}» قطع شود؟`)) return
+    if (!await confirmDialog({ title: 'مسدودسازی دستگاه', message: `دستگاه «${target}» مسدود و نشست کاربر «${s.username}» قطع شود؟`, confirmLabel: 'مسدودسازی' })) return
     await act.run(
       () => send('POST', '/admin/blocked', { kind: 'device', value: target, label: `${s.device || 'دستگاه'} — ${s.username}` }),
       `دستگاه ${target} مسدود شد.`
@@ -395,13 +396,13 @@ export function WidgetTokensTab() {
   const reload = () => setTick((n) => n + 1)
 
   const revoke = async (t) => {
-    if (!window.confirm(`توکن «${t.username}» روی دستگاه ${t.device} باطل شود؟ ویجت آن دستگاه تا صدور توکن تازه به‌روز نمی‌شود.`)) return
+    if (!await confirmDialog({ title: 'ابطال توکن ویجت', message: `توکن «${t.username}» روی دستگاه ${t.device} باطل شود؟ ویجت آن دستگاه تا صدور توکن تازه به‌روز نمی‌شود.`, confirmLabel: 'ابطال توکن' })) return
     await act.run(() => send('POST', `/admin/widget-tokens/${t.id}/revoke`), 'توکن باطل شد.')
     reload()
   }
   const setBlocked = async (username, blocked) => {
     const q = blocked ? `صدور توکن ویجت برای «${username}» بسته شود؟ توکن‌های موجود هم باطل می‌شوند.` : `صدور توکن ویجت برای «${username}» دوباره باز شود؟`
-    if (!window.confirm(q)) return
+    if (!await confirmDialog({ title: blocked ? 'بستن صدور توکن' : 'باز کردن صدور توکن', message: q, confirmLabel: blocked ? 'بستن' : 'باز کردن', tone: blocked ? 'danger' : 'primary' })) return
     await act.run(() => send('POST', '/admin/widget-tokens/block', { username, blocked }), blocked ? 'صدور توکن بسته شد.' : 'صدور توکن باز شد.')
     reload()
   }

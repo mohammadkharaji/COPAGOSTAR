@@ -16,6 +16,7 @@ import { adminDeleteAllUserFaces, adminDeleteAllUserPasskeys, send, useApi } fro
 import { useAppearance } from './AppearanceContext'
 import { fa } from './format'
 import { AppleCard } from './ui'
+import { confirmDialog } from './components/ConfirmDialog'
 import { AuditTab, Msg, OnlineTab, TourStatsTab, WidgetTokensTab, useAction } from './admin/AdminActivityTabs'
 import {
   EmergencyOtpRequestsTab,
@@ -100,7 +101,7 @@ function UsersTab({ options, roles, ver, bump }) {
   }, [tokenList.data])
   const revokeUserTokens = async (u) => {
     const list = tokensByUser[u.username] ?? []
-    if (!window.confirm(`همهٔ ${fa(list.length)} توکن ویجت کاربر «${u.username}» باطل شود؟ ویجت آن دستگاه‌ها تا ساخت توکن تازه به‌روز نمی‌شود.`)) return
+    if (!await confirmDialog({ title: 'ابطال توکن‌های ویجت', message: `همهٔ ${fa(list.length)} توکن ویجت کاربر «${u.username}» باطل شود؟ ویجت آن دستگاه‌ها تا ساخت توکن تازه به‌روز نمی‌شود.`, confirmLabel: 'ابطال همه' })) return
     await act.run(async () => {
       for (const t of list) await send('POST', `/admin/widget-tokens/${t.id}/revoke`)
     }, `توکن‌های «${u.username}» باطل شد.`)
@@ -179,17 +180,17 @@ function UsersTab({ options, roles, ver, bump }) {
     if (ok) setForm(null)
   }
   const revokeAllPasskeys = async (u) => {
-    if (!window.confirm(`همهٔ ${fa(u.passkey_count)} کلید عبور (Passkey) کاربر «${u.username}» حذف شود؟`)) return
+    if (!await confirmDialog({ title: 'حذف همهٔ کلیدهای عبور', message: `همهٔ ${fa(u.passkey_count)} کلید عبور (Passkey) کاربر «${u.username}» حذف شود؟`, confirmLabel: 'حذف همه' })) return
     await act.run(() => adminDeleteAllUserPasskeys(u.id), `همهٔ کلیدهای عبور «${u.username}» حذف شد.`)
     bump()
   }
   const revokeAllFaces = async (u) => {
-    if (!window.confirm(`همهٔ ${fa(u.face_count)} چهره ثبت‌شده کاربر «${u.username}» حذف شود؟`)) return
+    if (!await confirmDialog({ title: 'حذف همهٔ چهره‌ها', message: `همهٔ ${fa(u.face_count)} چهره ثبت‌شده کاربر «${u.username}» حذف شود؟`, confirmLabel: 'حذف همه' })) return
     await act.run(() => adminDeleteAllUserFaces(u.id), `همهٔ چهره‌های ثبت‌شده «${u.username}» حذف شد.`)
     bump()
   }
   const deactivate = async (u) => {
-    if (!window.confirm(`کاربر «${u.username}» غیرفعال شود؟ نشست‌های باز او بسته می‌شود.`)) return
+    if (!await confirmDialog({ title: 'غیرفعال‌سازی کاربر', message: `کاربر «${u.username}» غیرفعال شود؟ نشست‌های باز او بسته می‌شود.`, confirmLabel: 'غیرفعال‌سازی' })) return
     await act.run(() => send('POST', `/admin/users/${u.id}/deactivate`), `کاربر «${u.username}» غیرفعال شد.`)
     bump()
   }
@@ -198,7 +199,7 @@ function UsersTab({ options, roles, ver, bump }) {
     bump()
   }
   const remove = async (u) => {
-    if (!window.confirm(`کاربر «${u.username}» برای همیشه حذف شود؟ این کار برگشت‌پذیر نیست و نشست‌ها و توکن‌های ویجت او هم پاک می‌شوند.`)) return
+    if (!await confirmDialog({ title: 'حذف دائمی کاربر', message: `کاربر «${u.username}» برای همیشه حذف شود؟ این کار برگشت‌پذیر نیست و نشست‌ها و توکن‌های ویجت او هم پاک می‌شوند.`, confirmLabel: 'حذف دائمی' })) return
     await act.run(() => send('DELETE', `/admin/users/${u.id}`), `کاربر «${u.username}» حذف شد.`)
     bump()
   }
@@ -869,7 +870,7 @@ function RolesTab({ options, roles, bump }) {
     if (ok) setForm(null)
   }
   const remove = async (r) => {
-    if (!window.confirm(`نقش «${r.name}» حذف شود؟`)) return
+    if (!await confirmDialog({ title: 'حذف نقش', message: `نقش «${r.name}» حذف شود؟`, confirmLabel: 'حذف نقش' })) return
     await act.run(() => send('DELETE', `/admin/roles/${r.id}`), `نقش «${r.name}» حذف شد.`)
     bump()
   }

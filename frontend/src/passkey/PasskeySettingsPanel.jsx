@@ -14,6 +14,7 @@ import {
   Smartphone,
   Trash2,
 } from 'lucide-react'
+import { confirmDialog } from '../components/ConfirmDialog'
 import {
   beginMyPasskeyRegistration,
   createFaceEnrollQr,
@@ -186,7 +187,7 @@ export default function PasskeySettingsPanel({ initialData = null }) {
 
   const handleDeleteFace = async (face) => {
     if (busy) return
-    if (!window.confirm(`چهره ثبت‌شده «${face.label || 'بدون نام'}» حذف شود؟`)) return
+    if (!await confirmDialog({ title: 'حذف چهره ثبت‌شده', message: `چهره ثبت‌شده «${face.label || 'بدون نام'}» حذف شود؟`, confirmLabel: 'حذف چهره' })) return
     setBusy(true)
     setError('')
     setSuccess('')
@@ -266,7 +267,7 @@ export default function PasskeySettingsPanel({ initialData = null }) {
 
   const handleDelete = async (pk) => {
     if (busy) return
-    if (!window.confirm(`کلید عبور «${pk.label || 'بدون نام'}» حذف شود؟`)) return
+    if (!await confirmDialog({ title: 'حذف کلید عبور', message: `کلید عبور «${pk.label || 'بدون نام'}» حذف شود؟`, confirmLabel: 'حذف کلید' })) return
     setBusy(true)
     setError('')
     setSuccess('')

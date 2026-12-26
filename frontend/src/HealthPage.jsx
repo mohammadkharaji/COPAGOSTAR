@@ -23,6 +23,7 @@ import {
   Users,
 } from 'lucide-react'
 import { useAppearance } from './AppearanceContext'
+import { confirmDialog } from './components/ConfirmDialog'
 import { get, postJson, uploadFile } from './api'
 import { fa } from './format'
 import { AppleKpiCard, rial } from './ui'
@@ -232,7 +233,7 @@ export function HealthPage({ health, meta, quality: effectiveQuality, qualityLoa
           lastMsg = res?.message || 'بارگزاری با موفقیت انجام شد.'
         } catch (e) {
           if (isTargetKind && e?.status === 409 && !overwrite) {
-            if (window.confirm(`${e.message}\nآیا فایل تارگت این ماه جایگزین شود؟`)) {
+            if (await confirmDialog({ title: 'جایگزینی فایل تارگت', message: `${e.message}\nآیا فایل تارگت این ماه جایگزین شود؟`, confirmLabel: 'بله، جایگزین شود', tone: 'warning' })) {
               const res2 = await uploadFile(`/admin/uploads/${kind}`, file, { ...params, overwrite: true })
               okCount += 1
               lastMsg = res2?.message || 'بارگزاری با موفقیت انجام شد.'

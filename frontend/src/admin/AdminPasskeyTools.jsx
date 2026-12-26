@@ -18,6 +18,7 @@ import {
   X,
   XCircle,
 } from 'lucide-react'
+import { confirmDialog } from '../components/ConfirmDialog'
 import {
   adminApproveDirect,
   adminApproveOtp,
@@ -155,7 +156,7 @@ export function UserPasskeyModal({ user, onClose, onChanged }) {
 
   const revoke = async (pk) => {
     if (busy) return
-    if (!window.confirm(`کلید عبور «${pk.label || 'بدون نام'}» برای «${user.username}» باطل شود؟`)) return
+    if (!await confirmDialog({ title: 'ابطال کلید عبور', message: `کلید عبور «${pk.label || 'بدون نام'}» برای «${user.username}» باطل شود؟`, confirmLabel: 'ابطال کلید' })) return
     setBusy(true)
     setErr('')
     setMsg('')

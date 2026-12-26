@@ -99,4 +99,14 @@ describe('Design System & Apple HIG Guardrails (DESIGN.md)', () => {
     expect(match).toBeTruthy()
     expect(match[0]).not.toMatch(/backdrop-filter:\s*blur/i)
   })
+
+  it('has zero blocking window.confirm() calls in non-test src/ (use confirmDialog instead)', () => {
+    const hits = []
+    for (const file of walkSourceFiles(SRC_ROOT)) {
+      if (extname(file) === '.css') continue
+      const content = readFileSync(file, 'utf8')
+      if (/\bwindow\.confirm\s*\(/.test(content)) hits.push(file)
+    }
+    expect(hits).toEqual([])
+  })
 })

@@ -4,6 +4,7 @@ import { send, useApi } from '../api'
 import { useAppearance } from '../AppearanceContext'
 import { fa } from '../format'
 import { AppleCard } from '../ui'
+import { confirmDialog } from '../components/ConfirmDialog'
 import { Msg, useAction, when } from './AdminActivityTabs'
 
 const EMPTY_RANGE = { id: null, cidr: '', label: '', is_active: true }
@@ -50,7 +51,7 @@ export default function NetworkSecurityTab() {
   }
 
   const removeRange = async (r) => {
-    if (!window.confirm(`رنج IP «${r.cidr}» حذف شود؟`)) return
+    if (!await confirmDialog({ title: 'حذف رنج IP', message: `رنج IP «${r.cidr}» حذف شود؟`, confirmLabel: 'حذف رنج' })) return
     const ok = await act.run(() => send('DELETE', `/admin/allowed-ips/${r.id}`), `رنج ${r.cidr} حذف شد.`)
     if (ok) {
       if (rangeForm.id === r.id) setRangeForm(EMPTY_RANGE)
@@ -78,7 +79,7 @@ export default function NetworkSecurityTab() {
   }
 
   const unblock = async (b) => {
-    if (!window.confirm(`مسدودیت «${b.value}» برداشته شود؟`)) return
+    if (!await confirmDialog({ title: 'رفع مسدودیت', message: `مسدودیت «${b.value}» برداشته شود؟`, confirmLabel: 'رفع مسدودیت', tone: 'primary' })) return
     const ok = await act.run(() => send('DELETE', `/admin/blocked/${b.id}`), `مسدودیت ${b.value} برداشته شد.`)
     if (ok) reload()
   }
