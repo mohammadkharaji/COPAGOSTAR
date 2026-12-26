@@ -501,6 +501,13 @@ def health_ready():
         finally:
             con.close()
         rbac.ensure_store()
+        auth_con = rbac.connect()
+        if auth_con is None:
+            return JSONResponse({"status": "not_ready", "reason": "auth_store_unavailable"}, status_code=503)
+        try:
+            auth_con.execute("SELECT 1").fetchone()
+        finally:
+            auth_con.close()
     except Exception:
         return JSONResponse({"status": "not_ready", "reason": "store_unavailable"}, status_code=503)
     return {"status": "ready"}

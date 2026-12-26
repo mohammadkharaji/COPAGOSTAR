@@ -258,19 +258,30 @@ def update_config(patch: dict[str, Any]) -> dict[str, Any]:
 
     if "smtp_host" in patch and patch["smtp_host"] is not None:
         import ipaddress
+        import socket
         host = str(patch["smtp_host"]).strip()
         if any(c in host for c in ("\r", "\n", " ", "/", "@")):
             raise ValueError("آدرس سرور SMTP نامعتبر است")
         low = host.lower().strip("[]")
-        if low in ("localhost", "0.0.0.0", "::", "::1"):
+        if low in ("localhost", "0.0.0.0", "::", "::1") or low.endswith(".localhost"):
             raise ValueError("آدرس سرور SMTP مجاز نیست")
+        is_ip_literal = False
         try:
             ip = ipaddress.ip_address(low)
+            is_ip_literal = True
             if ip.is_loopback or ip.is_link_local or ip.is_unspecified:
                 raise ValueError("آدرس سرور SMTP مجاز نیست")
         except ValueError as exc:
             if "مجاز نیست" in str(exc):
                 raise
+        if not is_ip_literal and low:
+            try:
+                for _, _, _, _, sockaddr in socket.getaddrinfo(low, None, type=socket.SOCK_STREAM):
+                    resolved = ipaddress.ip_address(sockaddr[0])
+                    if resolved.is_loopback or resolved.is_link_local or resolved.is_unspecified:
+                        raise ValueError("آدرس سرور SMTP مجاز نیست")
+            except OSError:
+                pass
         stored["smtp_host"] = host[:200]
 
     if "smtp_port" in patch and patch["smtp_port"] is not None:

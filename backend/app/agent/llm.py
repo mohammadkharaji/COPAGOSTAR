@@ -45,7 +45,50 @@ def _write_config(data: dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    if os.name != "nt":
+        try:
+            os.chmod(tmp, 0o600)
+        except OSError:
+            pass
     os.replace(tmp, path)
+
+
+def _validate_base_url(url: str) -> None:
+    import ipaddress
+    import socket
+    from urllib.parse import urlparse
+
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        raise ValueError("آدرس Base URL باید با http:// یا https:// شروع شود.")
+    if os.environ.get("SR_ALLOW_LOCAL_LLM", "").strip() == "1":
+        return
+    host = parsed.hostname.strip().lower().strip("[]")
+    if host in ("localhost", "0.0.0.0", "::", "::1") or host.endswith(".localhost"):
+        raise ValueError("آدرس Base URL مجاز نیست.")
+
+    def _is_blocked_ip(addr: str) -> bool:
+        ip = ipaddress.ip_address(addr)
+        return ip.is_loopback or ip.is_link_local or ip.is_unspecified or ip.is_multicast
+
+    try:
+        if _is_blocked_ip(host):
+            raise ValueError("آدرس Base URL مجاز نیست.")
+        return
+    except ValueError as exc:
+        if "مجاز نیست" in str(exc):
+            raise
+    try:
+        infos = socket.getaddrinfo(host, parsed.port or (443 if parsed.scheme == "https" else 80), type=socket.SOCK_STREAM)
+    except OSError:
+        return
+    for _, _, _, _, sockaddr in infos:
+        try:
+            if _is_blocked_ip(sockaddr[0]):
+                raise ValueError("آدرس Base URL به نشانی داخلی غیرمجاز اشاره دارد.")
+        except ValueError as exc:
+            if "غیرمجاز" in str(exc):
+                raise
 
 
 def _read_env(path: Path) -> dict[str, str]:
@@ -158,9 +201,8 @@ def update_agent_config(
 
     if base_url is not None:
         cleaned_url = base_url.strip()
-        if cleaned_url and not (cleaned_url.startswith("http://") or cleaned_url.startswith("https://")):
-            raise ValueError("آدرس Base URL باید با http:// یا https:// شروع شود.")
         if cleaned_url:
+            _validate_base_url(cleaned_url)
             cfg["base_url"] = cleaned_url
         else:
             cfg.pop("base_url", None)
@@ -223,13 +265,15 @@ def test_agent_connection(model: str | None = None) -> dict[str, Any]:
             "message": str(exc),
         }
     except Exception as exc:
+        import logging
+        logging.getLogger("sr.agent").warning("Agent connection test failed: %s", exc)
         latency_ms = round((time.perf_counter() - started) * 1000)
         return {
             "ok": False,
             "latency_ms": latency_ms,
             "model": target_model or "",
             "message": "خطا در برقراری ارتباط با سرویس مدل هوشمند",
-            "detail": str(exc)[:300],
+            "detail": type(exc).__name__,
         }
 
 

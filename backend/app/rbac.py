@@ -320,7 +320,8 @@ def _get_pg_pool(dsn: str):
         pool = _PG_POOLS.get(dsn)
         if pool is None:
             from psycopg_pool import ConnectionPool
-            pool = ConnectionPool(dsn, min_size=1, max_size=12, kwargs={"autocommit": True})
+            max_sz = max(2, int(os.environ.get("SR_PG_POOL_MAX", "6")))
+            pool = ConnectionPool(dsn, min_size=1, max_size=max_sz, kwargs={"autocommit": True})
             _PG_POOLS[dsn] = pool
         return pool
 
