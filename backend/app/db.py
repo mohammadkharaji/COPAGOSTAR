@@ -35,7 +35,12 @@ def connect(read_only: bool = False):
                     pq_list = ", ".join(f"'{str(p).replace(chr(39), chr(39)*2)}'" for p in parquets)
                     con.execute(
                         f"CREATE VIEW fact_sales AS SELECT * FROM sr_hot.fact_sales "
-                        f"UNION ALL BY NAME SELECT * FROM read_parquet([{pq_list}])"
+                        f"UNION ALL BY NAME "
+                        f"SELECT * FROM read_parquet([{pq_list}]) AS arch "
+                        f"WHERE NOT EXISTS ("
+                        f"SELECT 1 FROM sr_hot.fact_sales AS hot "
+                        f"WHERE hot.core = arch.core AND hot.year_month = arch.year_month"
+                        f")"
                     )
                 else:
                     con.execute(f'CREATE VIEW "{tbl}" AS SELECT * FROM sr_hot."{tbl}"')

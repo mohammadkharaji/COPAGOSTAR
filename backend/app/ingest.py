@@ -15,7 +15,7 @@ from duckdb import CatalogException
 
 from . import config
 from .config import CORES, RAW_DIR
-from .db import _STAGED_WRITE_LOCK, connect, safe_replace, sync_file_lock
+from .db import _STAGED_WRITE_LOCK, connect, safe_replace, staged_connect, sync_file_lock
 from .normalize import normalize_text
 from .sales_units import apply_units, positive_factor
 
@@ -677,29 +677,41 @@ def ingest_all(raw_dir: Path = RAW_DIR) -> list[dict]:
         return results
 
 
-def archive_year(year: str, archive_dir: Path | None = None, db_path: Path | None = None) -> dict:
+def archive_year(year: str, archive_dir: Path | None = None, db_path: Path | None = None, *, force: bool = False) -> dict:
     """Export a closed Jalali year from fact_sales to ZSTD Parquet and remove it from hot sr.duckdb."""
     if not year.isdigit() or len(year) != 4:
         raise ValueError(f"Invalid Jalali year {year!r} (expected 4 digits)")
+    if not force:
+        from datetime import date as _date
+        from .jalali import gregorian_to_jalali
+        current_jyear = gregorian_to_jalali(_date.today())[0]
+        if int(year) >= current_jyear:
+            raise ValueError(f"Cannot archive current or future Jalali year {year} (current year is {current_jyear}); pass force=True to override")
     target_db = db_path or config.DB_PATH
     out_dir = archive_dir or (target_db.parent / "archive")
     out_dir.mkdir(parents=True, exist_ok=True)
     out_file = out_dir / f"fact_sales_{year}.parquet"
+    tmp_file = out_dir / f".fact_sales_{year}.parquet.tmp"
     like_pat = f"{year}%"
     with staged_connect(target_db) as con:
         cnt = int(con.execute("SELECT COUNT(*) FROM fact_sales WHERE year_month LIKE ?", [like_pat]).fetchone()[0] or 0)
         if cnt == 0:
             return {"year": year, "status": "empty", "rows": 0, "file": str(out_file)}
-        escaped_path = str(out_file).replace("'", "''")
-        con.execute(
-            f"COPY (SELECT * FROM fact_sales WHERE year_month LIKE ? "
-            f"ORDER BY core, year_month, branch, visitor_code, customer_code, jdate_key) "
-            f"TO '{escaped_path}' (FORMAT PARQUET, COMPRESSION ZSTD)",
-            [like_pat],
-        )
-        exported = int(con.execute(f"SELECT COUNT(*) FROM read_parquet('{escaped_path}')").fetchone()[0] or 0)
-        if exported != cnt:
-            raise RuntimeError(f"Archive verification failed for {year}: expected {cnt}, got {exported}")
+        escaped_tmp = str(tmp_file).replace("'", "''")
+        try:
+            con.execute(
+                f"COPY (SELECT * FROM fact_sales WHERE year_month LIKE ? "
+                f"ORDER BY core, year_month, branch, visitor_code, customer_code, jdate_key) "
+                f"TO '{escaped_tmp}' (FORMAT PARQUET, COMPRESSION ZSTD)",
+                [like_pat],
+            )
+            exported = int(con.execute(f"SELECT COUNT(*) FROM read_parquet('{escaped_tmp}')").fetchone()[0] or 0)
+            if exported != cnt:
+                raise RuntimeError(f"Archive verification failed for {year}: expected {cnt}, got {exported}")
+            safe_replace(tmp_file, out_file)
+        except Exception:
+            tmp_file.unlink(missing_ok=True)
+            raise
         con.execute("DELETE FROM fact_sales WHERE year_month LIKE ?", [like_pat])
         con.execute("CHECKPOINT")
     return {"year": year, "status": "archived", "rows": cnt, "file": str(out_file)}
