@@ -477,8 +477,15 @@ def get_churn_and_nbo(
         con.close()
 
 
+def _require_admin() -> None:
+    actor = rbac.CURRENT.get()
+    if actor is not None and not actor.is_admin:
+        raise HTTPException(403, "فقط مدیر سامانه مجاز به انجام این عملیات است")
+
+
 @router.get("/api/admin/digest/config")
 def get_digest_config():
+    _require_admin()
     cfg = load_digest_config()
     cfg["sections"] = digest_report.normalize_sections(cfg.get("sections"))
     cfg["available_fields"] = digest_report.DIGEST_FIELDS
@@ -487,6 +494,7 @@ def get_digest_config():
 
 @router.put("/api/admin/digest/config")
 def update_digest_config(payload: dict[str, Any] = Body(...)):
+    _require_admin()
     cfg = load_digest_config()
     if "enabled" in payload:
         cfg["enabled"] = bool(payload["enabled"])
@@ -521,6 +529,7 @@ def update_digest_config(payload: dict[str, Any] = Body(...)):
 
 @router.post("/api/admin/digest/send-now")
 def send_digest_now(payload: dict[str, Any] | None = Body(default=None)):
+    _require_admin()
     cfg = load_digest_config()
     body = payload or {}
     core_code = body.get("core") or cfg.get("core") or DEFAULT_CORE
@@ -603,6 +612,7 @@ def _list_targets_safe(con, tier: str, core_code: str) -> list[str]:
 
 @router.get("/api/admin/digest/tiers")
 def get_digest_tiers():
+    _require_admin()
     result: dict[str, Any] = {}
     con = None
     try:
@@ -622,6 +632,7 @@ def get_digest_tiers():
 
 @router.put("/api/admin/digest/tiers/{tier}")
 def update_digest_tier(tier: str, payload: dict[str, Any] = Body(...)):
+    _require_admin()
     t = _require_valid_tier(tier)
     updated = digest_tiers.update_tier_config(t, payload)
     con = None
@@ -639,6 +650,7 @@ def update_digest_tier(tier: str, payload: dict[str, Any] = Body(...)):
 
 @router.post("/api/admin/digest/tiers/{tier}/send-now")
 def send_digest_tier_now(tier: str, payload: dict[str, Any] | None = Body(default=None)):
+    _require_admin()
     t = _require_valid_tier(tier)
     return digest_tiers.send_tier_digest(t, payload)
 

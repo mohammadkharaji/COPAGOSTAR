@@ -985,8 +985,8 @@ def authenticate(username: str, password: str) -> Principal | None:
             if auth.needs_rehash(found[0]["password_hash"]):   # upgrade old scrypt parameters; sessions stay valid
                 con.execute("UPDATE users SET password_hash=? WHERE id=?",
                             (auth.hash_password(password), found[0]["id"]))
-    except DB_AND_OS_ERRORS:
-        pass
+    except DB_AND_OS_ERRORS as exc:
+        logging.getLogger("sr.rbac").warning("authenticate post-login update failed: %s", exc)
     return principal
 
 
@@ -997,8 +997,8 @@ def revoke_sessions(username: str) -> None:
     try:
         with write_lock, closing(connect(create=True)) as con:
             con.execute("UPDATE users SET token_version=token_version+1 WHERE LOWER(username)=LOWER(?)", (username,))
-    except DB_AND_OS_ERRORS:
-        pass
+    except DB_AND_OS_ERRORS as exc:
+        logging.getLogger("sr.rbac").warning("revoke_sessions failed for %s: %s", username, exc)
     end_sessions(username)
 
 
@@ -1041,8 +1041,8 @@ def start_session(
                 except DB_AND_OS_ERRORS:
                     pass
                 raise
-    except DB_AND_OS_ERRORS:
-        pass
+    except DB_AND_OS_ERRORS as exc:
+        logging.getLogger("sr.rbac").warning("start_session failed for %s: %s", user, exc)
     return sid
 
 
@@ -1122,7 +1122,8 @@ def touch_session(sid: str) -> bool:
                 with write_lock:
                     con.execute("UPDATE sessions SET last_seen_at=? WHERE sid=?", (now_iso(), sid))
             return True
-    except DB_AND_OS_ERRORS:
+    except DB_AND_OS_ERRORS as exc:
+        logging.getLogger("sr.rbac").warning("touch_session failed: %s", exc)
         return False
 
 
@@ -1133,8 +1134,8 @@ def end_session(sid: str) -> None:
             return
         with closing(con):
             con.execute("DELETE FROM sessions WHERE sid=?", (sid,))
-    except DB_AND_OS_ERRORS:
-        pass
+    except DB_AND_OS_ERRORS as exc:
+        logging.getLogger("sr.rbac").warning("end_session failed: %s", exc)
 
 
 def end_sessions(user: str) -> None:
@@ -1144,8 +1145,8 @@ def end_sessions(user: str) -> None:
             return
         with closing(con):
             con.execute("DELETE FROM sessions WHERE LOWER(username)=LOWER(?)", (user,))
-    except DB_AND_OS_ERRORS:
-        pass
+    except DB_AND_OS_ERRORS as exc:
+        logging.getLogger("sr.rbac").warning("end_sessions failed for %s: %s", user, exc)
 
 
 def online_sessions() -> dict:
