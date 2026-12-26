@@ -6,7 +6,7 @@ export default defineConfig({
   retries: 0,
   use: {
     baseURL: process.env.E2E_BASE_URL || 'http://127.0.0.1:4173',
-    channel: 'msedge',
+    ...(process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {}),
     headless: true,
     locale: 'fa-IR',
   },
